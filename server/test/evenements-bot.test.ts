@@ -4,9 +4,9 @@ import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import '../src/entreprise/index.js';   // d'abord : charge les routes dans l'ordre voulu (sinon dépendance circulaire)
 import { prisma } from '../src/socle/db.js';
-import { instantEvenement } from '../src/entreprise/texte.js';
+import { instantEvenement, instantLogBot } from '../src/entreprise/texte.js';
 import { recevoirRun } from '../src/entreprise/run.js';
-import { recevoirFactureCommande } from '../src/entreprise/facture.js';
+import { recevoirFactureCommande, recevoirFactureMonitoring } from '../src/entreprise/facture.js';
 
 const maintenant = () => new Date().toISOString();
 const il_y_a = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
@@ -52,4 +52,34 @@ test('commande : une ancienne livraison arrivée après une plus récente ne la 
   const f = await prisma.facture.findUnique({ where: { idBot: 'zz-test-cmd' } });
   assert.equal(f?.statutPaiement, 'PAID');
   assert.equal((f?.details as { articles: unknown[] }).articles.length, 1);
+});
+
+test('instantLogBot : la date du log est gardée quel que soit son âge ; futur, antérieure à 2020 ou illisible : l’envoi', () => {
+  const envoi = il_y_a(60), vieux = '2026-01-07T12:00:00.000Z';
+  assert.equal(instantLogBot({ logTimestamp: vieux }, envoi).toISOString(), vieux);
+  assert.equal(instantLogBot({ logTimestamp: new Date(Date.now() + 3_600_000).toISOString() }, envoi).toISOString(), envoi);
+  assert.equal(instantLogBot({ logTimestamp: '2001-01-01T00:00:00Z' }, envoi).toISOString(), envoi);
+  assert.equal(instantLogBot({ logTimestamp: '1' }, envoi).toISOString(), envoi);
+  assert.equal(instantLogBot({}, envoi).toISOString(), envoi);
+});
+
+test('vente et facture du bot : une semaine verrouillée les ignore, une semaine ouverte les enregistre à leur vraie date', async () => {
+  // 2021-03-08 : un lundi, loin de toute vraie semaine ; 2021-03-15 : la semaine suivante, restée ouverte
+  const verrouillee = new Date('2021-03-08T00:00:00Z'), logVerrou = '2021-03-10T12:00:00.000Z', logOuvert = '2021-03-17T12:00:00.000Z';
+  const facture = (logTimestamp: string, payerName: string) => ({ guildId: '', eventType: 'monitoring.invoice', sentAt: maintenant(),
+    payload: { jobId: 'zz-test', playerDiscord: '', logTimestamp, description: 'zz-test facture', parsed: { amount: 500, taxPercent: 5, payerName } } });
+  await prisma.declarationDot.create({ data: { semaine: verrouillee, statut: 'auto', resume: {}, salaries: [], ecritures: [] } });
+  try {
+    await recevoirRun(vente({ logTimestamp: logVerrou, description: 'zz-test verrou' }));
+    await recevoirRun(vente({ logTimestamp: logOuvert, description: 'zz-test ouvert' }));
+    await recevoirFactureMonitoring(facture(logVerrou, 'zz-test verrou'));
+    await recevoirFactureMonitoring(facture(logOuvert, 'zz-test ouvert'));
+    const runs = await prisma.run.findMany({ where: { jobId: 'zz-test', description: { in: ['zz-test verrou', 'zz-test ouvert'] } } });
+    assert.deepEqual(runs.map(r => [r.description, r.creeLe.toISOString()]), [['zz-test ouvert', logOuvert]]);
+    const factures = await prisma.facture.findMany({ where: { clientNom: { startsWith: 'zz-test ' } } });
+    assert.deepEqual(factures.map(f => [f.clientNom, f.dateFacture.toISOString()]), [['zz-test ouvert', logOuvert]]);
+  } finally {
+    await prisma.declarationDot.deleteMany({ where: { semaine: verrouillee } });
+    await prisma.facture.deleteMany({ where: { clientNom: { startsWith: 'zz-test ' } } });
+  }
 });

@@ -12,7 +12,8 @@ import { gradeDe, tousLesGrades } from '../socle/droits.js';
 import { entierRegle } from './parametres.js';
 import { nomComplet } from './rh.js';
 import { normaliser } from './services-duty.js';
-import { debutSemaineParis, finSemaineParis, instantEvenement, jourDeSemaineParis } from './texte.js';
+import { debutSemaineParis, finSemaineParis, instantLogBot, jourDeSemaineParis } from './texte.js';
+import { semaineVerrouillee } from './verrou-semaine.js';
 
 const texte = (v: unknown, max: number) => String(v ?? '').trim().slice(0, max);
 const entier = (v: unknown): number => { const n = Math.round(Number(v)); return Number.isFinite(n) ? n : 0; };
@@ -54,9 +55,13 @@ export async function recevoirRun(e: EvenementBot): Promise<void> {
   const idBot = log && !Number.isNaN(log.getTime())
     ? 'run-' + crypto.createHash('sha256').update(JSON.stringify([log.toISOString(), discordId, p.jobId, p.description])).digest('hex').slice(0, 40) : ancienId;
   if (ancienId !== idBot && await prisma.run.findUnique({ where: { idBot: ancienId }, select: { id: true } })) return;
+  const creeLe = instantLogBot(p, e.sentAt);
+  // semaine verrouillée par la DOT : la vente est abandonnée, ni ajoutée à cette semaine ni déplacée dans une autre
+  // (un 500 ferait réessayer le bot pour rien)
+  if (await semaineVerrouillee(creeLe)) { console.warn('[run] événement monitoring.sale ignoré : semaine verrouillée'); return; }
   await prisma.run.create({
     data: {
-      idBot, creeLe: instantEvenement(p, e.sentAt),
+      idBot, creeLe,
       jobId: texte(p.jobId, 100), vendeurNom: nom, vendeurDiscordId: discordId || null, employeId: employe?.id ?? null,
       itemLabel: texte(parsed.itemLabel, 120), quantite, totalPrice,
       companyShare, description: texte(p.description, 500),

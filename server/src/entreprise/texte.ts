@@ -70,3 +70,13 @@ export function instantEvenement(payload: unknown, sentAt: string): Date {
   }
   return new Date(maintenant);
 }
+
+// Instant d'une vente ou d'une facture du bot (monitoring) : la date du log fait foi quel que soit son âge — un log rejoué
+// après une longue coupure doit rester dans SA semaine, jamais glisser dans la semaine en cours (instantEvenement le
+// ferait au-delà de 4 jours). Refusée : une date dans le futur, antérieure à 2020 ou qui n'est pas au format ISO ; on
+// retombe alors sur instantEvenement (heure d'envoi, puis réception).
+export function instantLogBot(payload: unknown, sentAt: string): Date {
+  const v = (payload && typeof payload === 'object' ? (payload as Record<string, unknown>).logTimestamp : null);
+  const t = typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(v) ? Date.parse(v) : NaN;
+  return Number.isFinite(t) && t >= Date.UTC(2020, 0, 1) && t <= Date.now() + 5 * 60_000 ? new Date(t) : instantEvenement(payload, sentAt);
+}

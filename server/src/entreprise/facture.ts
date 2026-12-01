@@ -16,7 +16,8 @@ import { entierRegle } from './parametres.js';
 import { Refus } from './refus.js';
 import { nomComplet } from './rh.js';
 import { salonIntrouvable } from './salon-discord.js';
-import { debutSemaineParis, finSemaineParis, instantEvenement, jourDeSemaineParis } from './texte.js';
+import { debutSemaineParis, finSemaineParis, instantEvenement, instantLogBot, jourDeSemaineParis } from './texte.js';
+import { semaineVerrouillee } from './verrou-semaine.js';
 
 const texte = (v: unknown, max: number) => String(v ?? '').trim().slice(0, max);
 const entier = (v: unknown): number => { const n = Math.round(Number(v)); return Number.isFinite(n) ? n : 0; };
@@ -274,10 +275,13 @@ export async function recevoirFactureMonitoring(e: EvenementBot): Promise<void> 
   const idBot = log && !Number.isNaN(log.getTime())
     ? empreinte([log.toISOString(), discordId, p.jobId, parsed.payerName, montant]) : ancienId;
   if (ancienId !== idBot && await prisma.facture.findUnique({ where: { idBot: ancienId }, select: { id: true } })) return;
+  const dateFacture = instantLogBot(p, e.sentAt);
+  // semaine verrouillée par la DOT : paiement abandonné, ni ajouté à cette semaine ni déplacé dans une autre
+  if (await semaineVerrouillee(dateFacture)) { console.warn('[facture] événement monitoring.invoice ignoré : semaine verrouillée'); return; }
   await prisma.facture.create({
     data: {
       idBot,
-      dateFacture: instantEvenement(p, e.sentAt),
+      dateFacture,
       source: 'monitoring',
       clientNom: texte(parsed.payerName, 200),
       sousTotal: montant,
