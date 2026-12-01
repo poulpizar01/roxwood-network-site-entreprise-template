@@ -10,7 +10,7 @@ Chaque employé a une fiche. Elle fixe son identité, son grade et ses dates. Le
 ::: etapes
 **Cliquez sur** [Ajouter un membre] en haut de la page Employés. Ce bouton n'apparaît qu'avec le droit d'ajouter un employé.
 **Remplissez la fiche.** Prénom, Nom, ID Unique (des chiffres uniquement), Grade et Date d'arrivée sont demandés.
-**Ajoutez le Discord.** L'ID Discord relie la fiche au compte du site, et le Pseudo Discord est celui que le bot envoie avec les ventes.
+**Ajoutez le Discord.** L'ID Discord relie la fiche au compte du site. Les ventes (run), elles, sont comptées à la personne dont le Prénom et le Nom sont ceux de son personnage en jeu.
 **Cliquez sur** [Ajouter] pour créer la fiche.
 :::
 

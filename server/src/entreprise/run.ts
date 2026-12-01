@@ -1,8 +1,9 @@
 // ENTREPRISE — ventes d'objets en jeu (« runs »), reçues du bot Discord entreprise : événement monitoring.sale, un
-// message par vente annoncée dans le salon de monitoring (docs/webhooks.md). Rattachée à la fiche RH du vendeur (ID
-// Discord, sinon pseudo) quand elle existe ; sans fiche, gardée telle quelle (pas de fiche créée automatiquement).
+// message par vente annoncée dans le salon de monitoring (docs/webhooks.md). Rattachée à la fiche RH du vendeur quand elle
+// existe : par ID Discord, sinon (le log de vente n'en porte pas) par le nom du personnage cité dans la description ; sans
+// fiche, gardée telle quelle (pas de fiche créée automatiquement).
 // Idempotence : le socle écarte un envoi déjà traité, mais pas la reprise d'un envoi dont le marquage « traité » a échoué ;
-// idBot (empreinte du corps, comme monitoring.invoice) l'assure ici — jobId n'identifie que le métier RP du vendeur.
+// idBot (empreinte du log, comme monitoring.invoice) l'assure ici — jobId n'identifie que le métier RP du vendeur.
 import crypto from 'node:crypto';
 import { Prisma } from '../generated/prisma/client.js';
 import type { EvenementBot } from '../socle/contrat.js';
@@ -10,10 +11,19 @@ import { prisma } from '../socle/db.js';
 import { gradeDe, tousLesGrades } from '../socle/droits.js';
 import { entierRegle } from './parametres.js';
 import { nomComplet } from './rh.js';
+import { normaliser } from './services-duty.js';
 import { debutSemaineParis, finSemaineParis, instantEvenement, jourDeSemaineParis } from './texte.js';
 
 const texte = (v: unknown, max: number) => String(v ?? '').trim().slice(0, max);
 const entier = (v: unknown): number => { const n = Math.round(Number(v)); return Number.isFinite(n) ? n : 0; };
+
+// « Prénom Nom » d'une seule fiche active (accents et casse ignorés) ; deux homonymes ne créditent personne
+async function ficheParNom(nom: string) {
+  const cible = normaliser(nom);
+  if (!cible) return null;
+  const fiches = (await prisma.employe.findMany({ where: { statut: 'actif' } })).filter(f => normaliser(`${f.prenom} ${f.nom}`) === cible);
+  return fiches.length === 1 ? fiches[0]! : null;
+}
 
 export async function recevoirRun(e: EvenementBot): Promise<void> {
   const p = e.payload as Record<string, unknown> | null;
@@ -26,19 +36,24 @@ export async function recevoirRun(e: EvenementBot): Promise<void> {
     return;
   }
   const discordId = texte(p.playerDiscord, 22);
-  const nom = texte(p.playerName, 120).replace(/[`*_<>@]/g, '');
-  // rattachement par ID Discord seulement (comme les factures) : le pseudo en jeu est modifiable et pas garanti unique,
-  // un homonyme créditerait la mauvaise fiche
-  const employe = /^\d{15,22}$/.test(discordId) ? await prisma.employe.findUnique({ where: { discordId } }) : null;
+  const vendeur = texte(parsed.sellerName, 120);
+  const nom = (texte(p.playerName, 120) || vendeur).replace(/[`*_<>@]/g, '');
+  // l'ID Discord fait foi quand le log le porte ; le pseudo (playerName), modifiable, ne sert jamais au rattachement
+  const employe = /^\d{15,22}$/.test(discordId) ? await prisma.employe.findUnique({ where: { discordId } }) : await ficheParNom(vendeur);
   // valeurs hors bornes (colonnes entières) ou sans sens : donnée invalide, ignorée — un 500 ferait réessayer le bot dix fois pour rien
   const quantite = entier(parsed.quantity), totalPrice = entier(parsed.totalPrice), companyShare = entier(parsed.companyShare);
   if ([quantite, totalPrice, companyShare].some(n => n < 0 || n > 2_147_483_647) || quantite === 0) {
     console.warn('[run] événement monitoring.sale ignoré : quantité ou montant invalide');
     return;
   }
-  const idBot = 'run-' + crypto.createHash('sha256')
+  // Le log conserve son identité si le bot le renvoie à une autre heure.
+  const log = typeof p.logTimestamp === 'string' ? new Date(p.logTimestamp) : null;
+  const ancienId = 'run-' + crypto.createHash('sha256')
     .update([e.sentAt, discordId, parsed.quantity, parsed.totalPrice, p.jobId, p.logTimestamp, p.description].map(v => String(v ?? '')).join('|'))
     .digest('hex').slice(0, 40);
+  const idBot = log && !Number.isNaN(log.getTime())
+    ? 'run-' + crypto.createHash('sha256').update(JSON.stringify([log.toISOString(), discordId, p.jobId, p.description])).digest('hex').slice(0, 40) : ancienId;
+  if (ancienId !== idBot && await prisma.run.findUnique({ where: { idBot: ancienId }, select: { id: true } })) return;
   await prisma.run.create({
     data: {
       idBot, creeLe: instantEvenement(p, e.sentAt),

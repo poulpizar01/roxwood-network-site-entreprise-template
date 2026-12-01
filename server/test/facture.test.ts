@@ -58,11 +58,31 @@ test('facturesComptees : annulée sans avoir exclue, annulée avec avoir compté
   assert.equal(somme._sum.total, 400, '7000 exclue ; 1500 − 1500 = 0 ; reste la facture normale');
 });
 
-test('une vente en jeu (run) est rattachée par ID Discord seulement, comme les factures', async () => {
+test('une vente en jeu (run) : l’ID Discord quand il est là, jamais le pseudo', async () => {
   const vente = (discord: string) => ({ guildId: '1', eventType: 'monitoring.sale', sentAt: new Date().toISOString(),
     payload: { jobId: 'zz-job', description: 'zz-test', playerDiscord: discord, playerName: 'zz-test-pseudo', parsed: { itemLabel: 'zz', quantity: 2, totalPrice: 100, companyShare: 50 } } });
   await recevoirRun(vente(''));        // pseudo seul : ne crédite personne
   await recevoirRun(vente(DISCORD));
   const runs = await prisma.run.findMany({ where: { vendeurNom: 'zz-test-pseudo' }, orderBy: { id: 'asc' } });
   assert.deepEqual(runs.map(r => r.employeId), [null, employeId]);
+});
+
+test('une vente sans ID Discord est rattachée au nom du personnage, sauf homonyme ; un renvoi plus tard ne double rien', async () => {
+  const creer = (suffixe: string) => prisma.employe.create({ data: { idUnique: 'zz-nom-' + suffixe, idUniqueNormalise: 'zz-nom-' + suffixe, prenom: 'Zz-Lèon', nom: 'Test-Vendeur', gradeCle: 'employe' } });
+  const log = new Date(Date.now() - 60_000).toISOString();
+  const vente = (description: string, sentAt: string) => ({ guildId: '1', eventType: 'monitoring.sale', sentAt,
+    payload: { jobId: 'zz-job-nom', description, logTimestamp: log, parsed: { itemLabel: 'zz', quantity: 2, totalPrice: 100, companyShare: 50, sellerName: 'zz leon test vendeur' } } });
+  try {
+    const fiche = await creer('a');
+    await recevoirRun(vente('zz-1', log));
+    await recevoirRun(vente('zz-1', new Date().toISOString()));   // même log renvoyé à une autre heure
+    await creer('b');
+    await recevoirRun(vente('zz-2', log));
+    const runs = await prisma.run.findMany({ where: { jobId: 'zz-job-nom' }, orderBy: { id: 'asc' } });
+    assert.deepEqual(runs.map(r => r.employeId), [fiche.id, null]);
+    assert.equal(runs[0]!.vendeurNom, 'zz leon test vendeur');
+  } finally {
+    await prisma.run.deleteMany({ where: { jobId: 'zz-job-nom' } });
+    await prisma.employe.deleteMany({ where: { idUnique: { startsWith: 'zz-nom-' } } });
+  }
 });
