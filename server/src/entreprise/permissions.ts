@@ -48,6 +48,10 @@ const declarees: Permission[] = [
   // Site : module « demandes » (site.json) — boîte des demandes de contact et de devis reçues du site
   { cle: 'demandes-voir', domaine: 'Site', libelle: 'Consulter les demandes', description: 'Voir la boîte des demandes de contact et de devis reçues du site' },
   { cle: 'demandes-gerer', domaine: 'Site', libelle: 'Traiter les demandes', description: 'Prendre en charge, refuser, annoter une demande ; la convertir en contrat exige aussi la gestion des contrats', requiert: ['demandes-voir'] },
+  // Site : module « boutique » (site.json) — commandes passées sur la boutique du site
+  { cle: 'commandes-voir', domaine: 'Site', libelle: 'Consulter les commandes', description: 'Voir les commandes de la boutique du site, leur facture et leur historique' },
+  { cle: 'commandes', domaine: 'Site', libelle: 'Traiter les commandes', description: 'Faire avancer, annuler, rétablir une commande, ouvrir ou fermer la boutique ; la facturer exige aussi la gestion des factures', requiert: ['commandes-voir'] },
+  { cle: 'commandes-parametrer', domaine: 'Site', libelle: 'Régler les commandes', description: 'Choisir d’où arrivent les commandes (bot Discord ou site) et régler les frais de livraison', requiert: ['commandes-voir'] },
 ];
 
 // celles d'un module éteint (site.json) ne sont pas déclarées : absentes de la page Grades, refusées par les routes

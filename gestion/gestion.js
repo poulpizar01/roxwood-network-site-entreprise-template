@@ -38,6 +38,7 @@ const GESTION_NAV = [
   // module « vitrine » (site.json) : visible avec l'une ou l'autre des deux lectures (services, postes ouverts)
   { cle: 'vitrine', href: 'vitrine.html', label: 'Vitrine', icone: 'grid', permission: 'vitrine-voir', ou: 'postes-voir', module: 'vitrine' },
   { cle: 'demandes', href: 'demandes.html', label: 'Demandes', icone: 'inbox', permission: 'demandes-voir', module: 'demandes' },
+  { cle: 'commandes', href: 'commandes.html', label: 'Commandes', icone: 'sac', permission: 'commandes-voir', module: 'boutique' },
   { cle: 'avis', href: 'avis.html', label: 'Avis', icone: 'star', permission: 'avis-voir', module: 'avis' },
   // le site public (même onglet)
   { cle: 'site', href: '/', label: 'Voir le site', icone: 'globe' },
@@ -56,6 +57,7 @@ const GESTION_ICONES = {
   book: '<path d="M4 4h6a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4z"/><path d="M20 4h-6a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h7z"/>',
   // avertissement (Sanctions) : triangle sur toute la hauteur de la grille, lisible à 18 px
   alerte: '<path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
+  sac: '<path d="M5 8h14l-1.2 11.1a1 1 0 0 1-1 .9H7.2a1 1 0 0 1-1-.9z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/>',
   inbox: '<path d="M3 13l3-8h12l3 8"/><path d="M3 13v6h18v-6h-5a4 4 0 0 1-8 0z"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/>',
   // carte de membre (Bénéficiaires) : qui est couvert par un contrat
@@ -134,7 +136,7 @@ const memoCoque = {
 };
 
 // Permissions « agir » dont les commandes se masquent pour qui n'a que la lecture (data-exige, voir dessiner())
-const DROITS_ECRITURE = ['factures', 'contrats', 'compta', 'paie'];
+const DROITS_ECRITURE = ['factures', 'contrats', 'compta', 'paie', 'commandes', 'commandes-parametrer'];
 
 // « En service » : un indicateur (bas du menu sur écran large, barre du haut sur téléphone) qui ouvre la liste dans un
 // panneau. Pas dans le menu lui-même : une liste qui bouge seule n'a rien à faire dans la navigation (et l'Accueil a
@@ -882,7 +884,8 @@ window.gestion = {
 
   // Notification en bas de l'écran, visible quel que soit le défilement (une confirmation affichée en haut de page
   // passait inaperçue quand on avait cliqué en bas) ; lue par les lecteurs d'écran ; s'efface après quelques secondes.
-  notifier(texte, type = 'succes') { notifier(texte, type); },
+  // annuler : facultatif, un bouton « Annuler » qui défait l'action (changement de statut d'une commande…)
+  notifier(texte, type = 'succes', annuler) { notifier(texte, type, annuler); },
 
   // Redessine un tiroir en gardant ce qui y est en cours de saisie : un champ modifié (note, message…) retrouve sa valeur après le
   // redessin, au lieu de revenir à celle du serveur à chaque rafraîchissement (clic sur un bouton voisin).
@@ -1182,7 +1185,7 @@ function pleinEcran(bouton, boite) {
 }
 
 // Notification d'une action, en bas de l'écran ; une seule à la fois (empilées, elles masquaient la page)
-function notifier(texte, type = 'succes') {
+function notifier(texte, type = 'succes', annuler) {
   let zone = document.getElementById('notifications');
   if (!zone) {
     zone = document.createElement('div');
@@ -1196,8 +1199,14 @@ function notifier(texte, type = 'succes') {
   const n = document.createElement('div');
   n.className = `notification notification-${type === 'erreur' ? 'erreur' : 'succes'}`;
   n.textContent = texte;
+  if (annuler) {   // laissé plus longtemps : le temps de lire, puis de cliquer
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = 'Annuler';
+    b.addEventListener('click', () => { n.remove(); annuler(); });
+    n.append(b);
+  }
   zone.append(n);
-  setTimeout(() => { n.classList.add('sortie'); setTimeout(() => n.remove(), 300); }, type === 'erreur' ? 6000 : 3200);
+  setTimeout(() => { n.classList.add('sortie'); setTimeout(() => n.remove(), 300); }, type === 'erreur' || annuler ? 6000 : 3200);
 }
 
 // ---- menu déroulant habillé ----

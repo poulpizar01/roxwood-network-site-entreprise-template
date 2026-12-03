@@ -97,7 +97,7 @@ document.addEventListener("keydown", e => {
 majNavSemaineFactures();
 
 function labelSourceFacture(s) {
-  return s === "order" ? "Commande Discord" : s === "monitoring" ? "Facture en jeu" : s === "manuel" ? "Saisie manuelle" : s;
+  return s === "order" ? "Commande Discord" : s === "monitoring" ? "Facture en jeu" : s === "manuel" ? "Saisie manuelle" : s === "boutique" ? "Boutique" : s;
 }
 // statut de paiement : correspondance exacte, confirmée côté bot (enum PaymentStatus, prisma/schema.prisma du bot —
 // UNPAID/PAID, fermé, toute nouvelle valeur exigerait une migration du bot) + les codes de la saisie manuelle.
@@ -105,6 +105,8 @@ function labelSourceFacture(s) {
 const STATUTS_PAIEMENT = {
   UNPAID: ["Non payée", "puce-off"], PAID: ["Payée", "puce-ok"],
   PAYEE: ["Payée", "puce-ok"], EN_ATTENTE: ["En attente", "puce-or"], ANNULEE: ["Annulée", "puce-off"],
+  // avoir d'une commande de la boutique annulée après paiement : la somme reste à rendre au client (page Commandes)
+  A_REMBOURSER: ["À rembourser", "puce-alerte"],
 };
 function badgeStatutFacture(statut) {
   if (!statut) return "—";
@@ -125,7 +127,7 @@ function badgeStatutDoc(statut) {
 // catégorie générique d'un statut (paye/attente/annulee), pour filtrer ensemble les valeurs du bot et celles de la
 // saisie manuelle — un statut hors de la liste n'entre dans aucune catégorie (ne répond à aucun filtre)
 // (correspondance explicite, pas d'après la couleur du badge : « Non payée » du bot est rouge mais reste à encaisser)
-const CATEGORIES_STATUT = { PAID: "paye", PAYEE: "paye", UNPAID: "attente", EN_ATTENTE: "attente", ANNULEE: "annulee" };
+const CATEGORIES_STATUT = { PAID: "paye", PAYEE: "paye", UNPAID: "attente", EN_ATTENTE: "attente", A_REMBOURSER: "attente", ANNULEE: "annulee" };
 function categorieStatutFacture(statut) {
   return Object.prototype.hasOwnProperty.call(CATEGORIES_STATUT, statut) ? CATEGORIES_STATUT[statut] : "";
 }
@@ -146,7 +148,7 @@ const LIBELLES_STATUT_FILTRE = { "": "Tous les statuts", attente: "En attente", 
 const COULEURS_STATUT_FILTRE = { "": "var(--text-faint)", attente: "var(--accent-dark)", paye: "var(--ok)", annulee: "var(--erreur)" };
 // filtre provenance : même geste que le statut (select, pas des pilules — design-critique du 2026-10-21, trop de
 // place prise pour un seul choix actif à la fois)
-const LIBELLES_SOURCE_FILTRE = { "": "Toutes les provenances", order: "Commande Discord", monitoring: "Facture en jeu", manuel: "Saisie manuelle" };
+const LIBELLES_SOURCE_FILTRE = { "": "Toutes les provenances", order: "Commande Discord", monitoring: "Facture en jeu", manuel: "Saisie manuelle", boutique: "Boutique" };
 
 // provenance, statut (deux <select>), recherche (client ou n°) et semaine affichée (FACTURES_SEMAINE, toujours
 // renseignée — comme Run) appliqués ensemble, sur les données déjà chargées
@@ -219,6 +221,12 @@ function actionsFacture(f) {
   // un avoir n'est pas modifiable : il reprend tels quels les montants qu'il annule (server/src/entreprise/routes/compta.ts)
   const editable = f.source === "manuel" && !f.avoirDeId;
   const items = [];
+  // facture de la boutique : payée ou en attente ici ; elle ne s'annule qu'avec sa commande (page Commandes)
+  if (f.source === "boutique" && !f.avoirDeId && f.statutPaiement !== "ANNULEE") {
+    const cible = f.statutPaiement === "PAYEE" ? "EN_ATTENTE" : "PAYEE", a = STATUTS_FACTURE_MANUELLE[cible];
+    items.push(`<button type="button" class="btn btn-fantome" data-exige="factures" data-facture-statut="${f.id}" data-statut-cible="${cible}">${gestion.ico(a.icone)} ${a.libelle}</button>`);
+    if (f.details?.commandeId) items.push(`<a class="btn btn-fantome" href="commandes.html?commande=${Number(f.details.commandeId)}">${gestion.ico("list")} Voir la commande</a>`);
+  }
   if (editable && !(f.statutPaiement === "PAYEE" && f.avoirEmis)) {
     for (const statut of ["EN_ATTENTE", "PAYEE", "ANNULEE"]) {
       if (statut === f.statutPaiement) continue;
@@ -228,13 +236,13 @@ function actionsFacture(f) {
   }
   // règlement en plusieurs fois : une facture encore due (ni payée, ni annulée, ni un avoir, ni déjà annulée par un avoir)
   if (f.planPaiementId) items.push(`<a class="btn btn-fantome" href="echeanciers.html?id=${f.planPaiementId}">${gestion.ico("coins")} Voir le règlement en plusieurs fois</a>`);
-  else if (!["PAID", "PAYEE", "ANNULEE"].includes(f.statutPaiement) && !f.avoirDeId && !f.avoirEmis) {
+  else if (!["PAID", "PAYEE", "ANNULEE", "A_REMBOURSER"].includes(f.statutPaiement) && !f.avoirDeId && !f.avoirEmis && f.source !== "boutique") {
     items.push(`<button type="button" class="btn btn-fantome" data-exige="factures" data-facture-plusieurs-fois="${f.id}">${gestion.ico("coins")} Payer en plusieurs fois</button>`);
   }
   // facture d'un contrat avec salon : envoi direct ; sinon l'identifiant du salon est demandé (jamais mémorisé)
   if (f.signable && !f.signature?.signeeLe && f.statutPaiement !== "ANNULEE") items.push(`<button type="button" class="btn btn-fantome" data-exige="factures" data-facture-signature="${f.id}">${gestion.ico("pencil")} ${f.signature?.lienEnvoye ? "Renvoyer le lien de confirmation" : "Envoyer le lien de confirmation"}</button>`);
   if (f.statutPaiement !== "ANNULEE") items.push(`<button type="button" class="btn btn-fantome" data-exige="factures" data-facture-discord="${f.id}">${gestion.ico("sync")} Envoyer sur Discord</button>`);
-  if (["PAID", "PAYEE"].includes(f.statutPaiement) && !f.avoirDeId && !f.avoirEmis) {
+  if (["PAID", "PAYEE"].includes(f.statutPaiement) && !f.avoirDeId && !f.avoirEmis && f.source !== "boutique") {   // boutique : l’avoir naît de l’annulation de la commande
     items.push(`<button type="button" class="btn btn-fantome" data-exige="factures" data-facture-avoir="${f.id}">${gestion.ico("receipt")} Créer un avoir</button>`);
   }
   return items;
@@ -391,6 +399,7 @@ function tableArticlesFacture(articles) {
 function detailSourceFacture(f) {
   const d = f.details || {};
   if (f.source === "order") return d.confirmed ? "Confirmée" : "";
+  if (f.source === "boutique") return d.commandeId ? `Commande n° ${String(Number(d.commandeId)).padStart(4, "0")} de la boutique` : "Boutique";
   if (f.source === "monitoring") return `${echapper(d.playerName) || "Joueur inconnu"}${d.description ? ` · « ${echapper(d.description)} »` : ""}`;
   return `Saisie à la main${f.saisiePar ? ` par ${echapper(f.saisiePar)}` : ""}`;
 }
@@ -757,7 +766,12 @@ function noteContratFacture(p) {
 
 // un seul appel de la coque pour toute la page (un second dessinerait le menu deux fois)
 const COQUE = gestion.coque('facturation');
-COQUE.then(() => chargerFactures());
+COQUE.then(async () => {
+  await chargerFactures();
+  // lien direct vers une facture (« Voir la facture » de la page Commandes)
+  const id = Number(new URLSearchParams(location.search).get("facture"));
+  if (id) ouvrirFactureForm(id);
+});
 
 // ---------------------------------------------------------------------------
 // Catalogue de prestations : raccourci de saisie (nom + prix), toujours modifiable ensuite sur la facture.
@@ -767,80 +781,166 @@ document.querySelectorAll("[data-facturation-onglet]").forEach(btn => {
     document.querySelectorAll("[data-facturation-onglet]").forEach(b => { b.classList.toggle("actif", b === btn); b.setAttribute("aria-selected", String(b === btn)); });
     document.getElementById("panneau-factures").classList.toggle("cache", btn.dataset.facturationOnglet !== "factures");
     document.getElementById("panneau-catalogue").classList.toggle("cache", btn.dataset.facturationOnglet !== "catalogue");
+    // le bouton de l'en-tête crée ce que montre l'onglet
+    document.getElementById("bouton-nouvelle-facture").classList.toggle("cache", btn.dataset.facturationOnglet !== "factures");
+    document.getElementById("actions-catalogue").classList.toggle("cache", btn.dataset.facturationOnglet !== "catalogue");
   });
 });
 
 let CATALOGUE = [];
-let CATALOGUE_EN_EDITION = null;
+let CATEGORIES = [];   // [{ id, nom }] : catégories du catalogue (bouton « Catégories »)
+let CATALOGUE_INFO = { boutique: false, stockage: false };
+let PRESTATION = null;          // prestation ouverte dans la fiche (null : création)
+let PHOTO_EN_ATTENTE = null;    // photo choisie pendant la création : envoyée juste après (pas encore d'identifiant)
+const $c = id => document.getElementById(id);
 function remplirSelectCatalogue() {
-  const select = document.getElementById("facture-catalogue-choix");
+  const select = $c("facture-catalogue-choix");
   select.innerHTML = `<option value="">Depuis le catalogue…</option>${CATALOGUE.map(a => `<option value="${a.id}">${echapper(a.nom)} — ${formaterArgentStats(a.prix)}</option>`).join("")}`;
 }
-function dessinerCatalogue() {
-  const ul = document.getElementById("catalogue-liste");
-  document.getElementById("catalogue-compte").textContent = `${CATALOGUE.length} ${CATALOGUE.length === 1 ? "prestation" : "prestations"}`;
-  ul.innerHTML = CATALOGUE.length ? CATALOGUE.map(a => `
-    <li class="types-ligne${CATALOGUE_EN_EDITION === a.id ? " en-edition" : ""}" data-catalogue="${a.id}">
-      ${CATALOGUE_EN_EDITION === a.id ? `
-        <div class="types-edition-champs">
-          <div class="champ"><label for="catalogue-nom-${a.id}">Nom</label><input type="text" id="catalogue-nom-${a.id}" value="${echapper(a.nom)}" maxlength="200" data-champ="nom"></div>
-          <div class="champ"><label for="catalogue-prix-${a.id}">Prix</label><div class="champ-dollar"><input type="number" id="catalogue-prix-${a.id}" min="0" step="1" value="${a.prix}" data-champ="prix"></div></div>
-        </div>
-        <div class="types-actions">
-          <button type="button" class="btn btn-or" data-enregistrer-catalogue>Enregistrer</button>
-          <button type="button" class="btn btn-danger" data-annuler-edition-catalogue>Annuler</button>
-        </div>` : `
-        <div class="types-identite"><strong>${echapper(a.nom)}</strong> <small>${formaterArgentStats(a.prix)}</small></div>
-        <div class="types-actions">
-          <button type="button" class="btn btn-fantome" data-modifier-catalogue>Modifier</button>
-          <button type="button" class="types-supprimer" data-supprimer-catalogue>Supprimer</button>
-        </div>`}
-    </li>`).join("") : '<li class="types-vide">Aucune prestation créée. Ajoutez-en une ci-dessous.</li>';
+const pucePrestation = a => !CATALOGUE_INFO.boutique ? "" : !a.enBoutique ? '<span class="puce puce-masquee">Factures seulement</span>' : a.disponible ? '<span class="puce puce-ok">En vente</span>' : '<span class="puce puce-alerte">Indisponible</span>';
+// une carte par prestation, dans l'ordre de la boutique (même balisage que les services de la Vitrine)
+function dessinerCatalogue(focusId) {
+  const grille = $c("catalogue-liste");
+  grille.removeAttribute("aria-busy");
+  const b = CATALOGUE_INFO.boutique;
+  grille.innerHTML = CATALOGUE.map(a => `
+    <article class="vitrine-carte${!b || (a.enBoutique && a.disponible) ? "" : " vitrine-carte--masquee"}" data-id="${a.id}">
+      <span class="vitrine-carte-photo">${a.photo ? `<img src="${echapper(a.photo)}" alt="" loading="lazy">` : '<span class="vitrine-carte-sans-photo">Pas de photo</span>'}</span>
+      <span class="vitrine-carte-corps">
+        <button type="button" class="vitrine-carte-ouvrir" data-prestation="${a.id}">${echapper(a.nom)}</button>
+        <span class="ca-carte-prix">${formaterArgentStats(a.prix)}</span>
+        ${b ? `<span class="vitrine-carte-extrait">${a.enBoutique ? echapper(a.description) || "Pas encore de description." : "Sert seulement aux factures."}</span>` : ""}
+        <span class="vitrine-carte-meta">
+          <span class="catalogue-puces">${pucePrestation(a)}</span>
+          <button type="button" class="vitrine-carte-poignee" aria-label="Déplacer « ${echapper(a.nom)} » (flèches haut et bas)">⠿</button>
+        </span>
+      </span>
+    </article>`).join("") || '<p class="etat-vide" style="grid-column:1/-1;">Aucune prestation : « Nouvelle prestation » crée la première.</p>';
+  if (focusId) grille.querySelector(`[data-id="${focusId}"] .vitrine-carte-poignee`)?.focus();
 }
-async function chargerCatalogue() {
-  try { CATALOGUE = (await socle.api("/api/compta/catalogue")).catalogue || []; dessinerCatalogue(); remplirSelectCatalogue(); }
-  catch (e) { gestion.message("zone-message-catalogue", "Impossible de charger le catalogue : " + e.message); }
-}
-async function catalogueModifie(promesse, notification) {
+// ordre : glisser-déposé ou flèches sur la poignée (triable(), gestion.js, comme la Vitrine et la page Grades)
+triable($c("catalogue-liste"), { ligne: ".vitrine-carte", poignee: ".vitrine-carte-poignee", surReordre: async item => {
+  const ids = [...$c("catalogue-liste").querySelectorAll("[data-id]")].map(el => Number(el.dataset.id));
   try {
-    await promesse;
-    gestion.message("zone-message-catalogue", "");
-    gestion.notifier(notification);
-    await chargerCatalogue();
-    return true;
-  } catch (e) { gestion.message("zone-message-catalogue", e.message); }
-  return false;
+    await socle.api("/api/compta/catalogue/ordre", { method: "PUT", body: { ids } });
+    CATALOGUE.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+    dessinerCatalogue(Number(item.dataset.id)); remplirSelectCatalogue();
+    gestion.notifier(CATALOGUE_INFO.boutique ? "Ordre enregistré : la boutique suit le même." : "Ordre enregistré.");
+  } catch (e) { gestion.notifier(e.message, "erreur"); chargerCatalogue(); }
+} });
+async function chargerCatalogue() {
+  try {
+    const r = await socle.api("/api/compta/catalogue");
+    CATALOGUE = r.catalogue || []; CATEGORIES = r.categories || []; CATALOGUE_INFO = { boutique: r.boutique, stockage: r.stockage };
+    $c("catalogue-aide").textContent = r.boutique ? "L’ordre est celui de la boutique et de la liste « Depuis le catalogue… » des factures. Une prestation qui ne se vend pas en ligne reste ici pour les factures."
+      : "L’ordre est celui de la liste « Depuis le catalogue… » des factures. Chaque prestation remplit le nom et le prix d’un article ; l’article reste modifiable ensuite.";
+    dessinerCatalogue(); remplirSelectCatalogue();
+    if (PRESTATION) { PRESTATION = CATALOGUE.find(a => a.id === PRESTATION.id) || null; photoPrestation(); }
+  } catch (e) { gestion.message("zone-message-catalogue", `Impossible de charger le catalogue : ${e.message}. Rechargez la page.`); }
 }
-document.getElementById("form-catalogue").addEventListener("submit", e => {
+
+// ---- fiche d'une prestation ----
+// catégorie : choisie dans la liste réglée par le bouton « Catégories » (composant commun)
+const categoriePrestation = () => CATEGORIES.find(c => String(c.id) === $c("prestation-categorie").value)?.nom || "";
+const remplirCategoriesPrestation = valeur => {
+  remplirSelect("prestation-categorie", CATEGORIES.map(c => ({ valeur: c.id, libelle: c.nom })), { placeholder: "Aucune catégorie" });
+  $c("prestation-categorie").value = valeur ?? "";
+};
+function apercuPrestation() {
+  const boutique = $c("prestation-boutique").checked, dispo = $c("prestation-disponible").checked;
+  const nom = $c("prestation-nom").value.trim() || "Nom de l’article", cat = categoriePrestation(), desc = $c("prestation-description").value;
+  $c("prestation-ligne-dispo").classList.toggle("cache", !boutique);
+  $c("prestation-compteur").textContent = `${desc.length} / 160`;
+  const photo = PHOTO_EN_ATTENTE ? URL.createObjectURL(PHOTO_EN_ATTENTE) : PRESTATION?.photo;
+  $c("prestation-apercu").innerHTML = !boutique ? '<div class="ca-hors">Pas sur la boutique : cette prestation ne sert qu’aux factures.</div>'
+    : `<div class="apercu-carte${dispo ? "" : " apercu-carte--indispo"}"><div class="apercu-carte__visuel">${photo ? `<img src="${echapper(photo)}" alt="">` : ""}${cat ? `<span class="apercu-carte__cat">${echapper(cat)}</span>` : ""}</div>
+      <div class="apercu-carte__corps"><b>${echapper(nom)}</b><p>${echapper(desc) || "&nbsp;"}</p><div class="apercu-carte__pied"><span>${formaterArgentStats(Number($c("prestation-prix").value) || 0)}</span><i>${dispo ? "Ajouter" : "Indisponible"}</i></div></div></div>`;
+}
+function photoPrestation() {
+  const p = PRESTATION, photo = PHOTO_EN_ATTENTE ? URL.createObjectURL(PHOTO_EN_ATTENTE) : p?.photo;
+  $c("prestation-vignette").innerHTML = photo ? `<img src="${echapper(photo)}" alt="">` : "Pas de photo";
+  $c("prestation-photo-etat").textContent = !CATALOGUE_INFO.stockage ? "Le stockage des images n’est pas configuré : demandez-le à la personne qui s’occupe du site."
+    : PHOTO_EN_ATTENTE ? `« ${PHOTO_EN_ATTENTE.name} » sera enregistrée avec la prestation.`
+    : p?.photo ? "Photo envoyée, réencodée en WebP." : "PNG, JPEG ou WebP, 15 Mo au plus. Sans photo, la carte garde un fond uni.";
+  $c("prestation-photo-choisir").disabled = !CATALOGUE_INFO.stockage;
+  $c("prestation-photo-choisir").textContent = photo ? "Remplacer la photo" : "Choisir une photo";
+  $c("prestation-photo-retirer").classList.toggle("cache", !photo);
+  apercuPrestation();
+}
+function ouvrirPrestation(id) {
+  PRESTATION = CATALOGUE.find(a => a.id === id) || null;
+  PHOTO_EN_ATTENTE = null;
+  const p = PRESTATION || { nom: "", prix: 0, enBoutique: false, disponible: true, categorieId: null, description: "" };
+  $c("prestation-titre").textContent = PRESTATION ? p.nom : "Nouvelle prestation";
+  $c("prestation-nom").value = p.nom; $c("prestation-prix").value = p.prix;
+  $c("prestation-boutique").checked = p.enBoutique; $c("prestation-disponible").checked = p.disponible;
+  $c("prestation-description").value = p.description;
+  remplirCategoriesPrestation(p.categorieId);
+  document.querySelectorAll("#modale-prestation [data-boutique]").forEach(el => el.classList.toggle("cache", !CATALOGUE_INFO.boutique));
+  $c("prestation-aide-prix").textContent = CATALOGUE_INFO.boutique ? "Repris tels quels dans un article de facture, et sur la boutique." : "Repris tels quels dans un article de facture, toujours modifiable ensuite.";
+  $c("prestation-supprimer").classList.toggle("cache", !PRESTATION);
+  $c("prestation-enregistrer").textContent = PRESTATION ? "Enregistrer" : "Ajouter";
+  $c("prestation-modifie").hidden = true;
+  gestion.message("zone-message-prestation", "");
+  photoPrestation();
+  $c("modale-prestation").classList.remove("cache");
+  $c("prestation-nom").focus();
+}
+const fermerPrestation = () => { $c("modale-prestation").classList.add("cache"); PRESTATION = null; PHOTO_EN_ATTENTE = null; };
+// photo : envoyée aussitôt pour une prestation existante (traitement d'images du socle), sinon juste après sa création
+async function envoyerPhotoPrestation(id, fichier) {
+  const corps = new FormData(); corps.append("image", fichier);
+  const r = await fetch(`/api/compta/catalogue/${id}/photo`, { method: "POST", credentials: "same-origin", headers: { Accept: "application/json" }, body: corps });
+  const data = await r.json().catch(() => null);
+  if (!r.ok) throw new Error(data?.error || "L’envoi de la photo a échoué. Réessayez avec une image PNG, JPEG ou WebP.");
+}
+$c("prestation-photo-choisir").addEventListener("click", () => $c("prestation-photo-fichier").click());
+$c("prestation-photo-fichier").addEventListener("change", async e => {
+  const fichier = e.target.files[0]; e.target.value = "";
+  if (!fichier) return;
+  if (!PRESTATION) { PHOTO_EN_ATTENTE = fichier; photoPrestation(); return; }
+  gestion.notifier("Envoi de la photo…");
+  try { await envoyerPhotoPrestation(PRESTATION.id, fichier); gestion.notifier("Photo enregistrée ✓"); await chargerCatalogue(); }
+  catch (err) { gestion.message("zone-message-prestation", err.message); }
+});
+$c("prestation-photo-retirer").addEventListener("click", async () => {
+  if (!PRESTATION) { PHOTO_EN_ATTENTE = null; photoPrestation(); return; }
+  if (!await gestion.confirmer("La carte de la boutique gardera un fond uni en attendant une autre photo.", "Retirer la photo ?", "Retirer la photo")) return;
+  try { await socle.api(`/api/compta/catalogue/${PRESTATION.id}/photo`, { method: "DELETE" }); gestion.notifier("Photo retirée ✓"); await chargerCatalogue(); }
+  catch (err) { gestion.message("zone-message-prestation", err.message); }
+});
+$c("modale-prestation").addEventListener("input", () => { $c("prestation-modifie").hidden = false; apercuPrestation(); });
+$c("modale-prestation").addEventListener("change", e => {
+  if (e.target.type === "checkbox" || e.target.id === "prestation-categorie") { $c("prestation-modifie").hidden = false; apercuPrestation(); }
+});
+$c("fermer-modale-prestation").addEventListener("click", fermerPrestation);
+$c("modale-prestation").addEventListener("click", e => { if (e.target.id === "modale-prestation") fermerPrestation(); });
+$c("formulaire-prestation").addEventListener("submit", async e => {
   e.preventDefault();
-  const nom = document.getElementById("catalogue-nom").value.trim();
-  const prix = Math.round(Number(document.getElementById("catalogue-prix").value)) || 0;
-  if (!nom) { gestion.message("zone-message-catalogue", "Donnez un nom à la prestation."); document.getElementById("catalogue-nom").focus(); return; }
-  catalogueModifie(socle.api("/api/compta/catalogue", { method: "POST", body: { nom, prix } }), `Prestation « ${nom} » ajoutée ✓`)
-    .then(ok => { if (ok) { document.getElementById("catalogue-nom").value = ""; document.getElementById("catalogue-prix").value = "0"; document.getElementById("catalogue-nom").focus(); } });
+  const corps = { nom: $c("prestation-nom").value.trim(), prix: Math.round(Number($c("prestation-prix").value)) || 0, enBoutique: $c("prestation-boutique").checked, disponible: $c("prestation-disponible").checked, categorieId: $c("prestation-categorie").value || null, description: $c("prestation-description").value.trim() };
+  if (!corps.nom) { gestion.message("zone-message-prestation", "Donnez un nom à la prestation."); $c("prestation-nom").focus(); return; }
+  try {
+    if (PRESTATION) await socle.api(`/api/compta/catalogue/${PRESTATION.id}`, { method: "PUT", body: corps });
+    else {
+      const { id } = await socle.api("/api/compta/catalogue", { method: "POST", body: corps });
+      if (PHOTO_EN_ATTENTE) {
+        try { await envoyerPhotoPrestation(id, PHOTO_EN_ATTENTE); }
+        catch (err) { await chargerCatalogue(); ouvrirPrestation(id); gestion.message("zone-message-prestation", `Prestation ajoutée, mais la photo n’a pas pu être envoyée : ${err.message}`); return; }
+      }
+    }
+    fermerPrestation();
+    gestion.notifier(`Prestation « ${corps.nom} » enregistrée ✓`);
+    await chargerCatalogue();
+  } catch (err) { gestion.message("zone-message-prestation", err.message); }
 });
-document.getElementById("catalogue-liste").addEventListener("click", async e => {
-  const ligne = e.target.closest("[data-catalogue]");
-  if (!ligne) return;
-  const id = Number(ligne.dataset.catalogue);
-  if (e.target.closest("[data-modifier-catalogue]")) { CATALOGUE_EN_EDITION = id; dessinerCatalogue(); document.getElementById(`catalogue-nom-${id}`).focus(); return; }
-  if (e.target.closest("[data-annuler-edition-catalogue]")) { CATALOGUE_EN_EDITION = null; dessinerCatalogue(); return; }
-  if (e.target.closest("[data-enregistrer-catalogue]")) {
-    const nom = ligne.querySelector('[data-champ="nom"]').value.trim();
-    const prix = Math.round(Number(ligne.querySelector('[data-champ="prix"]').value)) || 0;
-    if (!nom) { gestion.message("zone-message-catalogue", "Donnez un nom à la prestation."); return; }
-    // sortie du mode édition AVANT le rechargement : la liste se redessine alors en lecture ; en cas d'échec on y reste
-    // (les champs saisis restent à l'écran, rien n'est redessiné)
-    CATALOGUE_EN_EDITION = null;
-    const ok = await catalogueModifie(socle.api(`/api/compta/catalogue/${id}`, { method: "PUT", body: { nom, prix } }), `Prestation « ${nom} » enregistrée ✓`);
-    if (!ok) CATALOGUE_EN_EDITION = id;
-    return;
-  }
-  if (e.target.closest("[data-supprimer-catalogue]")) {
-    if (!await gestion.confirmer("Cette prestation sera retirée du catalogue (les factures déjà créées ne changent pas).", "Supprimer cette prestation ?", "Supprimer")) return;
-    await catalogueModifie(socle.api(`/api/compta/catalogue/${id}`, { method: "DELETE" }), "Prestation supprimée ✓");
-  }
+$c("prestation-supprimer").addEventListener("click", async () => {
+  const p = PRESTATION;
+  if (!p || !await gestion.confirmer("Les factures et commandes déjà passées la gardent.", `Supprimer « ${p.nom} » ?`, "Supprimer la prestation")) return;
+  try { await socle.api(`/api/compta/catalogue/${p.id}`, { method: "DELETE" }); fermerPrestation(); gestion.notifier("Prestation supprimée. Les factures et commandes passées la gardent."); await chargerCatalogue(); }
+  catch (err) { gestion.message("zone-message-prestation", err.message); }
 });
+$c("catalogue-liste").addEventListener("click", e => { const b = e.target.closest("[data-prestation]"); if (b) ouvrirPrestation(Number(b.dataset.prestation)); });
+$c("bouton-nouvelle-prestation").addEventListener("click", () => ouvrirPrestation(null));
 ameliorerSelect(document.getElementById("facture-catalogue-choix"));
 document.getElementById("facture-catalogue-choix").addEventListener("change", e => {
   const id = Number(e.target.value);
@@ -855,4 +955,76 @@ document.getElementById("facture-catalogue-choix").addEventListener("change", e 
   majApercuTotalFacture();
 });
 // le catalogue ne sert qu'à qui saisit des factures (la route l'exige) : un lecteur ne le charge pas
-COQUE.then(moi => { if (socle.peut(moi, 'factures')) chargerCatalogue(); });
+COQUE.then(moi => {
+  if (!socle.peut(moi, 'factures')) return;
+  chargerCatalogue();
+  if (location.hash === '#catalogue') document.querySelector('[data-facturation-onglet="catalogue"]').click();   // « Articles en vente » (Commandes)
+});
+
+// ---- catégories du catalogue : fenêtre « Catégories », comme les types de contrat (contrats.js) ----
+let CATEGORIE_EN_EDITION = null;
+function dessinerCategories() {
+  $c("categories-compte").textContent = `${CATEGORIES.length} ${CATEGORIES.length === 1 ? "catégorie" : "catégories"}`;
+  const nb = id => CATALOGUE.filter(a => a.categorieId === id).length;
+  $c("categories-liste").innerHTML = CATEGORIES.length ? CATEGORIES.map(c => `
+    <li class="types-ligne${CATEGORIE_EN_EDITION === c.id ? " en-edition" : ""}" data-categorie="${Number(c.id)}">
+      ${CATEGORIE_EN_EDITION === c.id ? `
+        <div class="types-edition-champs"><div class="champ"><label for="categorie-nom-${Number(c.id)}">Nom de la catégorie</label><input type="text" id="categorie-nom-${Number(c.id)}" value="${echapper(c.nom)}" maxlength="40" data-champ="nom"></div></div>
+        <div class="types-actions">
+          <button type="button" class="btn btn-or" data-enregistrer-categorie>Enregistrer</button>
+          <button type="button" class="btn btn-fantome" data-annuler-categorie>Annuler</button>
+        </div>` : `
+        <div class="types-identite"><strong>${echapper(c.nom)}</strong><small class="types-compte">${nb(c.id) || "aucune"} ${nb(c.id) > 1 ? "prestations" : "prestation"}</small></div>
+        <div class="types-actions">
+          <button type="button" class="btn btn-fantome" data-modifier-categorie>Modifier</button>
+          <button type="button" class="types-supprimer" data-supprimer-categorie>Supprimer</button>
+        </div>`}
+    </li>`).join("") : '<li class="types-vide">Aucune catégorie. Ajoutez-en une ci-dessous.</li>';
+}
+async function categoriesModifiees(promesse, notification) {
+  try {
+    CATEGORIES = (await promesse).categories || [];
+    gestion.message("zone-message-categories", "");
+    CATEGORIE_EN_EDITION = null;
+    if (notification) gestion.notifier(notification);
+    await chargerCatalogue();   // les cartes affichent le nom de leur catégorie
+    dessinerCategories();
+    return true;
+  } catch (e) { gestion.message("zone-message-categories", e.message); return false; }
+}
+let OUVREUR_CATEGORIES = null;
+$c("bouton-categories").addEventListener("click", () => {
+  OUVREUR_CATEGORIES = document.activeElement;
+  CATEGORIE_EN_EDITION = null;
+  dessinerCategories();
+  gestion.message("zone-message-categories", "");
+  $c("modale-categories").classList.remove("cache");
+  $c("categorie-nom").focus();
+});
+const fermerCategories = () => { $c("modale-categories").classList.add("cache"); (OUVREUR_CATEGORIES?.isConnected ? OUVREUR_CATEGORIES : $c("bouton-categories")).focus(); };
+$c("fermer-modale-categories").addEventListener("click", fermerCategories);
+$c("modale-categories").addEventListener("click", e => { if (e.target.id === "modale-categories") fermerCategories(); });
+$c("form-categorie").addEventListener("submit", e => {
+  e.preventDefault();
+  const nom = $c("categorie-nom").value.trim();
+  if (!nom) { gestion.message("zone-message-categories", "Donnez un nom à la catégorie avant de l’ajouter."); $c("categorie-nom").focus(); return; }
+  categoriesModifiees(socle.api("/api/compta/catalogue/categories", { method: "POST", body: { nom } }), `Catégorie « ${nom} » ajoutée ✓`)
+    .then(ok => { if (ok) { $c("categorie-nom").value = ""; $c("categorie-nom").focus(); } });
+});
+$c("categories-liste").addEventListener("click", async e => {
+  const ligne = e.target.closest("[data-categorie]");
+  if (!ligne) return;
+  const id = Number(ligne.dataset.categorie), c = CATEGORIES.find(x => x.id === id);
+  if (e.target.closest("[data-modifier-categorie]")) { CATEGORIE_EN_EDITION = id; dessinerCategories(); $c(`categorie-nom-${id}`).focus(); }
+  else if (e.target.closest("[data-annuler-categorie]")) { CATEGORIE_EN_EDITION = null; dessinerCategories(); document.querySelector(`[data-categorie="${id}"] [data-modifier-categorie]`)?.focus(); }
+  else if (e.target.closest("[data-enregistrer-categorie]")) {
+    const nom = ligne.querySelector('[data-champ="nom"]').value.trim();
+    if (!nom) { gestion.message("zone-message-categories", "Donnez un nom à la catégorie."); return; }
+    categoriesModifiees(socle.api(`/api/compta/catalogue/categories/${id}`, { method: "PUT", body: { nom } }), "Catégorie renommée ✓");
+  } else if (e.target.closest("[data-supprimer-categorie]")) {
+    const n = CATALOGUE.filter(a => a.categorieId === id).length;
+    if (!await gestion.confirmer(n ? `${n} ${n > 1 ? "prestations restent" : "prestation reste"} au catalogue, sans catégorie.` : "Aucune prestation n’y est rangée.", `Supprimer « ${c?.nom} » ?`, "Supprimer la catégorie")) return;
+    categoriesModifiees(socle.api(`/api/compta/catalogue/categories/${id}`, { method: "DELETE" }), "Catégorie supprimée.");
+  }
+});
+$c("categories-liste").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.dataset.champ === "nom") { e.preventDefault(); e.target.closest("[data-categorie]").querySelector("[data-enregistrer-categorie]").click(); } });

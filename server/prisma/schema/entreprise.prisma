@@ -310,13 +310,33 @@ model EcritureDot {
 
 // Prestations qu'une facture saisie à la main reprend en un clic (nom + prix) : un raccourci, jamais une obligation, et
 // l'article reste modifiable sur la facture (les factures déjà créées ne changent pas si le catalogue change).
+// Prestation du catalogue : raccourci de saisie d'un article de facture, et article de la boutique (module « boutique »)
+// quand enBoutique est vrai. Photo : image d'apparence « article-<id> » (comme un service de la vitrine). Ordre = position,
+// le même pour la facturation et la boutique.
 model CatalogueFacture {
-  id       Int    @id @default(autoincrement())
-  nom      String @db.VarChar(200)
-  prix     Int
-  position Int    @default(0)
+  id          Int     @id @default(autoincrement())
+  nom         String  @db.VarChar(200)
+  prix        Int
+  position    Int     @default(0)
+  enBoutique  Boolean @default(false) @map("en_boutique")
+  disponible  Boolean @default(true) // éteint : affiché grisé sur la boutique, sans « Ajouter »
+  // catégorie supprimée : l'article reste, sans catégorie (comme un type de contrat supprimé)
+  categorieId Int?                @map("categorie_id")
+  categorie   CategorieCatalogue? @relation(fields: [categorieId], references: [id], onDelete: SetNull)
+  description String  @default("") @db.VarChar(160)
 
   @@map("catalogue_factures")
+}
+
+// Catégories du catalogue (boutique : filtre des clients), gérées comme les types de contrat : bouton « Catégories »
+// de l'onglet Catalogue (Facturation)
+model CategorieCatalogue {
+  id       Int                @id @default(autoincrement())
+  nom      String             @unique @db.VarChar(40)
+  position Int                @default(0)
+  articles CatalogueFacture[]
+
+  @@map("categories_catalogue")
 }
 
 // Déclaration DOT d'une semaine, verrouillée (figée) : une fois présente, la semaine devient lecture seule — plus
@@ -770,4 +790,47 @@ model CandidatureVote {
 
   @@unique([candidatureId, compteId])
   @@map("candidature_votes")
+}
+
+// ---------- Boutique (module « boutique » : boutique.html et mes-commandes.html publiques, gestion/commandes.html, entreprise/boutique.ts) ----------
+
+// Commande passée sur la boutique du site par une personne dont l'identité est prouvée par Discord (socle discord-leger).
+// Rien n'est payé en ligne : la commande est facturée par l'équipe (factureId, facture de source « boutique »). Articles,
+// prix et frais de livraison figés à l'envoi (lignes : [{ articleId, nom, prix, quantite }]). Journal : [{ le, texte }],
+// écrit par le serveur seulement. Sans relation Prisma (convention du socle pour les comptes) ; facture et avoir lus par id.
+model Commande {
+  id                Int       @id @default(autoincrement())
+  statut            String    @default("recue") @db.VarChar(12) // recue | preparation | prete | terminee | annulee
+  discordId         String    @map("discord_id") @db.VarChar(22)
+  pseudoDiscord     String    @map("pseudo_discord") @db.VarChar(100)
+  nom               String    @db.VarChar(80) // nom du personnage, saisi
+  idUnique          String    @default("") @map("id_unique") @db.VarChar(40) // ID Unique du personnage en jeu, saisi
+  reception         String    @db.VarChar(10) // retrait | livraison
+  precision         String    @default("") @db.VarChar(500) // précisions du client
+  lignes            Json
+  sousTotal         Int       @map("sous_total")
+  livraison         Int       @default(0)
+  total             Int
+  notes             String    @default("") @db.VarChar(2000) // notes internes
+  journal           Json      @default("[]")
+  factureId         Int?      @unique @map("facture_id")
+  annuleePar        String?   @map("annulee_par") @db.VarChar(100) // « client » ou le nom de qui l'a annulée
+  annuleeLe         DateTime? @map("annulee_le") @db.Timestamptz(6)
+  motif             String?   @db.VarChar(200)
+  termineeLe        DateTime? @map("terminee_le") @db.Timestamptz(6)
+  creeLe            DateTime  @default(now()) @map("cree_le") @db.Timestamptz(6)
+
+  @@index([statut, creeLe(sort: Desc)])
+  @@index([discordId])
+  @@map("commandes")
+}
+
+// Salon Discord de chaque client, partagé par ses demandes et ses commandes : retrouvé par l'identifiant Discord noté quand
+// le site l'a créé, jamais d'après qui peut le voir (salon-dossier.ts, salonClient). Recréé à l'envoi suivant s'il a été supprimé.
+model SalonClient {
+  discordId String   @id @map("discord_id") @db.VarChar(22)
+  salonId   String   @map("salon_id") @db.VarChar(22)
+  majLe     DateTime @default(now()) @updatedAt @map("maj_le") @db.Timestamptz(6)
+
+  @@map("salons_clients")
 }

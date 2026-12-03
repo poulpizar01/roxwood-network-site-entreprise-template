@@ -11,6 +11,7 @@ import { PARAMETRES } from './parametres.js';
 import { planifierPurge } from './purge.js';
 import { planifierFinContrats } from './contrats.js';
 import { planifierEcheanciers, planifierFacturationAutomatique } from './echeanciers.js';
+import { modeBoutique } from './boutique.js';
 import { recevoirFactureCommande, recevoirFactureMonitoring } from './facture.js';
 import { recevoirCandidature } from './rh.js';
 import { recevoirRun } from './run.js';
@@ -34,6 +35,7 @@ const routesVitrine = moduleActif('vitrine') ? [(await import('./routes/vitrine.
 const routesAvis = moduleActif('avis') ? [(await import('./routes/avis.js')).avis] : [];
 const routesDemandes = moduleActif('demandes') ? [(await import('./routes/demandes.js')).demandes] : [];
 const routesRecrutement = moduleActif('recrutement') ? [(await import('./routes/candidatures.js')).candidatures] : [];
+const routesBoutique = moduleActif('boutique') ? [(await import('./routes/boutique.js')).boutique] : [];
 
 export const entreprise: Entreprise = {
   // niveau d'accès de chaque page de gestion/ (sans .html) : 'public', 'connecte', 'valide' ou une permission.
@@ -65,7 +67,7 @@ export const entreprise: Entreprise = {
   pagesPubliquesInactives,
 
   // apparence en premier : elle répond sur les adresses des images de la marque, avant le fichier livré
-  routes: [apparence, accueilPublic, agenda, rh, run, compta, contrats, echeanciers, paie, services, accueil, compte, ...routesVitrine, ...routesAvis, ...routesDemandes, ...routesRecrutement],
+  routes: [apparence, accueilPublic, agenda, rh, run, compta, contrats, echeanciers, paie, services, accueil, compte, ...routesVitrine, ...routesAvis, ...routesDemandes, ...routesRecrutement, ...routesBoutique],
 
   // page Paramètres (socle) : liens et réglages de ce site, déclarés dans parametres.ts
   parametres: PARAMETRES,
@@ -76,7 +78,11 @@ export const entreprise: Entreprise = {
     'recruitment.updated': { libelle: 'Candidatures', description: 'Candidature acceptée sur Discord → fiche RH', traiter: recevoirCandidature },
     'monitoring.duty': { libelle: 'Prises de service', description: 'Prise et fin de service (journaux FiveM lus par le bot) : indicateur « En service » et Accueil', traiter: recevoirDuty },
     'monitoring.sale': { libelle: 'Ventes', description: 'Vente d’objet en jeu annoncée dans le salon de monitoring', traiter: recevoirRun },
-    'order.updated': { libelle: 'Commandes', description: 'Commande boutique validée côté client, puis chaque (re)génération de facture', traiter: recevoirFactureCommande },
+    // boutique du site (module « boutique ») réglée sur « Le site » : les commandes du bot sont mises de côté, jamais les deux
+    'order.updated': { libelle: 'Commandes', description: 'Commande boutique validée côté client, puis chaque (re)génération de facture', traiter: async e => {
+      if (modeBoutique() === 'site' && moduleActif('boutique')) { console.log('[boutique] order.updated ignoré : les commandes arrivent par le site'); return; }
+      await recevoirFactureCommande(e);
+    } },
     'monitoring.invoice': { libelle: 'Paiements', description: 'Paiement constaté en jeu par le monitoring FiveM', traiter: recevoirFactureMonitoring },
   },
 

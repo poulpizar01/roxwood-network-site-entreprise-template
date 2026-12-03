@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="application-name" content="{{nom}}">
+  <title>Mes commandes — {{nom}}</title>
+  <meta name="robots" content="noindex">
+    <meta name="theme-color" content="{{couleur}}">
+  <link rel="icon" type="image/png" href="/assets/favicon.png">
+  <link rel="preload" href="/assets/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/theme.css">
+  <link rel="stylesheet" href="/assets/css/styles.css">
+  <link rel="stylesheet" href="/assets/css/boutique.css">
+  <link rel="stylesheet" href="/socle/signature.css">
+</head>
+<body>
+  <!-- VITRINE (module « boutique » de site.json : cette page répond 404 s'il est éteint) — espace client : commandes en
+       cours (frise), commandes passées, factures et avoirs du compte Discord vérifié (vérification légère du socle, aucun
+       compte créé). Script : assets/js/mes-commandes.js ; serveur : /api/boutique/moi (entreprise/routes/boutique.ts). -->
+  <header class="entete">
+    <div class="wrap entete__barre">
+      <a class="marque" href="/"><img src="/assets/logo-mini.png" alt="" width="36" height="36"><span>{{nom}}</span></a>
+      <button class="burger" type="button" aria-expanded="false" aria-controls="menu" aria-label="Menu"><span></span></button>
+      <nav class="menu" id="menu">
+        <a href="/#services">Services</a>
+        <a href="/boutique.html">Boutique</a>
+        <a href="/#avis">Avis</a>
+        <a href="/#contact">Contact</a>
+        <a href="/mes-commandes.html" aria-current="page">Mes commandes</a>
+        <a class="btn btn--accent" href="/gestion/">Espace employés</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap mc" id="contenu" aria-busy="true"><div class="mc__tete"><div><p class="surtitre">Espace client</p><h1>Mes commandes</h1></div></div></main>
+
+  <footer class="pied">
+    <div class="wrap pied__grille">
+      <p><strong>{{nom}}</strong> · {{slogan}}</p>
+      <p><a href="/confidentialite.html">Confidentialité</a> · <a href="/gestion/">Espace employés</a></p>
+    </div>
+  </footer>
+  <!-- signature commune aux sites Roxwood Network : à garder telle quelle (style : socle/signature.css) -->
+  <div class="signature">
+    <div class="sig-pastille">
+      <img src="/assets/roxwood.png" alt="" width="20" height="20" loading="lazy">
+      <span class="sig-txt">Développé par <b>Roxwood Network</b></span>
+      <span class="sig-trait" aria-hidden="true"></span>
+      <span class="sig-actions">
+        <a href="https://roxwood-network.fbfa.fr/" data-nouvel-onglet rel="noopener">Site</a>
+        <a data-hors-jeu href="https://discord.gg/dZDfarP8zT" data-nouvel-onglet rel="noopener">Discord</a>
+      </span>
+    </div>
+  </div>
+
+  <dialog class="fenetre" id="fenetre-annuler" aria-labelledby="annuler-titre">
+    <div class="fenetre__tete"><h2 id="annuler-titre"></h2><button type="button" class="fermer" data-fermer aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="fenetre__corps"><p style="margin:0">L’équipe ne l’a pas encore prise en charge : elle est retirée tout de suite et l’équipe en est prévenue dans votre salon Discord.</p><p class="avis-etat" role="alert" id="annuler-erreur" hidden></p></div>
+    <div class="fenetre__pied"><button type="button" class="btn btn--accent" style="background:var(--erreur)" data-confirmer-annulation>Annuler la commande</button></div>
+  </dialog>
+
+  <dialog class="fenetre fenetre--facture" id="fenetre-facture" aria-labelledby="facture-titre">
+    <div class="fenetre__tete"><h2 id="facture-titre">Facture</h2><button type="button" class="fermer" data-fermer aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="fenetre__corps" id="facture-corps"></div>
+    <div class="fenetre__pied" id="facture-pied"></div>
+  </dialog>
+
+  <script src="/socle/socle.js"></script>
+  <script src="/assets/js/main.js"></script>
+  <script src="/assets/js/mes-commandes.js"></script>
+</body>
+</html>

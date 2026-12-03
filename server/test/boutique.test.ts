@@ -1,0 +1,58 @@
+// Boutique (src/entreprise/boutique.ts) : le serveur ne croit que les identifiants et les quantités du panier ; prix,
+// sous-total, frais de livraison et total sont recalculés depuis le catalogue. De l'argent RP : une erreur ici ne se voit
+// pas à l'écran.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { calculerCommande, fraisLivraison, lignesModifiees } from '../src/entreprise/boutique.js';
+
+const CATALOGUE = [
+  { id: 1, nom: 'Kit de réparation', prix: 450, enBoutique: true, disponible: true },
+  { id: 2, nom: 'Bidon d’huile', prix: 120, enBoutique: true, disponible: false },
+  { id: 3, nom: 'Main-d’œuvre', prix: 200, enBoutique: false, disponible: true },
+  { id: 4, nom: 'Jeu de pneus', prix: 1800, enBoutique: true, disponible: true },
+];
+const R = { fraisLivraison: 150, livraisonOfferteDes: 2000 };
+
+test('fraisLivraison : retrait gratuit, livraison payante sous le seuil, offerte à partir du seuil', () => {
+  assert.equal(fraisLivraison(990, 'retrait', R), 0);
+  assert.equal(fraisLivraison(990, 'livraison', R), 150);
+  assert.equal(fraisLivraison(1999, 'livraison', R), 150);
+  assert.equal(fraisLivraison(2000, 'livraison', R), 0);
+  assert.equal(fraisLivraison(5000, 'livraison', { fraisLivraison: 150, livraisonOfferteDes: null }), 150);   // jamais offerte
+  assert.equal(fraisLivraison(10, 'livraison', { fraisLivraison: 0, livraisonOfferteDes: null }), 0);   // toujours offerte
+});
+
+test('calculerCommande : prix relus dans le catalogue, frais ajoutés au total', () => {
+  const c = calculerCommande([{ id: 1, quantite: 2, prix: 1 }, { id: 4, quantite: 1 }], CATALOGUE, 'livraison', R);
+  assert.deepEqual(c.lignes, [{ articleId: 1, nom: 'Kit de réparation', prix: 450, quantite: 2 }, { articleId: 4, nom: 'Jeu de pneus', prix: 1800, quantite: 1 }]);
+  assert.equal(c.sousTotal, 2700);
+  assert.equal(c.livraison, 0);   // 2 700 $ ≥ 2 000 $ : offerte
+  assert.equal(c.total, 2700);
+  const petite = calculerCommande([{ id: 1, quantite: 1 }], CATALOGUE, 'livraison', R);
+  assert.deepEqual([petite.sousTotal, petite.livraison, petite.total], [450, 150, 600]);
+});
+
+test('calculerCommande : refuse panier vide, article hors boutique, indisponible, quantité hors bornes ou en double', () => {
+  assert.throws(() => calculerCommande([], CATALOGUE, 'retrait', R), /panier est vide/);
+  assert.throws(() => calculerCommande('x', CATALOGUE, 'retrait', R), /panier est vide/);
+  assert.throws(() => calculerCommande([{ id: 3, quantite: 1 }], CATALOGUE, 'retrait', R), /plus en vente/);
+  assert.throws(() => calculerCommande([{ id: 99, quantite: 1 }], CATALOGUE, 'retrait', R), /plus en vente/);
+  assert.throws(() => calculerCommande([{ id: 2, quantite: 1 }], CATALOGUE, 'retrait', R), /indisponible/);
+  for (const quantite of [0, -1, 21, 1.5, 'deux']) assert.throws(() => calculerCommande([{ id: 1, quantite }], CATALOGUE, 'retrait', R), /Quantité/);
+  assert.throws(() => calculerCommande([{ id: 1, quantite: 1 }, { id: 1, quantite: 2 }], CATALOGUE, 'retrait', R), /deux fois/);
+});
+
+test('lignesModifiees : une ligne commandée garde son prix figé, un ajout prend celui du catalogue', () => {
+  const actuelles = [{ articleId: 1, nom: 'Kit de réparation', prix: 400, quantite: 2 }];   // prix d'avant une hausse
+  const l = lignesModifiees([{ articleId: 1, quantite: 5 }, { articleId: 3, quantite: 1 }], actuelles, CATALOGUE);
+  assert.deepEqual(l, [{ articleId: 1, nom: 'Kit de réparation', prix: 400, quantite: 5 }, { articleId: 3, nom: 'Main-d’œuvre', prix: 200, quantite: 1 }]);
+  // une ligne déjà commandée reste modifiable même retirée du catalogue
+  assert.deepEqual(lignesModifiees([{ articleId: 1, quantite: 1 }], actuelles, []), [{ ...actuelles[0], quantite: 1 }]);
+});
+
+test('lignesModifiees : refuse une commande vide, un article inconnu, une quantité hors bornes ou en double', () => {
+  assert.throws(() => lignesModifiees([], [], CATALOGUE), /au moins un article/);
+  assert.throws(() => lignesModifiees([{ articleId: 99, quantite: 1 }], [], CATALOGUE), /n’existe plus/);
+  for (const quantite of [0, 100, 1.5]) assert.throws(() => lignesModifiees([{ articleId: 1, quantite }], [], CATALOGUE), /Quantité/);
+  assert.throws(() => lignesModifiees([{ articleId: 1, quantite: 1 }, { articleId: 1, quantite: 1 }], [], CATALOGUE), /deux fois/);
+});

@@ -2,6 +2,7 @@
 // avec exactement les droits de cette catégorie, plus la personne du dossier (son Discord est vérifié). Le dossier existe
 // toujours, avec ou sans salon : un bot absent, une catégorie non réglée ou supprimée ne fait jamais échouer l'envoi.
 import { config } from '../socle/config.js';
+import { prisma } from '../socle/db.js';
 import { appelBot, botDiscordConfigure, ErreurDiscord, ID_DISCORD } from '../socle/discord.js';
 import { parametre } from './parametres.js';
 
@@ -39,4 +40,13 @@ export async function creerSalonDossier(cleCategorie: string, nom: string, disco
     permission_overwrites: construireOverwritesSalon(Array.isArray(cat.permission_overwrites) ? cat.permission_overwrites : [], discordId),
   }) as { id?: unknown } | null;
   return salon && ID_DISCORD.test(String(salon.id)) ? String(salon.id) : null;
+}
+
+// Salon d'un client (demandes et commandes) : celui que le site a créé pour son identifiant Discord, repris s'il existe
+// encore, recréé sinon (salons_clients). Jamais déduit de qui voit un salon : un employé voit tous ceux de la catégorie.
+export async function salonClient(discordId: string, pseudo: string): Promise<string | null> {
+  const connu = await prisma.salonClient.findUnique({ where: { discordId } });
+  const salon = await creerSalonDossier('demandes_categorie_discord', `client-${pseudo}`, discordId, connu?.salonId ?? null);
+  if (salon && salon !== connu?.salonId) await prisma.salonClient.upsert({ where: { discordId }, create: { discordId, salonId: salon }, update: { salonId: salon } });
+  return salon;
 }

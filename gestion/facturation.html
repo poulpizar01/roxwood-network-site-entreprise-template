@@ -13,6 +13,7 @@
   <script src="/socle/socle.js"></script>
   <script src="/assets/js/champs-date.js"></script>
   <script src="/gestion/gestion.js"></script>
+  <script src="/gestion/vendor/Sortable.min.js"></script>
   <title>Facturation — {{nom}}</title>
 </head>
 <body class="page-agents">
@@ -26,6 +27,10 @@
         <p style="margin:0;font-size:var(--fs-3);">Commande Discord et facture constatée en jeu (reçues du bot), et saisie à la main.</p>
       </div>
       <button type="button" class="btn btn-or" data-exige="factures" id="bouton-nouvelle-facture"><svg class="ico" aria-hidden="true"><use href="#ico-plus"></use></svg> Nouvelle facture</button>
+      <div class="contrats-entete-actions cache" id="actions-catalogue">
+        <button type="button" class="btn btn-fantome" data-exige="factures" id="bouton-categories">Catégories</button>
+        <button type="button" class="btn btn-or" data-exige="factures" id="bouton-nouvelle-prestation"><svg class="ico" aria-hidden="true"><use href="#ico-plus"></use></svg> Nouvelle prestation</button>
+      </div>
     </div>
 
     <div class="compta-sous-onglets" role="tablist" aria-label="Rubriques de la facturation">
@@ -80,30 +85,111 @@
       </div>
     </section>
 
-    <!-- Catalogue de prestations : nom + prix, raccourci à la saisie d'un article de facture (la saisie libre reste
-         toujours possible). Même composant que les types de contrat (contrats.html), sans couleur. -->
+    <!-- Catalogue de prestations : la présentation de la page Vitrine (onglet Services) — une carte par prestation, ordre
+         par la poignée (glisser-déposer ou flèches), fiche en fenêtre avec l'aperçu de la boutique. Une prestation remplit
+         un article de facture (la saisie libre reste toujours possible) ; avec le module « boutique », elle peut aussi
+         s'y vendre. -->
     <section id="panneau-catalogue" class="cache">
       <div id="zone-message-catalogue"></div>
-      <div class="types-corps" style="padding:0;margin-top:20px;">
-        <p class="champ-aide types-intro">Chaque prestation remplit le nom et le prix d’un article à la création d’une facture ; l’article reste modifiable ensuite.</p>
-        <div class="types-section-entete">
-          <h3 class="types-sous-titre">Prestations</h3>
-          <span class="types-compte" id="catalogue-compte"></span>
-        </div>
-        <ul class="types-liste" id="catalogue-liste"></ul>
-      </div>
-      <div class="types-pied" style="padding:0;margin-top:14px;background:none;">
-        <form class="types-ajout" id="form-catalogue" novalidate>
-          <h3 class="types-sous-titre">Ajouter une prestation</h3>
-          <div class="types-ajout-champs">
-            <div class="champ"><label for="catalogue-nom">Nom</label><input type="text" id="catalogue-nom" maxlength="200" placeholder="Ex. Réparation d’un véhicule"></div>
-            <div class="champ"><label for="catalogue-prix">Prix</label><div class="champ-dollar"><input type="number" id="catalogue-prix" min="0" step="1" value="0"></div></div>
-          </div>
-          <button type="submit" class="btn btn-or">Ajouter</button>
-        </form>
+      <p class="compta-aide" style="margin:4px 0 16px;" id="catalogue-aide">L’ordre est celui de la boutique et de la liste « Depuis le catalogue… » des factures. Une prestation qui ne se vend pas en ligne reste ici pour les factures.</p>
+      <div class="vitrine-grille" id="catalogue-liste" aria-busy="true">
+        <div class="vitrine-carte squelette" aria-hidden="true"></div>
+        <div class="vitrine-carte squelette" aria-hidden="true"></div>
+        <div class="vitrine-carte squelette" aria-hidden="true"></div>
       </div>
     </section>
   </main>
+
+<!-- Catégories du catalogue : gérées comme les types de contrat (contrats.html), nom seul -->
+<div class="modale-fond cache" id="modale-categories" data-echap>
+  <div class="modale modale-types" role="dialog" aria-modal="true" aria-labelledby="titre-modale-categories">
+    <div class="modale-entete">
+      <h2 id="titre-modale-categories">Catégories du catalogue</h2>
+      <button id="fermer-modale-categories" type="button" aria-label="Fermer">✕</button>
+    </div>
+    <div class="types-corps">
+      <p class="champ-aide types-intro">Elles rangent les prestations ; sur la boutique, les clients filtrent par catégorie dès qu’il y en a au moins deux.</p>
+      <div class="types-section-entete">
+        <h3 class="types-sous-titre">Catégories existantes</h3>
+        <span class="types-compte" id="categories-compte"></span>
+      </div>
+      <ul class="types-liste" id="categories-liste"></ul>
+    </div>
+    <div class="types-pied">
+      <form class="types-ajout" id="form-categorie" novalidate>
+        <h3 class="types-sous-titre">Créer une catégorie</h3>
+        <div class="types-ajout-champs">
+          <div class="champ"><label for="categorie-nom">Nom</label><input type="text" id="categorie-nom" maxlength="40" placeholder="Ex. Pièces détachées"></div>
+        </div>
+        <button type="submit" class="btn btn-or">Ajouter</button>
+      </form>
+      <div id="zone-message-categories" role="status"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Fiche d'une prestation du catalogue : formulaire à gauche, aperçu de la carte de la boutique à droite, mis à jour à la frappe -->
+<div class="modale-fond cache" id="modale-prestation" data-echap>
+  <div class="modale modale-service" role="dialog" aria-modal="true" aria-labelledby="prestation-titre">
+    <div class="modale-entete">
+      <h2 id="prestation-titre"></h2>
+      <button type="button" id="fermer-modale-prestation" aria-label="Fermer">✕</button>
+    </div>
+    <form id="formulaire-prestation" novalidate>
+      <div class="service-fiche-corps">
+        <div class="service-fiche-champs">
+          <div id="zone-message-prestation" role="status"></div>
+          <section class="service-fiche-bloc" aria-labelledby="titre-prestation-photo" data-boutique>
+            <h3 id="titre-prestation-photo">Photo</h3>
+            <div class="service-photo">
+              <span class="ca-photo-vis" id="prestation-vignette"></span>
+              <div class="service-photo-infos">
+                <p class="champ-aide" id="prestation-photo-etat"></p>
+                <div class="apparence-actions">
+                  <button type="button" class="btn btn-fantome btn-petit" id="prestation-photo-choisir">Choisir une photo</button>
+                  <button type="button" class="btn btn-fantome btn-petit cache" id="prestation-photo-retirer">Retirer la photo</button>
+                </div>
+                <p class="champ-aide seulement-en-jeu">En jeu, si le choix du fichier ne s’ouvre pas, envoyez la photo depuis un navigateur, avec le même compte.</p>
+              </div>
+            </div>
+            <input type="file" id="prestation-photo-fichier" accept="image/png,image/jpeg,image/webp" class="cache">
+          </section>
+          <section class="service-fiche-bloc">
+            <div class="champ-deux service-noms">
+              <div class="champ"><label for="prestation-nom">Nom</label><input type="text" id="prestation-nom" maxlength="200" required></div>
+              <div class="champ"><label for="prestation-prix">Prix</label><div class="champ-dollar"><input type="number" id="prestation-prix" min="0" step="1"></div></div>
+            </div>
+            <p class="champ-aide" id="prestation-aide-prix">Repris tels quels dans un article de facture, et sur la boutique.</p>
+          </section>
+          <section class="service-fiche-bloc" data-boutique>
+            <div class="champ"><label for="prestation-categorie">Catégorie <small>facultatif</small></label><select id="prestation-categorie" aria-describedby="aide-prestation-categorie"></select>
+              <p class="champ-aide" id="aide-prestation-categorie">Les clients filtrent par catégorie dès qu’il y en a au moins deux. La liste se règle avec le bouton « Catégories » de l’onglet.</p></div>
+            <div class="champ">
+              <div class="service-champ-tete"><label for="prestation-description">Description</label><span class="service-compteur" id="prestation-compteur"></span></div>
+              <textarea id="prestation-description" rows="3" maxlength="160" aria-describedby="aide-prestation-description"></textarea>
+              <p class="champ-aide" id="aide-prestation-description">Sous le nom, sur la carte de la boutique. 160 caractères au plus. Photo, catégorie et description ne servent qu’à la boutique.</p>
+            </div>
+          </section>
+          <section class="service-fiche-bloc catalogue-options" data-boutique>
+            <label class="grade-permission"><span class="d8-switch"><input type="checkbox" id="prestation-boutique"><span class="d8-switch-piste"></span></span>
+              <span><strong>Vendu sur la boutique</strong><small>Affiché sur la boutique du site, dans l’ordre du catalogue. Éteint : la prestation ne sert qu’aux factures.</small></span></label>
+            <label class="grade-permission" id="prestation-ligne-dispo"><span class="d8-switch"><input type="checkbox" id="prestation-disponible"><span class="d8-switch-piste"></span></span>
+              <span><strong>Disponible</strong><small>Éteint : l’article reste affiché, grisé, sans bouton « Ajouter ».</small></span></label>
+          </section>
+        </div>
+        <aside class="service-apercu" aria-labelledby="titre-prestation-apercu" data-boutique>
+          <h3 id="titre-prestation-apercu">Aperçu sur la boutique</h3>
+          <div id="prestation-apercu"></div>
+        </aside>
+      </div>
+      <div class="service-fiche-pied">
+        <button type="button" class="btn btn-danger" id="prestation-supprimer"><svg class="ico" aria-hidden="true"><use href="#ico-trash"></use></svg> Supprimer</button>
+        <span class="param-modifie" id="prestation-modifie" hidden><span class="param-modifie-long">Modifications non enregistrées</span><span class="param-modifie-court">Non enregistré</span></span>
+        <button type="submit" class="btn btn-or" id="prestation-enregistrer">Enregistrer</button>
+      </div>
+    </form>
+  </div>
+</div>
 
 <!-- Une seule fenêtre pour créer, consulter et modifier une facture (même panel, comme la fiche employé de
      Ressources humaines, gestion/rh.js ouvrirFicheEmploye) : FACTURE_COURANTE absente = création ; présente = la

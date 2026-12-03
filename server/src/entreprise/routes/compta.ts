@@ -17,7 +17,11 @@ import { lierEcheancesAFacture, planPaiementDeFacture } from '../echeanciers.js'
 import { ErreurDiscord } from '../../socle/discord.js';
 import { identiteVerifiee } from '../../socle/routes/discord-leger.js';
 import { limiter } from '../../socle/limites.js';
-import { ajouterArticleCatalogue, classementFactures, contratsAvecSalon, definirQuotaFacture, envoyerFactureManuel, envoyerLienSignature, factureSignable, infoLienSignature, listerCatalogue, resumeSignature, signerFacture, modifierArticleCatalogue, quotasFacture, supprimerArticleCatalogue } from '../facture.js';
+import { enregistrerImage, recevoirImage, retirerImage } from '../../socle/images.js';
+import { changerImage, lireImage } from './apparence.js';
+import { storage } from '../../socle/storage.js';
+import { moduleActif } from '../../socle/site.js';
+import { ajouterArticleCatalogue, ajouterCategorieCatalogue, listeCategoriesCatalogue, renommerCategorieCatalogue, supprimerCategorieCatalogue, ordonnerCatalogue, classementFactures, contratsAvecSalon, definirQuotaFacture, envoyerFactureManuel, envoyerLienSignature, factureSignable, infoLienSignature, listerCatalogue, resumeSignature, signerFacture, modifierArticleCatalogue, quotasFacture, supprimerArticleCatalogue } from '../facture.js';
 import { Refus, traiter } from '../refus.js';
 import { servicesEnSuspensSemaine } from '../services.js';
 import { caBrutReleve, estLigneTotal, normaliserNom } from '../stats/releve.js';
@@ -149,7 +153,7 @@ compta.delete('/api/compta/dot/ecritures', ...gerer, traiter(async (req, res) =>
 }));
 
 // ---------- factures (table factures, source order | monitoring | manuel) ----------
-const SOURCES_FACTURE = ['order', 'monitoring', 'manuel'];
+const SOURCES_FACTURE = ['order', 'monitoring', 'manuel', 'boutique'];
 const STATUTS_PAYES = ['PAID', 'PAYEE'];   // valeurs de statutPaiement valant « payée », bot ou saisie manuelle
 
 // nom affiché de l'auteur d'une saisie manuelle (même règle que dernierReleve)
@@ -170,12 +174,38 @@ async function avecAuteurs<T extends { compteId: number | null }>(lignes: T[]) {
 }
 
 // ---------- catalogue de prestations : raccourci de saisie d'un article, nom + prix (réservé à qui saisit des factures) ----------
-compta.get('/api/compta/catalogue', ...gererFactures, async (_req, res) => { res.json({ catalogue: await listerCatalogue() }); });
+compta.get('/api/compta/catalogue', ...gererFactures, async (_req, res) => { res.json({ catalogue: await listerCatalogue(), categories: await listeCategoriesCatalogue(), boutique: moduleActif('boutique'), stockage: storage.accepte }); });
 
 compta.post('/api/compta/catalogue', ...gererFactures, traiter(async (req, res) => {
   const a = await ajouterArticleCatalogue(body(req));
   res.status(201).json({ id: a.id });
 }));
+
+// catégories (bouton « Catégories » de l'onglet Catalogue) : chaque écriture renvoie la liste à jour
+compta.post('/api/compta/catalogue/categories', ...gererFactures, traiter(async (req, res) => { await ajouterCategorieCatalogue(body(req).nom); res.status(201).json({ categories: await listeCategoriesCatalogue() }); }));
+compta.put('/api/compta/catalogue/categories/:id', ...gererFactures, traiter(async (req, res) => { await renommerCategorieCatalogue(intParam(req, 'id'), body(req).nom); res.json({ categories: await listeCategoriesCatalogue() }); }));
+compta.delete('/api/compta/catalogue/categories/:id', ...gererFactures, traiter(async (req, res) => { await supprimerCategorieCatalogue(intParam(req, 'id')); res.json({ categories: await listeCategoriesCatalogue() }); }));
+// déclarée avant /:id, qui la prendrait sinon pour l'id « ordre »
+compta.put('/api/compta/catalogue/ordre', ...gererFactures, traiter(async (req, res) => { await ordonnerCatalogue(body(req).ids); res.json({ ok: true }); }));
+// photo d'un article de la boutique : image d'apparence « article-<id> », lue ici par la gestion (publique seulement en vente, routes/boutique.ts)
+const articleOu404 = async (req: RequeteExpress) => {
+  const a = await prisma.catalogueFacture.findUnique({ where: { id: intParam(req, 'id') } });
+  if (!a) throw new Refus('Prestation introuvable.', 404);
+  return a;
+};
+compta.get('/api/compta/catalogue/:id/photo', ...gererFactures, traiter(async (req, res) => {
+  const photo = await prisma.apparenceImage.findUnique({ where: { cle: `article-${(await articleOu404(req)).id}` }, select: { urlMini: true } });
+  if (!photo) { res.status(404).end(); return; }
+  res.set({ 'Content-Type': 'image/webp', 'Cache-Control': 'private, no-store' }).send(await lireImage(photo.urlMini));
+}));
+compta.post('/api/compta/catalogue/:id/photo', ...gererFactures, ...recevoirImage, traiter(async (req, res) => {
+  const a = await articleOu404(req);
+  const image = await enregistrerImage('apparence', req.file);
+  try { await changerImage(`article-${a.id}`, { cleImage: image.cle, url: image.url, cleMini: image.cleMini, urlMini: image.urlMini, compteId: req.compte.id }); }
+  catch (e) { await retirerImage(image).catch(() => {}); throw e; }
+  res.json({ ok: true });
+}));
+compta.delete('/api/compta/catalogue/:id/photo', ...gererFactures, traiter(async (req, res) => { await changerImage(`article-${(await articleOu404(req)).id}`, null); res.json({ ok: true }); }));
 
 compta.put('/api/compta/catalogue/:id', ...gererFactures, traiter(async (req, res) => {
   await modifierArticleCatalogue(intParam(req, 'id'), body(req));
@@ -378,9 +408,11 @@ const STATUTS_MANUELS = ['EN_ATTENTE', 'PAYEE', 'ANNULEE'];
 compta.post('/api/compta/factures/:id/statut', ...gererFactures, traiter(async (req, res) => {
   const f = await prisma.facture.findUnique({ where: { id: intParam(req, 'id') } });
   if (!f) throw new Refus('Facture introuvable.', 404);
-  if (f.source !== 'manuel' || f.avoirDeId) throw new Refus('Seule une facture saisie à la main peut changer de statut.', 403);
+  // une facture de la boutique se marque payée (ou de nouveau en attente) ici ; elle s'annule avec sa commande (page Commandes)
+  if (!['manuel', 'boutique'].includes(f.source) || f.avoirDeId) throw new Refus('Seule une facture saisie à la main ou de la boutique peut changer de statut.', 403);
   const statut = String(body(req).statut ?? '');
   if (!STATUTS_MANUELS.includes(statut)) throw new Refus('Statut invalide.');
+  if (f.source === 'boutique' && (statut === 'ANNULEE' || f.statutPaiement === 'ANNULEE')) throw new Refus('Une facture de la boutique s’annule avec sa commande, depuis la page Commandes.', 409);
   if (statut === f.statutPaiement) { res.json({ ok: true }); return; }
   if (statut !== 'ANNULEE' && await planPaiementDeFacture(f.id)) throw new Refus('Cette facture est réglée en plusieurs fois : son statut suit ses échéances (page Échéanciers).', 409);
   if (f.statutPaiement === 'PAYEE') {
@@ -399,6 +431,7 @@ compta.post('/api/compta/factures/:id/avoir', ...gererFactures, traiter(async (r
   const f = await prisma.facture.findUnique({ where: { id: intParam(req, 'id') } });
   if (!f) throw new Refus('Facture introuvable.', 404);
   if (f.avoirDeId) throw new Refus('Un avoir ne peut pas lui-même recevoir un avoir.', 403);
+  if (f.source === 'boutique') throw new Refus('Annulez la commande depuis la page Commandes : l’avoir est créé avec, à rembourser au client.', 409);
   if (!STATUTS_PAYES.includes(f.statutPaiement)) throw new Refus('Seule une facture payée peut recevoir un avoir.', 403);
   const dejaEmis = await prisma.facture.findFirst({ where: { avoirDeId: f.id } });
   if (dejaEmis) throw new Refus('Un avoir a déjà été émis pour cette facture.', 409);

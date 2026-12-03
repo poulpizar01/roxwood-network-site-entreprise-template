@@ -5,7 +5,7 @@ import { prisma } from '../socle/db.js';
 import { ID_DISCORD } from '../socle/discord.js';
 import type { IdentiteVerifiee } from '../socle/routes/discord-leger.js';
 import { Refus } from './refus.js';
-import { creerSalonDossier } from './salon-dossier.js';
+import { salonClient } from './salon-dossier.js';
 
 export const TYPES_DEMANDE = ['contact', 'devis'] as const;
 export type TypeDemande = typeof TYPES_DEMANDE[number];
@@ -59,8 +59,7 @@ export async function creerDemande(b: Record<string, unknown>, identite: Identit
   }
   const demande = await prisma.demande.create({ data: { ...champs, discordId: identite.id, pseudoDiscord: identite.pseudo.slice(0, 100) } });
   try {
-    const precedente = await prisma.demande.findFirst({ where: { discordId: identite.id, salonDiscordId: { not: null }, id: { not: demande.id } }, orderBy: { creeLe: 'desc' }, select: { salonDiscordId: true } });
-    const salonId = await creerSalonDossier('demandes_categorie_discord', `demande-${demande.id}-${demande.nom}`, identite.id, precedente?.salonDiscordId ?? null);
+    const salonId = await salonClient(identite.id, identite.pseudo);   // le salon du client, partagé avec ses commandes
     if (salonId) await prisma.demande.update({ where: { id: demande.id }, data: { salonDiscordId: salonId } });
   } catch (e) { console.error('[demandes] salon Discord', e); }   // la demande existe : le salon se crée à la main (ou plus tard) sinon
   return demande;
@@ -135,8 +134,8 @@ export async function supprimerDemande(id: number): Promise<void> {
 export async function creerSalonPourDemande(id: number): Promise<string> {
   const d = await demandeOu404(id);
   if (d.salonDiscordId) throw new Refus('Cette demande a déjà un salon.', 409);
-  const salon = await creerSalonDossier('demandes_categorie_discord', `demande-${d.id}-${d.nom}`, d.discordId);
-  if (!salon) throw new Refus('Le salon n’a pas pu être créé : le bot Discord doit être relié et la catégorie des salons de demandes réglée dans Paramètres → Discord.', 409);
+  const salon = await salonClient(d.discordId, d.pseudoDiscord);
+  if (!salon) throw new Refus('Le salon n’a pas pu être créé : le bot Discord doit être relié et la catégorie des salons clients réglée dans Paramètres → Discord.', 409);
   await prisma.demande.update({ where: { id }, data: { salonDiscordId: salon } });
   return salon;
 }

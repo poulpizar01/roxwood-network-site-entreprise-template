@@ -153,28 +153,85 @@ export function resumeSignature(f: { signatureJeton: string | null; signatureExp
 }
 
 // ---------- catalogue de prestations : raccourci de saisie d'un article de facture, jamais obligatoire ----------
-export const listerCatalogue = () => prisma.catalogueFacture.findMany({ orderBy: [{ position: 'asc' }, { nom: 'asc' }] });
+// Une prestation « Vendu sur la boutique » (module « boutique ») y apparaît avec sa photo (image d'apparence « article-<id> »),
+// sa catégorie et sa description, dans l'ordre du catalogue.
+export async function listerCatalogue() {
+  const [articles, photos] = await Promise.all([
+    prisma.catalogueFacture.findMany({ orderBy: [{ position: 'asc' }, { nom: 'asc' }], include: { categorie: { select: { nom: true } } } }),
+    prisma.apparenceImage.findMany({ where: { cle: { startsWith: 'article-' } }, select: { cle: true, majLe: true } }),
+  ]);
+  const photo = new Map(photos.map(p => [p.cle, p.majLe.getTime()]));
+  // la gestion lit la photo par sa route privée : une prestation hors boutique n'a pas d'adresse publique
+  return articles.map(a => ({ ...a, categorie: a.categorie?.nom ?? '', photo: photo.has(`article-${a.id}`) ? `/api/compta/catalogue/${a.id}/photo?v=${photo.get(`article-${a.id}`)}` : null }));
+}
 
-function champsCatalogue(b: Record<string, unknown>) {
+async function champsCatalogue(b: Record<string, unknown>) {
   const nom = texte(b.nom, 200);
   if (!nom) throw new Refus('Donnez un nom à la prestation.');
   const prix = Math.round(Number(b.prix));
   if (!Number.isFinite(prix) || prix < 0 || prix > 2_147_483_647) throw new Refus('Le prix doit être un nombre positif.');
-  return { nom, prix };
+  return { nom, prix, enBoutique: b.enBoutique === true, disponible: b.disponible !== false, categorieId: await categorieOuNull(b.categorieId), description: texte(b.description, 160) };
+}
+async function categorieOuNull(v: unknown): Promise<number | null> {
+  if (v === null || v === undefined || v === '') return null;
+  const c = await prisma.categorieCatalogue.findUnique({ where: { id: Number(v) || 0 } });
+  if (!c) throw new Refus('Cette catégorie n’existe plus : rouvrez la fiche.', 409);
+  return c.id;
+}
+
+// ---------- catégories du catalogue : gérées comme les types de contrat (nom seul, ordre alphabétique) ----------
+export const listeCategoriesCatalogue = () => prisma.categorieCatalogue.findMany({ select: { id: true, nom: true }, orderBy: [{ position: 'asc' }, { nom: 'asc' }] });
+function nomCategorie(v: unknown): string {
+  const nom = texte(v, 40);
+  if (!nom) throw new Refus('Donnez un nom à la catégorie.');
+  return nom;
+}
+const categorieEnDouble = (e: unknown) => {
+  if ((e as { code?: string }).code === 'P2002') throw new Refus('Une catégorie porte déjà ce nom.', 409);
+  if ((e as { code?: string }).code === 'P2025') throw new Refus('Catégorie introuvable.', 404);
+  throw e;
+};
+export async function ajouterCategorieCatalogue(v: unknown): Promise<void> {
+  if (await prisma.categorieCatalogue.count() >= 30) throw new Refus('30 catégories au plus : regroupez-en avant d’en créer une autre.');
+  await prisma.categorieCatalogue.create({ data: { nom: nomCategorie(v) } }).catch(categorieEnDouble);
+}
+export async function renommerCategorieCatalogue(id: number, v: unknown): Promise<void> {
+  await prisma.categorieCatalogue.update({ where: { id }, data: { nom: nomCategorie(v) } }).catch(categorieEnDouble);
+}
+// les prestations de la catégorie restent, sans catégorie (onDelete: SetNull)
+export async function supprimerCategorieCatalogue(id: number): Promise<void> {
+  await prisma.categorieCatalogue.delete({ where: { id } }).catch(categorieEnDouble);
 }
 
 export async function ajouterArticleCatalogue(b: Record<string, unknown>) {
   if (await prisma.catalogueFacture.count() >= 200) throw new Refus('200 prestations au plus : retirez-en avant d’en ajouter une autre.');
   const position = (await prisma.catalogueFacture.aggregate({ _max: { position: true } }))._max.position ?? -1;
-  return prisma.catalogueFacture.create({ data: { ...champsCatalogue(b), position: position + 1 } });
+  return prisma.catalogueFacture.create({ data: { ...(await champsCatalogue(b)), position: position + 1 } });
 }
 
 export async function modifierArticleCatalogue(id: number, b: Record<string, unknown>): Promise<void> {
-  try { await prisma.catalogueFacture.update({ where: { id }, data: champsCatalogue(b) }); }
+  try { await prisma.catalogueFacture.update({ where: { id }, data: await champsCatalogue(b) }); }
   catch (e) { if ((e as { code?: string }).code === 'P2025') throw new Refus('Prestation introuvable.', 404); throw e; }
 }
 
-export const supprimerArticleCatalogue = async (id: number): Promise<void> => { await prisma.catalogueFacture.deleteMany({ where: { id } }); };
+// ordre de la poignée (glisser-déposer ou flèches) : la liste complète des identifiants, dans l'ordre voulu
+export async function ordonnerCatalogue(ids: unknown): Promise<void> {
+  const existants = (await prisma.catalogueFacture.findMany({ select: { id: true } })).map(a => a.id);
+  if (!Array.isArray(ids) || ids.length !== existants.length || !existants.every(id => ids.includes(id))) throw new Refus('Le catalogue a changé entre-temps : rechargez la page.', 409);
+  await prisma.$transaction(ids.map((id, position) => prisma.catalogueFacture.update({ where: { id: Number(id) }, data: { position } })));
+}
+
+// sa photo part au nettoyage du stockage comme un remplacement normal ; factures et commandes passées gardent nom et prix figés
+export async function supprimerArticleCatalogue(id: number): Promise<void> {
+  await prisma.$transaction(async tx => {
+    const photo = await tx.apparenceImage.findUnique({ where: { cle: `article-${id}` } });
+    if (photo) {
+      await tx.apparenceImage.delete({ where: { cle: `article-${id}` } });
+      await tx.imageRetiree.create({ data: { cle: photo.cleImage, url: photo.url, cleMini: photo.cleMini, urlMini: photo.urlMini } });
+    }
+    await tx.catalogueFacture.deleteMany({ where: { id } });
+  });
+}
 
 // ---------- quota hebdomadaire de montant facturé, par grade (réglé dans la fiche du grade, page Grades) ----------
 // Un grade sans ligne n'a pas de quota (0, jamais « en retard »). Consultation : page Quota, onglets Quota facture et

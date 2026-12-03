@@ -19,7 +19,7 @@ async function purger(): Promise<void> {
   const pieces = await etape('pièces d’identité', 0, purgerPiecesIdentite);
   const recrutement = await etape('candidatures', { pieces: 0, candidatures: 0 }, purgerCandidatures);   // candidatures du site : 90 jours, pièces comprises
   const avant = (jours: number) => new Date(Date.now() - jours * JOUR);
-  const [agenda, absencesRefusees, candidatures, services, demandes] = await Promise.all([
+  const [agenda, absencesRefusees, candidatures, services, demandes, commandes] = await Promise.all([
     prisma.evenementAgenda.deleteMany({ where: { jour: { lt: avant(AGENDA_JOURS) } } }),
     // une absence refusée reste un mois, pour que son auteur la voie, puis disparaît (agenda-regles.ts, routes/agenda.ts)
     prisma.evenementAgenda.deleteMany({ where: { statutAbsence: 'refuse', absenceDecideLe: { lt: avant(ABSENCES_REFUSEES_JOURS) } } }),
@@ -29,6 +29,8 @@ async function purger(): Promise<void> {
     prisma.service.deleteMany({ where: { fin: { lt: avant(SERVICES_JOURS) } } }),
     // demandes traitées ou refusées : un an après leur réception (confidentialite.html) ; une demande ouverte reste
     prisma.demande.deleteMany({ where: { statut: { in: ['traitee', 'refusee'] }, creeLe: { lt: avant(DEMANDES_JOURS) } } }),
+    // commandes terminées ou annulées : un an après leur envoi (confidentialite.html) ; leurs factures restent (comptabilité)
+    prisma.commande.deleteMany({ where: { statut: { in: ['terminee', 'annulee'] }, creeLe: { lt: avant(DEMANDES_JOURS) } } }),
   ]);
   // relevés Tablettes : chaque retrait d'une ligne en enregistre une nouvelle copie ; seuls les plus récents servent.
   // Un relevé d'une semaine pas encore verrouillée se lit encore : seuls ceux des semaines verrouillées (figées dans
@@ -36,7 +38,7 @@ async function purger(): Promise<void> {
   const gardes = await prisma.importCompta.findMany({ where: { type: 'tablettes' }, orderBy: [{ importeLe: 'desc' }, { id: 'desc' }], take: RELEVES_GARDES, select: { id: true } });
   const verrouillees = (await prisma.declarationDot.findMany({ select: { semaine: true } })).map(d => d.semaine);
   const releves = gardes.length < RELEVES_GARDES ? { count: 0 } : await prisma.importCompta.deleteMany({ where: { type: 'tablettes', id: { notIn: gardes.map(g => g.id) }, semaine: { in: verrouillees } } });
-  const effaces = { pieces, piecesCandidatures: recrutement.pieces, candidaturesSite: recrutement.candidatures, agenda: agenda.count, absencesRefusees: absencesRefusees.count, candidatures: candidatures.count, services: services.count, demandes: demandes.count, releves: releves.count };
+  const effaces = { pieces, piecesCandidatures: recrutement.pieces, candidaturesSite: recrutement.candidatures, agenda: agenda.count, absencesRefusees: absencesRefusees.count, candidatures: candidatures.count, services: services.count, demandes: demandes.count, commandes: commandes.count, releves: releves.count };
   if (Object.values(effaces).some(Boolean)) console.log('[purge] effacés :', JSON.stringify(effaces));
 }
 

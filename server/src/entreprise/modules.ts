@@ -15,6 +15,8 @@ export const MODULES: Record<string, { pages: Record<string, string>; permission
   // permissions : celles de RH (rh-voir, rh-creer…), toujours déclarées ; le module n'en ajoute pas
   // aucune page à part : le recrutement est l'onglet « Recrutement » de la page Employés (rh.html)
   recrutement: { pages: {}, permissions: [] },
+  // boutique du site : articles du catalogue de facturation, commandes suivies dans gestion/commandes.html (boutique.ts)
+  boutique: { pages: { commandes: 'commandes-voir' }, permissions: ['commandes-voir', 'commandes', 'commandes-parametrer'], publiques: ['boutique', 'mes-commandes'] },
 };
 
 // une faute de frappe dans site.json se voit au démarrage, pas par un module qui ne s'allume jamais

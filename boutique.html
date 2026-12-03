@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="application-name" content="{{nom}}">
+  <title>Boutique — {{nom}}</title>
+  <meta name="description" content="Commandez en ligne chez {{nom}} : retrait sur place ou livraison, facture réglée à la réception.">
+  <link rel="canonical" href="{{url}}/boutique.html">
+  <meta name="theme-color" content="{{couleur}}">
+  <link rel="icon" type="image/png" href="/assets/favicon.png">
+  <link rel="preload" href="/assets/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/theme.css">
+  <link rel="stylesheet" href="/assets/css/styles.css">
+  <link rel="stylesheet" href="/assets/css/boutique.css">
+  <link rel="stylesheet" href="/socle/signature.css">
+</head>
+<body>
+  <!-- VITRINE (module « boutique » de site.json : cette page répond 404 s'il est éteint) — catalogue (articles du catalogue de
+       Facturation marqués « Vendu sur la boutique »), panier gardé dans l'onglet, commande après connexion Discord
+       (vérification légère du socle, aucun compte créé). Le serveur recalcule prix et frais. Script : assets/js/boutique.js ;
+       serveur : /api/boutique (entreprise/routes/boutique.ts). -->
+  <header class="entete">
+    <div class="wrap entete__barre">
+      <a class="marque" href="/"><img src="/assets/logo-mini.png" alt="" width="36" height="36"><span>{{nom}}</span></a>
+      <button class="burger" type="button" aria-expanded="false" aria-controls="menu" aria-label="Menu"><span></span></button>
+      <nav class="menu" id="menu">
+        <a href="/#services">Services</a>
+        <a href="/boutique.html" aria-current="page">Boutique</a>
+        <a href="/#avis">Avis</a>
+        <a href="/#contact">Contact</a>
+        <a href="/mes-commandes.html">Mes commandes</a>
+        <a class="btn btn--accent" href="/gestion/">Espace employés</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="wrap bq-tete">
+      <p class="surtitre">Boutique</p>
+      <h1>Commander en ligne</h1>
+      <p>Choisissez vos articles : l’équipe prépare la commande et vous écrit dans un salon Discord privé. Vous réglez la facture à la réception.</p>
+      <ul class="bq-garanties">
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/></svg>Rien à payer en ligne</li>
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Suivi dans votre salon Discord</li>
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z"/><path d="M9 20v-6h6v6"/></svg>Retrait sur place ou livraison</li>
+      </ul>
+      <div class="bq-fermee" id="bq-fermee" role="status" hidden>
+        <strong>La boutique est fermée pour le moment.</strong>
+        <span id="bq-fermee-message"></span>
+      </div>
+    </section>
+
+    <div class="wrap bq-grille">
+      <div>
+        <div class="bq-outils">
+          <div class="bq-filtres" role="group" aria-label="Catégories" id="filtres"></div>
+          <div class="bq-recherche">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+            <input type="search" id="recherche" aria-label="Rechercher un article" placeholder="Rechercher un article">
+          </div>
+        </div>
+        <div class="bq-produits" id="produits" aria-busy="true"><p class="bq-vide">Chargement du catalogue…</p></div>
+      </div>
+      <aside class="panier" aria-labelledby="panier-titre" id="panier-cote"></aside>
+    </div>
+  </main>
+
+  <button type="button" class="bq-barre" id="bq-barre" hidden>
+    <span id="bq-barre-texte"></span>
+    <span class="btn btn--accent btn--petit">Voir le panier</span>
+  </button>
+
+  <footer class="pied">
+    <div class="wrap pied__grille">
+      <p><strong>{{nom}}</strong> · {{slogan}}</p>
+      <p><a href="/confidentialite.html">Confidentialité</a> · <a href="/gestion/">Espace employés</a></p>
+    </div>
+  </footer>
+  <!-- signature commune aux sites Roxwood Network : à garder telle quelle (style : socle/signature.css) -->
+  <div class="signature">
+    <div class="sig-pastille">
+      <img src="/assets/roxwood.png" alt="" width="20" height="20" loading="lazy">
+      <span class="sig-txt">Développé par <b>Roxwood Network</b></span>
+      <span class="sig-trait" aria-hidden="true"></span>
+      <span class="sig-actions">
+        <a href="https://roxwood-network.fbfa.fr/" data-nouvel-onglet rel="noopener">Site</a>
+        <a data-hors-jeu href="https://discord.gg/dZDfarP8zT" data-nouvel-onglet rel="noopener">Discord</a>
+      </span>
+    </div>
+  </div>
+
+  <!-- panier sur petit écran -->
+  <dialog class="fenetre" id="fenetre-panier" aria-labelledby="fenetre-panier-titre">
+    <div class="fenetre__tete"><h2 id="fenetre-panier-titre">Votre panier</h2><button type="button" class="fermer" data-fermer aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="panier" id="panier-fenetre"></div>
+  </dialog>
+
+  <!-- passage de commande : Discord, réception, confirmation -->
+  <dialog class="fenetre" id="fenetre-commande" aria-labelledby="commande-titre">
+    <div class="fenetre__tete"><h2 id="commande-titre">Passer commande</h2><button type="button" class="fermer" data-fermer aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div id="commande-contenu" class="fenetre__corps"></div>
+    <div id="commande-pied" class="fenetre__pied"></div>
+  </dialog>
+
+  <script src="/socle/socle.js"></script>
+  <script src="/assets/js/main.js"></script>
+  <script src="/assets/js/boutique.js"></script>
+</body>
+</html>

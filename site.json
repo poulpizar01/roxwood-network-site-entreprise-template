@@ -4,6 +4,6 @@
   "secteur": "Secteur d'activité",
   "serveur": "Nom du serveur RP",
   "couleur": "#2563eb",
-  "modules": "vitrine avis demandes recrutement",
+  "modules": "vitrine avis demandes recrutement boutique",
   "description": "Présentation courte de l'entreprise, reprise par les moteurs de recherche et les aperçus de lien."
 }

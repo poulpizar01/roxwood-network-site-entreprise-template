@@ -10,6 +10,7 @@ import { nombreContratsAFacturer } from '../echeanciers.js';
 import { EN_SUSPENS } from '../rh.js';
 import { nombreCandidaturesRecues } from '../candidatures.js';
 import { nombreDemandesNouvelles } from '../demandes.js';
+import { modeBoutique, nombreCommandesRecues, nombreRemboursements } from '../boutique.js';
 import { moduleActif } from '../modules.js';
 import { recrutementSiteActif } from '../recrutement-mode.js';
 import { nombreSalonsIntrouvables } from '../salon-discord.js';
@@ -26,7 +27,8 @@ accueil.get('/api/accueil/a-traiter', ...valide, async (req, res) => {
   const grades = tousLesGrades().map(g => g.cle);
   // décomptes indépendants : lancés ensemble, 0 (sans requête) quand le compte n'a pas le droit de les voir
   const sans = Promise.resolve(0);
-  const [comptes, bot, site, demandes, factures, contratsAFacturer, salons, absences] = await Promise.all([
+  const boutique = moduleActif('boutique') && peut(c, 'commandes-voir');
+  const [comptes, bot, site, demandes, factures, contratsAFacturer, salons, absences, commandes, remboursements] = await Promise.all([
     peut(c, 'comptes') ? prisma.compte.count({ where: { statut: 'attente' } }) : sans,
     rhCreer ? prisma.arriveeBot.count({ where: { resultat: { in: EN_SUSPENS } } }) : sans,
     recrutementSiteActif() && rhCreer ? nombreCandidaturesRecues() : sans,
@@ -44,10 +46,15 @@ accueil.get('/api/accueil/a-traiter', ...valide, async (req, res) => {
       const droitsGrade = c.gradeCle ? await prisma.agendaDroitsGrade.findUnique({ where: { gradeCle: c.gradeCle } }) : null;
       return peutValiderAbsences(droitsAgenda(grades, c.gradeCle, estAdmin(c), droitsGrade)) ? prisma.evenementAgenda.count({ where: { statutAbsence: 'en_attente' } }) : 0;
     })(),
+    // boutique : les commandes du site (mode bot : elles arrivent en factures) et l'argent dû aux clients, en mode bot aussi
+    boutique && modeBoutique() === 'site' ? nombreCommandesRecues() : sans,
+    boutique ? nombreRemboursements() : sans,
   ]);
   if (comptes) taches.push({ cle: 'comptes', nombre: comptes, texte: `${pluriel(comptes, 'demande')} d’accès à valider`, lien: 'comptes.html' });
   if (bot) taches.push({ cle: 'candidatures', nombre: bot, texte: `${pluriel(bot, 'candidature')} à traiter`, lien: 'rh.html#rh-bot' });
   if (site) taches.push({ cle: 'recrutement', nombre: site, texte: `${pluriel(site, 'candidature')} reçue${site > 1 ? 's' : ''} sur le site`, lien: 'rh.html#recrutement' });
+  if (commandes) taches.push({ cle: 'commandes', nombre: commandes, texte: `${pluriel(commandes, 'commande')} à traiter`, lien: 'commandes.html' });
+  if (remboursements) taches.push({ cle: 'remboursements', nombre: remboursements, texte: `${pluriel(remboursements, 'remboursement')} à faire`, lien: 'commandes.html', alerte: true });
   if (demandes) taches.push({ cle: 'demandes', nombre: demandes, texte: `${pluriel(demandes, 'demande')} à traiter`, lien: 'demandes.html' });
   if (factures) taches.push({ cle: 'factures', nombre: factures, texte: `${pluriel(factures, 'facture')} en attente de paiement cette semaine`, lien: 'facturation.html?statut=attente' });
   if (contratsAFacturer) taches.push({ cle: 'contrats', nombre: contratsAFacturer, texte: `${pluriel(contratsAFacturer, 'contrat')} à facturer`, lien: 'contrats.html?a-facturer=1' });

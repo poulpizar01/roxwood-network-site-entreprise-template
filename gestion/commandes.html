@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="application-name" content="{{nom}}">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" type="image/png" href="/assets/favicon.png">
+  <link rel="preload" href="/assets/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/theme.css">
+  <link rel="stylesheet" href="/gestion/gestion.css">
+  <script src="/socle/socle.js"></script>
+  <script src="/gestion/vendor/Sortable.min.js"></script>
+  <script src="/gestion/gestion.js"></script>
+  <title>Commandes — {{nom}}</title>
+</head>
+<body class="page-agents">
+  <!-- GESTION — module « boutique » (site.json), permissions « commandes-voir » (lecture) < « commandes » (traiter) ;
+       « commandes-parametrer » : onglet Réglages ; facturer exige aussi « factures ». Colonnes du même composant que les
+       Candidatures (glisserColonnes). Serveur : entreprise/routes/boutique.ts, entreprise/boutique.ts. -->
+  <main class="admin-contenu" id="contenu">
+    <div class="entete-admin">
+      <div>
+        <h1 style="margin-bottom:2px;">Commandes</h1>
+        <p style="margin:0;font-size:var(--fs-3);">Les commandes de la boutique du site. Le client est prévenu dans son salon Discord à chaque étape.</p>
+      </div>
+      <div class="cm-entete-actions">
+        <label class="interrupteur cache" id="interrupteur-ouverte" data-exige="commandes"><input type="checkbox" id="ouverte"> Commandes ouvertes</label>
+        <a class="btn btn-fantome" href="/gestion/facturation.html#catalogue" data-exige="factures"><svg class="ico" aria-hidden="true"><use href="#ico-sheet"></use></svg>Articles en vente</a>
+      </div>
+    </div>
+    <div id="zone-message-commandes" role="status"></div>
+
+    <div class="cm-fermee cache" id="bandeau-fermee"><p><b>Boutique fermée.</b> Les clients voient : « <span id="message-fermee"></span> »</p><button type="button" class="btn btn-fantome" data-rouvrir data-exige="commandes">Rouvrir les commandes</button></div>
+
+    <div class="cm-bot cache" id="bandeau-bot"><p><b>Les commandes arrivent par le bot Discord.</b> Chacune devient une facture dans Facturation (provenance « Commande Discord »), avec ses frais de livraison. La boutique du site et « Mes commandes » sont fermées aux clients ; les commandes passées sur le site avant le changement se terminent ici. <a href="/gestion/facturation.html">Voir dans Facturation</a></p></div>
+
+    <div class="cm-rappel cache" id="rappel-remboursements" role="status"></div>
+
+    <div class="compta-sous-onglets" role="tablist" aria-label="Rubriques des commandes">
+      <button type="button" class="compta-sous-onglet actif" role="tab" aria-selected="true" data-onglet="cours"><svg class="ico" aria-hidden="true"><use href="#ico-sac"></use></svg>En cours <b id="nb-cours"></b></button>
+      <button type="button" class="compta-sous-onglet" role="tab" aria-selected="false" data-onglet="histo"><svg class="ico" aria-hidden="true"><use href="#ico-list"></use></svg>Historique</button>
+      <button type="button" class="compta-sous-onglet" role="tab" aria-selected="false" data-onglet="reglages" data-exige="commandes-parametrer" style="margin-left:auto;"><svg class="ico" aria-hidden="true"><use href="#ico-gear"></use></svg><span class="libelle-long">Réglages des commandes</span><span class="libelle-court">Réglages</span></button>
+    </div>
+
+    <section data-panneau="cours" role="tabpanel">
+      <div class="cm-barre">
+        <p class="comptes-aide" style="margin:0" id="aide-colonnes">Glissez une carte pour changer sa colonne, ou ouvrez-la.</p>
+        <div class="comptes-recherche"><svg class="ico" aria-hidden="true"><use href="#ico-search"></use></svg><input type="search" aria-label="Rechercher une commande" placeholder="Client ou n°" id="recherche" data-sans-confirmation></div>
+      </div>
+      <div class="colonnes-statut" id="commandes-colonnes"></div>
+    </section>
+
+    <section data-panneau="histo" role="tabpanel" class="cache">
+      <div class="cm-barre"><p class="comptes-aide" style="margin:0">Commandes terminées depuis plus d’un jour, et commandes annulées. Une commande se rouvre depuis sa fiche.</p>
+        <div class="comptes-recherche"><svg class="ico" aria-hidden="true"><use href="#ico-search"></use></svg><input type="search" aria-label="Rechercher dans l’historique" placeholder="Client ou n°" id="recherche-histo" data-sans-confirmation></div></div>
+      <ul class="cm-histo" id="histo"></ul>
+    </section>
+
+    <!-- même structure que « Réglages du recrutement » (rh.html) : l'origine en tête, puis les réglages du mode choisi ; rien n'est pris en compte avant « Enregistrer » -->
+    <section data-panneau="reglages" role="tabpanel" class="cache" id="cm-panneau-reglages">
+      <section class="rh-section" aria-labelledby="titre-origine">
+        <div class="recrutement-origine">
+          <h2 id="titre-origine" class="rh-titre" style="margin:0;">Les commandes arrivent par</h2>
+          <div class="segment-mode" role="radiogroup" aria-label="Origine des commandes">
+            <button type="button" class="segment-mode-bouton" role="radio" aria-checked="false" data-mode="bot">Le bot Discord</button>
+            <button type="button" class="segment-mode-bouton" role="radio" aria-checked="false" data-mode="site">Le site</button>
+          </div>
+          <p class="champ-aide" style="margin:0;">Jamais les deux : l’autre circuit est mis de côté.</p>
+        </div>
+      </section>
+
+      <section class="rh-section cache" id="cm-reglages-bot" aria-labelledby="titre-reglages-bot">
+        <h2 id="titre-reglages-bot" class="rh-titre">Les commandes du bot Discord</h2>
+        <p class="comptes-aide">Le client commande dans le salon boutique du bot. Chaque commande devient une facture dans Facturation, provenance « Commande Discord », avec les frais de livraison réglés dans le bot. Le site ne montre ni la boutique ni « Mes commandes ».</p>
+        <p class="comptes-aide">À vérifier : l’abonnement aux commandes (<code>order.updated</code>) est actif dans <a href="/gestion/webhooks.html">Webhooks, onglet Abonnements</a>.</p>
+      </section>
+
+      <form id="cm-reglages-site" class="cache" novalidate>
+        <section class="rh-section" aria-labelledby="titre-livraison">
+          <h2 id="titre-livraison" class="rh-titre">Livraison</h2>
+          <p class="comptes-aide">Le client choisit en commandant : retrait sur place, toujours gratuit, ou livraison. Les frais s’ajoutent à la commande et à sa facture ; une commande déjà passée garde ceux du moment.</p>
+          <div class="cm-champs-livraison">
+            <div class="champ"><label for="frais-livraison">Frais de livraison</label><div class="champ-dollar"><input id="frais-livraison" type="number" min="0" step="1" inputmode="numeric"></div><p class="champ-aide">0 : livraison toujours offerte.</p></div>
+            <div class="champ"><label for="livraison-offerte">Livraison offerte à partir de <small>facultatif</small></label><div class="champ-dollar"><input id="livraison-offerte" type="number" min="0" step="1" inputmode="numeric"></div><p class="champ-aide">Montant des articles. Vide : jamais offerte.</p></div>
+          </div>
+        </section>
+      </form>
+
+      <div class="rh-reglages-pied">
+        <p class="comptes-aide" id="cm-reglages-etat"></p>
+        <button type="button" class="btn btn-or" data-enregistrer-reglages>Enregistrer</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Fiche d'une commande : tiroir à droite (plein écran sur téléphone) ; pas de pied : chaque bloc porte ses actions, le ✕ ferme -->
+  <div class="modale-fond tiroir-fond cache" id="tiroir" data-echap>
+    <div class="tiroir tiroir-commande" role="dialog" aria-modal="true" aria-labelledby="t-titre">
+      <div class="tiroir-entete">
+        <div class="tiroir-identite"><h2 id="t-titre" style="margin:0;font-size:var(--fs-7)"></h2><p class="tiroir-sous-titre" id="t-sous-titre"></p></div>
+        <button type="button" data-fermer aria-label="Fermer">✕</button>
+      </div>
+      <div class="tiroir-corps" id="t-corps"></div>
+    </div>
+  </div>
+
+  <!-- Confirmation qui peut demander un champ (message de fermeture, motif d'annulation) : gestion.confirmer n'affiche que du texte -->
+  <div class="modale-fond modale-compacte cache" id="modale-commande">
+    <div class="modale modale-compacte" style="max-width:440px;" role="dialog" aria-modal="true" aria-labelledby="confirmer-cm-titre">
+      <div class="modale-entete"><h2 class="modale-titre" id="confirmer-cm-titre"></h2><button type="button" aria-label="Fermer" data-non>✕</button></div>
+      <div id="confirmer-cm-corps" style="margin-bottom:22px"></div>
+      <!-- une seule action : le ✕ (ou Échap) renonce, pas de second bouton rouge « Annuler » à côté de « Annuler la commande » -->
+      <button type="button" class="btn" style="width:100%;" data-oui></button>
+    </div>
+  </div>
+
+  <script src="/gestion/commandes.js"></script>
+</body>
+</html>
