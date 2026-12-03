@@ -149,7 +149,8 @@
     courante = null; brouillon = null;
     $('#tiroir').classList.add('cache');
     colonnes();
-    if (ouvreur?.isConnected) ouvreur.focus();
+    // fiche ouverte par son lien (?commande=) : pas d'élément d'origine, le focus revient en tête de page plutôt que de rester dans le tiroir caché
+    if (ouvreur?.isConnected && ouvreur !== document.body) ouvreur.focus(); else $('#recherche').focus();
   }
   function rendre() {
     colonnes(); historique();
