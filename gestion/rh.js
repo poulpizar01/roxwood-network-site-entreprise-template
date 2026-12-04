@@ -326,7 +326,7 @@ $rh('modale-piece').addEventListener('click', e => { if (e.target.id === 'modale
 
 const fermerModaleEmploye = () => { $rh('modale-employe').classList.add('cache'); if (OUVREUR_FICHE?.isConnected) OUVREUR_FICHE.focus(); };
 async function terminerServiceEmploye(id) {
-  if (!await gestion.confirmer('Son service s’arrête à l’instant, même s’il ou elle est toujours en jeu.', 'Terminer ce service ?', 'Terminer le service')) return;
+  if (!await gestion.confirmer('Son service s’arrête à l’instant, même s’il ou elle est toujours en jeu.', 'Terminer ce service ?', 'Terminer le service', { danger: false })) return;
   try {
     await socle.api(`/api/rh/employes/${id}/service/terminer`, { method: 'POST', body: {} });
     gestion.notifier('Service terminé ✓');
@@ -443,10 +443,12 @@ function brancherQuestion(input, questions) {
   ameliorerSelect(choix);
 }
 
+let BOT_AVANCE = null;   // réponse de /api/rh/bot déjà lue au démarrage (preparerRecrutement) : servie une fois, pas relue
 async function chargerArriveesBot() {
   const bloc = $rh('rh-bot');
   try {
-    const r = await socle.api('/api/rh/bot');
+    const r = BOT_AVANCE ?? await socle.api('/api/rh/bot');
+    BOT_AVANCE = null;
     const reglable = aDroitRh('parametrer');
     // le recrutement par le bot n'existe que dans ce mode : en mode « site », ses événements sont ignorés et sa section masquée
     bloc.classList.toggle('cache', MODE_SITE);
@@ -490,7 +492,7 @@ async function chargerArriveesBot() {
     document.querySelectorAll('[data-rh-bot-fiche]').forEach(b => b.addEventListener('click', () => ouvrirFicheEmploye(Number(b.dataset.rhBotFiche))));
     document.querySelectorAll('[data-rh-bot-action]').forEach(b => b.addEventListener('click', async () => {
       const ecarterLigne = b.dataset.rhBotAction === 'ecarter';
-      if (ecarterLigne && !await gestion.confirmer('Aucune fiche ne sera créée, et ses réponses seront effacées.', 'Écarter cette candidature ?', 'Écarter')) return;
+      if (ecarterLigne && !await gestion.confirmer('Aucune fiche ne sera créée, et ses réponses seront effacées.', 'Écarter cette candidature ?', 'Écarter la candidature')) return;
       b.disabled = true;
       try {
         const res = await socle.api(`/api/rh/bot/arrivees/${b.dataset.rhBotId}/${b.dataset.rhBotAction}`, { method: 'POST', body: {} });
@@ -538,14 +540,17 @@ function ouvrirPanneauRh(nom) {
 document.querySelectorAll('[data-rh-panneau]').forEach(b => b.addEventListener('click', () => ouvrirPanneauRh(b.dataset.rhPanneau)));
 
 async function preparerRecrutement(moi) {
-  let reglages = null;
-  try { reglages = await socle.api('/api/candidatures/reglages'); } catch { /* module éteint : recrutement par le bot seulement */ }
+  // en parallèle : les deux lectures sont indépendantes
+  const [reglages, bot] = await Promise.all([
+    socle.api('/api/candidatures/reglages').catch(() => null),   // module éteint : recrutement par le bot seulement
+    socle.api('/api/rh/bot').catch(() => null),
+  ]);
+  BOT_AVANCE = bot;
   MODE_SITE = reglages?.mode === 'site';
   $rh('rh-site').classList.toggle('cache', !MODE_SITE);
   if (!socle.peut(moi, 'rh-parametrer')) return;
   $rh('onglet-rh-reglages').classList.remove('cache');
-  const grades = (await socle.api('/api/rh/bot').catch(() => ({ grades: [] }))).grades;
-  window.recrutementReglages.init(grades, reglages);
+  window.recrutementReglages.init(bot?.grades ?? [], reglages);
 }
 
 gestion.coque('rh').then(async moi => {

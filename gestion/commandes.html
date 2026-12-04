@@ -25,7 +25,7 @@
         <p style="margin:0;font-size:var(--fs-3);">Les commandes de la boutique du site. Le client est prévenu dans son salon Discord à chaque étape.</p>
       </div>
       <div class="cm-entete-actions">
-        <label class="interrupteur cache" id="interrupteur-ouverte" data-exige="commandes"><input type="checkbox" id="ouverte"> Commandes ouvertes</label>
+        <label class="interrupteur reserve-cachee" id="interrupteur-ouverte" data-exige="commandes"><input type="checkbox" id="ouverte"> Commandes ouvertes</label>
         <a class="btn btn-fantome" href="/gestion/facturation.html#catalogue" data-exige="factures"><svg class="ico" aria-hidden="true"><use href="#ico-sheet"></use></svg>Articles en vente</a>
       </div>
     </div>
@@ -99,7 +99,7 @@
     <div class="tiroir tiroir-commande" role="dialog" aria-modal="true" aria-labelledby="t-titre">
       <div class="tiroir-entete">
         <div class="tiroir-identite"><h2 id="t-titre" style="margin:0;font-size:var(--fs-7)"></h2><p class="tiroir-sous-titre" id="t-sous-titre"></p></div>
-        <button type="button" data-fermer aria-label="Fermer">✕</button>
+        <button type="button" data-fermer aria-label="Fermer"><svg class="ico" aria-hidden="true"><use href="#ico-fermer"></use></svg></button>
       </div>
       <div class="tiroir-corps" id="t-corps"></div>
     </div>
@@ -108,7 +108,7 @@
   <!-- Confirmation qui peut demander un champ (message de fermeture, motif d'annulation) : gestion.confirmer n'affiche que du texte -->
   <div class="modale-fond modale-compacte cache" id="modale-commande">
     <div class="modale modale-compacte" style="max-width:440px;" role="dialog" aria-modal="true" aria-labelledby="confirmer-cm-titre">
-      <div class="modale-entete"><h2 class="modale-titre" id="confirmer-cm-titre"></h2><button type="button" aria-label="Fermer" data-non>✕</button></div>
+      <div class="modale-entete"><h2 class="modale-titre" id="confirmer-cm-titre"></h2><button type="button" aria-label="Fermer" data-non><svg class="ico" aria-hidden="true"><use href="#ico-fermer"></use></svg></button></div>
       <div id="confirmer-cm-corps" style="margin-bottom:22px"></div>
       <!-- une seule action : le ✕ (ou Échap) renonce, pas de second bouton rouge « Annuler » à côté de « Annuler la commande » -->
       <button type="button" class="btn" style="width:100%;" data-oui></button>

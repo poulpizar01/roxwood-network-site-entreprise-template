@@ -1,4 +1,4 @@
-/* GESTION — Paie (permission « paie ») : salaire de base et primes par palier de quota (run, facture) par grade
+/* GESTION — Paie (permission « paie ») : salaire de base, taux horaire et primes par palier de quota (run, facture) par grade
    (fiche modale, même principe que la page Grades), et un simulateur (chiffres saisis à la main, ou vraies données
    d'un employé sur une semaine). Serveur : server/src/entreprise/routes/paie.ts. */
 
@@ -69,6 +69,7 @@ function afficherGrades() {
     const tagSalaire = g.salaireActif
       ? `<span class="grades-tag accent">${formaterArgent(g.salaireFixe)} / semaine</span>`
       : `<span class="grades-tag">Pas de salaire de base</span>`;
+    const tagHoraire = g.tauxHoraire > 0 ? `<span class="grades-tag accent">${formaterArgent(g.tauxHoraire)} / heure</span>` : '';
     const tagRun = g.paliersRun.length
       ? `<span class="grades-tag accent">${pluriel(g.paliersRun.length, 'palier')} run</span>`
       : `<span class="grades-tag">Aucun palier run</span>`;
@@ -80,7 +81,7 @@ function afficherGrades() {
         <span class="grades-info">
           <span class="pastille-grade" style="background:${echapper(couleurDe(g.cle))}"></span>
           <span class="grades-nom">${echapper(g.libelle)}</span>
-          <span class="grades-tags">${tagSalaire}${tagRun}${tagFacture}</span>
+          <span class="grades-tags">${tagSalaire}${tagHoraire}${tagRun}${tagFacture}</span>
         </span>
         <span class="grades-suite" aria-hidden="true">${peut || !socle.peut(MOI, 'paie') ? fleche('suivant') : 'Au-dessus de vous : lecture seule'}</span>
       </button>
@@ -135,6 +136,7 @@ function ouvrirModalePaie(cle) {
   $('paie-salaire-actif').checked = g.salaireActif;
   $('paie-salaire-fixe').value = g.salaireFixe ?? 0;
   $('paie-salaire-fixe').disabled = !g.salaireActif;
+  $('paie-taux-horaire').value = g.tauxHoraire ?? 0;
   $('paie-paliers-run').innerHTML = '';
   $('paie-paliers-facture').innerHTML = '';
   g.paliersRun.forEach(p => ajouterLignePalier('run', p.seuil, p.prime));
@@ -161,6 +163,7 @@ $('formulaire-paie-grade').addEventListener('submit', async ev => {
       socle.api(`/api/paie/grades/${encodeURIComponent(EDITION)}/salaire`, {
         method: 'PUT', body: { salaireActif: $('paie-salaire-actif').checked, salaireFixe: Number($('paie-salaire-fixe').value) || 0 },
       }),
+      socle.api(`/api/paie/grades/${encodeURIComponent(EDITION)}/taux-horaire`, { method: 'PUT', body: { tauxHoraire: Number($('paie-taux-horaire').value) || 0 } }),
       socle.api(`/api/paie/grades/${encodeURIComponent(EDITION)}/paliers/run`, { method: 'PUT', body: { paliers: lirePaliers('run') } }),
       socle.api(`/api/paie/grades/${encodeURIComponent(EDITION)}/paliers/facture`, { method: 'PUT', body: { paliers: lirePaliers('facture') } }),
     ]);

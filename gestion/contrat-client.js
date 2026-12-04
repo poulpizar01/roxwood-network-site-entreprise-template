@@ -85,7 +85,7 @@ $c('client-recherche').addEventListener('input', () => dessinerListe());
 $c('bouton-enregistrer').addEventListener('click', async () => {
   gestion.message('zone-message', '');
   try {
-    await socle.api(`/api/contrats/acces/${JETON}`, { method: 'PUT', body: { beneficiaires: LISTE.map(({ nom, idUnique }) => ({ nom, idUnique })) } });
+    await socle.api(`/api/contrats/acces/${encodeURIComponent(JETON)}`, { method: 'PUT', body: { beneficiaires: LISTE.map(({ nom, idUnique }) => ({ nom, idUnique })) } });
     await charger(true);
     gestion.notifier('Liste enregistrée ✓');
   } catch (e) {
@@ -124,7 +124,7 @@ async function analyser() {
   gestion.message('zone-message-apercu', '');
   if (!texte.trim()) { $c('client-apercu').classList.add('cache'); $c('client-collage').focus(); return; }
   try {
-    const l = await socle.api(`/api/contrats/acces/${JETON}/analyser`, { method: 'POST', body: { texte } });
+    const l = await socle.api(`/api/contrats/acces/${encodeURIComponent(JETON)}/analyser`, { method: 'POST', body: { texte } });
     APERCU = l.personnes.map(p => { const s = situer(p, LISTE); return { ...p, etat: s.etat, coche: s.etat !== 'deja' }; });
     const nouvelles = APERCU.filter(p => p.etat !== 'deja').length;
     $c('client-apercu-titre').textContent = !l.format
@@ -205,7 +205,7 @@ async function charger(apresEnregistrement) {
     return;
   }
   try {
-    const a = await socle.api(`/api/contrats/acces/${JETON}`);
+    const a = await socle.api(`/api/contrats/acces/${encodeURIComponent(JETON)}`);
     $c('client-contrat').innerHTML = `Contrat avec <strong>${echapper(a.partenaire)}</strong>${a.type ? ` · ${echapper(a.type.nom)}` : ''}`;
     MODIFIABLE = a.modifiable;
     ENREGISTREE = a.beneficiaires.map(p => ({ nom: p.nom, idUnique: p.idUnique }));

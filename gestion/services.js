@@ -86,7 +86,7 @@ $v('rh-services-liste').addEventListener('click', async e => {
   const ignorer = e.target.closest('[data-ignorer-service]');
   if (!ignorer) return;
   fermerMenuService(false);
-  if (!await gestion.confirmer('Ses heures resteront exclues de la paie à l’heure de la DOT.', 'Ignorer cette anomalie ?', 'Ignorer')) return;
+  if (!await gestion.confirmer('Ses heures resteront exclues de la paie à l’heure de la DOT.', 'Ignorer cette anomalie ?', 'Ignorer l’anomalie')) return;
   try {
     await socle.api(`/api/services/${ignorer.dataset.ignorerService}/ignorer`, { method: 'POST', body: {} });
     gestion.notifier('Anomalie ignorée ✓');

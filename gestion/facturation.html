@@ -13,7 +13,6 @@
   <script src="/socle/socle.js"></script>
   <script src="/assets/js/champs-date.js"></script>
   <script src="/gestion/gestion.js"></script>
-  <script src="/gestion/vendor/Sortable.min.js"></script>
   <title>Facturation — {{nom}}</title>
 </head>
 <body class="page-agents">
@@ -105,7 +104,7 @@
   <div class="modale modale-types" role="dialog" aria-modal="true" aria-labelledby="titre-modale-categories">
     <div class="modale-entete">
       <h2 id="titre-modale-categories">Catégories du catalogue</h2>
-      <button id="fermer-modale-categories" type="button" aria-label="Fermer">✕</button>
+      <button id="fermer-modale-categories" type="button" aria-label="Fermer"><svg class="ico" aria-hidden="true"><use href="#ico-fermer"></use></svg></button>
     </div>
     <div class="types-corps">
       <p class="champ-aide types-intro">Elles rangent les prestations ; sur la boutique, les clients filtrent par catégorie dès qu’il y en a au moins deux.</p>
@@ -133,7 +132,7 @@
   <div class="modale modale-service" role="dialog" aria-modal="true" aria-labelledby="prestation-titre">
     <div class="modale-entete">
       <h2 id="prestation-titre"></h2>
-      <button type="button" id="fermer-modale-prestation" aria-label="Fermer">✕</button>
+      <button type="button" id="fermer-modale-prestation" aria-label="Fermer"><svg class="ico" aria-hidden="true"><use href="#ico-fermer"></use></svg></button>
     </div>
     <form id="formulaire-prestation" novalidate>
       <div class="service-fiche-corps">
@@ -200,7 +199,7 @@
   <div class="tiroir tiroir-facture" role="dialog" aria-modal="true" aria-labelledby="titre-modale-facture-form">
     <div class="tiroir-entete">
       <div class="tiroir-identite"><h2 id="titre-modale-facture-form">Nouvelle facture</h2></div>
-      <button type="button" id="fermer-modale-facture-form" aria-label="Fermer">✕</button>
+      <button type="button" id="fermer-modale-facture-form" aria-label="Fermer"><svg class="ico" aria-hidden="true"><use href="#ico-fermer"></use></svg></button>
     </div>
     <form id="formulaire-facture" class="tiroir-form">
       <div id="zone-message-modale-facture"></div>
@@ -316,7 +315,7 @@
       <div class="apercu-facture-entete-actions">
         <button type="button" class="btn btn-fantome btn-petit cache" id="bouton-apercu-copier"><svg class="ico" aria-hidden="true"><use href="#ico-copy"></use></svg> Copier en image</button>
         <button type="button" class="btn btn-fantome btn-petit cache" id="bouton-apercu-plein-ecran">Plein écran</button>
-        <button type="button" id="fermer-modale-apercu-facture" aria-label="Fermer">✕</button>
+        <button type="button" id="fermer-modale-apercu-facture" aria-label="Fermer"><svg class="ico" aria-hidden="true"><use href="#ico-fermer"></use></svg></button>
       </div>
     </div>
     <div id="apercu-facture-corps"></div>

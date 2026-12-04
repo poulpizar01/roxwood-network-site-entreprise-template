@@ -83,7 +83,7 @@
     <div class="modale modale-service" role="dialog" aria-modal="true" aria-labelledby="titre-modale-service">
       <div class="modale-entete">
         <h2 id="titre-modale-service">Nouveau service</h2>
-        <button type="button" id="fermer-modale-service" aria-label="Fermer">✕</button>
+        <button type="button" id="fermer-modale-service" aria-label="Fermer"><svg class="ico" aria-hidden="true"><use href="#ico-fermer"></use></svg></button>
       </div>
       <form id="formulaire-service" novalidate>
         <div class="service-fiche-corps">
@@ -164,7 +164,7 @@
     <div class="modale modale-types" role="dialog" aria-modal="true" aria-labelledby="titre-modale-etiquettes">
       <div class="modale-entete">
         <h2 id="titre-modale-etiquettes">Étiquettes des services</h2>
-        <button id="fermer-modale-etiquettes" type="button" aria-label="Fermer">✕</button>
+        <button id="fermer-modale-etiquettes" type="button" aria-label="Fermer"><svg class="ico" aria-hidden="true"><use href="#ico-fermer"></use></svg></button>
       </div>
       <div class="types-corps">
         <p class="champ-aide types-intro">Les étiquettes s'affichent sous un service dans la liste de la page d’accueil. Un service en choisit plusieurs.</p>
@@ -361,7 +361,7 @@
     $('formulaire-service').addEventListener('change', e => { if (e.target.type === 'checkbox') modifierFiche(); });
 
     async function fermerFiche() {
-      if (ficheModifiee && !await gestion.confirmer('Les modifications de ce service ne sont pas enregistrées.', 'Fermer la fiche ?', 'Abandonner les modifications')) return;
+      if (ficheModifiee && !await gestion.confirmer('Les modifications de ce service ne sont pas enregistrées.', 'Fermer la fiche ?', 'Fermer sans enregistrer')) return;
       $('modale-service').classList.add('cache');
       fiche = null;
     }

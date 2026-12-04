@@ -77,7 +77,7 @@ async function chargerContrats() {
     dessinerLegendeContrat();
     afficherContrats();
     if (CONTRAT_OUVERT) dessinerTiroir();   // fiche ouverte : redessinée avec les nouvelles données
-  } catch (e) { gestion.message('zone-message-contrats', `Impossible de charger les contrats : ${e.message}. Rechargez la page ; si le problème continue, prévenez la personne qui s’occupe du site.`); }
+  } catch (e) { gestion.message('zone-message-contrats', `Impossible de charger les contrats : ${String(e.message).replace(/[.]+$/, "")}. Rechargez la page ; si le problème continue, prévenez la personne qui s’occupe du site.`); }
 }
 
 // ---- liste ----

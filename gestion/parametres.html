@@ -77,7 +77,7 @@
       const options = LISTES[r.discord]().filter(x => !ids.includes(x.id));
       return `<div class="choix-discord" data-choix="${echapper(r.cle)}" role="group" aria-labelledby="lbl-${echapper(r.cle)}">
         <input type="hidden" data-cle="${echapper(r.cle)}" value="${echapper(ids.join(' '))}">
-        ${ids.map(id => `<span class="choix-etiquette">${echapper(PREFIXE[r.discord] + (nomDe(r.discord, id) || `introuvable (${id})`))}<button type="button" data-retirer="${echapper(id)}" aria-label="Retirer ${echapper(nomDe(r.discord, id) || id)}">×</button></span>`).join('')}
+        ${ids.map(id => `<span class="choix-etiquette">${echapper(PREFIXE[r.discord] + (nomDe(r.discord, id) || `introuvable (${id})`))}<button type="button" data-retirer="${echapper(id)}" aria-label="Retirer ${echapper(nomDe(r.discord, id) || id)}">${gestion.ico('fermer')}</button></span>`).join('')}
         ${plusieurs || !ids.length ? `<select id="r-${echapper(r.cle)}" aria-label="${echapper(etiquette || r.libelle)}"><option value="">${ids.length ? 'Ajouter…' : 'Choisir…'}</option>
           ${options.map(x => `<option value="${echapper(x.id)}">${echapper(PREFIXE[r.discord] + x.nom)}${x.categorie ? ` · ${echapper(x.categorie)}` : ''}</option>`).join('')}</select>` : ''}
       </div>`;
@@ -105,15 +105,19 @@
           : discord.erreur ? etat('erreur', `Bot Discord : ${echapper(discord.erreur)}`)
           : discord.simulation ? etat('neutre', 'Bot Discord simulé (développement) : rôles, salons et catégories sont fictifs, des prises de service sont inventées toutes les quelques minutes, et rien n’est envoyé à Discord.')
           : etat('ok', 'Bot Discord relié : rôles et salons proposés par leur nom.'));
+        // les lignes déjà connues s'affichent tout de suite avec une ligne d'attente : la dernière arrive après la réponse
+        // du serveur et ne doit pas pousser le formulaire (décalage de mise en page)
+        zone.innerHTML = lignes.join('') + etat('neutre', 'Vérification de la réception des prises de service…');
         try {
           const s = await socle.api('/api/services/etat');
+          if (onglet !== 'Discord') return;
           // prises et fins de service : envoyées par le bot (événement monitoring.duty) ; le site ne lit aucun salon
           lignes.push(s.dernierRecu
             ? etat('ok', `Prises et fins de service reçues du bot : la dernière le ${echapper(quand(s.dernierRecu))}. ${s.enService} personne${s.enService > 1 ? 's' : ''} en service.`)
             : etat('neutre', 'Aucune prise de service reçue du bot pour le moment. Pour la recevoir, la personne qui s’occupe du site abonne le site à l’événement «&nbsp;Prise de service&nbsp;» dans le panneau Monitoring du bot Discord de l’entreprise.'));
         } catch {}
       }
-      zone.innerHTML = lignes.join('');
+      zone.innerHTML = lignes.join('');   // sans réponse : la ligne d'attente disparaît
     }
 
     function afficher() {

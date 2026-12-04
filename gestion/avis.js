@@ -19,7 +19,7 @@ async function chargerAvis() {
   try {
     CACHE_AVIS = (await socle.api('/api/avis/gestion')).avis || [];
     afficherColonnes();
-  } catch (e) { gestion.message('zone-message-avis', `Impossible de charger les avis : ${e.message}. Rechargez la page ; si le problème continue, prévenez la personne qui s’occupe du site.`); }
+  } catch (e) { gestion.message('zone-message-avis', `Impossible de charger les avis : ${String(e.message).replace(/[.]+$/, "")}. Rechargez la page ; si le problème continue, prévenez la personne qui s’occupe du site.`); }
 }
 
 function ficheAvis(a) {
@@ -88,7 +88,7 @@ $a('avis-colonnes').addEventListener('click', async e => {
   else if (e.target.closest('[data-epingler-avis]')) await action(id, '/epingler', 'Avis épinglé ✓');
   else if (e.target.closest('[data-desepingler-avis]')) await action(id, '/desepingler', 'Avis désépinglé ✓');
   else if (e.target.closest('[data-supprimer-avis]')) {
-    if (!await gestion.confirmer('L’avis disparaît définitivement.', 'Supprimer cet avis ?', 'Supprimer')) return;
+    if (!await gestion.confirmer('L’avis disparaît définitivement.', 'Supprimer cet avis ?', 'Supprimer l’avis')) return;
     await action(id, '', 'Avis supprimé ✓', { methode: 'DELETE' });
   }
 });

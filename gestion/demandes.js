@@ -20,7 +20,7 @@ async function chargerDemandes() {
     CACHE_DEMANDES = (await socle.api('/api/demandes')).demandes || [];
     afficherDemandes();
     if (DEMANDE_OUVERTE) gestion.conserverSaisies('tiroir-demande', dessinerTiroir);
-  } catch (e) { gestion.message('zone-message-demandes', `Impossible de charger les demandes : ${e.message}. Rechargez la page ; si le problème continue, prévenez la personne qui s’occupe du site.`); }
+  } catch (e) { gestion.message('zone-message-demandes', `Impossible de charger les demandes : ${String(e.message).replace(/[.]+$/, "")}. Rechargez la page ; si le problème continue, prévenez la personne qui s’occupe du site.`); }
 }
 
 function ligneDemande(d) {

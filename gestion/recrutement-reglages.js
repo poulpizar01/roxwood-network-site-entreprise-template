@@ -153,7 +153,7 @@
     gestion.message('zone-message-recrutement-reglages', '');
     if (MODE_CHOISI !== MODE && !await gestion.confirmer(
       MODE_CHOISI === 'site' ? 'Le formulaire du site s’ouvre, et les candidatures acceptées sur Discord ne créent plus de fiche.' : 'Le formulaire du site se ferme, et les candidatures acceptées sur Discord créent de nouveau une fiche. Les candidatures déjà reçues du site restent consultables jusqu’à leur effacement.',
-      MODE_CHOISI === 'site' ? 'Passer le recrutement sur le site ?' : 'Repasser le recrutement sur le bot Discord ?', 'Changer', { danger: false })) return;
+      MODE_CHOISI === 'site' ? 'Passer le recrutement sur le site ?' : 'Repasser le recrutement sur le bot Discord ?', MODE_CHOISI === 'site' ? 'Passer sur le site' : 'Repasser sur le bot', { danger: false })) return;
     const champsFiche = Object.fromEntries([...document.querySelectorAll('[data-champ-fiche]')].map(s => [s.dataset.champFiche, s.value]));
     const corps = { gradeArrivee: $q('recrutement-grade').value, champsFiche, pieces: PIECES, mode: MODE_CHOISI };
     try {

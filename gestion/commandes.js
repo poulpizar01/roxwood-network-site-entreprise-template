@@ -39,7 +39,7 @@
       const r = await socle.api('/api/commandes');
       C = r.commandes; R = r.reglages; CATALOGUE = r.catalogue || [];
       rendre(); appliquerMode();
-    } catch (e) { gestion.message('zone-message-commandes', `Impossible de charger les commandes : ${e.message}. Rechargez la page ; si le problème continue, prévenez la personne qui s’occupe du site.`); }
+    } catch (e) { gestion.message('zone-message-commandes', `Impossible de charger les commandes : ${String(e.message).replace(/[.]+$/, "")}. Rechargez la page ; si le problème continue, prévenez la personne qui s’occupe du site.`); }
   }
   // chaque action : appel, puis rechargement ; une erreur du serveur (409 : quelqu'un d'autre a agi) recharge aussi
   async function agir(appel, succes, annuler) {
@@ -291,7 +291,7 @@
   function ouverture() {
     const bot = R.mode === 'bot';
     $('#ouverte').checked = R.ouverte;
-    $('#interrupteur-ouverte').classList.toggle('cache', bot);   // en mode bot, la boutique du site est fermée d'office
+    $('#interrupteur-ouverte').classList.toggle('reserve-cachee', bot);   // en mode bot, la boutique du site est fermée d'office (place gardée : rien ne saute à l'arrivée)
     $('#bandeau-bot').classList.toggle('cache', !bot);
     $('#bandeau-fermee').classList.toggle('cache', bot || R.ouverte);
     $('#message-fermee').textContent = R.message || 'La boutique est fermée pour le moment.';

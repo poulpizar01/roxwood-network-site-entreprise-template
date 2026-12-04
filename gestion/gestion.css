@@ -400,6 +400,7 @@ label, .eyebrow-label {
 .modale-boutons .btn { min-height: 44px; }
 .modale-boutons .btn-or { flex: 1 1 200px; }
 .modale-entete button { background: none; border: none; color: var(--text-faint); font-size: var(--fs-7); line-height: 1; }
+.modale-entete button:not(.btn) { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; }
 
 /* feuille d'actions ancrée en bas d'un tiroir (gestion.feuilleActions, gestion.js) : écrite dans le pied du tiroir, elle
    se place par rapport au tiroir (position: absolute, jamais fixed sur tout l'écran : un seul fond assombri à la fois) */
@@ -922,7 +923,7 @@ label, .eyebrow-label {
   padding: 10px 18px; border-radius: 14px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); font-size: var(--fs-3); text-align: center;
   background: var(--bg2); color: var(--ok); border: 1px solid var(--ok); animation: notification-entree 0.2s ease-out;
 }
-.notification:has(button) { display: flex; align-items: center; gap: 14px; pointer-events: auto; }
+.notification--action { display: flex; align-items: center; gap: 14px; pointer-events: auto; }
 .notification button { padding: 4px 12px; border: 0; border-radius: 999px; background: var(--accent-soft); color: var(--accent-dark); font: inherit; font-weight: 600; cursor: pointer; }
 .notification-erreur { background: var(--bg2); color: var(--erreur); border-color: var(--erreur); }
 .notification.sortie { opacity: 0; transform: translateY(6px); transition: opacity 0.25s, transform 0.25s; }
@@ -1161,7 +1162,7 @@ main.admin-contenu:focus { outline: none; }
 
 /* Lisibilité dans l'espace agents (aussi affiché dans l'ordinateur en jeu) : rien sous 12 px ; boutons, badges et
    libellés de champ en casse normale (« Ajouter un membre » se lit, « AJOUTER UN MEMBRE » s'épelle et crie sur chaque
-   page). La vitrine garde ses tailles (style.css). */
+   page). La vitrine garde ses tailles (assets/css/styles.css). */
 .page-agents .btn { text-transform: none; letter-spacing: 0.01em; font-size: var(--fs-3); font-weight: 600; }
 .page-agents .btn-petit { font-size: var(--fs-2); }
 .page-agents .btn-fantome, .page-agents .btn-danger { font-weight: 500; }
@@ -1257,8 +1258,8 @@ main.admin-contenu:focus { outline: none; }
 .compte-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 /* DOT, relevé Tablettes : le choix de la semaine à côté des actions ; sur téléphone, chaque contrôle sur sa ligne */
 .dot-actions-releve { display: flex; flex: 1 1 100%; gap: 10px; flex-wrap: wrap; align-items: center; }   /* sur sa propre ligne sous l'introduction : jamais un bouton seul à la ligne */
-.dot-actions-releve .d8-select-enveloppe { flex: 0 1 280px; min-width: 200px; }
-@media (max-width: 640px) { .dot-actions-releve { width: 100%; justify-content: stretch; } .dot-actions-releve .d8-select-enveloppe, .dot-actions-releve .btn { flex: 1 1 100%; } }
+.dot-actions-releve .d8-select-enveloppe, .dot-actions-releve > select { flex: 0 1 280px; min-width: 200px; }   /* le <select> brut a déjà la taille du composant : « Importer » ne bouge pas quand il est remplacé */
+@media (max-width: 640px) { .dot-actions-releve { width: 100%; justify-content: stretch; } .dot-actions-releve .d8-select-enveloppe, .dot-actions-releve > select, .dot-actions-releve .btn { flex: 1 1 100%; } }
 .compte-actions .btn { flex: 1 1 120px; }
 /* champ à valeur masquée (RIB) : l'œil sur le bord du champ, un seul cadre autour des deux */
 .champ-masque { display: flex; align-items: stretch; border: 1px solid var(--contour-champ); border-radius: var(--radius-sm); background: var(--bg2); overflow: hidden; }
@@ -1402,7 +1403,7 @@ main.admin-contenu:focus { outline: none; }
 .comptes-outils { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 0 14px; }
 .comptes-filtres { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid rgba({{couleur_rvb}}, 0.25); border-radius: 999px; background: var(--bg2); }
 .comptes-filtre { min-height: 34px; padding: 0 14px; border: 0; border-radius: 999px; background: none; color: var(--text-muted); font: inherit; font-size: var(--fs-3); cursor: pointer; }
-.comptes-filtre span { margin-left: 4px; color: var(--text-faint); font-variant-numeric: tabular-nums; }
+.comptes-filtre span { display: inline-block; min-width: 2ch; margin-left: 4px; color: var(--text-faint); font-variant-numeric: tabular-nums; }
 .comptes-filtre.actif { background: var(--accent); color: var(--on-accent); font-weight: 600; }
 .comptes-filtre.actif span { color: inherit; opacity: 0.75; }
 /* plusieurs <select> de filtre côte à côte dans .comptes-outils (ex. webhooks.html) : sans largeur bornée, chacun
@@ -1443,8 +1444,16 @@ main.admin-contenu:focus { outline: none; }
 .modale.modale-apercu-facture {
   max-width: 760px; max-height: 90vh; padding: 0; background: var(--bg); display: flex; flex-direction: column; overflow: hidden;
 }
-.modale-apercu-facture > .modale-entete { margin: 0; padding: 18px 24px; border-bottom: 1px solid var(--border); flex: 0 0 auto; }
-.apercu-facture-entete-actions { display: flex; align-items: center; gap: 14px; }
+.modale-apercu-facture > .modale-entete { margin: 0; padding: 18px 24px; border-bottom: 1px solid var(--border); flex: 0 0 auto; flex-wrap: wrap; }
+.apercu-facture-entete-actions { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+/* téléphone : la croix reste en haut à droite (jamais repoussée hors écran), les boutons passent sous le titre */
+@media (max-width: 560px) {
+  .modale-apercu-facture > .modale-entete { padding: 14px 16px; }
+  .modale-apercu-facture > .modale-entete > h3 { flex: 1 1 calc(100% - 56px); min-width: 0; }
+  .apercu-facture-entete-actions { display: contents; }
+  .apercu-facture-entete-actions > button:not(.btn) { order: 1; margin-left: auto; }
+  .apercu-facture-entete-actions > .btn { order: 2; }
+}
 #apercu-facture-corps { flex: 1 1 auto; overflow-y: auto; padding: 32px clamp(16px, 5vw, 48px) 44px; }
 #apercu-facture-boite:fullscreen { max-width: none; max-height: none; width: 100vw; height: 100vh; border-radius: 0; }
 #apercu-facture-boite:fullscreen #apercu-facture-corps { display: flex; align-items: center; }
@@ -1545,6 +1554,7 @@ main.admin-contenu:focus { outline: none; }
 }
 .comptes-menu-liste [role="menuitem"] .ico { width: 16px; height: 16px; color: var(--text-faint); }
 .comptes-menu-liste [role="menuitem"]:hover, .comptes-menu-liste [role="menuitem"]:focus-visible { background: rgba({{couleur_rvb}}, 0.12); outline: none; }
+.comptes-menu-liste [role="menuitem"]:focus-visible { outline: 2px solid var(--accent-dark); outline-offset: -2px; }
 .comptes-menu-liste [role="menuitem"].danger, .comptes-menu-liste [role="menuitem"].danger .ico { color: var(--erreur); }
 
 /* téléphone : chaque membre sur deux lignes (identité et menu, puis grade et connexion) */
@@ -1679,7 +1689,7 @@ small { font-size: max(var(--fs-1), 0.85em); }   /* jamais sous 12 px (le <small
 @keyframes run-stat-entree { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .run-stat { animation: none; } }
 .run-stat-titre { font-size: var(--fs-2); color: var(--text-muted); }
-.run-stat-chiffre { margin: 0; display: flex; align-items: baseline; gap: 10px; }
+.run-stat-chiffre { margin: 0; display: flex; align-items: baseline; gap: 10px; min-height: 3.2rem; }   /* place du libellé qui s'allonge à l'arrivée des chiffres : la carte ne grandit pas */
 #run-stat-total, #facture-stat-total { white-space: nowrap; }   /* « 6 200 $ » ne se coupe pas avant le symbole */
 .run-stat-chiffre span:first-child { font-family: var(--display); font-size: var(--fs-9); line-height: 1; color: var(--accent-dark); font-variant-numeric: tabular-nums; }
 .run-stat-chiffre span:first-child { white-space: nowrap; }   /* un montant ne se coupe jamais (« 29 000 $ ») */
@@ -2331,8 +2341,10 @@ button.grades-poignee:focus-visible { outline: 2px solid var(--accent-dark); out
 .param-modifie { padding: 6px 12px; border-radius: 999px; background: var(--bg2); border: 1px solid rgba({{couleur_rvb}}, 0.4); font-size: var(--fs-3); color: var(--accent-dark); }
 .choix-discord { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .choix-etiquette { display: inline-flex; align-items: center; gap: 4px; padding: 4px 6px 4px 12px; border-radius: 999px; background: rgba(114, 137, 218, 0.18); color: var(--ink); font-size: var(--fs-3); }
-.choix-etiquette button { width: 22px; height: 22px; border: 0; border-radius: 999px; background: none; color: inherit; font-size: var(--fs-5); line-height: 1; cursor: pointer; }
-.choix-etiquette button:hover, .choix-etiquette button:focus-visible { background: var(--bg3); outline: none; }
+.choix-etiquette button { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border: 0; border-radius: 999px; background: none; color: inherit; line-height: 1; cursor: pointer; }
+.choix-etiquette button .ico { width: 12px; height: 12px; }
+.choix-etiquette button:hover { background: var(--bg3); }
+.choix-etiquette button:focus-visible { background: var(--bg3); outline: 2px solid var(--accent-dark); outline-offset: 1px; }
 .choix-discord .d8-select-enveloppe { flex: 1 1 200px; min-width: 0; }
 .choix-discord select { min-height: 40px; }
 @media (max-width: 760px) {
@@ -2598,8 +2610,7 @@ html.en-jeu .squelette, html.en-jeu .quota-service-point { animation: none; }
 
 /* ---------- Contrats (contrats.html) : liste cliquable, fiche en tiroir, formulaire ---------- */
 .contrats-entete-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.contrats-onglet-compte { margin-left: 4px; font-variant-numeric: tabular-nums; opacity: 0.75; }
-.contrats-onglet-compte:empty { display: none; }
+.contrats-onglet-compte { display: inline-block; min-width: 2ch; margin-left: 4px; font-variant-numeric: tabular-nums; opacity: 0.75; }   /* place du nombre gardée : l'onglet ne s'élargit pas à son arrivée */
 .contrats-stats { margin: 16px 0 6px; }
 .contrats-outils { margin-top: 18px; }
 /* filtre par type (Contrats, Sanctions) : pastille de couleur, contour à la couleur du type une fois choisi */
@@ -2830,7 +2841,7 @@ button.ligne-liste:focus-visible { background: rgba({{couleur_rvb}}, 0.07); outl
   position: absolute; width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 50%; background: var(--accent); color: var(--on-accent);
   font: 700 12px/24px var(--body); text-align: center; box-shadow: 0 0 0 4px rgba({{couleur_rvb}}, 0.28), 0 4px 10px rgba(0, 0, 0, 0.5);
 }
-.rep.a { background: var(--alerte); color: #1a1200; box-shadow: 0 0 0 4px rgba(255, 176, 32, 0.25), 0 4px 10px rgba(0, 0, 0, 0.5); }
+.rep.a { background: var(--alerte); color: #fff; box-shadow: 0 0 0 4px rgba(255, 176, 32, 0.25), 0 4px 10px rgba(0, 0, 0, 0.5); }
 .legende-sui .rep, .aide-lien-art .rep { position: static; margin: 0; flex: 0 0 auto; width: 22px; height: 22px; line-height: 22px; font-size: 12px; box-shadow: none; }
 
 /* ---- contenu d'un article : lu dans .tiroir-corps (tiroir) ou .aide-article (page aide.html) ---- */
@@ -3045,6 +3056,12 @@ a.aide-pas:hover b, a.aide-pas:focus-visible b { text-decoration: underline; }
    overflow-y: hidden explicite (sinon overflow-x: auto seul force aussi overflow-y à « auto », cf. .grade-onglets). */
 .grade-agenda-matrice { overflow-x: auto; overflow-y: hidden; border: 1px solid var(--border); border-radius: var(--radius-sm); }
 .grade-agenda-entete, .grade-agenda-ligne { display: grid; grid-template-columns: minmax(140px, 1.4fr) repeat(3, minmax(100px, 1fr)); align-items: center; gap: 4px; padding: 6px 10px; }
+/* place mesurée sous 560 px (grades.html, ResizeObserver) : une carte par grade, nom en tête, trois droits dessous —
+   sinon des colonnes de droits sortaient de la vue, hors de portée */
+.grade-agenda-matrice--etroite .grade-agenda-entete, .grade-agenda-matrice--etroite .grade-agenda-ligne { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 8px 10px; }
+.grade-agenda-matrice--etroite .grade-agenda-entete > strong, .grade-agenda-matrice--etroite .grade-agenda-ligne > strong { grid-column: 1 / -1; padding-top: 0; }
+.grade-agenda-matrice--etroite .grade-agenda-ligne label { flex-direction: column; gap: 2px; }
+.grade-agenda-matrice--etroite .grade-agenda-ligne label span { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; }
 /* bouton rouge posé sur .btn-fantome : sans ça, le survol bleu du bouton fantôme l'emportait (texte rouge sur fond bleu) */
 .btn.grade-supprimer:hover { background: var(--erreur-soft); border-color: var(--erreur); color: var(--erreur); }
 /* ---- fiche d'un grade en tiroir (grades.html) : liste à gauche, tiroir à droite, par onglets — remplace l'ancienne
@@ -3060,9 +3077,7 @@ a.aide-pas:hover b, a.aide-pas:focus-visible b { text-decoration: underline; }
    le faire céder de la place dans la colonne du tiroir et le réduire presque à rien. */
 /* overflow-y: hidden explicite : sans lui, poser overflow-x: auto seul force aussi overflow-y à « auto » (règle de la
    spec CSS, les deux doivent être précisés) et une barre verticale inutile s'incrustait à droite du bandeau. */
-.grade-onglets { flex: 0 0 auto; display: flex; gap: 4px; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; padding: 10px 24px 0; border-bottom: 1px solid var(--border); scrollbar-width: thin; scrollbar-color: rgba({{couleur_rvb}}, 0.36) transparent; }
-.grade-onglets::-webkit-scrollbar { height: 6px; }
-.grade-onglets::-webkit-scrollbar-thumb { border-radius: 999px; background: rgba({{couleur_rvb}}, 0.36); }
+.grade-onglets { flex: 0 0 auto; display: flex; gap: 4px; flex-wrap: wrap; padding: 10px 24px 0; border-bottom: 1px solid var(--border); scrollbar-width: thin; scrollbar-color: rgba({{couleur_rvb}}, 0.36) transparent; }
 .compta-sous-onglets, .run-onglets, .grade-onglets { gap: 4px; border-bottom: 1px solid var(--border); }
 .compta-sous-onglet, .run-onglet, .grade-onglet {
   margin-bottom: -1px; padding: 10px 12px; border: 0; border-bottom: 2px solid transparent; border-radius: 0;
@@ -3160,7 +3175,7 @@ body.sans-paie [data-exige="paie"] { display: none !important; }
 .echeancier-stats dd { margin: 2px 0 0; font-family: var(--display); font-size: var(--fs-5); color: var(--text); }
 .echeancier-liste { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; padding: 0; list-style: none; }
 .echeancier-ligne { display: flex; align-items: center; gap: 10px; }
-.echeancier-ligne input[type="checkbox"], .echeancier-case { flex: none; width: 20px; height: 20px; }
+.echeancier-ligne input[type="checkbox"], .echeancier-case { flex: none; width: 24px; height: 24px; }   /* cible d'au moins 24 px */
 .echeancier-ligne-ouvrir { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-card); color: inherit; font: inherit; text-align: left; }
 button.echeancier-ligne-ouvrir { cursor: pointer; }
 button.echeancier-ligne-ouvrir:hover, button.echeancier-ligne-ouvrir:focus-visible { border-color: var(--accent); }
@@ -3401,6 +3416,7 @@ p.service-apercu-titre { margin-bottom: 8px; font-size: var(--fs-6); font-weight
 /* ---------- Commandes (module « boutique », commandes.html) : colonnes du même composant que les Candidatures
    (.colonnes-statut, glisserColonnes) ; la carte est un bouton qui ouvre la fiche ---------- */
 .interrupteur, .page-agents .interrupteur { display: inline-flex; align-items: center; gap: 10px; margin: 0; font-family: inherit; font-size: var(--fs-4); font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--text); cursor: pointer; white-space: nowrap; }
+.reserve-cachee { visibility: hidden; }
 .interrupteur input { appearance: none; flex: none; position: relative; width: 40px; height: 24px; margin: 0; border-radius: 999px; background: var(--ink2); cursor: pointer; transition: background .2s; }
 .interrupteur input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .2s; }
 .interrupteur input:checked { background: var(--ok); }
@@ -3533,3 +3549,6 @@ p.service-apercu-titre { margin-bottom: 8px; font-size: var(--fs-6); font-weight
 .apercu-carte--indispo .apercu-carte__visuel { filter: grayscale(1); opacity: .6; }
 .apercu-carte--indispo .apercu-carte__pied i { background: none; color: var(--ink2); padding: 0; }
 .ca-hors { padding: 28px 16px; border: 1px dashed var(--border); border-radius: var(--radius); text-align: center; font-size: var(--fs-3); color: var(--text-faint); }
+
+/* Mon compte : les sections restent invisibles (place gardée) jusqu'à l'arrivée de toutes les données, pour que la page ne se recompose pas à vue */
+.compte-en-attente > section, .compte-en-attente > .accueil-colonnes { visibility: hidden; }

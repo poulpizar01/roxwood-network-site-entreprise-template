@@ -431,6 +431,8 @@ function dessinerMonPlanning() {
     blocs.push(`<div class="planning-jour"><h3>${echapper(jourLong(new Date(jour + "T12:00:00")))}</h3><ul>${evts.map(e => planningLigne(e)).join("")}</ul></div>`);
   }
   zone.innerHTML = blocs.join("");
+  // seule cette phrase est annoncée, pas tout le panneau
+  document.getElementById("planning-etat").textContent = mines.length ? `${mines.length} événement${mines.length > 1 ? "s" : ""} à venir dans votre planning.` : "Rien de prévu dans les deux prochaines semaines.";
 }
 document.getElementById("panneau-mon-planning").addEventListener("click", async e => {
   const id = e.target.closest("[data-planning-ouvrir]")?.dataset.planningOuvrir || e.target.closest(".planning-item")?.dataset.id;

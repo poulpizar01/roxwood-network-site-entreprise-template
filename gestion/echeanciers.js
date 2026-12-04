@@ -30,7 +30,7 @@ async function chargerEcheanciers() {
     CACHE_ECHEANCIERS = (await socle.api('/api/echeanciers')).echeanciers || [];
     afficherListe();
     if (ECHEANCIER_OUVERT) dessinerTiroir();
-  } catch (e) { gestion.message('zone-message-echeanciers', `Impossible de charger les échéanciers : ${e.message}. Rechargez la page ; si le problème continue, prévenez la personne qui s’occupe du site.`); }
+  } catch (e) { gestion.message('zone-message-echeanciers', `Impossible de charger les échéanciers : ${String(e.message).replace(/[.]+$/, "")}. Rechargez la page ; si le problème continue, prévenez la personne qui s’occupe du site.`); }
 }
 
 // ---- liste : toute la ligne ouvre la fiche (chevron en bout de ligne), comme Contrats ----
@@ -308,9 +308,8 @@ gestion.coque('echeanciers').then(async moi => {
   const paiement = Number(params.get('nouveauPaiement'));
   if (paiement && peutGerer()) {
     try {
-      const f = (await socle.api('/api/compta/factures')).factures?.find(x => x.id === paiement);
-      if (f) ouvrirNouvelEcheancier({ id: f.id, numeroFacture: f.numeroFacture, clientNom: f.clientNom, total: f.total });
-      else gestion.message('zone-message-echeanciers', 'Cette facture est introuvable.');
+      const f = await socle.api(`/api/compta/factures/${paiement}`);   // une seule facture, pas la liste des 300 dernières
+      ouvrirNouvelEcheancier({ id: f.id, numeroFacture: f.numeroFacture, clientNom: f.clientNom, total: f.total });
     } catch (e) { gestion.message('zone-message-echeanciers', e.message); }
   }
   const ouvert = Number(params.get('id'));

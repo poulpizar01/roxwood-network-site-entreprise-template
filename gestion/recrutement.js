@@ -22,7 +22,7 @@ async function chargerCandidatures() {
     CACHE_CANDIDATURES = (await socle.api('/api/candidatures')).candidatures || [];
     afficherColonnes();
     if (CANDIDATURE_OUVERTE) await dessinerTiroir();
-  } catch (e) { gestion.message('zone-message-candidatures', `Impossible de charger les candidatures : ${e.message}. Rechargez la page ; si le problème continue, prévenez la personne qui s’occupe du site.`); }
+  } catch (e) { gestion.message('zone-message-candidatures', `Impossible de charger les candidatures : ${String(e.message).replace(/[.]+$/, "")}. Rechargez la page ; si le problème continue, prévenez la personne qui s’occupe du site.`); }
 }
 
 function carte(c) {

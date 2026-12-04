@@ -41,7 +41,7 @@
       <div class="tiroir-entete">
         <span class="pastille-grade" id="grade-pastille" aria-hidden="true" style="width:14px;height:14px;margin:4px 0 0;"></span>
         <div class="tiroir-identite"><h2 id="titre-grade">Nouveau grade</h2></div>
-        <button type="button" id="fermer" aria-label="Fermer">✕</button>
+        <button type="button" id="fermer" aria-label="Fermer"><svg class="ico" aria-hidden="true"><use href="#ico-fermer"></use></svg></button>
       </div>
       <nav class="grade-onglets" role="tablist" aria-label="Sections du grade">
         <button type="button" class="grade-onglet actif" data-onglet="affichage" role="tab" aria-selected="true">Affichage</button>
@@ -166,7 +166,7 @@
     <div class="modale" role="dialog" aria-modal="true" aria-labelledby="titre-vue-ensemble" style="max-width:720px;display:flex;flex-direction:column;height:min(88vh,900px);max-height:calc(100vh - 40px);padding:0;">
       <div class="modale-entete" style="flex:0 0 auto;margin:0;padding:22px 28px 14px;border-bottom:1px solid var(--border);">
         <h2 id="titre-vue-ensemble" class="modale-titre">Vue d’ensemble</h2>
-        <button type="button" id="fermer-vue-ensemble" aria-label="Fermer">✕</button>
+        <button type="button" id="fermer-vue-ensemble" aria-label="Fermer"><svg class="ico" aria-hidden="true"><use href="#ico-fermer"></use></svg></button>
       </div>
       <div class="grade-corps" id="vue-ensemble-corps" style="flex:1 1 auto;"></div>
     </div>
@@ -246,6 +246,8 @@
       $('onglet-agenda').innerHTML = $('agenda-droits-modele').innerHTML;
       const boite = $('agenda-droits');
       boite.classList.toggle('cache', !!g && !gerable(g));
+      const matrice = boite.querySelector('.grade-agenda-matrice');   // cartes d'après la place mesurée, pas la largeur de l'écran
+      new ResizeObserver(([e]) => matrice.classList.toggle('grade-agenda-matrice--etroite', e.contentRect.width < 560)).observe(matrice);
       if (g && !gerable(g)) return;
       const enregistres = g ? droitsAgenda.find(d => d.grade === g.cle) : null;
       $('agenda-consulter-tous').checked = enregistres?.consulter_tous ?? false;

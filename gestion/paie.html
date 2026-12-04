@@ -116,7 +116,7 @@
     <div class="modale modale-grade modale-paie" role="dialog" aria-modal="true" aria-labelledby="titre-modale-paie">
       <div class="modale-entete">
         <h3 id="titre-modale-paie" class="modale-titre"><span class="pastille-grade" id="paie-pastille-titre" aria-hidden="true"></span><span id="paie-titre-texte">Paie</span></h3>
-        <button type="button" id="fermer-modale-paie" aria-label="Fermer">✕</button>
+        <button type="button" id="fermer-modale-paie" aria-label="Fermer"><svg class="ico" aria-hidden="true"><use href="#ico-fermer"></use></svg></button>
       </div>
       <form id="formulaire-paie-grade">
         <div id="zone-message-modale-paie" class="grade-zone-message"></div>
@@ -129,6 +129,15 @@
             </div>
             <div class="champ-dollar paie-salaire-montant"><input type="number" id="paie-salaire-fixe" min="0" max="1000000" step="1" value="0" disabled aria-label="Salaire de base par semaine"></div>
             <span class="paie-salaire-unite" aria-hidden="true">/ semaine</span>
+          </div>
+
+          <div class="paie-salaire-carte" style="margin-top:12px;">
+            <div class="paie-salaire-texte">
+              <label class="paie-salaire-titre" for="paie-taux-horaire">Taux horaire</label>
+              <p class="champ-aide">Versé pour chaque heure de service du compte (prises et fins de service reçues du bot). 0 : pas de paie à l’heure.</p>
+            </div>
+            <div class="champ-dollar paie-salaire-montant"><input type="number" id="paie-taux-horaire" min="0" max="100000" step="1" value="0"></div>
+            <span class="paie-salaire-unite" aria-hidden="true">/ heure</span>
           </div>
 
           <div class="accueil-panneaux paie-primes-grille">

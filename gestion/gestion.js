@@ -17,7 +17,7 @@ const GESTION_NAV = [
   { cle: 'agenda', href: 'agenda.html', label: 'Agenda', icone: 'calendar' },
   { groupe: 'Équipe' },
   { cle: 'quota', href: 'quota.html', label: 'Quota', icone: 'chart', permission: 'rh-voir' },
-  { cle: 'beneficiaires', href: 'beneficiaires.html', label: 'Clients', icone: 'carte', permission: 'contrats-beneficiaires' },
+  { cle: 'beneficiaires', href: 'beneficiaires.html', label: 'Bénéficiaires', icone: 'carte', permission: 'contrats-beneficiaires' },
   { groupe: 'Ressources humaines' },
   { cle: 'rh', href: 'rh.html', label: 'Employés', icone: 'users', permission: 'rh-voir' },
   { cle: 'sanctions', href: 'sanctions.html', label: 'Sanctions', icone: 'alerte', permission: 'rh-sanctions-voir' },
@@ -100,14 +100,10 @@ const ico = nom => `<svg class="ico" aria-hidden="true"><use href="#ico-${nom}">
 // Une personne en service : même ligne dans le panneau du menu et sur l'Accueil (nom, depuis quand, durée) ;
 // la sienne en tête, repérée par « vous » (moi : renvoyé par /api/services/en-cours).
 const heureParis = d => new Date(d).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' });
-// jour de début en toutes lettres quand ce n'est pas aujourd'hui : un service peut commencer la veille (clôture à 16 h)
-// gardé dans la fonction : les scripts de page partagent les noms de gestion.js (l'Accueil a son propre jourParis)
+// date absolue à la française quand ce n'est pas aujourd'hui : un service peut commencer la veille (clôture à 16 h)
 const depuisParis = d => {
   const jourParis = x => new Date(x).toLocaleDateString('fr-CA', { timeZone: 'Europe/Paris' });
-  const jour = jourParis(d), aujourdhui = jourParis(Date.now()), [a, m, j] = aujourdhui.split('-').map(Number);
-  if (jour === aujourdhui) return heureParis(d);
-  // veille calculée sur le calendrier, pas « maintenant − 24 h » (faux le lendemain d'un changement d'heure)
-  if (jour === new Date(Date.UTC(a, m - 1, j - 1)).toISOString().slice(0, 10)) return `hier ${heureParis(d)}`;
+  if (jourParis(d) === jourParis(Date.now())) return heureParis(d);
   return `le ${new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', timeZone: 'Europe/Paris' })} à ${heureParis(d)}`;
 };
 const dureeDepuis = d => { const m = Math.max(0, Math.floor((Date.now() - new Date(d).getTime()) / 60000)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`; };
@@ -639,7 +635,7 @@ const actionsPied = (items, titre = 'Actions') => {
   return `<button type="button" class="btn btn-fantome" data-feuille-ouvrir="${id}" aria-haspopup="dialog"${exige}>${ico('points')} Actions</button>
     <div class="modale-fond modale-fond--bas cache" id="${id}" data-echap>
       <div class="modale modale-bas" role="dialog" aria-modal="true" aria-labelledby="${id}-titre">
-        <div class="modale-entete"><h2 id="${id}-titre" class="modale-titre">${titre}</h2><button type="button" aria-label="Fermer">✕</button></div>
+        <div class="modale-entete"><h2 id="${id}-titre" class="modale-titre">${titre}</h2><button type="button" aria-label="Fermer">${ico('fermer')}</button></div>
         <div class="feuille-actions-liste">${items.join('')}</div>
       </div>
     </div>`;
@@ -871,11 +867,13 @@ window.gestion = {
     // menu à hauteur nulle (rien à faire), d'où ce centrage juste après
     if (memo) centrerActif(barre.querySelector('.admin-nav'));
 
+    // l'indicateur « En service » se pose d'après son mémo avant la réponse du serveur (sinon le bloc compte et le logo sautent)
+    if (memo) enService(barre, haut);
     let moi;
     try { moi = await socle.moi(); }
     catch (e) { memoCoque.effacer(); erreurDeChargement(main, e); throw e; }
     if (JSON.stringify(memoCoque.ecrire(moi)) !== JSON.stringify(memo)) dessiner(moi);
-    enService(barre, haut);
+    if (!memo) enService(barre, haut);
     aideCoque(moi, rubrique, barre, haut);
     indiceDefilement(barre.querySelector('.admin-nav'));
     tablesAdaptatives(main);
@@ -1200,6 +1198,7 @@ function notifier(texte, type = 'succes', annuler) {
   n.className = `notification notification-${type === 'erreur' ? 'erreur' : 'succes'}`;
   n.textContent = texte;
   if (annuler) {   // laissé plus longtemps : le temps de lire, puis de cliquer
+    n.classList.add('notification--action');
     const b = document.createElement('button');
     b.type = 'button'; b.textContent = 'Annuler';
     b.addEventListener('click', () => { n.remove(); annuler(); });

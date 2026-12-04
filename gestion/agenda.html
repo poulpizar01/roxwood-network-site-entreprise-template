@@ -63,7 +63,8 @@
 
       <!-- Mon planning : mes événements et mes absences sur deux semaines, indépendant de la période choisie
            pour le calendrier. -->
-      <div id="panneau-mon-planning" class="cache" aria-live="polite"></div>
+      <p id="planning-etat" class="visuellement-cache" aria-live="polite"></p>
+      <div id="panneau-mon-planning" class="cache"></div>
 
       <!-- Planning de l'équipe : une ligne par employé actif, avec ses absences et les événements où il est invité
            sur la période affichée, et la pastille « Disponible » s'il n'a rien. Pas de sélecteur propre : la période
@@ -86,13 +87,13 @@
   <div class="modale modale-evenement" role="dialog" aria-modal="true" aria-labelledby="titre-modale-evenement">
     <div class="modale-entete">
       <h2 id="titre-modale-evenement">Nouvel événement</h2>
-      <button id="fermer-modale-evenement" type="button" aria-label="Fermer">✕</button>
+      <button id="fermer-modale-evenement" type="button" aria-label="Fermer"><svg class="ico" aria-hidden="true"><use href="#ico-fermer"></use></svg></button>
     </div>
     <form id="formulaire-evenement" novalidate>
       <input type="hidden" id="evenement-id">
       <div class="evenement-corps">
         <!-- fiche en lecture : ouverte en premier sur un événement existant, avant tout formulaire.
-             « Modifier » (si le droit existe) bascule sur les champs ci-dessous (evenement.js, EVENEMENT_LECTURE). -->
+             « Modifier » (si le droit existe) bascule sur les champs ci-dessous (agenda.js, EVENEMENT_LECTURE). -->
         <div class="cache" id="evenement-lecture"></div>
         <div id="evenement-champs-edition">
         <!-- choix à la création seulement : on dit d'abord ce qu'on ajoute, jamais changé après coup.
@@ -144,7 +145,7 @@
           <p class="champ-aide agenda-invites-etat" id="etat-evenement-invites" role="status" aria-live="polite"></p>
         </fieldset>
         <!-- réglages rares (divulgation progressive) : repliés à la création, toujours ouverts en
-             modification (evenement.js, PLUS_OPTIONS_OUVERT) -->
+             modification (agenda.js, PLUS_OPTIONS_OUVERT) -->
         <button type="button" class="plus-options-bouton" id="bouton-plus-options" aria-expanded="false" aria-controls="evenement-plus-options">
           <svg class="ico" aria-hidden="true"><use href="#ico-chevron"></use></svg>
           Plus d’options <small>couleur, partage, note</small>
@@ -198,7 +199,7 @@
   <div class="modale modale-types" role="dialog" aria-modal="true" aria-labelledby="titre-modale-types">
     <div class="modale-entete">
       <h2 id="titre-modale-types">Types d’événements</h2>
-      <button id="fermer-modale-types" type="button" aria-label="Fermer">✕</button>
+      <button id="fermer-modale-types" type="button" aria-label="Fermer"><svg class="ico" aria-hidden="true"><use href="#ico-fermer"></use></svg></button>
     </div>
     <div class="types-corps">
       <p class="champ-aide types-intro">Les types servent à repérer les événements par couleur. Ils ne changent pas qui peut les voir.</p>

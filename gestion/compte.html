@@ -20,7 +20,7 @@
        semaine, sanctions : API /api/moi/fiche, entreprise/routes/compte.ts), à droite ce qu'on modifie (nom en jeu : API
        du socle PATCH /api/moi ; téléphone et RIB, si une fiche employé est reliée à son ID Discord) — et la suppression
        de son compte (socle). -->
-  <main class="admin-contenu admin-contenu--sans-reserve">
+  <main class="admin-contenu admin-contenu--sans-reserve compte-en-attente">
     <div class="entete-admin">
       <div>
         <h1 style="margin-bottom:2px;">Mon compte</h1>
@@ -155,10 +155,13 @@
         <span><strong>${new Date(s.creeLe).toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'long', year: 'numeric' })}</strong>${s.note ? ` · ${echapper(s.note)}` : ''}</span>
       </li>`).join('');
     }
-    gestion.coque('compte').then(afficher).catch(e => gestion.message('zone-message', e.message));
-    socle.api('/api/moi/fiche').then(({ fiche, quota, sanctions }) => { afficherFiche(fiche); afficherQuota(quota); afficherSanctions(sanctions); })
-      .catch(e => gestion.message('zone-message', e.message));
-    socle.api('/api/moi/fiches-paie').then(({ fiches }) => afficherFichesPaie(fiches)).catch(() => {});   // un échec ici ne gêne pas le reste de la page
+    // quatre chargements indépendants : la page s'affiche en une fois, une fois tous arrivés (sinon elle se recompose
+    // à chaque réponse et « Supprimer mon compte » descend de section en section)
+    const CHARGEMENTS = [];
+    CHARGEMENTS.push(gestion.coque('compte').then(afficher).catch(e => gestion.message('zone-message', e.message)));
+    CHARGEMENTS.push(socle.api('/api/moi/fiche').then(({ fiche, quota, sanctions }) => { afficherFiche(fiche); afficherQuota(quota); afficherSanctions(sanctions); })
+      .catch(e => gestion.message('zone-message', e.message)));
+    CHARGEMENTS.push(socle.api('/api/moi/fiches-paie').then(({ fiches }) => afficherFichesPaie(fiches)).catch(() => {}));   // un échec ici ne gêne pas le reste de la page
     async function chargerMonService(recharger = false) {
       try {
         const { enService } = await gestion.servicesEnCours(recharger);
@@ -167,7 +170,8 @@
         if (moi) $('service-depuis').textContent = `En service depuis ${new Date(moi.depuis).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Paris' })}`;
       } catch {}
     }
-    chargerMonService();
+    CHARGEMENTS.push(chargerMonService());
+    Promise.allSettled(CHARGEMENTS).then(() => document.querySelector('main').classList.remove('compte-en-attente'));
     $('terminer-service').addEventListener('click', async () => {
       if (!await gestion.confirmer('Votre service s’arrête à l’instant, même si vous êtes toujours en jeu.', 'Terminer votre service ?', 'Terminer mon service', { danger: false })) return;
       try { await socle.api('/api/services/terminer', { method: 'POST', body: {} }); gestion.notifier('Service terminé ✓'); chargerMonService(true); }

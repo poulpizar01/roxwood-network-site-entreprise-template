@@ -208,10 +208,10 @@ function afficherFactures() {
 // attente ») ; confirmation seulement pour ce qui défait un état normalement final (annuler, revenir en arrière).
 const STATUTS_FACTURE_MANUELLE = {
   EN_ATTENTE: { libelle: "Marquer en attente", icone: "sync",
-    confirmation: { texte: "Cette facture sera marquée en attente de paiement.", titre: "Remettre cette facture en attente ?", bouton: "Valider" } },
+    confirmation: { texte: "Cette facture sera marquée en attente de paiement.", titre: "Remettre cette facture en attente ?", bouton: "Remettre en attente" } },
   PAYEE: { libelle: "Marquer payée", icone: "coins", confirmation: null },
   ANNULEE: { libelle: "Marquer annulée", icone: "fermer",
-    confirmation: { texte: "Cette facture sera marquée annulée.", titre: "Annuler cette facture ?", bouton: "Valider" } },
+    confirmation: { texte: "Cette facture sera marquée annulée.", titre: "Annuler cette facture ?", bouton: "Annuler la facture", danger: true } },
 };
 // Actions d'une facture : dans le pied du tiroir, pas sur la ligne (la ligne n'a qu'une action, l'ouvrir). Le changement
 // de statut propose les deux autres valeurs que la valeur actuelle (on peut revenir en arrière), sauf une fois qu'un
@@ -344,7 +344,7 @@ async function envoyerFactureDiscord(id) {
 
 // changer de statut / créer un avoir, depuis le pied de la fiche ouverte : recharge la liste et redessine la fiche
 async function actionFactureLigne(id, route, { libelle, confirmation, corps }) {
-  if (confirmation && !(await gestion.confirmer(confirmation.texte, confirmation.titre, confirmation.bouton, { danger: false }))) return;
+  if (confirmation && !(await gestion.confirmer(confirmation.texte, confirmation.titre, confirmation.bouton, { danger: !!confirmation.danger }))) return;
   try {
     await socle.api(`/api/compta/factures/${id}/${route}`, { method: "POST", body: corps });
     gestion.notifier(`${libelle} ✓`);
@@ -784,6 +784,7 @@ document.querySelectorAll("[data-facturation-onglet]").forEach(btn => {
     // le bouton de l'en-tête crée ce que montre l'onglet
     document.getElementById("bouton-nouvelle-facture").classList.toggle("cache", btn.dataset.facturationOnglet !== "factures");
     document.getElementById("actions-catalogue").classList.toggle("cache", btn.dataset.facturationOnglet !== "catalogue");
+    if (btn.dataset.facturationOnglet === "catalogue") activerOrdreCatalogue();
   });
 });
 
@@ -819,7 +820,18 @@ function dessinerCatalogue(focusId) {
   if (focusId) grille.querySelector(`[data-id="${focusId}"] .vitrine-carte-poignee`)?.focus();
 }
 // ordre : glisser-déposé ou flèches sur la poignée (triable(), gestion.js, comme la Vitrine et la page Grades)
-triable($c("catalogue-liste"), { ligne: ".vitrine-carte", poignee: ".vitrine-carte-poignee", surReordre: async item => {
+// Sortable (44 Ko) ne sert qu'ici : chargé à la première ouverture de l'onglet Catalogue, pas avec la page
+let catalogueTriable = null;
+function activerOrdreCatalogue() {
+  catalogueTriable ||= new Promise(resolve => {
+    const s = document.createElement("script");
+    s.src = "/gestion/vendor/Sortable.min.js";
+    s.onload = () => { initOrdreCatalogue(); resolve(); };
+    s.onerror = () => { catalogueTriable = null; resolve(); };   // sans la bibliothèque, l'ordre reste simplement fixe
+    document.head.appendChild(s);
+  });
+}
+const initOrdreCatalogue = () => triable($c("catalogue-liste"), { ligne: ".vitrine-carte", poignee: ".vitrine-carte-poignee", surReordre: async item => {
   const ids = [...$c("catalogue-liste").querySelectorAll("[data-id]")].map(el => Number(el.dataset.id));
   try {
     await socle.api("/api/compta/catalogue/ordre", { method: "PUT", body: { ids } });
@@ -836,7 +848,7 @@ async function chargerCatalogue() {
       : "L’ordre est celui de la liste « Depuis le catalogue… » des factures. Chaque prestation remplit le nom et le prix d’un article ; l’article reste modifiable ensuite.";
     dessinerCatalogue(); remplirSelectCatalogue();
     if (PRESTATION) { PRESTATION = CATALOGUE.find(a => a.id === PRESTATION.id) || null; photoPrestation(); }
-  } catch (e) { gestion.message("zone-message-catalogue", `Impossible de charger le catalogue : ${e.message}. Rechargez la page.`); }
+  } catch (e) { gestion.message("zone-message-catalogue", `Impossible de charger le catalogue : ${String(e.message).replace(/[.]+$/, "")}. Rechargez la page.`); }
 }
 
 // ---- fiche d'une prestation ----

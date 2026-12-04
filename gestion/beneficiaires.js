@@ -68,7 +68,7 @@ async function charger() {
     afficher();
   } catch (e) {
     $b('beneficiaires-grille').innerHTML = '';
-    gestion.message('zone-message-beneficiaires', `Impossible de charger les bénéficiaires : ${e.message}. Rechargez la page ; si le problème continue, prévenez la personne qui s’occupe du site.`);
+    gestion.message('zone-message-beneficiaires', `Impossible de charger les bénéficiaires : ${String(e.message).replace(/[.]+$/, "")}. Rechargez la page ; si le problème continue, prévenez la personne qui s’occupe du site.`);
   }
 }
 
