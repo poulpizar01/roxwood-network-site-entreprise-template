@@ -7,7 +7,6 @@
    façon refusé. */
 
 const $run = id => document.getElementById(id);
-const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
 const formaterMontant = n => `${Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} $`;
 let EMPLOYES_RUN = [], EMPLOYES_FACTURE = [], MOI_ID_RUN = null;
 
@@ -92,11 +91,25 @@ function celluleService(e) {
     </span>${e.servicesATraiter ? `<a class="quota-service-a-traiter" href="services.html">${e.servicesATraiter} à traiter</a>` : ''}`;
 }
 
-function ligneQuota(e, moiId, valeur, quota, formatValeur, formatSeuil) {
+// unité vendue (« cartons », réglée dans Paramètres → Quota) et paliers de prime communs, envoyés avec le classement
+let UNITE_RUN = 'unités', PALIERS_RUN = [], PALIERS_FACTURE = [];
+const unitesRun = n => `${n} ${UNITE_RUN}`;
+
+// prime déjà gagnée et prochain palier (les paliers sont communs à tous les grades) ; rien si aucun palier n'est réglé
+function lignePrime(valeur, paliers, format) {
+  if (!paliers.length) return '';
+  const atteints = paliers.filter(p => valeur >= p.seuil);
+  const prime = atteints.length ? Math.max(...atteints.map(p => p.prime)) : 0;
+  const suivant = paliers.find(p => p.seuil > valeur);
+  return `<span class="run-progression-texte run-progression-prime">Prime : ${prime > 0 ? `+${formaterMontant(prime)}` : formaterMontant(0)}${suivant ? ` · prochain palier ${format(suivant.seuil)} (encore ${format(suivant.seuil - valeur)})` : ' · dernier palier atteint'}</span>`;
+}
+
+function ligneQuota(e, moiId, valeur, quota, formatValeur, formatSeuil, paliers) {
   const { etat, pourcentage, largeur } = etatEtLargeur(valeur, quota);
   const progression = quota > 0
     ? `<div class="run-barre run-etat-${etat}" role="progressbar" aria-valuenow="${pourcentage}" aria-valuemin="0" aria-valuemax="100" aria-label="Objectif de ${echapper(e.nomComplet)}"><div class="run-barre-remplie run-etat-${etat}" style="width:${largeur}%"></div></div><span class="run-progression-texte">${formatValeur(valeur)} sur ${formatSeuil(quota)}</span>`
     : `<span class="run-progression-texte run-sans-objectif">${formatValeur(valeur)} · pas d’objectif pour ce grade</span>`;
+  const prime = lignePrime(valeur, paliers, formatValeur);
   return `<tr data-etat="${etat}">
     <td><span class="run-personne">
       <span class="admin-avatar" aria-hidden="true">${echapper(initiales(e.nomComplet))}</span>
@@ -104,7 +117,7 @@ function ligneQuota(e, moiId, valeur, quota, formatValeur, formatSeuil) {
     </span></td>
     <td>${echapper(e.gradeLibelle)}</td>
     <td class="quota-cellule-service">${celluleService(e)}</td>
-    <td class="run-cellule-progression">${progression}</td>
+    <td class="run-cellule-progression">${progression}${prime}</td>
   </tr>`;
 }
 
@@ -123,12 +136,12 @@ function afficherTableauQuota(corpsId, rechercheId, groupeFiltreId, tri, liste, 
     : recherche ? 'Personne ne correspond à cette recherche.'
     : 'Tout le monde a atteint son quota (ou n’en a pas).';
   corps.innerHTML = filtree.length
-    ? filtree.map(e => ligneQuota(e, moiId, valeurDe(e), e.quota, formatValeur, formatSeuil)).join('')
+    ? filtree.map(e => ligneQuota(e, moiId, valeurDe(e), e.quota, formatValeur, formatSeuil, groupeFiltreId === 'run' ? PALIERS_RUN : PALIERS_FACTURE)).join('')
     : `<tr><td colspan="4" class="run-vide">${videMessage}</td></tr>`;
 }
 
 const afficherQuotaRun = moiId => afficherTableauQuota('run-quota-corps', 'run-recherche', 'run', TRI_RUN, EMPLOYES_RUN, moiId,
-  e => e.unites, n => pluriel(n, 'unité'), String, 'Aucun employé actif pour le moment.');
+  e => e.unites, unitesRun, String, 'Aucun employé actif pour le moment.');
 const afficherQuotaFacture = moiId => afficherTableauQuota('facture-quota-corps', 'facture-recherche', 'facture', TRI_FACTURE, EMPLOYES_FACTURE, moiId,
   e => e.montant, formaterMontant, formaterMontant, 'Aucun employé actif pour le moment.');
 $run('run-recherche').addEventListener('input', () => afficherQuotaRun(MOI_ID_RUN));
@@ -199,6 +212,7 @@ async function chargerRun() {
       socle.api(`/api/run?semaine=${RUN_SEMAINE}`),
       socle.api(`/api/compta/factures/classement?semaine=${RUN_SEMAINE}`),
     ]);
+    UNITE_RUN = run.unite; PALIERS_RUN = run.paliers || []; PALIERS_FACTURE = factures.paliers || [];
     RUN_SEMAINE = run.debutSemaine; // le serveur ramène une semaine future demandée à la semaine en cours
     majNavSemaine();
     MOI_ID_RUN = run.moiId;
@@ -214,8 +228,8 @@ async function chargerRun() {
     $run('service-stat-libelle').textContent = `en service cette semaine${enService ? `, ${enService} en ce moment` : ''}`;
     $run('run-stat-total').textContent = String(run.uniteSemaine);
     $run('run-stat-libelle').textContent = run.objectifEquipe > 0
-      ? `/ ${run.objectifEquipe} unités visées cette semaine`
-      : 'unités vendues cette semaine';
+      ? `/ ${run.objectifEquipe} ${run.unite} visés cette semaine`
+      : `${run.unite} vendus cette semaine`;
     $run('facture-stat-total').textContent = formaterMontant(factures.montantSemaine);
     $run('facture-stat-libelle').textContent = factures.objectifEquipe > 0
       ? `/ ${formaterMontant(factures.objectifEquipe)} visés cette semaine`
@@ -224,7 +238,7 @@ async function chargerRun() {
     majBarreEquipe('facture-barre-equipe', factures.montantSemaine, factures.objectifEquipe);
     afficherQuotaRun(MOI_ID_RUN);
     afficherQuotaFacture(MOI_ID_RUN);
-    afficherPodium('run-marches', 'run-podium', run.classement, MOI_ID_RUN, l => pluriel(l.unites, 'unité'));
+    afficherPodium('run-marches', 'run-podium', run.classement, MOI_ID_RUN, l => unitesRun(l.unites));
     afficherPodium('facture-marches', 'facture-podium', factures.classement, MOI_ID_RUN, l => formaterMontant(l.montant));
   } catch (e) {
     gestion.message('zone-message-run', `Impossible de charger le suivi des quotas : ${e.message}`);

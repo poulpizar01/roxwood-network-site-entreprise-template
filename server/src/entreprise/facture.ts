@@ -233,17 +233,13 @@ export async function supprimerArticleCatalogue(id: number): Promise<void> {
   });
 }
 
-// ---------- quota hebdomadaire de montant facturé, par grade (réglé dans la fiche du grade, page Grades) ----------
+// ---------- quota hebdomadaire de montant facturé, par grade (le palier choisi pour le grade, page Paie) ----------
 // Un grade sans ligne n'a pas de quota (0, jamais « en retard »). Consultation : page Quota, onglets Quota facture et
 // Classements (classementFactures ci-dessous).
 export async function quotasFacture() {
   const lignes = await prisma.facturesQuotaGrade.findMany();
   const parGrade = new Map(lignes.map(l => [l.gradeCle, l.quota]));
   return tousLesGrades().map(g => ({ cle: g.cle, libelle: g.libelle, quota: parGrade.get(g.cle) ?? 0 }));
-}
-
-export async function definirQuotaFacture(gradeCle: string, quota: number): Promise<void> {
-  await prisma.facturesQuotaGrade.upsert({ where: { gradeCle }, create: { gradeCle, quota }, update: { quota } });
 }
 
 type Article = { name?: unknown; unitPrice?: unknown; quantity?: unknown; weightGrams?: unknown };

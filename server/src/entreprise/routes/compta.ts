@@ -5,7 +5,6 @@
 import { Prisma } from '../../generated/prisma/client.js';
 import { Router, type Request as RequeteExpress } from 'express';
 import { prisma } from '../../socle/db.js';
-import { auDessusDe, gradeDe } from '../../socle/droits.js';
 import { body, intParam, permission } from '../../socle/http.js';
 import { definirReglage } from '../../socle/reglages.js';
 import {
@@ -21,7 +20,8 @@ import { enregistrerImage, recevoirImage, retirerImage } from '../../socle/image
 import { changerImage, lireImage } from './apparence.js';
 import { storage } from '../../socle/storage.js';
 import { moduleActif } from '../../socle/site.js';
-import { ajouterArticleCatalogue, ajouterCategorieCatalogue, listeCategoriesCatalogue, renommerCategorieCatalogue, supprimerCategorieCatalogue, ordonnerCatalogue, classementFactures, contratsAvecSalon, definirQuotaFacture, envoyerFactureManuel, envoyerLienSignature, factureSignable, infoLienSignature, listerCatalogue, resumeSignature, signerFacture, modifierArticleCatalogue, quotasFacture, supprimerArticleCatalogue } from '../facture.js';
+import { paliersCommuns } from '../paie.js';
+import { ajouterArticleCatalogue, ajouterCategorieCatalogue, listeCategoriesCatalogue, renommerCategorieCatalogue, supprimerCategorieCatalogue, ordonnerCatalogue, classementFactures, contratsAvecSalon, envoyerFactureManuel, envoyerLienSignature, factureSignable, infoLienSignature, listerCatalogue, resumeSignature, signerFacture, modifierArticleCatalogue, supprimerArticleCatalogue } from '../facture.js';
 import { Refus, traiter } from '../refus.js';
 import { servicesEnSuspensSemaine } from '../services.js';
 import { caBrutReleve, estLigneTotal, indexColonne, minuscules, normaliserNom } from '../stats/releve.js';
@@ -236,23 +236,13 @@ compta.get('/api/compta/factures', ...voirFactures, async (req, res) => {
   res.json({ factures: (await avecAuteurs(factures)).map(f => ({ ...sansSecrets(f), avoirEmis: avoirsDe.has(f.id), planPaiementId: planDe.get(f.id) ?? null, salonDiscord: f.contratId !== null && avecSalon.has(f.contratId), signable: factureSignable(f) && f.contratId !== null && avecSalon.has(f.contratId), signature: resumeSignature(f) })) });
 });
 
-// quota hebdomadaire de montant facturé par grade : réglé dans la fiche du grade (page Grades), mêmes routes que
-// l'objectif de run (server/src/entreprise/routes/run.ts). Déclarées avant /:id pour ne pas être avalées par elle.
+// classement de la semaine : déclaré avant /:id pour ne pas être avalé par elle. Le quota d'un grade se règle page Paie.
 // Consultation : page Quota (gestion/quota.html, onglets Quota facture et Classements), permission rh-voir comme Run.
 compta.get('/api/compta/factures/classement', ...permission('rh-voir'), async (req, res) => {
   const semaine = typeof req.query.semaine === 'string' && jourValide(req.query.semaine) ? req.query.semaine : undefined;
-  res.json(await classementFactures(semaine));
+  res.json({ ...await classementFactures(semaine), paliers: (await paliersCommuns()).facture });
 });
-compta.get('/api/compta/factures/quotas', ...permission('grades'), async (_req, res) => { res.json({ quotas: await quotasFacture() }); });
-compta.put('/api/compta/factures/quotas/:grade', ...permission('grades'), traiter(async (req, res) => {
-  const grade = String(req.params.grade);
-  if (!gradeDe(grade)) throw new Refus('Grade introuvable.', 404);
-  if (!auDessusDe(req.compte, grade)) throw new Refus('Vous ne gérez que les grades sous le vôtre.', 403);
-  const quota = Math.round(Number(body(req).quota));
-  if (!Number.isFinite(quota) || quota < 0 || quota > 1_000_000) throw new Refus('Le quota doit être un nombre entier positif.');
-  await definirQuotaFacture(grade, quota);
-  res.json({ ok: true });
-}));
+
 
 // ---------- signature par le client (publique, par lien à jeton) : déclarée avant /:id pour ne pas être avalée par elle ----------
 const limiteSignature = limiter(1, 30, 'Trop de tentatives : patientez une minute.');

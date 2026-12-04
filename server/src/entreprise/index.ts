@@ -111,7 +111,6 @@ export const entreprise: Entreprise = {
     const porteurs = await tx.employe.count({ where: { gradeCle, statut: 'actif' } });
     if (porteurs) throw new Error(`Ce grade est encore porté par ${porteurs} fiche(s) RH active(s) : change-leur de grade d’abord.`);
     await tx.remunerationGrade.deleteMany({ where: { gradeCle } });
-    await tx.primePalierGrade.deleteMany({ where: { gradeCle } });
     await tx.runsQuotaGrade.deleteMany({ where: { gradeCle } });
     await tx.facturesQuotaGrade.deleteMany({ where: { gradeCle } });
     await tx.agendaDroitsGrade.deleteMany({ where: { gradeCle } });

@@ -5,6 +5,8 @@ mots-cles: vitrine, services, étiquettes, postes ouverts, recrutement, site pub
 ---
 La page Vitrine règle ce que le site public présente. Elle a deux onglets, **Services** et **Recrutement**, et chacun suit sa propre permission.
 
+Les primes montrées sous les postes ouverts se règlent dans la page Paie, onglet **Paliers**.
+
 ## Présenter un service
 
 ::: etapes

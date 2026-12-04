@@ -15,27 +15,67 @@
   <title>Paie — {{nom}}</title>
 </head>
 <body class="page-agents">
-  <!-- GESTION — paie (permission « paie ») : salaire de base et primes par palier de quota (run, facture) par grade,
-       et un simulateur. Serveur : server/src/entreprise/routes/paie.ts. -->
+  <!-- GESTION — paie (permission « paie ») : paliers de prime communs à tous (run, facture), salaire de base, taux
+       horaire et quota par grade (fiche en tiroir), et un simulateur. Serveur : server/src/entreprise/routes/paie.ts. -->
   <main class="admin-contenu">
     <section id="panneau-paie">
       <div class="entete-admin">
         <div>
           <h1 style="margin-bottom:2px;">Paie</h1>
-          <p style="margin:0;font-size:var(--fs-3);">Salaire de base et primes par palier, par grade.</p>
+          <p style="margin:0;font-size:var(--fs-3);">Paliers de prime communs, salaire de base et quota par grade.</p>
         </div>
       </div>
 
       <div class="compta-sous-onglets" role="tablist" aria-label="Rubriques de la paie">
-        <button type="button" class="compta-sous-onglet actif" role="tab" aria-selected="true" aria-controls="paie-panneau-grades" data-paie-onglet="grades"><svg class="ico" aria-hidden="true"><use href="#ico-grade"></use></svg> Grades</button>
+        <button type="button" class="compta-sous-onglet actif" role="tab" aria-selected="true" aria-controls="paie-panneau-paliers" data-paie-onglet="paliers"><svg class="ico" aria-hidden="true"><use href="#ico-star"></use></svg> Paliers</button>
+        <button type="button" class="compta-sous-onglet" role="tab" aria-selected="false" aria-controls="paie-panneau-grades" data-paie-onglet="grades"><svg class="ico" aria-hidden="true"><use href="#ico-grade"></use></svg> Grades</button>
         <button type="button" class="compta-sous-onglet" role="tab" aria-selected="false" aria-controls="paie-panneau-simulateur" data-paie-onglet="simulateur"><svg class="ico" aria-hidden="true"><use href="#ico-chart"></use></svg> Simulateur</button>
       </div>
 
-      <!-- Sous-onglet : Grades — un grade par ligne (même liste que la page Grades), salaire et primes résumés en
-           étiquettes ; un clic ouvre la fiche complète -->
-      <div id="paie-panneau-grades">
+      <!-- Sous-onglet : Paliers — les deux échelles de prime (run, factures) communes à tous les grades, l'affichage sur
+           la vitrine, un seul bouton Enregistrer. Un palier qui sert de quota à un grade ne se retire pas (onglet Grades). -->
+      <div id="paie-panneau-paliers">
+        <div id="zone-message-paliers" style="margin-top:14px;"></div>
+        <div class="accueil-panneaux paie-paliers-grille" style="margin-top:14px;align-items:start;">
+          <section class="accueil-panneau" aria-labelledby="titre-paliers-run">
+            <h2 id="titre-paliers-run" class="paie-paliers-titre">Paliers de run</h2>
+            <p class="champ-aide" id="aide-paliers-run">Unités vendues dans la semaine.</p>
+            <div class="palier-lignes-entete palier-lignes--quota" aria-hidden="true"><span id="entete-seuil-run">Seuil</span><span>Prime ($)</span><span>Utilisé comme</span><span></span></div>
+            <div id="paie-paliers-run"></div>
+            <div class="palier-vide cache" id="paie-vide-run"><p>Aucun palier de run : personne ne touche de prime de run, et aucun grade ne peut avoir de quota de run.</p></div>
+            <button type="button" class="btn btn-fantome btn-petit" data-ajouter-palier="run" data-exige="paie"><svg class="ico" aria-hidden="true"><use href="#ico-plus"></use></svg> Ajouter un palier</button>
+          </section>
+          <section class="accueil-panneau" aria-labelledby="titre-paliers-facture">
+            <h2 id="titre-paliers-facture" class="paie-paliers-titre">Paliers de factures</h2>
+            <p class="champ-aide">Montant facturé dans la semaine (paiements constatés en jeu).</p>
+            <div class="palier-lignes-entete palier-lignes--quota" aria-hidden="true"><span>Seuil ($)</span><span>Prime ($)</span><span>Utilisé comme</span><span></span></div>
+            <div id="paie-paliers-facture"></div>
+            <div class="palier-vide cache" id="paie-vide-facture"><p>Aucun palier de factures : personne ne touche de prime de factures, et aucun grade ne peut avoir de quota de factures.</p></div>
+            <button type="button" class="btn btn-fantome btn-petit" data-ajouter-palier="facture" data-exige="paie"><svg class="ico" aria-hidden="true"><use href="#ico-plus"></use></svg> Ajouter un palier</button>
+          </section>
+        </div>
+        <p class="champ-aide" style="margin-top:12px;">Seul le palier le plus haut atteint compte, jamais cumulé. Une prime de run et une prime de factures s’additionnent. Les paliers sont les mêmes pour tous les grades ; chaque grade choisit son quota parmi eux (onglet Grades).</p>
+
+        <section class="accueil-panneau paie-vitrine" aria-labelledby="titre-paie-vitrine" id="paie-vitrine">
+          <div class="paie-vitrine-tete">
+            <div>
+              <h2 id="titre-paie-vitrine" class="paie-paliers-titre">Sur la vitrine</h2>
+              <p class="champ-aide">Ce que les candidats voient sous les postes ouverts : seulement les paliers de run qui versent une prime, jamais de salaire.</p>
+            </div>
+            <label class="paie-vitrine-interrupteur"><span class="d8-switch"><input type="checkbox" id="paie-primes-vitrine"><span class="d8-switch-piste"></span></span> Montrer les primes aux candidats</label>
+          </div>
+          <div class="compta-chiffres" id="paie-vitrine-chiffres"></div>
+          <p class="champ-aide" style="margin:14px 0 6px;">Aperçu</p>
+          <div id="paie-vitrine-apercu"></div>
+        </section>
+        <div class="paie-actions"><button type="button" class="btn btn-or" id="enregistrer-paliers" data-exige="paie">Enregistrer les paliers</button></div>
+      </div>
+
+      <!-- Sous-onglet : Grades — un grade par ligne (même liste que la page Grades), salaire et quotas résumés en
+           étiquettes ; un clic ouvre la fiche dans un tiroir -->
+      <div id="paie-panneau-grades" class="cache">
         <div id="zone-message-paie" style="margin-top:14px;"></div>
-        <ul class="grades-liste" id="liste-paie-grades" aria-label="Grades, salaire de base et primes" style="margin-top:14px;">
+        <ul class="grades-liste" id="liste-paie-grades" aria-label="Grades, salaire de base et quotas" style="margin-top:14px;">
           <li class="grades-vide">Chargement…</li>
         </ul>
         <p class="comptes-aide grades-note">Vous ne gérez que les grades sous le vôtre.</p>
@@ -62,7 +102,7 @@
                 </div>
                 <div class="champ-deux">
                   <div class="champ" id="simulateur-champ-runs">
-                    <label for="simulateur-runs">Runs <small>unités / semaine</small></label>
+                    <label for="simulateur-runs">Runs <small><span class="unite-run">unités</span> / semaine</small></label>
                     <input type="number" id="simulateur-runs" min="0" step="1" value="0">
                   </div>
                   <div class="champ" id="simulateur-champ-factures">
@@ -112,15 +152,17 @@
     </section>
   </main>
 
-  <div class="modale-fond cache" id="modale-paie-grade" data-echap>
-    <div class="modale modale-grade modale-paie" role="dialog" aria-modal="true" aria-labelledby="titre-modale-paie">
-      <div class="modale-entete">
-        <h3 id="titre-modale-paie" class="modale-titre"><span class="pastille-grade" id="paie-pastille-titre" aria-hidden="true"></span><span id="paie-titre-texte">Paie</span></h3>
-        <button type="button" id="fermer-modale-paie" aria-label="Fermer"><svg class="ico" aria-hidden="true"><use href="#ico-fermer"></use></svg></button>
+  <!-- Fiche d'un grade : tiroir à droite (plein écran sur téléphone), comme la page Grades. Pas de bouton Annuler : la croix ferme. -->
+  <div class="modale-fond tiroir-fond cache" id="tiroir-paie-grade" data-echap>
+    <div class="tiroir tiroir-paie" role="dialog" aria-modal="true" aria-labelledby="titre-tiroir-paie">
+      <div class="tiroir-entete">
+        <span class="pastille-grade" id="paie-pastille-titre" aria-hidden="true" style="width:14px;height:14px;margin:4px 0 0;"></span>
+        <div class="tiroir-identite"><h2 id="titre-tiroir-paie"><span id="paie-titre-texte">Paie</span></h2></div>
+        <button type="button" id="fermer-tiroir-paie" aria-label="Fermer"><svg class="ico" aria-hidden="true"><use href="#ico-fermer"></use></svg></button>
       </div>
-      <form id="formulaire-paie-grade">
-        <div id="zone-message-modale-paie" class="grade-zone-message"></div>
-        <div class="grade-corps">
+      <div class="tiroir-corps">
+        <form id="formulaire-paie-grade" novalidate>
+          <div id="zone-message-modale-paie" class="grade-zone-message"></div>
           <div class="paie-salaire-carte">
             <label class="d8-switch"><input type="checkbox" id="paie-salaire-actif" aria-label="Salaire de base actif pour ce grade"><span class="d8-switch-piste"></span></label>
             <div class="paie-salaire-texte">
@@ -140,47 +182,30 @@
             <span class="paie-salaire-unite" aria-hidden="true">/ heure</span>
           </div>
 
-          <div class="accueil-panneaux paie-primes-grille">
-            <section class="accueil-panneau">
-              <div class="paie-prime-entete">
-                <div>
-                  <h3>Primes — Run</h3>
-                  <p class="champ-aide">Unités vendues par semaine.</p>
-                </div>
-                <button type="button" class="btn btn-fantome btn-petit" data-ajouter-palier="run"><svg class="ico" aria-hidden="true"><use href="#ico-plus"></use></svg> Palier</button>
-              </div>
-              <div class="palier-lignes-entete"><span>Seuil (unités)</span><span>Prime</span><span></span></div>
-              <div id="paie-paliers-run"></div>
-              <div class="palier-apercu" id="paie-apercu-run"></div>
-            </section>
-
-            <section class="accueil-panneau">
-              <div class="paie-prime-entete">
-                <div>
-                  <h3>Primes — Factures</h3>
-                  <p class="champ-aide">$ facturés par semaine.</p>
-                </div>
-                <button type="button" class="btn btn-fantome btn-petit" data-ajouter-palier="facture"><svg class="ico" aria-hidden="true"><use href="#ico-plus"></use></svg> Palier</button>
-              </div>
-              <div class="palier-lignes-entete"><span>Seuil ($)</span><span>Prime</span><span></span></div>
-              <div id="paie-paliers-facture"></div>
-              <div class="palier-apercu" id="paie-apercu-facture"></div>
-            </section>
+          <div class="champ paie-quota">
+            <label for="paie-quota-run">Quota de run</label>
+            <select id="paie-quota-run"></select>
+            <p class="champ-aide" id="aide-quota-run">Le palier que ce grade doit atteindre chaque semaine, choisi dans l’onglet Paliers.</p>
           </div>
-          <p class="champ-aide">Dans chaque échelle, seul le palier le plus haut atteint compte ; jamais cumulé. Une prime run et une prime facture s’additionnent entre elles.</p>
-        </div>
-        <div class="grade-pied pied-centre">
-          <button type="submit" class="btn btn-or pied-principal" data-exige="paie" id="enregistrer-paie">Enregistrer</button>
-        </div>
-      </form>
+          <div class="champ paie-quota">
+            <label for="paie-quota-facture">Quota de factures</label>
+            <select id="paie-quota-facture"></select>
+            <p class="champ-aide" id="aide-quota-facture">Le palier de factures à atteindre chaque semaine. Seules les factures constatées en jeu comptent, créditées à qui les a enregistrées.</p>
+          </div>
+        </form>
+      </div>
+      <div class="tiroir-pied pied-centre">
+        <button type="submit" form="formulaire-paie-grade" class="btn btn-or pied-principal" data-exige="paie" id="enregistrer-paie">Enregistrer</button>
+      </div>
     </div>
   </div>
 
   <template id="paie-palier-modele">
-    <div class="palier-ligne">
+    <div class="palier-ligne palier-lignes--quota">
       <input type="number" class="palier-seuil" min="0" max="1000000" step="1" value="0" aria-label="Seuil">
       <div class="champ-dollar"><input type="number" class="palier-prime" min="0" max="1000000" step="1" value="0" aria-label="Prime"></div>
-      <button type="button" class="facture-article-retirer" aria-label="Retirer ce palier"><svg class="ico" aria-hidden="true"><use href="#ico-trash"></use></svg></button>
+      <span class="palier-utilise"></span>
+      <button type="button" class="facture-article-retirer" data-exige="paie" aria-label="Retirer ce palier"><svg class="ico" aria-hidden="true"><use href="#ico-trash"></use></svg></button>
     </div>
   </template>
 

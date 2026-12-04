@@ -24,6 +24,7 @@ Sans bot relié, le champ attend l'identifiant Discord. Dans Discord, activez le
 ## Les autres types de réglages
 
 - **Liens** : une adresse complète (https://…). Un lien laissé vide masque son bouton sur le site public.
+- **Nom de l'unité vendue** (onglet Quota) : au pluriel (« cartons »), repris dans Quota, Paie et sur la vitrine. Vide : « unités ».
 - **Objectifs de l'onglet Quota** : le total que toute l'équipe vise chaque semaine, pour le run et pour les factures. Avec 0, aucun objectif n’est affiché.
 - **Jours autorisés de l'onglet Contrats** : cliquez sur les jours (Lun à Dim) où un client peut modifier la liste de ses bénéficiaires. Aucun jour coché : il ne peut jamais la modifier.
 

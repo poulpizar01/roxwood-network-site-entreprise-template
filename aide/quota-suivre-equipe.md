@@ -18,7 +18,7 @@ En haut, trois blocs résument la semaine de toute l'équipe : **Run** (unités 
 **Filtrez.** Cliquez sur **Quota non atteint** pour ne garder que ceux qui n'ont pas atteint leur objectif. **Tous** rétablit la liste.
 :::
 
-La barre est rouge à zéro, orange en cours et verte une fois l'objectif atteint. Un grade sans objectif affiche « pas d'objectif pour ce grade ».
+La barre est rouge à zéro, orange en cours et verte une fois l'objectif atteint. Un grade sans objectif affiche « pas d'objectif pour ce grade ». Sous la barre, la page indique la prime déjà gagnée et le prochain palier (les paliers se règlent dans la page Paie).
 
 ## Le temps en service
 

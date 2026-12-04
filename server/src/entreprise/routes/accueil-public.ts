@@ -9,6 +9,7 @@ import { renderFile, withNonce } from '../../socle/site.js';
 import { injecterAvis, listerAvisAccueil } from '../avis.js';
 import { MODULES, moduleActif, pagesPubliquesInactives } from '../modules.js';
 import { recrutementSiteActif } from '../recrutement-mode.js';
+import { primesPourVitrine } from '../paie.js';
 import { injecterVitrine, postesPublics, servicesPublics, urlPhoto } from '../vitrine.js';
 
 export const accueilPublic = Router();
@@ -60,14 +61,14 @@ accueilPublic.get(['/', '/index.html'], async (_req, res, next) => {
     try { html = renderFile(join(config.root, 'index.html')); } catch { next(); return; }
     let aServices: boolean | undefined;
     if (moduleActif('vitrine')) {
-      const [photos, services, postes] = await Promise.all([
+      const [photos, services, postes, primes] = await Promise.all([
         prisma.apparenceImage.findMany({ where: { cle: { startsWith: 'service-' } }, select: { cle: true, majLe: true } }),
-        servicesPublics(() => null), postesPublics(),
+        servicesPublics(() => null), postesPublics(), primesPourVitrine(),
       ]);
       aServices = services.length > 0;
       const parCle = new Map(photos.map(p => [p.cle, p]));
       // les photos se résolvent sur la liste déjà lue : une seule lecture des services pour la page et son menu
-      html = injecterVitrine(html, services.map(s => ({ ...s, urlPhoto: urlPhoto(s, parCle.get(`service-${s.id}`)), urlPhotoMini: urlPhoto(s, parCle.get(`service-${s.id}`), true) })), postes);
+      html = injecterVitrine(html, services.map(s => ({ ...s, urlPhoto: urlPhoto(s, parCle.get(`service-${s.id}`)), urlPhotoMini: urlPhoto(s, parCle.get(`service-${s.id}`), true) })), postes, primes);
     }
     if (moduleActif('avis')) html = injecterAvis(html, await listerAvisAccueil());
     if (recrutementSiteActif()) {

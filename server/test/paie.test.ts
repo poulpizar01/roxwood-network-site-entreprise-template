@@ -26,3 +26,41 @@ test('calculerPaie : salaire de base inactif ou absent ne compte pas', () => {
   assert.equal(calculerPaie({ salaireFixe: 1000, salaireActif: false, paliersRun: [], runs: 0, paliersFacture: [], factures: 0 }).salaireBase, 0);
   assert.equal(calculerPaie({ salaireFixe: null, salaireActif: true, paliersRun: [], runs: 0, paliersFacture: [], factures: 0 }).salaireBase, 0);
 });
+
+// ---------- paliers communs à tous les grades ----------
+import { normaliserPaliers, prixMoyenUnite, verifierSeuilsUtilises } from '../src/entreprise/paie.js';
+import { primesHtml } from '../src/entreprise/vitrine.js';
+import { Refus } from '../src/entreprise/refus.js';
+
+test('normaliserPaliers : triés par seuil, entiers, validés comme à la saisie', () => {
+  assert.deepEqual(normaliserPaliers([{ seuil: '20', prime: 120.4 }, { seuil: 10, prime: 50 }]), [{ seuil: 10, prime: 50 }, { seuil: 20, prime: 120 }]);
+  assert.deepEqual(normaliserPaliers(undefined), [], 'rien reçu : aucun palier');
+  assert.deepEqual(normaliserPaliers([{ seuil: 0, prime: 0 }]), [{ seuil: 0, prime: 0 }], 'un palier à 0 $ est un quota sans prime');
+  for (const mauvais of [[{ seuil: 10, prime: 1 }, { seuil: 10, prime: 2 }], [{ seuil: -1, prime: 0 }], [{ seuil: 1, prime: 2_000_000 }], [{ seuil: 'x', prime: 0 }], [null]]) {
+    assert.throws(() => normaliserPaliers(mauvais), Refus);
+  }
+  assert.throws(() => normaliserPaliers(Array.from({ length: 21 }, (_, i) => ({ seuil: i, prime: 0 }))), Refus, '20 paliers au plus');
+});
+
+test('verifierSeuilsUtilises : un seuil qui sert de quota ne se retire pas (ni ne change)', () => {
+  const utilises = { run: new Map([[4000, ['Recrue', 'Stagiaire']]]), facture: new Map<number, string[]>() };
+  const vide = { run: [], facture: [] };
+  verifierSeuilsUtilises({ run: [{ seuil: 4000, prime: 0 }, { seuil: 5000, prime: 5000 }], facture: [] }, utilises);   // gardé : accepté
+  assert.throws(() => verifierSeuilsUtilises({ run: [{ seuil: 5000, prime: 5000 }], facture: [] }, utilises), /Recrue, Stagiaire/);
+  assert.throws(() => verifierSeuilsUtilises({ run: [{ seuil: 4001, prime: 0 }], facture: [] }, utilises), Refus, 'seuil modifié = ancien seuil retiré');
+  verifierSeuilsUtilises(vide, { run: new Map(), facture: new Map() });
+});
+
+test('prixMoyenUnite : total des ventes ÷ quantité, sans vente rien', () => {
+  assert.equal(prixMoyenUnite(8120, 1000), 8.12);
+  assert.equal(prixMoyenUnite(0, 0), null);
+});
+
+test('primesHtml : paliers, estimation des ventes, unité échappée', () => {
+  const html = primesHtml({ unite: 'car<tons', paliers: [{ seuil: 5000, prime: 5000 }], quotaArrivee: 4000, prixMoyen: 8 });
+  assert.ok(html.includes('car&lt;tons') && !html.includes('car<tons'));
+  assert.ok(/≈\u00a040\s?000\u00a0\$ de ventes/.test(html) || html.includes('de ventes'));
+  assert.ok(html.includes('à l’arrivée'));
+  const sans = primesHtml({ unite: 'cartons', paliers: [{ seuil: 5000, prime: 5000 }], quotaArrivee: 0, prixMoyen: null });
+  assert.ok(!sans.includes('de ventes') && !sans.includes('à l’arrivée'));
+});

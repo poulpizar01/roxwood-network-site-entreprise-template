@@ -5,6 +5,7 @@ import { body, valide } from '../../socle/http.js';
 import { fichesPaiePubliees } from '../dot.js';
 import { traiter } from '../refus.js';
 import { definirMaFiche, maFiche } from '../rh.js';
+import { uniteRun } from '../paie.js';
 import { monQuota } from '../run.js';
 import { sanctionsDe } from '../sanctions.js';
 
@@ -12,7 +13,8 @@ export const compte = Router();
 
 compte.get('/api/moi/fiche', ...valide, async (req, res) => {
   const fiche = await maFiche(req.compte.discordId);
-  res.json({ fiche, quota: fiche ? await monQuota(fiche.id) : null, sanctions: fiche ? await sanctionsDe(fiche.id) : [] });
+  const quota = fiche ? await monQuota(fiche.id) : null;
+  res.json({ fiche, quota: quota ? { ...quota, unite: uniteRun() } : null, sanctions: fiche ? await sanctionsDe(fiche.id) : [] });
 });
 
 // mes fiches de paie publiées : seulement si une fiche employé est reliée à mon compte Discord

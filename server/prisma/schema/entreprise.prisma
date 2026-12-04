@@ -256,19 +256,18 @@ model RemunerationGrade {
   @@map("remunerations_grades")
 }
 
-// Prime par palier de quota (page Paie), run ou facture : seul le palier le plus haut atteint compte (comme le barème
-// d'imposition, jamais cumulé avec les paliers inférieurs) ; si un grade a des paliers des deux domaines, les deux
-// primes s'additionnent (entreprise/paie.ts, calculerPaie).
-model PrimePalierGrade {
-  id       Int    @id @default(autoincrement())
-  gradeCle String @map("grade") @db.VarChar(20)
-  domaine  String @db.VarChar(10) // run | facture
-  seuil    Int
-  prime    Int
+// Paliers de prime COMMUNS à tous les grades (page Paie, onglet Paliers), run ou facture : seul le palier le plus haut
+// atteint compte (comme le barème d'imposition, jamais cumulé avec les paliers inférieurs) ; la prime run et la prime
+// facture s'additionnent (entreprise/paie.ts, calculerPaie). Le quota d'un grade (runs_quota_grades,
+// factures_quota_grades) est le seuil d'un de ces paliers : un palier utilisé comme quota ne se retire pas.
+model PalierPrime {
+  id      Int    @id @default(autoincrement())
+  domaine String @db.VarChar(10) // run | facture
+  seuil   Int
+  prime   Int
 
-  @@unique([gradeCle, domaine, seuil])
-  @@index([gradeCle, domaine])
-  @@map("primes_palier_grades")
+  @@unique([domaine, seuil])
+  @@map("paliers_prime")
 }
 
 // ---------- Comptabilité (routes/compta.ts) ----------

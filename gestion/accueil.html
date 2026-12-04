@@ -122,9 +122,10 @@
       ]);
 
       // cette semaine : chaque ligne n'apparaît que si sa donnée est arrivée ; panneau masqué s'il n'y en a aucune
-      const unites = n => `${n} unité${n > 1 ? 's' : ''}`;
       const lignes = [];
       const q = fiche.value?.quota;
+      const uniteVendue = q?.unite ?? run?.value?.unite ?? 'unités';   // réglée dans Paramètres → Quota
+      const unites = n => `${n} ${uniteVendue}`;
       if (q) lignes.push(ligneChiffre('Mon run', q.unites, q.quota, unites));
       if (run?.value) lignes.push(ligneChiffre('Run de l’équipe', run.value.uniteSemaine, run.value.objectifEquipe, unites, runAvant.value?.uniteSemaine, avant, 'quota.html'));
       if (fact?.value) lignes.push(ligneChiffre('Facturé par l’équipe', fact.value.montantSemaine, fact.value.objectifEquipe, montant, factAvant.value?.montantSemaine, avant, socle.peut(moi, 'factures') ? 'facturation.html' : 'quota.html'));

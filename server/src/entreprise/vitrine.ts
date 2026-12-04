@@ -144,7 +144,18 @@ type PostePublic = { nom: string; nombre: number };
 const etiquettesHtml = (liste: ServicePublic['etiquettes']) => liste.length
   ? `<p class="etiquettes">${liste.map(t => `<span class="etiquette"${/^#[0-9a-f]{6}$/i.test(t.couleur) ? ` data-couleur="${t.couleur}"` : ''}>${esc(t.nom)}</span>`).join('')}</p>` : '';
 
-export function injecterVitrine(html: string, services: ServicePublic[], postes: PostePublic[]): string {
+export type PrimesPubliques = { unite: string; paliers: { seuil: number; prime: number }[]; quotaArrivee: number; prixMoyen: number | null };
+const nombre = (n: number) => n.toLocaleString('fr-FR');
+const dollars = (n: number) => `${nombre(Math.round(n))} $`;
+// Primes de la semaine sous les postes ouverts (paliers communs de run ; jamais de salaire) : seuil, prime et, si le site
+// a des ventes récentes, une estimation du chiffre d'affaires du palier. Pure (testée).
+export function primesHtml(p: PrimesPubliques): string {
+  const u = esc(p.unite);
+  const cartes = p.paliers.map(l => `<li class="primes__palier"><strong>${nombre(l.seuil)}</strong><span>${u}</span><b>+ ${dollars(l.prime)}</b><small>de prime</small>${p.prixMoyen ? `<small>≈ ${dollars(l.seuil * p.prixMoyen)} de ventes</small>` : ''}</li>`).join('');
+  return `<div class="primes" id="primes-vitrine"><h3>Primes de la semaine</h3><p class="primes__intro">Paliers communs à tous les grades${p.quotaArrivee ? ` · à l’arrivée : ${nombre(p.quotaArrivee)} ${u} par semaine, sans prime` : ''}.</p><ul class="primes__paliers">${cartes}</ul>${p.prixMoyen ? `<p class="primes__note">La prime s’ajoute à ce que rapportent les ventes (${dollars(p.prixMoyen)} par ${u.replace(/s$/, '')} en moyenne).</p>` : ''}</div>`;
+}
+
+export function injecterVitrine(html: string, services: ServicePublic[], postes: PostePublic[], primes?: PrimesPubliques | null): string {
   if (services.length) {
     const cartes = services.map((s, i) => `<article class="carte carte--service">${s.urlPhotoMini ? `<img class="carte__photo" src="${esc(s.urlPhotoMini)}" alt="" loading="lazy" width="340" height="191">` : ''}<h3>${esc(s.nom)}</h3>${s.resume ? `<p>${esc(s.resume)}</p>` : ''}${etiquettesHtml(s.etiquettes)}${s.description || s.inclus.length ? `<button type="button" class="btn btn--ligne" data-service="${i}" aria-label="Découvrir : ${esc(s.nom)}">Découvrir</button>` : ''}</article>`).join('');
     // données de la fiche (fenêtre « Découvrir ») : « < » échappé, le bloc ne peut pas se refermer sur une saisie
@@ -154,7 +165,7 @@ export function injecterVitrine(html: string, services: ServicePublic[], postes:
   }
   if (postes.length) {
     const lignes = postes.map(p => `<li class="poste"><strong>${esc(p.nom)}</strong><span class="poste__places">${p.nombre} place${p.nombre > 1 ? 's' : ''}</span><button type="button" class="btn btn--ligne" data-ouvrir-candidature="${esc(p.nom)}" data-si-recrutement hidden>Postuler</button></li>`).join('');
-    html = html.replace('<ul class="postes" id="postes-liste"></ul>', () => `<ul class="postes" id="postes-liste">${lignes}</ul>`).replace(/ data-si-postes hidden/g, '');
+    html = html.replace('<ul class="postes" id="postes-liste"></ul>', () => `<ul class="postes" id="postes-liste">${lignes}</ul>${primes?.paliers.length ? primesHtml(primes) : ''}`).replace(/ data-si-postes hidden/g, '');
   }
   return html;
 }

@@ -73,16 +73,12 @@ export async function recevoirRun(e: EvenementBot): Promise<void> {
   if (!enregistree) console.warn('[run] événement monitoring.sale ignoré : semaine verrouillée');
 }
 
-// ---------- objectif de run, en unités vendues (réglé dans la fiche du grade, page Grades ; affiché page Quota) ----------
+// ---------- objectif de run, en unités vendues (le palier choisi pour le grade, page Paie ; affiché page Quota) ----------
 // Un grade sans ligne n'a pas d'objectif (quota 0, jamais « en retard »).
 export async function quotasRun() {
   const lignes = await prisma.runsQuotaGrade.findMany();
   const parGrade = new Map(lignes.map(l => [l.gradeCle, l.quota]));
   return tousLesGrades().map(g => ({ cle: g.cle, libelle: g.libelle, quota: parGrade.get(g.cle) ?? 0 }));
-}
-
-export async function definirQuotaRun(gradeCle: string, quota: number): Promise<void> {
-  await prisma.runsQuotaGrade.upsert({ where: { gradeCle }, create: { gradeCle, quota }, update: { quota } });
 }
 
 // Quota de la semaine en cours pour un employé (Mon compte) : pas le classement complet, juste sa propre progression.

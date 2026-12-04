@@ -832,7 +832,6 @@ label, .eyebrow-label {
    besoin de la hauteur fixe de .modale-grade (pensée pour un contenu long et variable) — hauteur au contenu, sinon le
    peu de champs flotte dans un grand vide. Les champs eux-mêmes sont agrandis pour remplir l'espace au lieu de le
    laisser vide : plus proches d'un gros chiffre qu'on règle que d'un formulaire administratif dense. */
-.modale-paie .grade-corps { padding: 26px 34px 22px; }
 
 .paie-salaire-carte { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; padding: 24px 28px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-card); }
 .paie-salaire-carte .d8-switch { width: 52px; height: 28px; }
@@ -846,12 +845,38 @@ label, .eyebrow-label {
 .paie-salaire-montant.champ-dollar::after { right: 18px; font-size: var(--fs-5); }
 .paie-salaire-unite { color: var(--text-faint); font-size: var(--fs-3); white-space: nowrap; }
 
-.paie-primes-grille { margin-top: 26px; gap: 20px 28px; }
-.paie-primes-grille .accueil-panneau { padding: 22px 24px; }
-.paie-prime-entete { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
-.paie-prime-entete h3 { margin: 0 0 3px; font-family: var(--display); font-size: var(--fs-6); color: var(--text); }
-.paie-prime-entete .champ-aide { margin: 0; }
-.paie-prime-entete .btn-petit { height: 40px; padding: 0 20px; }
+.paie-paliers-grille .accueil-panneau { padding: 22px 24px; }
+.paie-paliers-titre { margin: 0 0 3px; font-family: var(--display); font-size: var(--fs-6); color: var(--text); }
+.paie-paliers-grille .champ-aide { margin: 0 0 14px; }
+/* ligne de palier : seuil, prime, « utilisé comme » (quota de quels grades), retrait ; sur petite largeur le repère passe sous les champs */
+.palier-lignes--quota { grid-template-columns: minmax(96px, 1fr) minmax(112px, 1fr) minmax(0, 1.2fr) 42px; }
+@media (min-width: 1000px) { .paie-paliers-grille { grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); } }
+.palier-utilise { min-width: 0; font-size: var(--fs-2); color: var(--text-faint); }
+.palier-utilise .grades-tag { white-space: normal; }
+.palier-vide { padding: 14px 16px; margin-bottom: 12px; border: 1px dashed var(--border-light); border-radius: var(--radius); }
+.palier-vide p { margin: 0; font-size: var(--fs-3); }
+/* « Sur la vitrine » : interrupteur à droite du titre, trois chiffres, aperçu */
+.paie-vitrine { margin-top: 20px; padding: 22px 24px; }
+.paie-vitrine-tete { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 24px; margin-bottom: 16px; }
+.paie-vitrine-tete .champ-aide { margin: 0; max-width: 56ch; }
+.paie-vitrine-interrupteur { display: inline-flex; align-items: center; gap: 12px; min-height: 44px; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--text); cursor: pointer; }
+.palier-apercu-chip small { color: var(--text-faint); }
+.run-progression-prime { display: block; margin-top: 2px; }
+.paie-actions { display: flex; justify-content: flex-end; margin-top: 18px; }
+/* fiche d'un grade : tiroir plus étroit que celui de la page Grades (quelques champs, pas de grille de droits) */
+.tiroir-paie { width: min(560px, 100%); }
+.tiroir-paie label { text-transform: none; letter-spacing: 0; }
+.tiroir-paie .paie-quota { margin-top: 20px; }
+.tiroir-paie .paie-salaire-carte { gap: 12px 18px; padding: 20px 22px; }
+.tiroir-paie .paie-salaire-montant { flex: 0 1 170px; min-width: 130px; }
+.tiroir-paie .paie-salaire-montant input { min-height: 48px; font-size: var(--fs-6); }
+.tiroir-paie select:disabled { opacity: .6; cursor: not-allowed; }
+@media (max-width: 560px) {
+  .palier-lignes--quota { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 42px; }
+  .palier-lignes--quota .palier-utilise { grid-column: 1 / -1; grid-row: 2; }
+  .palier-lignes--quota .palier-utilise:has(.palier-utilise-vide) { display: none; }
+  .palier-lignes-entete.palier-lignes--quota { display: none; }
+}
 
 /* aperçu vivant des paliers saisis, triés par seuil (évite de se fier à l'ordre des lignes, qu'on ne réordonne pas) */
 .palier-apercu { margin-top: 12px; }
@@ -2226,10 +2251,6 @@ button.grades-poignee:focus-visible { outline: 2px solid var(--accent-dark); out
   display: flex; flex-direction: column; max-width: 920px; height: min(88vh, 900px); max-height: calc(100vh - 40px); max-height: calc(100dvh - 40px);
   overflow: hidden; padding: 0;
 }
-/* fiche plus courte que la fiche grade (pas de permissions, pas de droits d'agenda) : hauteur au contenu, sinon le peu
-   de champs flotte dans un grand vide à l'écran large (reste plein écran sur téléphone, comme toute .modale-grade) ;
-   plus étroite aussi (deux colonnes de paliers, pas la grille de droits d'agenda). */
-.modale.modale-paie { height: auto; max-width: 760px; }
 /* pas d'Annuler au pied d'une fiche, la fenêtre se ferme déjà par la croix/le fond/Échap : centrage et Supprimer
    épinglé à gauche via .pied-centre */
 .modale-grade > .modale-entete { flex: 0 0 auto; margin: 0; padding: 22px 32px 14px; border-bottom: 1px solid var(--border); }

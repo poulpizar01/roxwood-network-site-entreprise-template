@@ -1,15 +1,12 @@
 // ENTREPRISE — routes de la page gestion/quota.html (/api/run), partie run : classement et progression en unités
-// vendues depuis lundi (heure de Paris), permission rh-voir. L'objectif par grade se règle dans la fiche du grade
-// (page Grades, mêmes routes que les droits d'agenda) : /api/run/quotas, permission « grades ». L'objectif de toute
-// l'équipe se règle dans Paramètres → Quota. Logique : entreprise/run.ts. Partie factures : routes/compta.ts.
+// vendues depuis lundi (heure de Paris), permission rh-voir. Le quota d'un grade se règle page Paie (c'est un palier
+// commun : /api/paie/grades/:grade/quota/run). L'objectif de toute l'équipe se règle dans Paramètres → Quota. Logique : entreprise/run.ts. Partie factures : routes/compta.ts.
 import { Router } from 'express';
 import { prisma } from '../../socle/db.js';
-import { auDessusDe, gradeDe } from '../../socle/droits.js';
-import { body, permission } from '../../socle/http.js';
-import { Refus } from '../rh.js';
-import { classementRuns, definirQuotaRun, quotasRun } from '../run.js';
+import { permission } from '../../socle/http.js';
+import { paliersCommuns, uniteRun } from '../paie.js';
+import { classementRuns } from '../run.js';
 import { tempsServiceSemaine } from '../services.js';
-import { traiter } from '../refus.js';
 import { jourValide } from '../texte.js';
 
 export const run = Router();
@@ -30,17 +27,6 @@ run.get('/api/run', ...permission('rh-voir'), async (req, res) => {
     ...e, minutesService: service.minutes.get(e.id) ?? 0, servicesATraiter: service.aTraiter.get(e.id) ?? 0, enService: service.enService.has(e.id),
   }));
   const minutesServiceEquipe = employes.reduce((s, e) => s + e.minutesService, 0);
-  res.json({ ...classement, employes, minutesServiceEquipe, moiId: moi?.id ?? null });
+  res.json({ ...classement, employes, minutesServiceEquipe, moiId: moi?.id ?? null, paliers: (await paliersCommuns()).run, unite: uniteRun() });
 });
 
-run.get('/api/run/quotas', ...permission('grades'), async (_req, res) => { res.json({ quotas: await quotasRun() }); });
-run.put('/api/run/quotas/:grade', ...permission('grades'), traiter(async (req, res) => {
-  const grade = String(req.params.grade);
-  if (!gradeDe(grade)) throw new Refus('Grade introuvable.', 404);
-  // même règle que les droits d'agenda (fiche du grade) : on ne règle que les grades sous le sien
-  if (!auDessusDe(req.compte, grade)) throw new Refus('Vous ne gérez que les grades sous le vôtre.', 403);
-  const quota = Math.round(Number(body(req).quota));
-  if (!Number.isFinite(quota) || quota < 0 || quota > 1_000_000) throw new Refus('L’objectif doit être un nombre entier positif.');
-  await definirQuotaRun(grade, quota);
-  res.json({ ok: true });
-}));

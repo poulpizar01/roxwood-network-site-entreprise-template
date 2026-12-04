@@ -1,14 +1,17 @@
-// ENTREPRISE — routes de la page gestion/paie.html (permission « paie ») : salaire de base et primes par palier de
-// quota (run, facture) par grade, et le simulateur (chiffres saisis à la main, ou vraies données d'un employé sur une
+// ENTREPRISE — routes de la page gestion/paie.html (permission « paie ») : paliers de prime communs à tous (run,
+// facture), salaire de base, taux horaire et quotas par grade, et le simulateur (chiffres saisis à la main, ou vraies données d'un employé sur une
 // semaine). Logique : entreprise/paie.ts.
 import { Router } from 'express';
 import { prisma } from '../../socle/db.js';
 import { auDessusDe, gradeDe } from '../../socle/droits.js';
 import { body, permission } from '../../socle/http.js';
+import { reglage } from '../../socle/reglages.js';
 import {
-  calculerPaie, definirPaliers, definirSalaireBase, definirTauxHoraire, DOMAINES_PALIER, employesPourSimulateur,
-  paieGrades, statsEmployeSemaine, type Palier,
+  calculerPaie, definirPaliersCommuns, definirQuotaGrade, definirSalaireBase, definirTauxHoraire, DOMAINES_PALIER,
+  employesPourSimulateur, normaliserPaliers, paieGrades, paliersCommuns, prixMoyenRecent, primesSurVitrine,
+  seuilsUtilises, statsEmployeSemaine, uniteRun,
 } from '../paie.js';
+import { CLE_GRADE_ARRIVEE } from '../recrutement-mode.js';
 import { Refus, traiter } from '../refus.js';
 import { jourValide } from '../texte.js';
 
@@ -16,7 +19,16 @@ export const paie = Router();
 const gerer = permission('paie');
 const voir = permission('paie-voir');
 
-paie.get('/api/paie/grades', ...voir, async (_req, res) => { res.json({ grades: await paieGrades() }); });
+// une seule lecture pour la page : les grades (sans les listes de paliers, communes à tous), les paliers, ceux qui servent
+// de quota (non retirables), l'unité, le prix moyen constaté et l'affichage sur la vitrine
+paie.get('/api/paie/grades', ...voir, async (_req, res) => {
+  const [grades, paliers, utilises, prixMoyen] = await Promise.all([paieGrades(), paliersCommuns(), seuilsUtilises(), prixMoyenRecent()]);
+  const utilisesJson = Object.fromEntries(DOMAINES_PALIER.map(d => [d, Object.fromEntries(utilises[d])]));
+  res.json({
+    grades: grades.map(({ paliersRun, paliersFacture, ...g }) => g), paliers, utilises: utilisesJson,
+    unite: uniteRun(), prixMoyen, primesVitrine: primesSurVitrine(), gradeArrivee: reglage(CLE_GRADE_ARRIVEE),
+  });
+});
 
 paie.put('/api/paie/grades/:grade/salaire', ...gerer, traiter(async (req, res) => {
   const grade = String(req.params.grade);
@@ -43,26 +55,23 @@ paie.put('/api/paie/grades/:grade/taux-horaire', ...gerer, traiter(async (req, r
   res.json({ ok: true });
 }));
 
-paie.put('/api/paie/grades/:grade/paliers/:domaine', ...gerer, traiter(async (req, res) => {
+// paliers communs : les deux listes et l'affichage vitrine enregistrés ensemble (un seuil qui sert de quota ne se retire pas)
+paie.put('/api/paie/paliers', ...gerer, traiter(async (req, res) => {
+  const b = body(req);
+  await definirPaliersCommuns({ run: normaliserPaliers(b.run), facture: normaliserPaliers(b.facture) }, b.primesVitrine !== false);
+  res.json({ ok: true });
+}));
+
+// quota d'un grade : 0 ou le seuil d'un palier ; mêmes règles de hiérarchie que le salaire (les grades sous le sien)
+paie.put('/api/paie/grades/:grade/quota/:domaine', ...gerer, traiter(async (req, res) => {
   const grade = String(req.params.grade);
   if (!gradeDe(grade)) throw new Refus('Grade introuvable.', 404);
   if (!auDessusDe(req.compte, grade)) throw new Refus('Vous ne gérez que les grades sous le vôtre.', 403);
   const domaine = String(req.params.domaine);
   if (!DOMAINES_PALIER.includes(domaine as typeof DOMAINES_PALIER[number])) throw new Refus('Le domaine doit être « run » ou « facture ».', 404);
-  const liste = Array.isArray(body(req).paliers) ? body(req).paliers as unknown[] : [];
-  if (liste.length > 20) throw new Refus('20 paliers au maximum.');
-  const seuilsVus = new Set<number>();
-  const paliers: Palier[] = liste.map(p => {
-    const o = (p ?? {}) as Record<string, unknown>;
-    const seuil = Math.round(Number(o.seuil));
-    const prime = Math.round(Number(o.prime));
-    if (!Number.isFinite(seuil) || seuil < 0 || seuil > 1_000_000) throw new Refus('Chaque seuil doit être un nombre entier positif.');
-    if (!Number.isFinite(prime) || prime < 0 || prime > 1_000_000) throw new Refus('Chaque prime doit être un nombre entier positif.');
-    if (seuilsVus.has(seuil)) throw new Refus('Deux paliers ne peuvent pas avoir le même seuil.');
-    seuilsVus.add(seuil);
-    return { seuil, prime };
-  });
-  await definirPaliers(grade, domaine as typeof DOMAINES_PALIER[number], paliers);
+  const quota = Math.round(Number(body(req).quota));
+  if (!Number.isFinite(quota) || quota < 0) throw new Refus('Le quota doit être un des paliers réglés.');
+  await definirQuotaGrade(grade, domaine as typeof DOMAINES_PALIER[number], quota);
   res.json({ ok: true });
 }));
 
@@ -71,7 +80,7 @@ paie.get('/api/paie/employes', ...voir, async (_req, res) => { res.json({ employ
 // simulateur : grade+runs+factures saisis à la main, ou employeId(+semaine) pour reprendre ses vraies données
 paie.get('/api/paie/simuler', ...voir, traiter(async (req, res) => {
   const q = req.query;
-  const grades = await paieGrades();
+  const [grades, paliers] = await Promise.all([paieGrades(), paliersCommuns()]);
   let gradeCle: string, runs: number, factures: number, source: 'manuel' | 'reel', debutSemaine: string | null = null;
   if (q.employeId != null && q.employeId !== '') {
     const employeId = Math.round(Number(q.employeId));
@@ -93,5 +102,5 @@ paie.get('/api/paie/simuler', ...voir, traiter(async (req, res) => {
     salaireFixe: config.salaireFixe, salaireActif: config.salaireActif,
     paliersRun: config.paliersRun, runs, paliersFacture: config.paliersFacture, factures,
   });
-  res.json({ grade: gradeCle, gradeLibelle: config.libelle, runs, factures, source, debutSemaine, ...resultat });
+  res.json({ grade: gradeCle, gradeLibelle: config.libelle, runs, factures, source, debutSemaine, paliers, unite: uniteRun(), ...resultat });
 }));

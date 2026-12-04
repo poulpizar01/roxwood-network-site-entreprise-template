@@ -1,9 +1,11 @@
-/* GESTION — Paie (permission « paie ») : salaire de base, taux horaire et primes par palier de quota (run, facture) par grade
-   (fiche modale, même principe que la page Grades), et un simulateur (chiffres saisis à la main, ou vraies données
-   d'un employé sur une semaine). Serveur : server/src/entreprise/routes/paie.ts. */
+/* GESTION — Paie (permission « paie ») : paliers de prime COMMUNS à tous les grades (run, facture) et leur affichage sur la
+   vitrine, salaire de base, taux horaire et quota de chaque grade (fiche en tiroir, comme la page Grades), et un
+   simulateur (chiffres saisis à la main, ou vraies données d'un employé sur une semaine).
+   Serveur : server/src/entreprise/routes/paie.ts. */
 
 const $ = id => document.getElementById(id);
-const formaterArgent = n => `${Math.round(n || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} $`;
+const formaterNombre = n => Math.round(n || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0');
+const formaterArgent = n => `${formaterNombre(n)}\u00a0$`;
 const carteChiffre = (libelle, valeur, accent) => `<div class="compta-chiffre${accent ? ' accent' : ''}">
   <span class="compta-chiffre-libelle">${libelle}</span><strong>${valeur}</strong></div>`;
 
@@ -38,7 +40,11 @@ function formaterPlageSemaine(iso) {
 const SIM_SEMAINE_COURANTE = lundiDe(jourParisISO(new Date()));
 let SIM_SEMAINE = SIM_SEMAINE_COURANTE;
 
-let MOI, GRADES_ORDRE = [], PAIE_GRADES = [], EMPLOYES_SIM = [], EDITION = null, MODE_SIM = 'manuel';
+let MOI, GRADES_ORDRE = [], PAIE_GRADES = [], EMPLOYES_SIM = [], EDITION = null, MODE_SIM = 'manuel', OUVREUR = null;
+// paliers communs ({ run, facture }), seuils qui servent de quota ({ domaine: { seuil: [grades] } }), unité vendue (« cartons »),
+// prix moyen constaté, affichage vitrine, grade d'arrivée : tout vient de GET /api/paie/grades
+let PALIERS = { run: [], facture: [] }, UTILISES = { run: {}, facture: {} }, UNITE = 'unités', PRIX_MOYEN = null, PRIMES_VITRINE = true, GRADE_ARRIVEE = null;
+const unites = n => `${formaterNombre(n)} ${UNITE}`;
 // rang d'un grade (0 = sommet) ; même règle que le serveur (socle/droits.ts) et que la page Grades
 const rang = cle => { const i = GRADES_ORDRE.findIndex(g => g.cle === cle); return i < 0 ? GRADES_ORDRE.length : i; };
 const gerable = cle => MOI.proprietaire || (!!MOI.grade && rang(cle) > rang(MOI.grade.cle));
@@ -46,23 +52,111 @@ const gerable = cle => MOI.proprietaire || (!!MOI.grade && rang(cle) > rang(MOI.
 const modifiable = cle => socle.peut(MOI, 'paie') && gerable(cle);
 
 // ---------------------------------------------------------------------------
-// sous-onglets Grades / Simulateur
+// sous-onglets Paliers / Grades / Simulateur
 // ---------------------------------------------------------------------------
 document.querySelectorAll('[data-paie-onglet]').forEach(btn => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('[data-paie-onglet]').forEach(b => { b.classList.toggle('actif', b === btn); b.setAttribute('aria-selected', String(b === btn)); });
     const nom = btn.dataset.paieOnglet;
-    $('paie-panneau-grades').classList.toggle('cache', nom !== 'grades');
-    $('paie-panneau-simulateur').classList.toggle('cache', nom !== 'simulateur');
+    for (const n of ['paliers', 'grades', 'simulateur']) $(`paie-panneau-${n}`).classList.toggle('cache', nom !== n);
   });
 });
 
-// ---------------------------------------------------------------------------
-// Grades : une ligne par grade (même liste que la page Grades), fiche modale au clic (salaire de base, paliers)
-// ---------------------------------------------------------------------------
 const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
 const couleurDe = cle => GRADES_ORDRE.find(g => g.cle === cle)?.couleur || '#8a93b8';
 
+// ---------------------------------------------------------------------------
+// Paliers : deux listes communes (run, facture), un seul Enregistrer ; un palier qui sert de quota ne se retire pas
+// ---------------------------------------------------------------------------
+function lirePaliers(domaine) {
+  return Array.from($(`paie-paliers-${domaine}`).querySelectorAll('.palier-ligne')).map(ligne => ({
+    seuil: Math.round(Number(ligne.querySelector('.palier-seuil').value)) || 0,
+    prime: Math.round(Number(ligne.querySelector('.palier-prime').value)) || 0,
+  }));
+}
+
+const gradesDuSeuil = (domaine, seuil) => UTILISES[domaine][seuil] || [];
+
+function ajouterLignePalier(domaine, seuil = 0, prime = 0, existant = false) {
+  const ligne = $('paie-palier-modele').content.firstElementChild.cloneNode(true);
+  ligne.querySelector('.palier-seuil').value = seuil;
+  ligne.querySelector('.palier-prime').value = prime;
+  if (existant) ligne.dataset.origine = String(seuil);   // le seuil enregistré : c'est lui que les quotas des grades désignent
+  const grades = existant ? gradesDuSeuil(domaine, seuil) : [];
+  ligne.querySelector('.palier-utilise').innerHTML = grades.length ? `<span class="grades-tag accent">Quota : ${grades.map(echapper).join(', ')}</span>` : '<span class="palier-utilise-vide" aria-label="Pas utilisé comme quota">—</span>';
+  $(`paie-paliers-${domaine}`).appendChild(ligne);
+  if (!existant) ligne.querySelector('.palier-seuil').focus();
+}
+
+function afficherPaliers() {
+  for (const d of ['run', 'facture']) {
+    $(`paie-paliers-${d}`).innerHTML = '';
+    PALIERS[d].forEach(p => ajouterLignePalier(d, p.seuil, p.prime, true));
+    majVidePaliers(d);
+  }
+  $('entete-seuil-run').textContent = `Seuil (${UNITE})`;
+  $('aide-paliers-run').textContent = `${UNITE.charAt(0).toUpperCase()}${UNITE.slice(1)} vendus dans la semaine.`;
+  document.querySelectorAll('.unite-run').forEach(el => { el.textContent = UNITE; });
+  $('paie-primes-vitrine').checked = PRIMES_VITRINE;
+  majVitrine();
+}
+function majVidePaliers(d) {
+  const vide = !$(`paie-paliers-${d}`).children.length;
+  $(`paie-vide-${d}`).classList.toggle('cache', !vide);
+  $(`paie-paliers-${d}`).previousElementSibling.classList.toggle('cache', vide);   // en-tête des colonnes
+}
+
+// « Sur la vitrine » : trois chiffres et l'aperçu de ce que verront les candidats (vivant : suit la saisie avant l'enregistrement)
+function majVitrine() {
+  const primes = lirePaliers('run').filter(p => p.prime > 0).sort((a, b) => a.seuil - b.seuil);
+  const total = lirePaliers('run').length;
+  const arrivee = PAIE_GRADES.find(g => g.cle === GRADE_ARRIVEE);
+  $('paie-vitrine-chiffres').innerHTML = [
+    carteChiffre(`Prix moyen par ${echapper(UNITE.replace(/s$/, ''))}`, PRIX_MOYEN ? formaterArgent(PRIX_MOYEN) : 'Aucune vente récente'),
+    carteChiffre('Quota à l’arrivée', arrivee ? (arrivee.quotaRun ? unites(arrivee.quotaRun) : 'Aucun quota') : 'Non réglé'),
+    carteChiffre('Paliers montrés', `${primes.length} sur ${total}`),
+  ].join('');
+  $('paie-vitrine-apercu').innerHTML = !$('paie-primes-vitrine').checked
+    ? '<p class="palier-apercu-vide">Les primes ne sont pas montrées sur la vitrine.</p>'
+    : primes.length
+      ? `<div class="palier-apercu-chips">${primes.map(p => `<span class="palier-apercu-chip">${echapper(unites(p.seuil))} ${fleche('droite')} <strong>+${formaterArgent(p.prime)}</strong>${PRIX_MOYEN ? ` <small>≈ ${formaterArgent(p.seuil * PRIX_MOYEN)} de ventes</small>` : ''}</span>`).join('')}</div>`
+      : '<p class="palier-apercu-vide">Aucun palier de run ne verse de prime : rien à montrer.</p>';
+}
+
+document.querySelectorAll('[data-ajouter-palier]').forEach(btn => btn.addEventListener('click', () => {
+  ajouterLignePalier(btn.dataset.ajouterPalier);
+  majVidePaliers(btn.dataset.ajouterPalier);
+  majVitrine();
+}));
+$('paie-panneau-paliers').addEventListener('click', ev => {
+  const bouton = ev.target.closest('.facture-article-retirer');
+  if (!bouton) return;
+  const ligne = bouton.closest('.palier-ligne');
+  const domaine = ligne.parentElement.id.replace('paie-paliers-', '');
+  const grades = ligne.dataset.origine ? gradesDuSeuil(domaine, Number(ligne.dataset.origine)) : [];
+  if (grades.length) {
+    gestion.message('zone-message-paliers', `Le palier ${formaterNombre(Number(ligne.dataset.origine))} sert de quota à ${grades.join(', ')} : choisissez-${grades.length > 1 ? 'leur' : 'lui'} un autre palier (onglet Grades) avant de le retirer.`);
+    return;
+  }
+  gestion.message('zone-message-paliers', '');
+  ligne.remove();
+  majVidePaliers(domaine);
+  majVitrine();
+});
+$('paie-panneau-paliers').addEventListener('input', majVitrine);
+
+$('enregistrer-paliers').addEventListener('click', async () => {
+  gestion.message('zone-message-paliers', '');
+  try {
+    await socle.api('/api/paie/paliers', { method: 'PUT', body: { run: lirePaliers('run'), facture: lirePaliers('facture'), primesVitrine: $('paie-primes-vitrine').checked } });
+    gestion.notifier('Paliers enregistrés ✓');
+    await chargerPaieGrades();
+  } catch (e) { gestion.message('zone-message-paliers', e.message); }
+});
+
+// ---------------------------------------------------------------------------
+// Grades : une ligne par grade (même liste que la page Grades), fiche en tiroir au clic (salaire, taux horaire, quotas)
+// ---------------------------------------------------------------------------
 function afficherGrades() {
   $('liste-paie-grades').innerHTML = PAIE_GRADES.length ? PAIE_GRADES.map(g => {
     const peut = modifiable(g.cle);
@@ -70,12 +164,8 @@ function afficherGrades() {
       ? `<span class="grades-tag accent">${formaterArgent(g.salaireFixe)} / semaine</span>`
       : `<span class="grades-tag">Pas de salaire de base</span>`;
     const tagHoraire = g.tauxHoraire > 0 ? `<span class="grades-tag accent">${formaterArgent(g.tauxHoraire)} / heure</span>` : '';
-    const tagRun = g.paliersRun.length
-      ? `<span class="grades-tag accent">${pluriel(g.paliersRun.length, 'palier')} run</span>`
-      : `<span class="grades-tag">Aucun palier run</span>`;
-    const tagFacture = g.paliersFacture.length
-      ? `<span class="grades-tag accent">${pluriel(g.paliersFacture.length, 'palier')} facture</span>`
-      : `<span class="grades-tag">Aucun palier facture</span>`;
+    const tagRun = g.quotaRun ? `<span class="grades-tag accent">Quota : ${echapper(unites(g.quotaRun))}</span>` : `<span class="grades-tag">Pas de quota de run</span>`;
+    const tagFacture = g.quotaFacture ? `<span class="grades-tag accent">Quota : ${formaterArgent(g.quotaFacture)} facturés</span>` : '';
     return `<li class="grades-ligne${peut ? '' : ' verrouille'}" data-cle="${echapper(g.cle)}">
       <button type="button" class="grades-principal" data-ouvrir-paie>
         <span class="grades-info">
@@ -87,47 +177,16 @@ function afficherGrades() {
       </button>
     </li>`;
   }).join('') : '<li class="grades-vide">Aucun grade pour le moment.</li>';
-  document.querySelectorAll('[data-ouvrir-paie]').forEach(btn => btn.addEventListener('click', () => ouvrirModalePaie(btn.closest('[data-cle]').dataset.cle)));
+  document.querySelectorAll('[data-ouvrir-paie]').forEach(btn => btn.addEventListener('click', () => { OUVREUR = btn; ouvrirTiroirPaie(btn.closest('[data-cle]').dataset.cle); }));
 }
 
-function lirePaliers(domaine) {
-  return Array.from($(`paie-paliers-${domaine}`).querySelectorAll('.palier-ligne')).map(ligne => ({
-    seuil: Math.round(Number(ligne.querySelector('.palier-seuil').value)) || 0,
-    prime: Math.round(Number(ligne.querySelector('.palier-prime').value)) || 0,
-  }));
+// liste des paliers d'un domaine pour le choix du quota : « Aucun quota » puis chaque palier avec sa prime
+function optionsQuota(domaine, courant) {
+  const libelle = p => domaine === 'facture' ? formaterArgent(p.seuil) : unites(p.seuil);
+  return `<option value="0">Aucun quota</option>` + PALIERS[domaine].map(p => `<option value="${p.seuil}"${p.seuil === courant ? ' selected' : ''}>${echapper(libelle(p))} · ${p.prime > 0 ? `+${formaterArgent(p.prime)}` : 'sans prime'}</option>`).join('');
 }
 
-// aperçu vivant, trié par seuil (l'ordre des lignes saisies n'a pas besoin de l'être) : montre tout de suite la forme
-// de l'échelle en train de se construire, avant même d'enregistrer
-function apercuPaliers(domaine) {
-  const paliers = lirePaliers(domaine).filter(p => p.seuil > 0 || p.prime > 0).sort((a, b) => a.seuil - b.seuil);
-  const seuilTexte = p => domaine === 'facture' ? formaterArgent(p.seuil) : pluriel(p.seuil, 'unité');
-  $(`paie-apercu-${domaine}`).innerHTML = paliers.length
-    ? `<div class="palier-apercu-chips">${paliers.map(p => `<span class="palier-apercu-chip">${seuilTexte(p)} ${fleche('droite')} <strong>+${formaterArgent(p.prime)}</strong></span>`).join('')}</div>`
-    : '<p class="palier-apercu-vide">Aucun palier réglé : pas de prime pour ce domaine.</p>';
-}
-
-function ajouterLignePalier(domaine, seuil = 0, prime = 0) {
-  const ligne = $('paie-palier-modele').content.firstElementChild.cloneNode(true);
-  ligne.querySelector('.palier-seuil').value = seuil;
-  ligne.querySelector('.palier-prime').value = prime;
-  $(`paie-paliers-${domaine}`).appendChild(ligne);
-  apercuPaliers(domaine);
-}
-document.querySelectorAll('[data-ajouter-palier]').forEach(btn => btn.addEventListener('click', () => ajouterLignePalier(btn.dataset.ajouterPalier)));
-$('formulaire-paie-grade').addEventListener('click', ev => {
-  const bouton = ev.target.closest('.facture-article-retirer');
-  if (!bouton) return;
-  const domaine = bouton.closest('[id^="paie-paliers-"]').id.replace('paie-paliers-', '');
-  bouton.closest('.palier-ligne').remove();
-  apercuPaliers(domaine);
-});
-$('formulaire-paie-grade').addEventListener('input', ev => {
-  const domaine = ev.target.closest('[id^="paie-paliers-"]')?.id.replace('paie-paliers-', '');
-  if (domaine) apercuPaliers(domaine);
-});
-
-function ouvrirModalePaie(cle) {
+function ouvrirTiroirPaie(cle) {
   const g = PAIE_GRADES.find(x => x.cle === cle);
   if (!g) return;
   EDITION = cle;
@@ -135,39 +194,40 @@ function ouvrirModalePaie(cle) {
   $('paie-titre-texte').textContent = `Paie — ${g.libelle}`;
   $('paie-salaire-actif').checked = g.salaireActif;
   $('paie-salaire-fixe').value = g.salaireFixe ?? 0;
-  $('paie-salaire-fixe').disabled = !g.salaireActif;
   $('paie-taux-horaire').value = g.tauxHoraire ?? 0;
-  $('paie-paliers-run').innerHTML = '';
-  $('paie-paliers-facture').innerHTML = '';
-  g.paliersRun.forEach(p => ajouterLignePalier('run', p.seuil, p.prime));
-  g.paliersFacture.forEach(p => ajouterLignePalier('facture', p.seuil, p.prime));
-  apercuPaliers('run');
-  apercuPaliers('facture');
-  // lecture seule : champs et boutons de palier bloqués (l'enregistrement est masqué par data-exige, le serveur refuse de toute façon)
+  $('paie-quota-run').innerHTML = optionsQuota('run', g.quotaRun);
+  $('paie-quota-facture').innerHTML = optionsQuota('facture', g.quotaFacture);
+  // lecture seule : champs bloqués (l'enregistrement est masqué par data-exige, le serveur refuse de toute façon) ; sans palier, rien à choisir
   const lecture = !modifiable(cle);
-  $('formulaire-paie-grade').querySelectorAll('input, button[data-ajouter-palier], .facture-article-retirer').forEach(el => { el.disabled = lecture || (el.id === 'paie-salaire-fixe' && !g.salaireActif); });
+  $('formulaire-paie-grade').querySelectorAll('input, select').forEach(el => { el.disabled = lecture || (el.id === 'paie-salaire-fixe' && !g.salaireActif); });
+  $('aide-quota-run').textContent = lecture ? 'Vous ne réglez que les grades sous le vôtre.' : PALIERS.run.length ? 'Le palier que ce grade doit atteindre chaque semaine, choisi dans l’onglet Paliers.' : 'Aucun palier de run n’est encore réglé : ajoutez-en dans l’onglet Paliers.';
+  $('aide-quota-facture').textContent = lecture ? 'Vous ne réglez que les grades sous le vôtre.' : PALIERS.facture.length ? 'Le palier de factures à atteindre chaque semaine. Seules les factures constatées en jeu comptent, créditées à qui les a enregistrées.' : 'Aucun palier de factures n’est encore réglé : ajoutez-en dans l’onglet Paliers.';
+  if (!lecture) { $('paie-quota-run').disabled = !PALIERS.run.length; $('paie-quota-facture').disabled = !PALIERS.facture.length; }
   $('enregistrer-paie').classList.toggle('cache', lecture);
   gestion.message('zone-message-modale-paie', '');
-  $('modale-paie-grade').classList.remove('cache');
+  $('tiroir-paie-grade').classList.remove('cache');
+  $('fermer-tiroir-paie').focus();
 }
-const fermerModalePaie = () => $('modale-paie-grade').classList.add('cache');
+function fermerTiroirPaie() {
+  $('tiroir-paie-grade').classList.add('cache');
+  if (OUVREUR?.isConnected) OUVREUR.focus();
+}
 $('paie-salaire-actif').addEventListener('change', () => { $('paie-salaire-fixe').disabled = !$('paie-salaire-actif').checked; });
-$('fermer-modale-paie').addEventListener('click', fermerModalePaie);
-$('modale-paie-grade').addEventListener('click', ev => { if (ev.target.id === 'modale-paie-grade') fermerModalePaie(); });
+$('fermer-tiroir-paie').addEventListener('click', fermerTiroirPaie);
+$('tiroir-paie-grade').addEventListener('click', ev => { if (ev.target.id === 'tiroir-paie-grade') fermerTiroirPaie(); });
 
 $('formulaire-paie-grade').addEventListener('submit', async ev => {
   ev.preventDefault();
   gestion.message('zone-message-modale-paie', '');
+  const base = `/api/paie/grades/${encodeURIComponent(EDITION)}`;
   try {
     await Promise.all([
-      socle.api(`/api/paie/grades/${encodeURIComponent(EDITION)}/salaire`, {
-        method: 'PUT', body: { salaireActif: $('paie-salaire-actif').checked, salaireFixe: Number($('paie-salaire-fixe').value) || 0 },
-      }),
-      socle.api(`/api/paie/grades/${encodeURIComponent(EDITION)}/taux-horaire`, { method: 'PUT', body: { tauxHoraire: Number($('paie-taux-horaire').value) || 0 } }),
-      socle.api(`/api/paie/grades/${encodeURIComponent(EDITION)}/paliers/run`, { method: 'PUT', body: { paliers: lirePaliers('run') } }),
-      socle.api(`/api/paie/grades/${encodeURIComponent(EDITION)}/paliers/facture`, { method: 'PUT', body: { paliers: lirePaliers('facture') } }),
+      socle.api(`${base}/salaire`, { method: 'PUT', body: { salaireActif: $('paie-salaire-actif').checked, salaireFixe: Number($('paie-salaire-fixe').value) || 0 } }),
+      socle.api(`${base}/taux-horaire`, { method: 'PUT', body: { tauxHoraire: Number($('paie-taux-horaire').value) || 0 } }),
+      socle.api(`${base}/quota/run`, { method: 'PUT', body: { quota: Number($('paie-quota-run').value) || 0 } }),
+      socle.api(`${base}/quota/facture`, { method: 'PUT', body: { quota: Number($('paie-quota-facture').value) || 0 } }),
     ]);
-    fermerModalePaie();
+    fermerTiroirPaie();
     gestion.notifier('Paie enregistrée ✓');
     await chargerPaieGrades();
   } catch (e) { gestion.message('zone-message-modale-paie', e.message); }
@@ -216,12 +276,12 @@ function echelle(titre, valeur, unite, paliers) {
   if (!paliers.length) return '';
   const echelleMax = Math.max(valeur, ...paliers.map(p => p.seuil)) * 1.12 || 1;
   const pct = v => Math.min(100, (v / echelleMax) * 100);
-  const valeurTexte = unite === '$' ? formaterArgent(valeur) : pluriel(valeur, 'unité');
+  const valeurTexte = unite === '$' ? formaterArgent(valeur) : unites(valeur);
   return `<div class="palier-echelle">
     <div class="palier-echelle-entete"><span>${echapper(titre)}</span><strong>${valeurTexte}</strong></div>
     <div class="palier-echelle-piste"><div class="palier-echelle-remplie" style="width:${pct(valeur)}%"></div></div>
     <div class="palier-echelle-reperes">${paliers.map(p => `<span class="palier-echelle-repere${valeur >= p.seuil ? ' atteint' : ''}" style="left:${pct(p.seuil)}%"></span>`).join('')}</div>
-    <div class="palier-echelle-etiquettes">${paliers.map(p => `<span class="palier-echelle-etiquette${valeur >= p.seuil ? ' atteint' : ''}" style="left:${pct(p.seuil)}%"><strong>+${formaterArgent(p.prime)}</strong>${unite === '$' ? formaterArgent(p.seuil) : pluriel(p.seuil, 'u.')}</span>`).join('')}</div>
+    <div class="palier-echelle-etiquettes">${paliers.map(p => `<span class="palier-echelle-etiquette${valeur >= p.seuil ? ' atteint' : ''}" style="left:${pct(p.seuil)}%"><strong>+${formaterArgent(p.prime)}</strong>${unite === '$' ? formaterArgent(p.seuil) : formaterNombre(p.seuil)}</span>`).join('')}</div>
   </div>`;
 }
 
@@ -244,7 +304,6 @@ $('formulaire-simulateur').addEventListener('submit', async ev => {
       params.set('factures', Number($('simulateur-factures').value) || 0);
     }
     const r = await socle.api(`/api/paie/simuler?${params.toString()}`);
-    const config = PAIE_GRADES.find(g => g.cle === r.grade);
     DERNIER_RESULTAT = r;
     $('simulateur-vide').classList.add('cache');
     $('simulateur-resultat').classList.remove('cache');
@@ -255,8 +314,8 @@ $('formulaire-simulateur').addEventListener('submit', async ev => {
       carteChiffre('Primes', formaterArgent(r.primeRun + r.primeFacture)),
       carteChiffre('Total', formaterArgent(r.total), true),
     ].join('');
-    $('simulateur-echelles').innerHTML = echelle('Run', r.runs, 'u', config?.paliersRun || []) + echelle('Factures', r.factures, '$', config?.paliersFacture || []);
-    const base = `${echapper(r.gradeLibelle)} — ${pluriel(r.runs, 'unité')} de run, ${formaterArgent(r.factures)} facturés`;
+    $('simulateur-echelles').innerHTML = echelle('Run', r.runs, 'u', r.paliers.run) + echelle('Factures', r.factures, '$', r.paliers.facture);
+    const base = `${r.gradeLibelle} — ${unites(r.runs)} de run, ${formaterArgent(r.factures)} facturés`;
     $('simulateur-detail').textContent = r.source === 'reel'
       ? `${base}, semaine du ${formaterJourFr(r.debutSemaine)} (données réelles).`
       : `${base} (données fictives).`;
@@ -275,7 +334,8 @@ $('bouton-copier-simulateur').addEventListener('click', async () => {
 // ---------------------------------------------------------------------------
 async function chargerPaieGrades() {
   const r = await socle.api('/api/paie/grades');
-  PAIE_GRADES = r.grades;
+  PAIE_GRADES = r.grades; PALIERS = r.paliers; UTILISES = r.utilises; UNITE = r.unite; PRIX_MOYEN = r.prixMoyen; PRIMES_VITRINE = r.primesVitrine; GRADE_ARRIVEE = r.gradeArrivee;
+  afficherPaliers();
   afficherGrades();
   $('simulateur-grade').innerHTML = PAIE_GRADES.map(g => `<option value="${echapper(g.cle)}">${echapper(g.libelle)}</option>`).join('');
   ameliorerSelect($('simulateur-grade'), couleurDe);
