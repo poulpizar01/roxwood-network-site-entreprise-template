@@ -10,3 +10,5 @@ secrets
 work
 *.dump
 *.sql.gz
+*.backup
+compose.local.yaml

@@ -54,7 +54,7 @@ if (storageUrl && !/^[\w.-]+(\/[\w.-]+)*\/$/.test(storagePrefix)) fail(`STORAGE_
 if ((env.BOT_WEBHOOK_SECRETS || '').trim()) console.warn('BOT_WEBHOOK_SECRETS dans .env n’est plus utilisé : reconfigurer chaque abonnement depuis la page Webhooks de la gestion, puis retirer cette variable du .env.');
 
 // Super-admins : IDs Discord qui se connectent directement, avec tous les droits (compte.proprietaire), sans devoir
-// appartenir au serveur Discord de l'entreprise — remplace l'ancienne notion de « propriétaire du serveur Discord ».
+// appartenir au serveur Discord de l'entreprise ; être propriétaire du serveur Discord ne donne aucun droit.
 // Séparés par des virgules.
 const superAdmins = (env.SUPER_ADMIN_DISCORD_IDS || '').split(',').map(s => s.trim()).filter(Boolean);
 for (const id of superAdmins) if (!/^\d{15,22}$/.test(id)) fail(`SUPER_ADMIN_DISCORD_IDS dans .env : « ${id} » n'est pas un ID Discord valide`);

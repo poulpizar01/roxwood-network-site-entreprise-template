@@ -89,7 +89,7 @@ auth.get('/auth/discord/callback', async (req, res) => {
     if (!userRes.ok) { res.redirect(`${PAGE_CONNEXION}?erreur=discord`); return; }
     const user = await userRes.json() as DiscordUser;
     // super-admin : ID Discord déclaré dans SUPER_ADMIN_DISCORD_IDS (.env), tous les droits, sans devoir appartenir au
-    // serveur Discord de l'entreprise — remplace l'ancienne notion de « propriétaire du serveur Discord ».
+    // serveur Discord de l'entreprise ; être propriétaire du serveur Discord ne donne aucun droit.
     const proprietaire = config.superAdmins.includes(user.id);
     // membre du serveur (+ rôles), sauf pour un super-admin qui se connecte directement
     let guildMember: GuildMember = { nick: null, roles: [] };

@@ -31,7 +31,7 @@ async function modifierAbonnement(res: Response, action: (tx: Prisma.Transaction
       if (!(err instanceof Prisma.PrismaClientKnownRequestError) || err.code !== 'P2034') throw err;
     }
   }
-  res.status(409).json({ error: 'Cet abonnement vient d’être modifié. Actualise la page et réessaie.' });
+  res.status(409).json({ error: 'Cet abonnement vient d’être modifié. Actualisez la page et réessayez.' });
 }
 
 webhooksAbonnements.get('/api/webhooks/abonnements', ...permission('webhooks'), async (_req, res) => {

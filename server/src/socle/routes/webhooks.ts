@@ -94,6 +94,11 @@ webhooks.post('/webhooks/bot', limits.webhooks, express.raw({ type: () => true, 
 
   const abonnement = entreprise.webhooks?.[e.eventType];
   try {
+    // l'autre requête a pu finir (et libérer le verrou) entre notre lecture et le verrou : relire avant de traiter
+    // (dans le try : une erreur de base ici doit libérer le verrou, sinon l'événement serait refusé en 503 jusqu'au redémarrage)
+    if ((await prisma.webhookRecu.findUnique({ where: { id: recu.id }, select: { traite: true } }))?.traite) {
+      res.json({ ok: true, deja: true }); return;
+    }
     if (abonnement) await abonnement.traiter(e);
     // Le diagnostic se limite à des métadonnées. Le corps n'est traité qu'en mémoire.
     await prisma.webhookRecu.update({ where: { id: recu.id }, data: { traite: true, contenu: {} } });

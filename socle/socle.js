@@ -41,17 +41,17 @@
     else if (body !== undefined) { init.body = JSON.stringify(body); init.headers['Content-Type'] = 'application/json'; }
     let r;
     try { r = await fetch(chemin, init); }
-    catch { throw Object.assign(new Error('Le site ne répond pas. Vérifie ta connexion et réessaie.'), { status: 0 }); }
+    catch { throw Object.assign(new Error('Le site ne répond pas. Vérifiez votre connexion puis réessayez'), { status: 0 }); }
     const data = await r.json().catch(() => null);
     if (r.ok) return data;
     const dansGestion = location.pathname.startsWith('/gestion/');
     if (dansGestion && r.status === 401 && data?.error === 'non-connecte' && !location.pathname.match(/^\/gestion\/(index(\.html)?)?$/)) location.href = '/gestion/';
     if (dansGestion && r.status === 403 && data?.error === 'attente') location.href = '/gestion/attente.html';
     const message = data?.error && !/^[a-z-]+$/.test(data.error) ? data.error
-      : r.status === 403 ? 'Tu n’as pas les droits pour cette action.'
-      : r.status === 404 ? 'Introuvable.'
-      : r.status === 429 ? 'Trop de requêtes, réessaie dans un instant.'
-      : 'Une erreur est survenue, réessaie.';
+      : r.status === 403 ? 'Vous n’avez pas les droits pour cette action'
+      : r.status === 404 ? 'Introuvable'
+      : r.status === 429 ? 'Trop de requêtes, réessayez dans un instant'
+      : 'Une erreur est survenue, réessayez';
     throw Object.assign(new Error(message), { status: r.status, data });
   }
 

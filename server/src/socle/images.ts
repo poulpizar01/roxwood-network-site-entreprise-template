@@ -40,7 +40,7 @@ type Creneau = { traitement: boolean; liberer: () => void; abandonne: () => bool
 const CRENEAU = Symbol('creneau');
 type FichierRecu = Express.Multer.File & { [CRENEAU]?: Creneau };
 const envoisBornes: RequestHandler = (req, res, next) => {
-  if (envois >= ENVOIS_MAX) { res.status(503).set('Retry-After', '10').json({ error: 'Trop d’images en cours d’envoi, réessaie dans quelques secondes.' }); return; }
+  if (envois >= ENVOIS_MAX) { res.status(503).set('Retry-After', '10').json({ error: 'Trop d’images en cours d’envoi, réessayez dans quelques secondes.' }); return; }
   envois++;
   let libre = false;
   // connexion coupée (pas req.destroyed : vrai dès que le corps de la requête est lu, donc pour tout envoi)

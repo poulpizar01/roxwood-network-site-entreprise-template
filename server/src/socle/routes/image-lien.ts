@@ -20,7 +20,7 @@ const EN_COURS_MAX = 2;
 let enCours = 0;
 
 if (config.folkos.hote) imageLien.post('/api/image-distante', ...valide, limits.upload, async (req, res) => {
-  if (enCours >= EN_COURS_MAX) { res.status(503).set('Retry-After', '10').json({ error: 'Trop d’images en cours de récupération, réessaie dans quelques secondes.' }); return; }
+  if (enCours >= EN_COURS_MAX) { res.status(503).set('Retry-After', '10').json({ error: 'Trop d’images en cours de récupération, réessayez dans quelques secondes.' }); return; }
   enCours++;
   try {
     const image = await telecharger(text(body(req).url, 2000), OCTETS_MAX);

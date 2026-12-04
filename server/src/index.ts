@@ -181,6 +181,7 @@ const rootPages = pages(config.root), rootFiles = express.static(config.root, st
 app.use((req, res, next) => {
   if (!/^\/([\w-]+(\.(html|css|js|txt|xml))?)?$/.test(req.path)) return next();
   if (entreprise.pagesPubliquesInactives?.includes(req.path.slice(1).replace(/\.html$/, '').toLowerCase())) return next();   // module éteint : 404
+  if (/^\/404(\.html)?$/i.test(req.path)) return next();   // la page d'erreur ne s'affiche que comme vraie réponse 404
   // un nom sans extension n'est qu'une page (/faq → faq.html) : jamais un fichier tel quel (LICENSE, Dockerfile…)
   rootPages(req, res, () => (/\.\w+$/.test(req.path) ? rootFiles(req, res, next) : next()));
 });

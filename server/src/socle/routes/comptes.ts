@@ -88,7 +88,7 @@ comptes.patch('/api/comptes/:id', ...permission('comptes'), async (req, res) => 
     if (cible.proprietaire && b.statut !== 'valide') { res.status(400).json({ error: 'Le super-admin reste validé.' }); return; }
     // valider un compte active le grade qu'il porte déjà (rôle Discord, fiche RH) : même règle que pour le lui donner
     if (b.statut === 'valide' && cible.statut !== 'valide' && cible.gradeCle && !peutAccorder(moi, [...permissionsDe({ gradeCle: cible.gradeCle, proprietaire: false })])) {
-      res.status(403).json({ error: 'Le grade de ce compte porte des permissions que tu ne détiens pas.' }); return;
+      res.status(403).json({ error: 'Le grade de ce compte porte des permissions que vous ne détenez pas.' }); return;
     }
     data.statut = b.statut;
     if (b.statut === 'valide' && cible.statut !== 'valide') Object.assign(data, { valideLe: new Date(), valideParId: moi.id });
@@ -105,7 +105,7 @@ comptes.patch('/api/comptes/:id', ...permission('comptes'), async (req, res) => 
     if (cle !== null && !gradeDe(cle)) { res.status(400).json({ error: 'Grade inconnu.' }); return; }
     if (cle !== null && !auDessusDe(moi, cle)) { res.status(403).json({ error: 'Tu ne peux attribuer qu’un grade inférieur au tien.' }); return; }
     // même règle que la page Grades : on n'accorde pas, par le grade d'un compte, des permissions qu'on ne détient pas
-    if (cle !== null && !peutAccorder(moi, [...permissionsDe({ gradeCle: cle, proprietaire: false })])) { res.status(403).json({ error: 'Ce grade porte des permissions que tu ne détiens pas.' }); return; }
+    if (cle !== null && !peutAccorder(moi, [...permissionsDe({ gradeCle: cle, proprietaire: false })])) { res.status(403).json({ error: 'Ce grade porte des permissions que vous ne détenez pas.' }); return; }
     data.gradeCle = cle;
   }
   const c = await prisma.compte.update({ where: { id: cible.id }, data });
@@ -116,7 +116,7 @@ comptes.delete('/api/comptes/:id', ...permission('comptes'), async (req, res) =>
   const cible = await prisma.compte.findUnique({ where: { id: intParam(req, 'id') } });
   if (!cible) { res.status(404).json({ error: 'Compte introuvable.' }); return; }
   const moi = req.compte;
-  if (cible.id === moi.id) { res.status(400).json({ error: 'Pour supprimer ton propre compte, passe par ta page de compte.' }); return; }
+  if (cible.id === moi.id) { res.status(400).json({ error: 'Pour supprimer votre propre compte, passez par votre page de compte.' }); return; }
   if (cible.proprietaire && !moi.proprietaire) { res.status(403).json({ error: 'Le compte d’un super-admin ne se supprime que par un autre super-admin.' }); return; }
   if (!auDessusDe(moi, cible.gradeCle)) { res.status(403).json({ error: 'Ce compte a un grade égal ou supérieur au tien.' }); return; }
   await supprimerCompte(cible.id);

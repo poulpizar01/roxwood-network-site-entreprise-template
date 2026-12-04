@@ -87,7 +87,7 @@ function attribuer(grade: string) {
 test('comptes : attribuer un grade qui porte des permissions qu’on n’a pas → 403 ; sans permission → accepté', async () => {
   const refus = await attribuer(GRADES[1]);
   assert.equal(refus.status, 403);
-  assert.match((await refus.json() as { error: string }).error, /permissions que tu ne détiens pas/);
+  assert.match((await refus.json() as { error: string }).error, /permissions que vous ne détenez pas/);
   assert.equal((await prisma.compte.findUnique({ where: { id: cibleId } }))!.gradeCle, null);
 
   const ok = await attribuer(GRADES[2]);

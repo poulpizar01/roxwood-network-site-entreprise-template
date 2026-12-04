@@ -62,7 +62,7 @@ grades.post('/api/grades', ...permission('grades'), async (req: Request, res) =>
   if (!perms || role === undefined) { res.status(400).json({ error: 'Permissions ou rôle Discord invalides.' }); return; }
   // complétées par ce qu'elles exigent (ex. cocher « rh-modifier » coche aussi « rh-voir ») avant de vérifier qu'on les détient
   const completes = completerPermissions(perms);
-  if (!peutAccorder(moi, completes)) { res.status(403).json({ error: 'Tu ne peux accorder que des permissions que tu détiens.' }); return; }
+  if (!peutAccorder(moi, completes)) { res.status(403).json({ error: 'Vous ne pouvez accorder que des permissions que vous détenez.' }); return; }
   if (role && roleRefuse(moi, res)) return;
   // nouveau grade : en bas de la hiérarchie (donc sous celui de son créateur)
   const position = Math.max(-1, ...tousLesGrades().map(g => g.position)) + 1;
@@ -86,7 +86,7 @@ grades.patch('/api/grades/:cle', ...permission('grades'), async (req, res) => {
     // personne ; la considérer encore « détenue » par le grade l'aurait rendue impossible à retirer, même pour un super-admin.
     const actuelles = g.permissions.filter(p => CLES_PERMISSIONS.has(p));
     const changees = [...completes.filter(p => !actuelles.includes(p)), ...actuelles.filter(p => !completes.includes(p))];
-    if (!peutAccorder(moi, changees)) { res.status(403).json({ error: 'Tu ne peux changer que des permissions que tu détiens.' }); return; }
+    if (!peutAccorder(moi, changees)) { res.status(403).json({ error: 'Vous ne pouvez changer que des permissions que vous détenez.' }); return; }
     data.permissions = completes;
   }
   if (b.roleDiscordId !== undefined) {
@@ -96,7 +96,7 @@ grades.patch('/api/grades/:cle', ...permission('grades'), async (req, res) => {
       if (roleRefuse(moi, res)) return;
       const futures = Array.isArray(data.permissions) ? data.permissions : g.permissions;
       if (role && !peutAccorder(moi, completerPermissions(futures))) {
-        res.status(403).json({ error: 'Tu ne peux pas attribuer ce rôle à un grade qui accorde des permissions que tu ne détiens pas.' });
+        res.status(403).json({ error: 'Vous ne pouvez pas attribuer ce rôle à un grade qui accorde des permissions que vous ne détenez pas.' });
         return;
       }
     }

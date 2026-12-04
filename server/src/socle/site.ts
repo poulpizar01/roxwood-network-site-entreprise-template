@@ -4,7 +4,7 @@
    {{couleur_rvb}} (« 62, 123, 250 », pour rgba()) et {{couleur_sombre}} (30 % plus sombre) : les feuilles s'en servent
    au lieu de color-mix(), que le navigateur de l'ordinateur en jeu ne connaît pas (la couleur y disparaîtrait).
    site.json accepte toute clé dont la valeur est un texte : chaque site y ajoute les siennes (adresse, horaires…). */
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { extname, join, normalize, sep } from 'node:path';
 import type { RequestHandler, Response } from 'express';
@@ -54,11 +54,15 @@ export function render(text: string): string {
 // pages servies avec l'identité du site ; mises en cache en production (en dev, relues à chaque requête)
 const TYPES: Record<string, string> = { '.css': 'text/css; charset=utf-8', '.html': 'text/html; charset=utf-8', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8' };
 const cache = new Map<string, string>();
+// Repère aléatoire (tiré au démarrage) posé sur chaque <script> du GABARIT : withNonce ne donne le jeton qu'à ceux-là.
+// Un <script> inséré ensuite par le serveur (avis, vitrine…) n'a pas le repère, donc ne s'exécute jamais.
+const REPERE = ` data-r="${randomBytes(12).toString('hex')}"`;
+const marquerScripts = (html: string) => html.replace(/<script\b/g, m => m + REPERE);
 export function renderFile(file: string): string {
   const hit = cache.get(file);
   if (hit !== undefined) return hit;
   let out = render(readFileSync(file, 'utf8'));
-  if (extname(file) === '.html') out = versionner(out);
+  if (extname(file) === '.html') out = versionner(marquerScripts(out));
   if (config.production) cache.set(file, out);
   return out;
 }
@@ -84,9 +88,9 @@ const scriptFolkos = () => {
   const hote = config.folkos.hote ? ` data-hote="${esc(config.folkos.hote)}"` : '';
   return versionner(`<script src="/socle/folkos.js"${hote}></script>`);
 };
-// page HTML prête à envoyer : chaque <script> reçoit le jeton de la réponse (politique de contenu, security.ts)
+// page HTML prête à envoyer : chaque <script> du gabarit (repère de renderFile) reçoit le jeton de la réponse (security.ts)
 export const withNonce = (html: string, res: Response): string =>
-  html.replace(/<head>/i, m => m + scriptFolkos()).replace(/<script\b/g, `<script nonce="${res.locals.cspNonce}"`);
+  html.replace(/<head>/i, m => m + marquerScripts(scriptFolkos())).replaceAll(REPERE, ` nonce="${res.locals.cspNonce}"`);
 
 // sert les pages d'un dossier (index.html, extension .html facultative) ; le reste passe au middleware suivant
 export function pages(dir: string): RequestHandler {

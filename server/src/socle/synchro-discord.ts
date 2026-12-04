@@ -20,7 +20,7 @@ const INTERVALLE_MS = 10 * 60_000, PREMIERE_MS = 2 * 60_000, ESPACEMENT_MS = 250
 const MEMBRE_INCONNU = 10007;   // code d'erreur Discord : cet utilisateur n'est pas (plus) membre du serveur
 const attendre = (ms: number) => new Promise(ok => setTimeout(ok, ms));
 
-// rôles du membre sur le serveur, null s'il n'y est plus ; toute autre erreur remonte (passe interrompue)
+// rôles du membre sur le serveur, null s'il n'y est plus ; toute autre erreur remonte (l'appelant ignore le compte ou interrompt la passe)
 async function rolesDuMembre(discordId: string): Promise<string[] | null> {
   for (let essai = 0; ; essai++) {
     try {
@@ -48,7 +48,13 @@ export async function synchroniserComptes(): Promise<{ lus: number; modifies: nu
     });
     for (const c of comptes) {
       if (!ID_DISCORD.test(c.discordId)) continue;   // compte de dev local
-      const roles = await rolesDuMembre(c.discordId);
+      let roles: string[] | null;
+      try { roles = await rolesDuMembre(c.discordId); }
+      catch (e) {
+        // une erreur propre à ce compte (403, 429 répété…) ne bloque pas les autres ; réseau (0) ou Discord en panne (5xx) : inutile d'insister
+        if (e instanceof ErreurDiscord && e.statut >= 400 && e.statut < 500) { console.warn(`[synchro discord] compte ${c.id} ignoré : ${e.message}`); continue; }
+        throw e;
+      }
       bilan.lus++;
       // grades et compte relus au moment d'écrire : une connexion ou une modification faite entre-temps l'emporte
       const actuel = await prisma.compte.findUnique({ where: { id: c.id }, select: { gradeCle: true, statut: true, rolesDiscord: true, proprietaire: true, quitteLe: true } });
