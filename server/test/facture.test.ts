@@ -58,6 +58,14 @@ test('facturesComptees : annulée sans avoir exclue, annulée avec avoir compté
   assert.equal(somme._sum.total, 400, '7000 exclue ; 1500 − 1500 = 0 ; reste la facture normale');
 });
 
+test('facturesComptees : une commande du bot annulée (CANCELLED) ne compte pas', async () => {
+  const base = { source: 'order', clientNom: 'zz-test commande', dateFacture: new Date(), total: 900, sousTotal: 900, statutPaiement: 'PAID' };
+  await prisma.facture.create({ data: { ...base, idBot: 'zz-test-cmd-annulee', details: { status: 'CANCELLED' } } });
+  await prisma.facture.create({ data: { ...base, idBot: 'zz-test-cmd-livree', total: 100, details: { status: 'DELIVERED' } } });
+  const somme = await prisma.facture.aggregate({ where: { clientNom: 'zz-test commande', ...(await facturesComptees()) }, _sum: { total: true } });
+  assert.equal(somme._sum.total, 100);
+});
+
 test('une vente en jeu (run) : l’ID Discord quand il est là, jamais le pseudo', async () => {
   const vente = (discord: string) => ({ guildId: '1', eventType: 'monitoring.sale', sentAt: new Date().toISOString(),
     payload: { jobId: 'zz-job', description: 'zz-test', playerDiscord: discord, playerName: 'zz-test-pseudo', parsed: { itemLabel: 'zz', quantity: 2, totalPrice: 100, companyShare: 50 } } });

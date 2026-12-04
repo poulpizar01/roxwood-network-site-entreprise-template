@@ -339,15 +339,16 @@ export async function facturerEtEnvoyerAutomatique(): Promise<{ facturees: numbe
   return { facturees, envoyees, erreurs };
 }
 
-export function planifierFacturationAutomatique(): void {
+// `apres` : la reprise des contrats (planifierEcheanciers) — sans elle, des périodes déjà facturées seraient refacturées
+export function planifierFacturationAutomatique(apres: Promise<unknown>): void {
   // une passe longue (Discord qui limite les envois) ne doit pas chevaucher la suivante : deux envois simultanés doubleraient les messages
   let enCours = false;
   const run = () => { if (enCours) return; enCours = true; passe().finally(() => { enCours = false; }); };
   const passe = () => facturerEtEnvoyerAutomatique()
     .then(({ facturees, envoyees, erreurs }) => { if (facturees || erreurs) console.log(`[echeanciers] facturation automatique : ${facturees} facture(s) créée(s), ${envoyees} envoyée(s) sur Discord${erreurs ? `, ${erreurs} erreur(s)` : ''}`); })
     .catch(e => console.error('[echeanciers] facturation automatique', e));
-  setTimeout(run, 60e3).unref();   // une minute après le démarrage (la reprise des contrats est passée), puis toutes les heures
-  setInterval(run, 3600e3).unref();
+  // une minute après la fin de la reprise des contrats, puis toutes les heures
+  void apres.finally(() => { setTimeout(run, 60e3).unref(); setInterval(run, 3600e3).unref(); });
 }
 
 // ---- paiement en plusieurs fois : réglé à la main seulement ----
@@ -420,11 +421,13 @@ export async function prolongerEcheanciers(): Promise<number> {
 // au démarrage : reprise des contrats existants (idempotente), puis prolongation des reconductions toutes les 6 h.
 // Une erreur est journalisée sans empêcher le serveur de démarrer : la fiche des contrats retombe alors sur un échéancier
 // incomplet, relancé au démarrage suivant.
-export function planifierEcheanciers(): void {
-  reprendreContratsExistants()
+// Renvoie la promesse de la reprise (jamais rejetée) : la facturation automatique attend sa fin.
+export function planifierEcheanciers(): Promise<void> {
+  const reprise = reprendreContratsExistants()
     .then(({ contrats, liees, ignorees }) => { if (liees || ignorees) console.log(`[echeanciers] reprise : ${contrats} contrat(s), ${liees} période(s) reliée(s) à leur facture, ${ignorees} ignorée(s)`); })
     .catch(e => console.error('[echeanciers] reprise des contrats', e));
   setInterval(() => { prolongerEcheanciers().catch(e => console.error('[echeanciers] prolongation', e)); }, 6 * 3600e3).unref();
+  return reprise;
 }
 
 // ---- reprise des contrats d'avant les échéanciers ----
@@ -436,43 +439,46 @@ export async function reprendreContratsExistants(): Promise<{ contrats: number; 
   const contrats = await prisma.contrat.findMany({ where: { partie: 'client' }, orderBy: { id: 'asc' } });
   let liees = 0, ignorees = 0;
   for (const c of contrats) {
-    const factures = await prisma.facture.findMany({
-      where: { contratId: c.id, periodeDebut: { not: null }, periodeFin: { not: null }, statutPaiement: { not: 'ANNULEE' }, avoirDeId: null },
-      orderBy: { id: 'asc' }, select: { id: true, total: true, periodeDebut: true, periodeFin: true },
-    });
-    if (!factures.length) {
-      await prisma.$transaction(tx => synchroniserEcheancierContrat(c, false, tx));
-      continue;
-    }
-    const avoirs = await facturesAvecAvoir(factures.map(f => f.id));
-    const dateDebut = versJour(c.dateDebut), p = c.periodicite as Periodicite;
-    await prisma.$transaction(async tx => {
-      await synchroniserEcheancierContrat(c, false, tx);   // crée l'échéancier et ses périodes ; relié ci-dessous
-      const echeancier = await tx.echeancier.findUniqueOrThrow({ where: { contratId: c.id } });
-      for (const f of factures) {
-        if (avoirs.has(f.id)) continue;
-        const debut = versJour(f.periodeDebut), fin = versJour(f.periodeFin);
-        const i = indexPeriode(dateDebut, p, debut), j = indexPeriode(dateDebut, p, fin);
-        // bornes qui ne tombent pas sur le calendrier du contrat : rien n'est supposé, la facture reste non reliée
-        if (i < 0 || j < i || debutPeriode(dateDebut, p, i) !== debut || periode(dateDebut, p, j).fin !== fin) {
-          console.warn(`[echeanciers] reprise : facture ${f.id} (contrat ${c.id}) hors du calendrier du contrat, non reliée`);
-          ignorees++; continue;
-        }
-        const parts = repartir(f.total, j - i + 1);
-        for (let n = i; n <= j; n++) {
-          const periodeN = periode(dateDebut, p, n);
-          const { count } = await tx.echeance.updateMany({
-            where: { echeancierId: echeancier.id, periodeDebut: versDate(periodeN.debut), factureId: null },
-            data: { factureId: f.id, montant: parts[n - i] },
-          });
-          if (count) liees++;
-          else if (!await tx.echeance.findFirst({ where: { echeancierId: echeancier.id, periodeDebut: versDate(periodeN.debut), factureId: f.id }, select: { id: true } })) {
-            // période déjà reliée à une autre facture (chevauchement de données anciennes) ou hors horizon
-            ignorees++;
+    // un contrat en échec (donnée ancienne inattendue) ne bloque pas la reprise des suivants ; relancée au démarrage suivant
+    try {
+      const factures = await prisma.facture.findMany({
+        where: { contratId: c.id, periodeDebut: { not: null }, periodeFin: { not: null }, statutPaiement: { not: 'ANNULEE' }, avoirDeId: null },
+        orderBy: { id: 'asc' }, select: { id: true, total: true, periodeDebut: true, periodeFin: true },
+      });
+      if (!factures.length) {
+        await prisma.$transaction(tx => synchroniserEcheancierContrat(c, false, tx));
+        continue;
+      }
+      const avoirs = await facturesAvecAvoir(factures.map(f => f.id));
+      const dateDebut = versJour(c.dateDebut), p = c.periodicite as Periodicite;
+      await prisma.$transaction(async tx => {
+        await synchroniserEcheancierContrat(c, false, tx);   // crée l'échéancier et ses périodes ; relié ci-dessous
+        const echeancier = await tx.echeancier.findUniqueOrThrow({ where: { contratId: c.id } });
+        for (const f of factures) {
+          if (avoirs.has(f.id)) continue;
+          const debut = versJour(f.periodeDebut), fin = versJour(f.periodeFin);
+          const i = indexPeriode(dateDebut, p, debut), j = indexPeriode(dateDebut, p, fin);
+          // bornes qui ne tombent pas sur le calendrier du contrat : rien n'est supposé, la facture reste non reliée
+          if (i < 0 || j < i || debutPeriode(dateDebut, p, i) !== debut || periode(dateDebut, p, j).fin !== fin) {
+            console.warn(`[echeanciers] reprise : facture ${f.id} (contrat ${c.id}) hors du calendrier du contrat, non reliée`);
+            ignorees++; continue;
+          }
+          const parts = repartir(f.total, j - i + 1);
+          for (let n = i; n <= j; n++) {
+            const periodeN = periode(dateDebut, p, n);
+            const { count } = await tx.echeance.updateMany({
+              where: { echeancierId: echeancier.id, periodeDebut: versDate(periodeN.debut), factureId: null },
+              data: { factureId: f.id, montant: parts[n - i] },
+            });
+            if (count) liees++;
+            else if (!await tx.echeance.findFirst({ where: { echeancierId: echeancier.id, periodeDebut: versDate(periodeN.debut), factureId: f.id }, select: { id: true } })) {
+              // période déjà reliée à une autre facture (chevauchement de données anciennes) ou hors horizon
+              ignorees++;
+            }
           }
         }
-      }
-    });
+      });
+    } catch (err) { console.error(`[echeanciers] reprise du contrat ${c.id}`, err); }
   }
   return { contrats: contrats.length, liees, ignorees };
 }

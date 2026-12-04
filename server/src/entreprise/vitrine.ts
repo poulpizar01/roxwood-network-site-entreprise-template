@@ -125,10 +125,10 @@ export async function modifierPoste(id: number, b: Record<string, unknown>): Pro
 export const supprimerPoste = (id: number) => prisma.posteOuvert.deleteMany({ where: { id } });
 
 // ---- lecture publique de la page d'accueil : services non masqués avec leurs étiquettes résolues, postes à pourvoir ----
-export async function servicesPublics(urlPhoto: (s: ServiceVitrine) => string | null) {
+export async function servicesPublics(urlPhoto: (s: ServiceVitrine, mini: boolean) => string | null) {
   const [services, etiquettes] = await Promise.all([listerServices(), listerEtiquettes()]);
   return services.filter(s => !s.masque).map(s => ({
-    id: s.id, nom: s.nom, resume: s.resume, description: s.description, inclus: s.inclus, urlPhoto: urlPhoto(s),
+    id: s.id, nom: s.nom, resume: s.resume, description: s.description, inclus: s.inclus, urlPhoto: urlPhoto(s, false), urlPhotoMini: urlPhoto(s, true),
     etiquettes: s.etiquetteIds.map(id => etiquettes.find(e => e.id === id)).filter((e): e is EtiquetteService => !!e).map(e => ({ nom: e.nom, couleur: e.couleur })),
   }));
 }
@@ -146,7 +146,7 @@ const etiquettesHtml = (liste: ServicePublic['etiquettes']) => liste.length
 
 export function injecterVitrine(html: string, services: ServicePublic[], postes: PostePublic[]): string {
   if (services.length) {
-    const cartes = services.map((s, i) => `<article class="carte carte--service">${s.urlPhoto ? `<img class="carte__photo" src="${esc(s.urlPhoto)}" alt="" loading="lazy" width="340" height="191">` : ''}<h3>${esc(s.nom)}</h3>${s.resume ? `<p>${esc(s.resume)}</p>` : ''}${etiquettesHtml(s.etiquettes)}${s.description || s.inclus.length ? `<button type="button" class="btn btn--ligne" data-service="${i}" aria-label="Découvrir : ${esc(s.nom)}">Découvrir</button>` : ''}</article>`).join('');
+    const cartes = services.map((s, i) => `<article class="carte carte--service">${s.urlPhotoMini ? `<img class="carte__photo" src="${esc(s.urlPhotoMini)}" alt="" loading="lazy" width="340" height="191">` : ''}<h3>${esc(s.nom)}</h3>${s.resume ? `<p>${esc(s.resume)}</p>` : ''}${etiquettesHtml(s.etiquettes)}${s.description || s.inclus.length ? `<button type="button" class="btn btn--ligne" data-service="${i}" aria-label="Découvrir : ${esc(s.nom)}">Découvrir</button>` : ''}</article>`).join('');
     // données de la fiche (fenêtre « Découvrir ») : « < » échappé, le bloc ne peut pas se refermer sur une saisie
     const donnees = JSON.stringify(services).replace(/</g, '\\u003c');
     html = html.replace('<div class="cartes cartes--services" id="services-liste"></div>', () => `<div class="cartes cartes--services" id="services-liste">${cartes}</div><script type="application/json" id="vitrine-services">${donnees}</script>`)
@@ -161,7 +161,7 @@ export function injecterVitrine(html: string, services: ServicePublic[], postes:
 
 // adresse de la photo d'un service (la version change avec la photo : jamais l'ancienne en cache) ; masqué : par la gestion seulement
 // version dans l'adresse : une photo remplacée change d'adresse, le navigateur ne garde jamais l'ancienne
-export function urlPhoto(s: ServiceVitrine, photo: { majLe: Date } | undefined, mini = false): string | null {
+export function urlPhoto(s: { id: number; masque?: boolean }, photo: { majLe: Date } | undefined, mini = false): string | null {
   if (!photo) return null;
   const base = s.masque ? `/api/vitrine/services/${s.id}/apercu${mini ? '-mini' : ''}` : `/assets/img/service-${s.id}${mini ? '-mini' : ''}.webp`;
   return `${base}?v=${photo.majLe.getTime()}`;

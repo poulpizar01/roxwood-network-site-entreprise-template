@@ -51,11 +51,11 @@ services.get('/api/services/anomalies', ...permission('rh-voir'), async (req, re
 
 services.put('/api/services/:id', ...permission('rh-modifier'), traiter(async (req, res) => {
   const b = body(req);
-  await corrigerService(intParam(req, 'id'), String(b.jour ?? ''), String(b.heure_debut ?? ''), String(b.heure_fin ?? ''));
+  await corrigerService(intParam(req, 'id'), String(b.jour ?? ''), String(b.heure_debut ?? ''), String(b.heure_fin ?? ''), req.compte);
   res.json({ ok: true });
 }));
 
 services.post('/api/services/:id/ignorer', ...permission('rh-modifier'), traiter(async (req, res) => {
-  await ignorerAnomalie(intParam(req, 'id'));
+  await ignorerAnomalie(intParam(req, 'id'), req.compte);
   res.json({ ok: true });
 }));

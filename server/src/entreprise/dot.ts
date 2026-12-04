@@ -14,6 +14,7 @@ import { heuresServiceSemaine } from './services.js';
 import { pointGraphique, reperesGraphique, type ResumeSemaine } from './stats/graphique-dot.js';
 import { caBrutReleve, estLigneTotal as estTotal, impotDot, indexColonne, minuscules, montantReleve, normaliserNom } from './stats/releve.js';
 import { debutSemaineParis, finSemaineParis, jourDeSemaineParis, jourValide, versDate } from './texte.js';
+import { verrouSemaine } from './verrou-semaine.js';
 
 export const CLE_SOLDE_BANCAIRE = 'dot.solde_bancaire';
 export const TYPES_ECRITURE = ['depense', 'retrait', 'recette'];
@@ -61,8 +62,12 @@ export async function dernierReleve(iso: string) {
   // nom RP (modifiable par chacun) suivi du pseudo Discord (non modifiable sur le site) : on sait qui a importé
   return { colonnes, lignes: corrigerLigneTotale(colonnes, r.lignes as string[][]), importeLe: r.importeLe, importePar: auteur ? (auteur.nom ? `${auteur.nom} (@${auteur.pseudo})` : `@${auteur.pseudo}`) : null };
 }
+// Écriture d'une semaine non figée (relevé, mouvement, prime) : verrou de la semaine pris, puis « verrouillée ? » relu dans
+// la même transaction que l'écriture — le verrouillage prend le même verrou, aucune saisie ne se glisse après la photo figée.
+export const ecrireSemaine = <T>(iso: string, f: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> =>
+  prisma.$transaction(async tx => { refuserSiVerrouillee(await verrouSemaine(tx, iso)); return f(tx); });
 export const enregistrerReleve = (iso: string, colonnes: string[], lignes: string[][], compteId: number) =>
-  prisma.importCompta.create({ data: { type: 'tablettes', semaine: semaineDate(iso), colonnes, lignes, compteId } });
+  ecrireSemaine(iso, tx => tx.importCompta.create({ data: { type: 'tablettes', semaine: semaineDate(iso), colonnes, lignes, compteId } }));
 
 // ---------- mouvements (recette | depense | retrait) d'une semaine, bruts (table) ----------
 export async function ecrituresBrutes(iso: string) {
@@ -79,7 +84,7 @@ export async function ecrituresBrutes(iso: string) {
 // run/facture le plus haut atteint, jamais cumulé) + paie à l'heure (services.ts, heuresServiceSemaine — plus le
 // relevé Tablettes : rattachée par employeId, jamais par nom) ; la Prime est saisie pour cette semaine (tableau des
 // salariés).
-const ALIAS_NOM_SALARIES = ['nom', "nom de l'employé", 'nom du salarié', 'employé', 'employe'];
+export const ALIAS_NOM_SALARIES = ['nom', "nom de l'employé", 'nom du salarié', 'employé', 'employe'];
 export async function salariesDot(iso: string) {
   const releve = await dernierReleve(iso);
   const colonnesMin = releve ? minuscules(releve.colonnes) : [];
@@ -198,9 +203,9 @@ export async function construireEtVerrouiller(iso: string, compteId: number | nu
     (await prisma.importCompta.findFirst({ where: { type: 'tablettes', semaine: semaineDate(iso) }, orderBy: [{ importeLe: 'desc' }, { id: 'desc' }], select: { id: true } }))?.id ?? null,
     await prisma.primeEmployeSemaine.findMany({ where: { semaine: semaineDate(iso) }, orderBy: { employeId: 'asc' }, select: { employeId: true, montant: true } }),
   ]);
-  let salaries: Awaited<ReturnType<typeof salariesDot>>, resume: Awaited<ReturnType<typeof resumeDot>>, ecritures: Awaited<ReturnType<typeof ecrituresBrutes>>;
+  let avant = '', salaries: Awaited<ReturnType<typeof salariesDot>>, resume: Awaited<ReturnType<typeof resumeDot>>, ecritures: Awaited<ReturnType<typeof ecrituresBrutes>>;
   for (let essai = 0; ; essai++) {
-    const avant = await empreinte();
+    avant = await empreinte();
     salaries = await salariesDot(iso);
     [resume, ecritures] = await Promise.all([resumeDot(iso, salaries), ecrituresBrutes(iso)]);
     if (await empreinte() === avant) break;
@@ -209,7 +214,12 @@ export async function construireEtVerrouiller(iso: string, compteId: number | nu
     if (essai >= 2) throw new Refus('Des saisies ont eu lieu pendant le calcul : réessayez dans un instant.', 409);
   }
   try {
-    await prisma.declarationDot.create({ data: { semaine: semaineDate(iso), statut, compteId, resume, salaries, ecritures } });
+    await prisma.$transaction(async tx => {
+      if (await verrouSemaine(tx, iso)) throw new Refus('Cette semaine est déjà verrouillée.', 409);
+      // saisie arrivée (et validée) avant que nous prenions le verrou : le résumé calculé serait périmé
+      if (await empreinte() !== avant) throw new Refus('Des saisies ont eu lieu pendant le calcul : réessayez dans un instant.', 409);
+      await tx.declarationDot.create({ data: { semaine: semaineDate(iso), statut, compteId, resume, salaries, ecritures } });
+    });
   } catch (e) {
     // semaine (@id) déjà verrouillée par une requête presque simultanée (double clic, nouvelle tentative réseau)
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') throw new Refus('Cette semaine est déjà verrouillée.', 409);

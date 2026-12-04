@@ -1,6 +1,7 @@
 // ENTREPRISE — permissions propres à ce site, cochées par grade dans la gestion (page Grades).
-// Clé : minuscules, chiffres, tirets, stable dans le temps (elle est enregistrée dans les grades) ; « comptes »,
-// « grades » et « parametres » appartiennent au socle. Fichier sans import (le socle le lit avant de charger les routes).
+// Clé : minuscules, chiffres, tirets, stable dans le temps (elle est enregistrée dans les grades) ; « admin »,
+// « comptes », « grades », « parametres » et « webhooks » appartiennent au socle. Fichier qui n'importe que modules.ts
+// (le socle le lit avant de charger les routes).
 // Libellé : lu sous le titre de son domaine dans la page Grades (« Ressources humaines », « Comptabilité »…) : il ne
 // répète pas le domaine, mais se comprend seul (« Ajouter un employé », pas « Ajouter »).
 import type { Permission } from '../socle/contrat.js';
@@ -24,7 +25,7 @@ const declarees: Permission[] = [
   { cle: 'rh-supprimer', domaine: RH, libelle: 'Supprimer une fiche', description: 'Effacer définitivement la fiche d’un employé (préférer le départ, qui garde l’historique)', requiert: ['rh-voir'] },
   { cle: 'rh-reactiver', domaine: RH, libelle: 'Réintégrer un ancien employé', description: 'Remettre un ancien employé dans l’effectif actif' },
   { cle: 'rh-desactiver', domaine: RH, libelle: 'Enregistrer un départ', description: 'Passer un employé en « ancien employé »' },
-  { cle: 'rh-parametrer', domaine: RH, libelle: 'Paramétrer le recrutement', description: 'Choisir comment les candidatures acceptées sur Discord remplissent les fiches' },
+  { cle: 'rh-parametrer', domaine: RH, libelle: 'Paramétrer le recrutement', description: 'Régler le recrutement : origine (bot ou site), formulaire, pièces demandées, fiche créée à l’acceptation' },
   // Comptabilité : chaque domaine a une lecture (« voir ») et une écriture qui l'entraîne
   { cle: 'factures-voir', domaine: 'Comptabilité', libelle: 'Consulter les factures', description: 'Voir les factures, quelle que soit leur provenance, et leur aperçu imprimable' },
   { cle: 'factures', domaine: 'Comptabilité', libelle: 'Gérer les factures', description: 'Saisir, modifier, annuler et supprimer des factures, créer un avoir', requiert: ['factures-voir'] },

@@ -458,6 +458,7 @@ model Service {
   traite       Boolean   @default(false) // anomalie ignorée (RH/Services) : ses heures restent exclues, mais plus à traiter
   majLe        DateTime  @default(now()) @updatedAt @map("maj_le") @db.Timestamptz(6)
 
+  @@index([debut]) // heures d'une semaine et services en suspens : filtrés par date de début
   @@index([fin, debut])
   @@index([discordId, debut]) // chaque prise ou fin de service cherche les services de la personne
   @@index([employeId])

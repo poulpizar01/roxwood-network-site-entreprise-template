@@ -65,7 +65,7 @@ test('postes : nombre entre 0 et 999 ; seuls ceux à pourvoir sont publics', asy
 });
 
 const PAGE = '<section id="services" data-si-services hidden><div class="cartes cartes--services" id="services-liste"></div></section><section id="recrutement" data-si-postes hidden><ul class="postes" id="postes-liste"></ul></section>';
-const service = { id: 1, nom: 'Conseil <b>', resume: 'r', description: 'd </script><script>x', inclus: ['un'], urlPhoto: '/assets/img/service-1.webp?v=1', etiquettes: [{ nom: 'Rdv', couleur: '#e11d48' }] };
+const service = { id: 1, nom: 'Conseil <b>', resume: 'r', description: 'd </script><script>x', inclus: ['un'], urlPhoto: '/assets/img/service-1.webp?v=1', urlPhotoMini: '/assets/img/service-1-mini.webp?v=1', etiquettes: [{ nom: 'Rdv', couleur: '#e11d48' }] };
 
 test('injecterVitrine : sections remplies et montrées, saisies échappées, données JSON sans « < »', () => {
   const html = injecterVitrine(PAGE, [service], [{ nom: 'Vendeur', nombre: 2 }]);

@@ -21,6 +21,14 @@ export function construireOverwritesSalon(categorie: { id?: unknown; type?: unkn
   return overwrites;
 }
 
+// Les appels Discord (jusqu'à ~40 s si le bot rame) ne retardent jamais la réponse au visiteur : le dossier est déjà
+// enregistré, le salon se crée après. Un échec (catégorie pleine : 50 salons au plus, droit manquant, bot hors ligne) est
+// journalisé en clair ; le dossier se traite alors sans salon (créé à la main sur sa fiche). Pas de colonne « échec » en base
+// pour ces dossiers : en poser une exigerait une migration.
+export function enArrierePlan(contexte: string, tache: () => Promise<unknown>): void {
+  void tache().catch(e => console.error(`[${contexte}] salon Discord non créé, le dossier reste sans salon : ${e instanceof ErreurDiscord ? e.message : e}`));
+}
+
 // null si le bot ou la catégorie (réglage `cleCategorie`) manque. salonExistant : salon d'un dossier précédent de la même
 // personne, repris tel quel s'il existe encore sur Discord (une personne qui enchaîne les dossiers n'a qu'un salon).
 export async function creerSalonDossier(cleCategorie: string, nom: string, discordId: string | null, salonExistant: string | null = null): Promise<string | null> {

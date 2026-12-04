@@ -2,8 +2,8 @@
 // employes). Logique partagée par les routes (routes/rh.ts) et le traitement des candidatures du bot Discord.
 // Permissions (vérifiées côté serveur, l'interface ne fait que suivre) : rh-voir, rh-creer, rh-modifier,
 // rh-desactiver, rh-reactiver, rh-sensible-voir / rh-sensible (téléphone, RIB : consulter / modifier), rh-piece-voir /
-// rh-piece (pièce d'identité), rh-sanctions-voir / rh-sanctionner, rh-parametrer (réglages du bot). Elles se cochent par
-// grade dans la page Grades ; le propriétaire du serveur Discord les a toutes.
+// rh-piece (pièce d'identité), rh-sanctions-voir / rh-sanctionner, rh-parametrer (recrutement : origine bot ou site, formulaire, pièces demandées, fiche
+// créée à l'acceptation). Elles se cochent par grade dans la page Grades ; le super-admin et le compte propriétaire les ont toutes.
 import { recrutementSiteActif } from './recrutement-mode.js';
 import crypto from 'node:crypto';
 import { Prisma, type Compte, type Employe } from '../generated/prisma/client.js';
@@ -39,9 +39,9 @@ export const peutLireNotes = (acteur: Compte, e: Pick<Employe, 'discordId' | 'gr
 export const peutVoirPiece = (acteur: Compte, e: Pick<Employe, 'discordId' | 'gradeCle'>): boolean =>
   acteur.proprietaire || (droitsRh(acteur).has('piece-voir') && (auDessusDe(acteur, e.gradeCle) || (!!e.discordId && e.discordId === acteur.discordId)));
 
-// Fiche telle qu'envoyée au navigateur : téléphone et RIB n'y figurent QUE pour un compte qui a rh-sensible-voir — jamais
-// masqués côté interface seulement.
-export function fichePublique(e: Employe, droits: Set<DroitRh>) {
+// Fiche telle qu'envoyée au navigateur : téléphone et RIB n'y figurent QUE pour un compte qui a rh-sensible-voir, et
+// seulement dans la fiche détaillée (`detaillee`), jamais dans la liste de tout l'effectif — jamais masqués côté interface seulement.
+export function fichePublique(e: Employe, droits: Set<DroitRh>, detaillee = false) {
   const g = gradeDe(e.gradeCle);
   return {
     id: e.id, idUnique: e.idUnique, idProvisoire: e.idProvisoire, prenom: e.prenom, nom: e.nom, nomComplet: nomComplet(e),
@@ -49,7 +49,7 @@ export function fichePublique(e: Employe, droits: Set<DroitRh>) {
     grade: e.gradeCle, gradeLibelle: g?.libelle ?? e.gradeCle, gradeCouleur: g?.couleur ?? null, statut: e.statut,
     dateArrivee: versJour(e.dateArrivee), dateDepart: versJour(e.dateDepart),
     aCompleter: !e.prenom || !e.nom || e.idProvisoire,
-    ...(droits.has('sensible-voir') && { telephone: e.telephone, rib: e.rib }),
+    ...(detaillee && droits.has('sensible-voir') && { telephone: e.telephone, rib: e.rib }),
   };
 }
 
@@ -123,10 +123,15 @@ export async function supprimerFiche(id: number): Promise<string> {
     const verrouillees = new Set((await tx.declarationDot.findMany({ select: { semaine: true } })).map(d => versJour(d.semaine)));
     const figee = (instant: Date) => verrouillees.has(jourDeSemaineParis(debutSemaineParis(jourParis(instant))));
     const separer = <T extends { id: number }>(l: T[], date: (x: T) => Date) => ({ figes: l.filter(x => figee(date(x))).map(x => x.id), ouverts: l.filter(x => !figee(date(x))).map(x => x.id) });
-    const f = separer(await tx.facture.findMany({ ...lie, select: { id: true, dateFacture: true } }), x => x.dateFacture);
+    const factures = await tx.facture.findMany({ ...lie, select: { id: true, dateFacture: true, avoirDeId: true } });
+    // un avoir suit sa facture d'origine (figée : effacé avec elle ; ouverte : détaché avec elle), jamais sa propre date
+    const origines = new Map((await tx.facture.findMany({ where: { id: { in: factures.flatMap(x => x.avoirDeId ? [x.avoirDeId] : []) } }, select: { id: true, dateFacture: true } })).map(o => [o.id, o.dateFacture]));
+    const f = separer(factures, x => (x.avoirDeId && origines.get(x.avoirDeId)) || x.dateFacture);
     const r = separer(await tx.run.findMany({ ...lie, select: { id: true, creeLe: true } }), x => x.creeLe);
     const s = separer(await tx.service.findMany({ ...lie, select: { id: true, debut: true } }), x => x.debut);
-    await tx.facture.deleteMany({ where: { id: { in: f.figes } } }); await tx.facture.updateMany({ where: { id: { in: f.ouverts } }, data: { employeId: null } });
+    // l'avoir d'une facture effacée part avec elle (même sort : sans clé étrangère, il resterait orphelin dans les totaux)
+    const avoirs = (await tx.facture.findMany({ where: { avoirDeId: { in: f.figes } }, select: { id: true } })).map(a => a.id);
+    await tx.facture.deleteMany({ where: { id: { in: [...f.figes, ...avoirs] } } }); await tx.facture.updateMany({ where: { id: { in: f.ouverts } }, data: { employeId: null } });
     await tx.run.deleteMany({ where: { id: { in: r.figes } } }); await tx.run.updateMany({ where: { id: { in: r.ouverts } }, data: { employeId: null } });
     await tx.service.deleteMany({ where: { id: { in: s.figes } } }); await tx.service.updateMany({ where: { id: { in: s.ouverts } }, data: { employeId: null } });
     await tx.primeEmployeSemaine.deleteMany(lie);
@@ -384,13 +389,18 @@ async function ficheDuCompte(discordId: string): Promise<Resultat | null> {
 async function creerDepuisCandidature(c: Candidature): Promise<Resultat> {
   if (!RE_ID_DISCORD.test(c.discordId)) return { resultat: 'refusee', motif: 'Le bot n’a pas pu identifier le compte Discord du candidat.' };
   const deja = await ficheDuCompte(c.discordId);
-  if (deja) return deja;
+  // fiche déjà créée (nouvelle tentative après un échec) : le grade du compte est réaligné de nouveau, au cas où c'est lui qui avait échoué
+  if (deja) { await actualiserGrades([c.discordId]); return deja; }
   const r = lireReglagesBot();
   const questions = c.reponses.map(x => `« ${x.question} »`).join(', ') || 'aucune';
   if (!r.questionIdentite && !(r.questionPrenom && r.questionNom)) return { resultat: 'refusee', motif: `Réglez la question qui donne le prénom et le nom. Questions reçues : ${questions}.` };
   const { prenom, nom } = identite(c.reponses, r);
   if (!prenom || !nom) return { resultat: 'refusee', motif: `Prénom ou nom introuvable dans les réponses. Questions reçues : ${questions}.` };
   if (!gradeDe(r.gradeArrivee)) return { resultat: 'refusee', motif: 'Réglez le grade donné aux arrivées.' };
+  // un compte déjà validé avec un autre grade changerait de droits à la création de la fiche (grade imposé) : à traiter à la
+  // main, par le chemin qui contrôle les droits (verifierDroitsDuCompte, permission « comptes »)
+  const compte = await prisma.compte.findUnique({ where: { discordId: c.discordId }, select: { statut: true, gradeCle: true } });
+  if (compte?.statut === 'valide' && compte.gradeCle !== r.gradeArrivee) return { resultat: 'refusee', motif: 'Compte déjà validé avec un autre grade : à traiter à la main.' };
   const idUnique = reponseA(c.reponses, r.questionIdUnique);
   let champs: Champs;
   try {

@@ -5,7 +5,7 @@ import { prisma } from '../socle/db.js';
 import { ID_DISCORD } from '../socle/discord.js';
 import type { IdentiteVerifiee } from '../socle/routes/discord-leger.js';
 import { Refus } from './refus.js';
-import { salonClient } from './salon-dossier.js';
+import { enArrierePlan, salonClient } from './salon-dossier.js';
 
 export const TYPES_DEMANDE = ['contact', 'devis'] as const;
 export type TypeDemande = typeof TYPES_DEMANDE[number];
@@ -58,10 +58,11 @@ export async function creerDemande(b: Record<string, unknown>, identite: Identit
     throw new Refus('Vous avez déjà une demande en cours de traitement : l’équipe y répond avant que vous puissiez en envoyer une autre.', 409);
   }
   const demande = await prisma.demande.create({ data: { ...champs, discordId: identite.id, pseudoDiscord: identite.pseudo.slice(0, 100) } });
-  try {
-    const salonId = await salonClient(identite.id, identite.pseudo);   // le salon du client, partagé avec ses commandes
+  // le salon du client (partagé avec ses commandes) se crée après la réponse ; sans lui, la demande se traite et le salon se crée à la main
+  enArrierePlan('demandes', async () => {
+    const salonId = await salonClient(identite.id, identite.pseudo);
     if (salonId) await prisma.demande.update({ where: { id: demande.id }, data: { salonDiscordId: salonId } });
-  } catch (e) { console.error('[demandes] salon Discord', e); }   // la demande existe : le salon se crée à la main (ou plus tard) sinon
+  });
   return demande;
 }
 
@@ -71,9 +72,11 @@ export async function listerDemandes() {
   // celles à traiter, plus les traitées ou refusées de l'année : la liste ne grossit pas sans fin
   const depuis = new Date(Date.now() - 365 * 86_400_000);
   const demandes = await prisma.demande.findMany({ where: { OR: [{ statut: { in: ['nouvelle', 'en_cours'] } }, { creeLe: { gte: depuis } }] }, orderBy: { creeLe: 'desc' }, take: 1000 });
-  const comptes = await prisma.compte.findMany({ where: { id: { in: [...new Set(demandes.map(d => d.prisEnChargeParId).filter((id): id is number => id !== null))] } }, select: { id: true, nom: true, pseudo: true } });
+  const [comptes, contrats] = await Promise.all([
+    prisma.compte.findMany({ where: { id: { in: [...new Set(demandes.map(d => d.prisEnChargeParId).filter((id): id is number => id !== null))] } }, select: { id: true, nom: true, pseudo: true } }),
+    prisma.contrat.findMany({ where: { id: { in: [...new Set(demandes.map(d => d.contratId).filter((id): id is number => id !== null))] } }, select: { id: true, partenaire: true } }),
+  ]);
   const nomCompte = new Map(comptes.map(c => [c.id, c.nom || c.pseudo]));
-  const contrats = await prisma.contrat.findMany({ where: { id: { in: [...new Set(demandes.map(d => d.contratId).filter((id): id is number => id !== null))] } }, select: { id: true, partenaire: true } });
   const partenaire = new Map(contrats.map(c => [c.id, c.partenaire]));
   return demandes.map(({ discordId: _id, ...d }) => ({
     ...d, prisEnChargeParNom: d.prisEnChargeParId === null ? null : nomCompte.get(d.prisEnChargeParId) ?? null,

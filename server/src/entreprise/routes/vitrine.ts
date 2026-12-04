@@ -4,14 +4,14 @@
 import { Router, type Request } from 'express';
 import { prisma } from '../../socle/db.js';
 import { body, intParam, permission } from '../../socle/http.js';
-import { enregistrerImage, recevoirImage, retirerImage } from '../../socle/images.js';
+import { enregistrerImage, recevoirImage } from '../../socle/images.js';
 import { storage } from '../../socle/storage.js';
 import { Refus, traiter } from '../refus.js';
 import {
   creerEtiquette, creerPoste, creerService, listerEtiquettes, listerPostes, listerServices, modifierEtiquette, modifierPoste, modifierService,
   ordonnerServices, postesPublics, urlPhoto, serviceDe, servicesPublics, supprimerEtiquette, supprimerPoste, supprimerService,
 } from '../vitrine.js';
-import { CACHE_COURT, changerImage, lireImage } from './apparence.js';
+import { CACHE_COURT, changerImage, lireImage, retirerOuNettoyer } from './apparence.js';
 
 export const vitrine = Router();
 
@@ -44,11 +44,9 @@ for (const mini of [true, false]) {
 }
 
 // ---- public : lecture JSON (la page d'accueil elle-même est rendue par routes/accueil-public.ts) ----
-vitrine.get('/api/services/public', traiter(async (_req, res) => {
-  const photos = new Map((await prisma.apparenceImage.findMany({ where: { cle: { startsWith: 'service-' } }, select: { cle: true, majLe: true } })).map(p => [p.cle, p]));
-  res.json({ services: await servicesPublics(s => urlPhoto(s, photos.get(`service-${s.id}`))) });
-}));
-vitrine.get('/api/postes/public', traiter(async (_req, res) => { res.json({ postes: await postesPublics() }); }));
+// seul le nom est lu (listes déroulantes des fenêtres de dépôt) ; le détail des services est déjà dans la page d'accueil
+vitrine.get('/api/services/public', traiter(async (_req, res) => { res.json({ services: (await servicesPublics(() => null)).map(s => ({ nom: s.nom })) }); }));
+vitrine.get('/api/postes/public', traiter(async (_req, res) => { res.json({ postes: (await postesPublics()).map(p => ({ nom: p.nom })) }); }));
 
 // ---- gestion : services ----
 vitrine.get('/api/vitrine/services', ...voirServices, traiter(async (_req, res) => {
@@ -76,7 +74,7 @@ vitrine.post('/api/vitrine/services/:id/photo', ...gererServices, ...recevoirIma
   const s = await serviceOu404(req);
   const image = await enregistrerImage('apparence', req.file);
   try { await changerImage(`service-${s.id}`, { cleImage: image.cle, url: image.url, cleMini: image.cleMini, urlMini: image.urlMini, compteId: req.compte.id }); }
-  catch (e) { await retirerImage(image).catch(() => {}); throw e; }
+  catch (e) { await retirerOuNettoyer(image); throw e; }
   res.json({ ok: true });
 }));
 vitrine.delete('/api/vitrine/services/:id/photo', ...gererServices, traiter(async (req, res) => { await changerImage(`service-${(await serviceOu404(req)).id}`, null); res.json({ ok: true }); }));

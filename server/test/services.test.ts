@@ -3,12 +3,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parisVersDate } from '../src/entreprise/agenda-regles.js';
-import { limiteCloture16h } from '../src/entreprise/services.js';
+import { limiteCloture16h, trouverFiche } from '../src/entreprise/services.js';
 import { lireDuty } from '../src/entreprise/services-duty.js';
 
 const SENT = '2026-10-12T18:04:00.000Z';
 const charge = (direction: unknown, extra: Record<string, unknown> = {}) => ({
-  jobId: 'dynasty8', playerDiscord: '411111111111111111', playerName: 'Grey Brook', description: 'prise de service (Dynasty 8)', parsed: { direction }, ...extra,
+  jobId: 'exemple', playerDiscord: '411111111111111111', playerName: 'Grey Brook', description: 'prise de service (Exemple)', parsed: { direction }, ...extra,
 });
 
 test('prise et fin de service lues', () => {
@@ -45,4 +45,19 @@ test('clôture quotidienne à 16 h, heure de Paris', () => {
   assert.equal(limiteCloture16h(parisVersDate('2026-10-12', '17:00')).toISOString(), parisVersDate('2026-10-12', '16:00').toISOString());
   // exactement à 16 h : déjà sonné
   assert.equal(limiteCloture16h(parisVersDate('2026-10-12', '16:00')).toISOString(), parisVersDate('2026-10-12', '16:00').toISOString());
+});
+
+test('date de log future, antérieure à 2020 ou illisible : l’heure d’envoi', () => {
+  const futur = new Date(Date.now() + 3600e3).toISOString();
+  for (const log of [futur, '2019-05-01T10:00:00Z', 'hier soir']) assert.equal(lireDuty(charge('in', { logTimestamp: log }), SENT)?.instant.toISOString(), SENT);
+  assert.equal(lireDuty(charge('in', { logTimestamp: '2026-10-12T17:59:00Z' }), SENT)?.instant.toISOString(), '2026-10-12T17:59:00.000Z');
+});
+
+test('repli par nom : une seule fiche active sans ID Discord, sinon personne', () => {
+  const ev = lireDuty(charge('in', { playerName: 'Grey Brook' }), SENT)!;
+  const f = (id: number, statut: string, discordId: string | null) => ({ id, prenom: 'Grey', nom: 'Brook', discordId, statut });
+  assert.equal(trouverFiche([f(1, 'actif', null)], ev)?.id, 1);
+  assert.equal(trouverFiche([f(1, 'inactif', null)], ev), null, 'une fiche inactive ne compte pas');
+  assert.equal(trouverFiche([f(1, 'actif', null), f(2, 'actif', null)], ev), null, 'homonymes : personne');
+  assert.equal(trouverFiche([f(1, 'actif', '422222222222222222')], ev), null, 'fiche d’un autre compte Discord');
 });

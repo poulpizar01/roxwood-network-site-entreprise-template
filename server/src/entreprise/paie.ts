@@ -1,5 +1,5 @@
-// ENTREPRISE — paie : salaire de base par grade (table remunerations_grades, salaireFixe/salaireActif — sans rapport
-// avec la paie à l'heure, stats/paie-horaire.ts) et primes par palier de quota (table primes_palier_grades), réglés
+// ENTREPRISE — paie : salaire de base par grade (table remunerations_grades, salaireFixe/salaireActif) et taux horaire
+// (même table, tauxHoraire : la paie à l'heure de service se calcule dans dot.ts, salariesDot) et primes par palier de quota (table primes_palier_grades), réglés
 // page Paie (permission « paie »). Simulateur : chiffres saisis à la main, ou repris des vraies tables run/facture
 // d'un employé sur une semaine (routes/paie.ts).
 import { prisma } from '../socle/db.js';
@@ -39,7 +39,7 @@ export async function paieGrades() {
     const r = remuParGrade.get(g.cle);
     return {
       cle: g.cle, libelle: g.libelle,
-      salaireFixe: r?.salaireFixe ?? null, salaireActif: r?.salaireActif ?? false,
+      salaireFixe: r?.salaireFixe ?? null, salaireActif: r?.salaireActif ?? false, tauxHoraire: r?.tauxHoraire ?? 0,
       paliersRun: paliers.filter(p => p.gradeCle === g.cle && p.domaine === 'run').map(p => ({ seuil: p.seuil, prime: p.prime })),
       paliersFacture: paliers.filter(p => p.gradeCle === g.cle && p.domaine === 'facture').map(p => ({ seuil: p.seuil, prime: p.prime })),
     };
@@ -50,6 +50,10 @@ export async function definirSalaireBase(gradeCle: string, salaireFixe: number |
   await prisma.remunerationGrade.upsert({
     where: { gradeCle }, create: { gradeCle, salaireFixe, salaireActif }, update: { salaireFixe, salaireActif },
   });
+}
+
+export async function definirTauxHoraire(gradeCle: string, tauxHoraire: number): Promise<void> {
+  await prisma.remunerationGrade.upsert({ where: { gradeCle }, create: { gradeCle, tauxHoraire }, update: { tauxHoraire } });
 }
 
 export async function definirPaliers(gradeCle: string, domaine: DomainePalier, paliers: readonly Palier[]): Promise<void> {

@@ -57,6 +57,9 @@ test('le téléphone et le RIB ne s’envoient qu’avec rh-sensible-voir', asyn
   assert.equal((await fiche('voir')).telephone, undefined, 'rh-voir seul : rien');
   assert.equal((await fiche('lecteur')).telephone, '555-0100');
   assert.equal((await fiche('lecteur')).rib, 'RIB-0100');
+  // jamais dans la liste de tout l'effectif
+  const liste = (await (await appeler('lecteur', 'GET', '/api/rh/employes')).json()).employes.find((e: { id: number }) => e.id === ficheId);
+  assert.ok(liste && liste.telephone === undefined && liste.rib === undefined, 'la liste ne porte ni téléphone ni RIB');
 });
 
 test('lire le téléphone ne donne pas le droit de le modifier', async () => {

@@ -19,8 +19,10 @@ export function lireDuty(payload: unknown, sentAt: unknown): EvenementDuty | nul
   if (!sens) return null;
   const discordId = String(p.playerDiscord ?? '').trim();
   if (!/^\d{15,22}$/.test(discordId)) return null;
-  const log = typeof p.logTimestamp === 'string' ? new Date(p.logTimestamp) : null;
-  const instant = log && !Number.isNaN(log.getTime()) ? log : new Date(String(sentAt ?? ''));
+  // date du log gardée si elle est plausible (ISO, après 2020, pas dans le futur), sinon l'heure d'envoi : même bornes que
+  // instantLogBot (texte.ts), sans retomber sur « maintenant » (le même événement renvoyé garderait le même identifiant)
+  const l = typeof p.logTimestamp === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(p.logTimestamp) ? Date.parse(p.logTimestamp) : NaN;
+  const instant = Number.isFinite(l) && l >= Date.UTC(2020, 0, 1) && l <= Date.now() + 5 * 60_000 ? new Date(l) : new Date(String(sentAt ?? ''));
   if (Number.isNaN(instant.getTime())) return null;
   const nom = String(p.playerName ?? '').replace(/[`*_<>@]/g, '').trim().slice(0, 120);
   return { sens, discordId, nom, instant, serviceId: `duty-${discordId}-${instant.getTime()}` };

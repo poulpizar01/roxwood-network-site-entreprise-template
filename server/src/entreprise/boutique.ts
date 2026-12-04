@@ -15,7 +15,7 @@ import type { IdentiteVerifiee } from '../socle/routes/discord-leger.js';
 // module sont importées par un await au chargement d'index.ts, qui ne se résoudrait jamais (ENTREPRISE.md, Modules)
 const moduleFacture = () => import('./facture.js');
 import { Refus } from './refus.js';
-import { salonClient } from './salon-dossier.js';
+import { enArrierePlan, salonClient } from './salon-dossier.js';
 
 export const STATUTS_COMMANDE = ['recue', 'preparation', 'prete', 'terminee', 'annulee'] as const;
 export type StatutCommande = typeof STATUTS_COMMANDE[number];
@@ -118,10 +118,20 @@ export async function articlesBoutique() {
   return articles.map(a => ({
     id: a.id, nom: a.nom, prix: a.prix, categorie: a.categorie?.nom ?? '', description: a.description, disponible: a.disponible,
     photo: photo.has(`article-${a.id}`) ? `/assets/img/article-${a.id}.webp?v=${photo.get(`article-${a.id}`)}` : null,
+    photoMini: photo.has(`article-${a.id}`) ? `/assets/img/article-${a.id}-mini.webp?v=${photo.get(`article-${a.id}`)}` : null,   // grille : la grande (1 800 px) n'y sert à rien
   }));
 }
 
 // ---------- journal et messages au client ----------
+// Étapes datées montrées au client (frise) : le journal porte le nom des employés, il ne sort jamais tel quel.
+const ETAPES_JOURNAL: [string, string][] = [['Prise en charge', 'preparation'], ['En préparation', 'preparation'], ['Prête', 'prete'], ['Terminée', 'terminee'], ['Rétablie', 'retablie']];
+export function etapesClient(journal: unknown): { etape: string; le: string }[] {
+  return (Array.isArray(journal) ? journal : []).flatMap(e => {
+    const { texte, le } = e as { texte?: string; le?: string };
+    const etape = ETAPES_JOURNAL.find(([debut]) => String(texte ?? '').startsWith(debut))?.[1];
+    return etape && le ? [{ etape, le }] : [];
+  });
+}
 const entreeJournal = (texteEntree: string) => ({ le: new Date().toISOString(), texte: texteEntree });
 const avecJournal = (c: Commande, texteEntree: string) => [...(Array.isArray(c.journal) ? c.journal : []), entreeJournal(texteEntree)] as Prisma.InputJsonValue;
 const nomCompte = async (compteId: number) => {
@@ -159,10 +169,10 @@ export async function creerCommande(b: Record<string, unknown>, identite: Identi
     },
   });
   // le salon du client (partagé avec ses demandes) : la commande existe même si Discord ne répond pas, la fiche le signale
-  try {
+  enArrierePlan('boutique', async () => {
     const salon = await salonClient(identite.id, identite.pseudo);
     if (salon) await posterMessage(salon, { content: `<@${identite.id}> Commande n° ${numeroCommande(commande.id)} reçue : ${calcul.lignes.map(l => `${l.quantite} × ${brut(l.nom)}`).join(', ')} · ${calcul.total.toLocaleString('fr-FR')} $ (${reception === 'livraison' ? 'livraison' : 'retrait sur place'}). L’équipe vous écrit ici dès qu’elle la prend en charge.` }, [identite.id]);
-  } catch (e) { console.error('[boutique] salon du client', e); }
+  });
   return commande;
 }
 
@@ -176,13 +186,13 @@ export async function espaceClient(identite: IdentiteVerifiee) {
   return {
     // « Ouvrir mon salon Discord » : l'adresse complète, le client ne connaît pas l'identifiant du serveur
     salon: salon ? `https://discord.com/channels/${config.discord.guildId}/${salon}` : null,
-    commandes: commandes.map(({ discordId: _d, notes: _n, journal, ...c }) => {
+    commandes: commandes.map(({ discordId: _d, notes: _n, journal, annuleePar, ...c }) => {
       const facture = factures.find(f => f.id === c.factureId) ?? null;
       const avoir = facture ? avoirDe.get(facture.id) ?? null : null;
       return {
         ...c, numero: numeroCommande(c.id),
-        // étapes datées pour la frise : la prise en charge et les changements suivants
-        journal: (Array.isArray(journal) ? journal : []).filter(e => !String((e as { texte?: string }).texte ?? '').startsWith('Note')),
+        annuleeParClient: annuleePar === 'client',
+        etapes: etapesClient(journal),
         facture: facture && { id: facture.id, numero: facture.numeroFacture, statut: facture.statutPaiement, total: facture.total },
         avoir: avoir && { id: avoir.id, numero: avoir.numeroFacture, statut: avoir.statutPaiement, rembourseLe: PAYEES.includes(avoir.statutPaiement) ? avoir.majLe : null },
       };

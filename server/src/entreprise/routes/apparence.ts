@@ -25,9 +25,12 @@ export const IMAGES_MARQUE = [
 const PAR_CLE = new Map<string, (typeof IMAGES_MARQUE)[number]>(IMAGES_MARQUE.map(d => [d.cle, d]));
 
 // ---- relais des images réglées ----
-// octets déjà relus, par adresse (un remplacement crée une nouvelle adresse) ; au plus une entrée par image
+// octets déjà relus, par adresse (un remplacement crée une nouvelle adresse) ; LRU borné en octets (une Map garde l'ordre
+// d'insertion : relire une entrée la remet en dernier, la plus ancienne est la première à sortir)
 const octetsParUrl = new Map<string, Buffer>();
 const OCTETS_MAX = 15 * 1024 * 1024;
+const CACHE_OCTETS_MAX = 40 * 1024 * 1024;
+let cacheOctets = 0;
 // Stockage lent ou coupé : ces images sont demandées à chaque page, par chaque visiteur. Une lecture en cours est
 // partagée (pas un appel par visiteur) et un échec est retenu 2 minutes : pendant ce temps l'image livrée est servie
 // tout de suite, au lieu de faire attendre chaque page.
@@ -37,7 +40,7 @@ const ECHEC_RETENU_MS = 2 * 60_000;
 
 export function lireImage(url: string): Promise<Buffer> {
   const enCache = octetsParUrl.get(url);
-  if (enCache) return Promise.resolve(enCache);
+  if (enCache) { octetsParUrl.delete(url); octetsParUrl.set(url, enCache); return Promise.resolve(enCache); }
   if ((echecs.get(url) ?? 0) > Date.now()) return Promise.reject(new Error('échec récent, nouvel essai dans un instant'));
   let lecture = lecturesEnCours.get(url);
   if (!lecture) {
@@ -77,9 +80,12 @@ async function lireImageUneFois(url: string): Promise<Buffer> {
   }
   // jamais servi sans contrôle : seul un fichier WebP (ce que le socle enregistre) passe
   if (octets.length > OCTETS_MAX || octets.toString('ascii', 0, 4) !== 'RIFF' || octets.toString('ascii', 8, 12) !== 'WEBP') throw new Error('contenu qui n’est pas une image WebP');
-  // le cache sert aussi les photos de services : on évince la plus ancienne entrée, jamais tout (le logo se relirait au stockage à chaque visite)
-  if (octetsParUrl.size >= 24) octetsParUrl.delete(octetsParUrl.keys().next().value as string);
-  octetsParUrl.set(url, octets);
+  // le cache sert aussi les photos de services et d'articles : on évince les moins récemment lues jusqu'à tenir sous la borne, jamais tout (le logo se relirait au stockage à chaque visite)
+  while (cacheOctets + octets.length > CACHE_OCTETS_MAX && octetsParUrl.size) {
+    const [ancienne, pris] = octetsParUrl.entries().next().value as [string, Buffer];
+    octetsParUrl.delete(ancienne); cacheOctets -= pris.length;
+  }
+  octetsParUrl.set(url, octets); cacheOctets += octets.length;
   return octets;
 }
 
@@ -152,13 +158,18 @@ export async function changerImage(cle: string, nouvelle: (Ligne & { compteId: n
   reglees = null;
 }
 
+// retrait d'une image déposée mais jamais enregistrée en base : stockage injoignable → la file de nettoyage la réessaiera
+// (jamais un fichier en ligne sans trace)
+export const retirerOuNettoyer = (image: { cle: string; url: string; cleMini: string; urlMini: string }) =>
+  retirerImage(image).catch(() => prisma.imageRetiree.create({ data: { cle: image.cle, url: image.url, cleMini: image.cleMini, urlMini: image.urlMini } }).catch(() => {}));
+
 // remplacer
 apparence.post('/api/apparence/:cle', ...gerer, ...recevoirImage, traiter(async (req, res) => {
   const d = definition(req);
   const image = await enregistrerImage('apparence', req.file);
   // échec de l'enregistrement : le fichier tout juste déposé est retiré (jamais un fichier sans trace en base)
   try { await changerImage(d.cle, { cleImage: image.cle, url: image.url, cleMini: image.cleMini, urlMini: image.urlMini, compteId: req.compte.id }); }
-  catch (e) { await retirerImage(image).catch(() => {}); throw e; }
+  catch (e) { await retirerOuNettoyer(image); throw e; }
   // proportions très différentes de l'image livrée : signalées, pas refusées
   const ratio = image.largeur / image.hauteur, attendu = d.largeur / d.hauteur;
   res.json({ ok: true, avertissement: Math.abs(ratio - attendu) / attendu > 0.08 ? `Proportions différentes de l’image d’origine (${d.largeur} × ${d.hauteur}) : elle peut apparaître déformée ou rognée.` : null });

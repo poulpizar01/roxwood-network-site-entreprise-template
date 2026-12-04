@@ -3,7 +3,7 @@
 // pas à l'écran.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calculerCommande, fraisLivraison, lignesModifiees } from '../src/entreprise/boutique.js';
+import { calculerCommande, etapesClient, fraisLivraison, lignesModifiees } from '../src/entreprise/boutique.js';
 
 const CATALOGUE = [
   { id: 1, nom: 'Kit de réparation', prix: 450, enBoutique: true, disponible: true },
@@ -55,4 +55,14 @@ test('lignesModifiees : refuse une commande vide, un article inconnu, une quanti
   assert.throws(() => lignesModifiees([{ articleId: 99, quantite: 1 }], [], CATALOGUE), /n’existe plus/);
   for (const quantite of [0, 100, 1.5]) assert.throws(() => lignesModifiees([{ articleId: 1, quantite }], [], CATALOGUE), /Quantité/);
   assert.throws(() => lignesModifiees([{ articleId: 1, quantite: 1 }, { articleId: 1, quantite: 1 }], [], CATALOGUE), /deux fois/);
+});
+
+test('etapesClient : étapes datées sans nom d’employé ni texte brut du journal', () => {
+  const j = [
+    { le: 'a', texte: 'Passée par @client' }, { le: 'b', texte: 'Prise en charge par Jean Dupont' }, { le: 'c', texte: 'Prête · Jean Dupont' },
+    { le: 'd', texte: 'Modifiée par Jean Dupont (total 10 $)' }, { le: 'e', texte: 'Rétablie par Marie' },
+  ];
+  assert.deepEqual(etapesClient(j), [{ etape: 'preparation', le: 'b' }, { etape: 'prete', le: 'c' }, { etape: 'retablie', le: 'e' }]);
+  assert.ok(!JSON.stringify(etapesClient(j)).match(/Jean|Marie/));
+  assert.deepEqual(etapesClient(null), []);
 });

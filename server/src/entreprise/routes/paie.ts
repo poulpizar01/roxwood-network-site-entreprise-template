@@ -6,7 +6,7 @@ import { prisma } from '../../socle/db.js';
 import { auDessusDe, gradeDe } from '../../socle/droits.js';
 import { body, permission } from '../../socle/http.js';
 import {
-  calculerPaie, definirPaliers, definirSalaireBase, DOMAINES_PALIER, employesPourSimulateur,
+  calculerPaie, definirPaliers, definirSalaireBase, definirTauxHoraire, DOMAINES_PALIER, employesPourSimulateur,
   paieGrades, statsEmployeSemaine, type Palier,
 } from '../paie.js';
 import { Refus, traiter } from '../refus.js';
@@ -29,6 +29,17 @@ paie.put('/api/paie/grades/:grade/salaire', ...gerer, traiter(async (req, res) =
     throw new Refus('Le salaire de base doit être un nombre entier positif.');
   }
   await definirSalaireBase(grade, salaireActif ? salaireFixe : null, salaireActif);
+  res.json({ ok: true });
+}));
+
+// taux horaire : $ par heure de service, payé en plus du salaire de base et des primes (dot.ts) ; 0 = pas de paie à l'heure
+paie.put('/api/paie/grades/:grade/taux-horaire', ...gerer, traiter(async (req, res) => {
+  const grade = String(req.params.grade);
+  if (!gradeDe(grade)) throw new Refus('Grade introuvable.', 404);
+  if (!auDessusDe(req.compte, grade)) throw new Refus('Vous ne gérez que les grades sous le vôtre.', 403);
+  const tauxHoraire = Math.round(Number(body(req).tauxHoraire));
+  if (!Number.isFinite(tauxHoraire) || tauxHoraire < 0 || tauxHoraire > 100_000) throw new Refus('Le taux horaire doit être un nombre entier positif (100 000 $ au plus).');
+  await definirTauxHoraire(grade, tauxHoraire);
   res.json({ ok: true });
 }));
 

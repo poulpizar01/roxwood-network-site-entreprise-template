@@ -143,14 +143,14 @@ export const entreprise: Entreprise = {
   demarrage: async () => {
     // fiches actives : grade du compte aligné dès le démarrage (fiches créées avant cette règle, base restaurée)
     const fiches = await prisma.employe.findMany({ where: { statut: 'actif', discordId: { not: null } }, select: { discordId: true } });
-    await actualiserGrades(fiches.map(f => f.discordId));
+    // une erreur ici ne doit pas empêcher les tâches planifiées de partir (elles ne repartiraient qu'au prochain démarrage)
+    await actualiserGrades(fiches.map(f => f.discordId)).catch(e => console.error('[demarrage] alignement des grades', e));
     planifierNettoyageImages();
     planifierPurge();
     planifierServices();
     planifierVerrouillageDot();
     planifierFinContrats();
-    planifierEcheanciers();
-    planifierFacturationAutomatique();
+    planifierFacturationAutomatique(planifierEcheanciers());
     simulerBotsDiscord();   // développement seulement (DISCORD_BOT_TOKEN=simulation)
   },
 };

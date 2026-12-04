@@ -14,17 +14,20 @@ import type { EvenementBot } from '../socle/contrat.js';
 import { prisma } from '../socle/db.js';
 import { parisVersDate } from './agenda-regles.js';
 import { Refus } from './refus.js';
-import { nomComplet } from './rh.js';
+import { nomComplet, verifierHierarchie } from './rh.js';
 import { lireDuty, normaliser, type EvenementDuty } from './services-duty.js';
 import { debutSemaineParis, finSemaineParis, jourParis, versDate, versJour } from './texte.js';
+import { semaineDe, verrouSemaine } from './verrou-semaine.js';
+import type { Compte } from '../generated/prisma/client.js';
 
 type Fiche = { id: number; prenom: string; nom: string; discordId: string | null };
-// fiche RH de la personne : par identifiant Discord, sinon par « Prénom Nom »
-function trouverFiche(employes: Fiche[], ev: EvenementDuty): Fiche | null {
-  const f = employes.find(e => e.discordId === ev.discordId);
-  if (f) return f;
+// Repli par « Prénom Nom » quand aucune fiche ne porte l'ID Discord (même règle que ficheParNom de run.ts : une seule
+// fiche active qui correspond, sinon personne) ; une fiche reliée à un AUTRE compte Discord n'est jamais la bonne
+export function trouverFiche(employes: (Fiche & { statut?: string })[], ev: EvenementDuty): Fiche | null {
   const nom = normaliser(ev.nom);
-  return nom ? employes.find(e => normaliser(`${e.prenom} ${e.nom}`) === nom) ?? null : null;
+  if (!nom) return null;
+  const f = employes.filter(e => e.statut === 'actif' && !e.discordId && normaliser(`${e.prenom} ${e.nom}`) === nom);
+  return f.length === 1 ? f[0]! : null;
 }
 
 // Le bot rejoue ses envois en échec dans le désordre (après une coupure du site) : chaque événement est remis à sa place
@@ -34,6 +37,8 @@ async function enregistrer(ev: EvenementDuty, fiche: Fiche | null): Promise<void
   const nom = (fiche ? `${fiche.prenom} ${fiche.nom}`.trim() : ev.nom).slice(0, 120);
   const personne = { discordId: ev.discordId };
   await prisma.$transaction(async tx => {
+    // semaine figée par la DOT : événement abandonné (journalisé, sans erreur : le bot ne réessaie pas), contrôlé sous le verrou de la semaine
+    if (await verrouSemaine(tx, semaineDe(ev.instant))) { console.warn('[services] événement monitoring.duty ignoré : semaine verrouillée'); return; }
     if (ev.sens === 'debut') {
       if (await tx.service.findUnique({ where: { serviceId: ev.serviceId } })) return;   // déjà reçu
       // sa fin est déjà arrivée (reçue avant elle) : la ligne « fin sans début » est complétée, pas de service fantôme
@@ -80,7 +85,7 @@ export async function recevoirDuty(e: EvenementBot): Promise<void> {
   // seulement si aucune fiche ne porte encore cet identifiant
   let fiche: Fiche | null = await prisma.employe.findFirst({ where: { discordId: ev.discordId }, select: { id: true, prenom: true, nom: true, discordId: true } });
   if (!fiche) {
-    const employes = await prisma.employe.findMany({ select: { id: true, prenom: true, nom: true, discordId: true } });
+    const employes = await prisma.employe.findMany({ where: { statut: 'actif' }, select: { id: true, prenom: true, nom: true, discordId: true, statut: true } });
     fiche = trouverFiche(employes, ev);
   }
   await enregistrer(ev, fiche);
@@ -191,21 +196,46 @@ export async function anomaliesATraiter() {
 
 const RE_JOUR = /^\d{4}-\d{2}-\d{2}$/, RE_HEURE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-// corriger : nouvelles heures de début et de fin (même jour, heure de Paris), l'anomalie disparaît (comptée dans la
-// paie dès la semaine suivante)
-export async function corrigerService(id: number, jour: string, heureDebut: string, heureFin: string): Promise<void> {
+// Anomalie ciblée par une correction ou un « ignorer » : seulement un service en anomalie, de la fiche (employeId, sinon ID Discord)
+// d'un grade sous celui de l'acteur, jamais la sienne (le propriétaire fait exception, comme partout dans RH) ; sinon un
+// compte rh-modifier réécrirait ses propres heures, donc sa paie, ou celles d'un supérieur.
+async function anomaliePermise(id: number, acteur: Compte, inclureTraitees = true) {
+  const service = await prisma.service.findFirst({ where: { id, anomalie: { not: '' }, ...(inclureTraitees ? {} : { traite: false }) } });
+  if (!service) throw new Refus(inclureTraitees ? 'Anomalie introuvable.' : 'Anomalie introuvable ou déjà traitée.', 404);
+  const fiche = service.employeId ? await prisma.employe.findUnique({ where: { id: service.employeId } })
+    : service.discordId ? await prisma.employe.findFirst({ where: { discordId: service.discordId } }) : null;
+  if (fiche) verifierHierarchie(acteur, fiche);
+  else if (!acteur.proprietaire && service.discordId && service.discordId === acteur.discordId) throw new Refus('Vos propres heures sont réglées par un supérieur.', 403);
+  return service;
+}
+const SEMAINE_FIGEE = 'La déclaration DOT de la semaine de ce service est verrouillée : il ne peut plus être modifié.';
+
+// corriger : nouvelles heures de début et de fin (même jour, heure de Paris, dans la semaine d'origine du service),
+// l'anomalie disparaît (comptée dans la paie dès la semaine suivante)
+export async function corrigerService(id: number, jour: string, heureDebut: string, heureFin: string, acteur: Compte): Promise<void> {
   if (!RE_JOUR.test(jour)) throw new Refus('Date invalide.');
   if (!RE_HEURE.test(heureDebut) || !RE_HEURE.test(heureFin)) throw new Refus('Heure invalide : attendue au format 14:30.');
   const debut = parisVersDate(jour, heureDebut), fin = parisVersDate(jour, heureFin);
   if (fin <= debut) throw new Refus('La fin doit être après le début.');
-  const { count } = await prisma.service.updateMany({
-    where: { id }, data: { debut, fin, anomalie: '', causeFin: 'Corrigé dans Ressources humaines', finSource: 'bot' },
+  if (fin > new Date()) throw new Refus('Les heures corrigées ne peuvent pas être dans le futur.'); // sinon : heures payées sans avoir été travaillées
+  const service = await anomaliePermise(id, acteur);
+  const semaine = semaineDe(service.debut);
+  if (semaineDe(debut) !== semaine) throw new Refus('Le jour choisi sort de la semaine du service : une correction reste dans sa semaine.');
+  await prisma.$transaction(async tx => {
+    if (await verrouSemaine(tx, semaine)) throw new Refus(SEMAINE_FIGEE, 409);
+    const { count } = await tx.service.updateMany({
+      where: { id, anomalie: { not: '' } }, data: { debut, fin, anomalie: '', causeFin: 'Corrigé dans Ressources humaines', finSource: 'bot' },
+    });
+    if (!count) throw new Refus('Service introuvable.', 404);
   });
-  if (!count) throw new Refus('Service introuvable.', 404);
 }
 
 // ignorer : l'anomalie ne remonte plus dans la liste à traiter, mais ses heures restent exclues de la paie
-export async function ignorerAnomalie(id: number): Promise<void> {
-  const { count } = await prisma.service.updateMany({ where: { id, anomalie: { not: '' } }, data: { traite: true } });
-  if (!count) throw new Refus('Anomalie introuvable ou déjà traitée.', 404);
+export async function ignorerAnomalie(id: number, acteur: Compte): Promise<void> {
+  const service = await anomaliePermise(id, acteur, false);
+  await prisma.$transaction(async tx => {
+    if (await verrouSemaine(tx, semaineDe(service.debut))) throw new Refus(SEMAINE_FIGEE, 409);
+    const { count } = await tx.service.updateMany({ where: { id, anomalie: { not: '' }, traite: false }, data: { traite: true } });
+    if (!count) throw new Refus('Anomalie introuvable ou déjà traitée.', 404);
+  });
 }

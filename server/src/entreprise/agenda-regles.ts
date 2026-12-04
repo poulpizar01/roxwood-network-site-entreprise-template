@@ -5,7 +5,7 @@
 //   - grade : événements explicitement accessibles à ce grade.
 // Chaque grade a trois listes explicites, réglées dans sa fiche (page Grades), sans héritage implicite.
 // Les événements pour toute l'équipe ont des droits de consultation et de modification séparés.
-// Le propriétaire du serveur Discord a tout. Ses propres événements, chacun les voit et les gère toujours ; le « Perso »
+// Le super-admin et le compte propriétaire ont tout. Ses propres événements, chacun les voit et les gère toujours ; le « Perso »
 // d'un autre ne se gère que par son auteur.
 
 export const DESTINATIONS = ['perso', 'tous', 'grade'] as const;

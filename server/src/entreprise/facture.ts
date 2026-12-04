@@ -17,7 +17,7 @@ import { Refus } from './refus.js';
 import { nomComplet } from './rh.js';
 import { salonIntrouvable } from './salon-discord.js';
 import { debutSemaineParis, finSemaineParis, instantEvenement, instantLogBot, jourDeSemaineParis } from './texte.js';
-import { semaineVerrouillee } from './verrou-semaine.js';
+import { semaineDe, verrouSemaine } from './verrou-semaine.js';
 
 const texte = (v: unknown, max: number) => String(v ?? '').trim().slice(0, max);
 const entier = (v: unknown): number => { const n = Math.round(Number(v)); return Number.isFinite(n) ? n : 0; };
@@ -288,11 +288,15 @@ export async function recevoirFactureCommande(e: EvenementBot): Promise<void> {
       sentAt: e.sentAt,   // pour reconnaître une ancienne livraison arrivée après une plus récente
     },
   };
-  // une nouvelle tentative du bot (après une panne) peut arriver après un événement plus récent : elle ne doit pas le remplacer
-  const existante = await prisma.facture.findUnique({ where: { idBot }, select: { details: true } });
-  const dernier = Date.parse(String((existante?.details as Record<string, unknown> | null)?.sentAt ?? ''));
-  if (Number.isFinite(dernier) && dernier > Date.parse(e.sentAt)) return;
-  await prisma.facture.upsert({ where: { idBot }, create: { idBot, dateFacture: instantEvenement(p, e.sentAt), ...data }, update: data });
+  // une nouvelle tentative du bot (après une panne) peut arriver après un événement plus récent (ou le même) : elle ne doit
+  // pas le remplacer. Lecture et écriture sous un verrou par commande : deux livraisons simultanées ne se croisent pas.
+  await prisma.$transaction(async tx => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'order:' + idBot}))`;
+    const existante = await tx.facture.findUnique({ where: { idBot }, select: { details: true } });
+    const dernier = Date.parse(String((existante?.details as Record<string, unknown> | null)?.sentAt ?? ''));
+    if (Number.isFinite(dernier) && dernier >= Date.parse(e.sentAt)) return;
+    await tx.facture.upsert({ where: { idBot }, create: { idBot, dateFacture: instantEvenement(p, e.sentAt), ...data }, update: data });
+  });
 }
 
 // Traitement de l'événement monitoring.invoice (entreprise.webhooks) : paiement d'une facture constaté en jeu, lu par
@@ -333,34 +337,41 @@ export async function recevoirFactureMonitoring(e: EvenementBot): Promise<void> 
     ? empreinte([log.toISOString(), discordId, p.jobId, parsed.payerName, montant]) : ancienId;
   if (ancienId !== idBot && await prisma.facture.findUnique({ where: { idBot: ancienId }, select: { id: true } })) return;
   const dateFacture = instantLogBot(p, e.sentAt);
-  // semaine verrouillée par la DOT : paiement abandonné, ni ajouté à cette semaine ni déplacé dans une autre
-  if (await semaineVerrouillee(dateFacture)) { console.warn('[facture] événement monitoring.invoice ignoré : semaine verrouillée'); return; }
-  await prisma.facture.create({
-    data: {
-      idBot,
-      dateFacture,
-      source: 'monitoring',
-      clientNom: texte(parsed.payerName, 200),
-      sousTotal: montant,
-      total: montant,
-      statutPaiement: 'PAID',
-      employeId: employe?.id ?? null,
-      details: {
-        jobId: texte(p.jobId, 100),
-        playerDiscord: discordId,
-        playerName: nom,
-        taxPercent: entier(parsed.taxPercent),
-        description: texte(p.description, 500),
+  // semaine verrouillée par la DOT : paiement abandonné, ni ajouté à cette semaine ni déplacé dans une autre ; contrôle
+  // refait sous le verrou de la semaine, dans la transaction de l'écriture (verrou-semaine.ts)
+  const enregistree = await prisma.$transaction(async tx => {
+    if (await verrouSemaine(tx, semaineDe(dateFacture))) return false;
+    await tx.facture.create({
+      data: {
+        idBot,
+        dateFacture,
+        source: 'monitoring',
+        clientNom: texte(parsed.payerName, 200),
+        sousTotal: montant,
+        total: montant,
+        statutPaiement: 'PAID',
+        employeId: employe?.id ?? null,
+        details: {
+          jobId: texte(p.jobId, 100),
+          playerDiscord: discordId,
+          playerName: nom,
+          taxPercent: entier(parsed.taxPercent),
+          description: texte(p.description, 500),
+        },
       },
-    },
-  }).catch(err => { if (!(err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002')) throw err; });   // déjà enregistré
+    });
+    return true;
+  }).catch(err => { if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') return true; throw err; });   // déjà enregistré
+  if (!enregistree) console.warn('[facture] événement monitoring.invoice ignoré : semaine verrouillée');
 }
 
 // Factures qui comptent dans les totaux (quota, classement, paie, DOT) : une facture annulée sans avoir (saisie manuelle
 // passée à « annulée ») ne compte plus ; une annulée AVEC avoir reste comptée, et son avoir (montants négatifs) la compense.
+// Une commande du bot annulée (details.status = CANCELLED) ne compte plus non plus : elle n'a jamais d'avoir.
 export async function facturesComptees(): Promise<Prisma.FactureWhereInput> {
   // seules les annulées SANS avoir sont écartées : la liste reste courte, quel que soit le nombre d'avoirs de l'historique
-  const sansAvoir = await prisma.$queryRaw<{ id: number }[]>`SELECT f.id FROM factures f WHERE f.statut_paiement = 'ANNULEE' AND NOT EXISTS (SELECT 1 FROM factures a WHERE a.avoir_de_id = f.id)`;
+  const sansAvoir = await prisma.$queryRaw<{ id: number }[]>`SELECT f.id FROM factures f WHERE f.statut_paiement = 'ANNULEE' AND NOT EXISTS (SELECT 1 FROM factures a WHERE a.avoir_de_id = f.id)
+    UNION SELECT f.id FROM factures f WHERE f.source = 'order' AND f.details ->> 'status' = 'CANCELLED'`;
   return { id: { notIn: sansAvoir.map(f => f.id) } };
 }
 

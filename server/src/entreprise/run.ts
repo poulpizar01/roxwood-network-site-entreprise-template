@@ -13,7 +13,7 @@ import { entierRegle } from './parametres.js';
 import { nomComplet } from './rh.js';
 import { normaliser } from './services-duty.js';
 import { debutSemaineParis, finSemaineParis, instantLogBot, jourDeSemaineParis } from './texte.js';
-import { semaineVerrouillee } from './verrou-semaine.js';
+import { semaineDe, verrouSemaine } from './verrou-semaine.js';
 
 const texte = (v: unknown, max: number) => String(v ?? '').trim().slice(0, max);
 const entier = (v: unknown): number => { const n = Math.round(Number(v)); return Number.isFinite(n) ? n : 0; };
@@ -57,16 +57,20 @@ export async function recevoirRun(e: EvenementBot): Promise<void> {
   if (ancienId !== idBot && await prisma.run.findUnique({ where: { idBot: ancienId }, select: { id: true } })) return;
   const creeLe = instantLogBot(p, e.sentAt);
   // semaine verrouillée par la DOT : la vente est abandonnée, ni ajoutée à cette semaine ni déplacée dans une autre
-  // (un 500 ferait réessayer le bot pour rien)
-  if (await semaineVerrouillee(creeLe)) { console.warn('[run] événement monitoring.sale ignoré : semaine verrouillée'); return; }
-  await prisma.run.create({
-    data: {
-      idBot, creeLe,
-      jobId: texte(p.jobId, 100), vendeurNom: nom, vendeurDiscordId: discordId || null, employeId: employe?.id ?? null,
-      itemLabel: texte(parsed.itemLabel, 120), quantite, totalPrice,
-      companyShare, description: texte(p.description, 500),
-    },
-  }).catch(err => { if (!(err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002')) throw err; });   // déjà enregistrée
+  // (un 500 ferait réessayer le bot pour rien) ; contrôle refait sous le verrou de la semaine (verrou-semaine.ts)
+  const enregistree = await prisma.$transaction(async tx => {
+    if (await verrouSemaine(tx, semaineDe(creeLe))) return false;
+    await tx.run.create({
+      data: {
+        idBot, creeLe,
+        jobId: texte(p.jobId, 100), vendeurNom: nom, vendeurDiscordId: discordId || null, employeId: employe?.id ?? null,
+        itemLabel: texte(parsed.itemLabel, 120), quantite, totalPrice,
+        companyShare, description: texte(p.description, 500),
+      },
+    });
+    return true;
+  }).catch(err => { if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') return true; throw err; });   // déjà enregistrée
+  if (!enregistree) console.warn('[run] événement monitoring.sale ignoré : semaine verrouillée');
 }
 
 // ---------- objectif de run, en unités vendues (réglé dans la fiche du grade, page Grades ; affiché page Quota) ----------

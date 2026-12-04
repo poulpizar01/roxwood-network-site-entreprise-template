@@ -15,9 +15,9 @@ export const accueilPublic = Router();
 
 // Menu de la vitrine : un seul, le même sur chaque page publique, écrit ici d'après les modules allumés (avant, chaque page
 // avait le sien et il changeait d'une page à l'autre). Remplace le <nav class="menu"> de la page servie.
-async function menuVitrine(courante: string): Promise<string> {
+async function menuVitrine(courante: string, aServices?: boolean): Promise<string> {
   const liens: [string, string][] = [];
-  if (moduleActif('vitrine') && (await servicesPublics(() => null)).length) liens.push(['/#services', 'Services']);
+  if (moduleActif('vitrine') && (aServices ?? (await servicesPublics(() => null)).length > 0)) liens.push(['/#services', 'Services']);
   liens.push(['/#entreprise', "L'entreprise"]);
   if (moduleActif('boutique')) liens.push(['/boutique.html', 'Boutique']);
   if (moduleActif('avis')) liens.push(['/avis.html', 'Avis']);
@@ -28,7 +28,11 @@ ${liens.map(([href, texte]) => `        <a href="${href}"${href === courante ? '
 `).join('')}        <a class="btn btn--accent" href="/gestion/">Espace employés</a>
       </nav>`;
 }
-const avecMenu = async (html: string, courante: string) => { const menu = await menuVitrine(courante); return html.replace(/<nav class="menu" id="menu">[\s\S]*?<\/nav>/, () => menu); };
+const avecMenu = async (html: string, courante: string, aServices?: boolean) => { const menu = await menuVitrine(courante, aServices); return html.replace(/<nav class="menu" id="menu">[\s\S]*?<\/nav>/, () => menu); };
+
+// sans « .html » : redirigées, sinon le gabarit brut (ou sans menu) serait servi par le dossier statique
+accueilPublic.get('/index', (_req, res) => { res.redirect(301, '/'); });
+accueilPublic.get(['/avis', '/boutique', '/mes-commandes'], (req, res) => { res.redirect(301, `${req.path}.html`); });
 
 // autres pages publiques qui portent le menu ; celle d'un module éteint continue vers le 404 habituel
 accueilPublic.get(['/boutique.html', '/mes-commandes.html', '/avis.html'], async (req, res, next) => {
@@ -54,9 +58,16 @@ accueilPublic.get(['/', '/index.html'], async (_req, res, next) => {
   try {
     let html: string;
     try { html = renderFile(join(config.root, 'index.html')); } catch { next(); return; }
+    let aServices: boolean | undefined;
     if (moduleActif('vitrine')) {
-      const photos = new Map((await prisma.apparenceImage.findMany({ where: { cle: { startsWith: 'service-' } }, select: { cle: true, majLe: true } })).map(p => [p.cle, p]));
-      html = injecterVitrine(html, await servicesPublics(s => urlPhoto(s, photos.get(`service-${s.id}`))), await postesPublics());
+      const [photos, services, postes] = await Promise.all([
+        prisma.apparenceImage.findMany({ where: { cle: { startsWith: 'service-' } }, select: { cle: true, majLe: true } }),
+        servicesPublics(() => null), postesPublics(),
+      ]);
+      aServices = services.length > 0;
+      const parCle = new Map(photos.map(p => [p.cle, p]));
+      // les photos se résolvent sur la liste déjà lue : une seule lecture des services pour la page et son menu
+      html = injecterVitrine(html, services.map(s => ({ ...s, urlPhoto: urlPhoto(s, parCle.get(`service-${s.id}`)), urlPhotoMini: urlPhoto(s, parCle.get(`service-${s.id}`), true) })), postes);
     }
     if (moduleActif('avis')) html = injecterAvis(html, await listerAvisAccueil());
     if (recrutementSiteActif()) {
@@ -65,6 +76,6 @@ accueilPublic.get(['/', '/index.html'], async (_req, res, next) => {
     }
     if (moduleActif('demandes')) html = html.replace(/ data-si-demandes hidden/g, '');   // boutons « Demander un devis » / « Nous écrire »
     if (moduleActif('boutique')) html = html.replace(/ data-si-boutique hidden/g, '');   // lien « Boutique » du menu
-    res.type('text/html').send(withNonce(await avecMenu(html, '/'), res));
+    res.type('text/html').send(withNonce(await avecMenu(html, '/', aServices ?? false), res));
   } catch (e) { next(e); }
 });

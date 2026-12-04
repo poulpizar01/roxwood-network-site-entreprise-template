@@ -61,7 +61,7 @@ rh.get('/api/rh/employes/:id', ...voir, async (req, res) => {
     prisma.service.findFirst({ where: { employeId: e.id, fin: null }, select: { debut: true } }),
   ]);
   res.json({
-    ...fichePublique(e, droitsRh(req.compte)),
+    ...fichePublique(e, droitsRh(req.compte), true),
     ...(peutVoirPiece(req.compte, e) && { pieceIdentiteUrl: e.pieceIdentiteUrl, pieceIdentiteUrlMini: e.pieceIdentiteUrlMini }),
     ...(peutLireNotes(req.compte, e) && { notes: e.notes }),
     modifiable: (() => { try { verifierHierarchie(req.compte, e); return true; } catch { return false; } })(),

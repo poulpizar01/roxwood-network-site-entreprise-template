@@ -63,8 +63,10 @@ export function calculerPageAvis(total: number, pageDemandee: number, epinglePre
 }
 
 export async function listerAvisPublics(pageDemandee: number) {
-  const total = await prisma.avis.count({ where: { statut: 'publie' } });
-  const epingle = await prisma.avis.findFirst({ where: { statut: 'publie', epingle: true } });
+  const [total, epingle] = await Promise.all([
+    prisma.avis.count({ where: { statut: 'publie' } }),
+    prisma.avis.findFirst({ where: { statut: 'publie', epingle: true } }),
+  ]);
   const { page, totalPages, skip, take, avecEpingle } = calculerPageAvis(total, pageDemandee, !!epingle);
   const autres = await prisma.avis.findMany({
     where: { statut: 'publie', id: { not: epingle?.id ?? -1 } },

@@ -9,12 +9,13 @@ import type { Compte } from '../generated/prisma/client.js';
 import { prisma } from '../socle/db.js';
 import { auDessusDe, gradeDe } from '../socle/droits.js';
 import { ID_DISCORD, posterMessage } from '../socle/discord.js';
-import { enregistrerImage, retirerImage, type ImageEnregistree } from '../socle/images.js';
+import { enregistrerImage, type ImageEnregistree } from '../socle/images.js';
 import { definirReglage, reglage } from '../socle/reglages.js';
 import type { IdentiteVerifiee } from '../socle/routes/discord-leger.js';
 import { Refus } from './refus.js';
 import { CLE_GRADE_ARRIVEE, CLE_MODE, modeRecrutement, recrutementSiteActif } from './recrutement-mode.js';
-import { creerSalonDossier } from './salon-dossier.js';
+import { retirerOuNettoyer } from './routes/apparence.js';
+import { creerSalonDossier, enArrierePlan } from './salon-dossier.js';
 import { instantParis, jourParis, jourValide, versDate } from './texte.js';
 
 export const STATUTS_CANDIDATURE = ['recue', 'entretien', 'acceptee', 'refusee'] as const;
@@ -193,12 +194,13 @@ export async function creerCandidature(b: Record<string, unknown>, identite: Ide
       ...champs, reponses: reponses as unknown as Prisma.InputJsonValue, discordId: identite.id, pseudoDiscord: identite.pseudo.slice(0, 100),
       pieces: { create: enregistrees.map(({ piece, image }, position) => ({ libelle: piece.libelle, versFiche: piece.versFiche, cle: image.cle, url: image.url, cleMini: image.cleMini, urlMini: image.urlMini, position })) },
     } });
-  } catch (e) { for (const { image } of enregistrees) await retirerImage(image).catch(() => {}); throw e; }
-  try {
-    const precedente = await prisma.candidature.findFirst({ where: { discordId: identite.id, salonDiscordId: { not: null }, id: { not: candidature.id } }, orderBy: { creeLe: 'desc' }, select: { salonDiscordId: true } });
-    const salonId = await creerSalonDossier('candidatures_categorie_discord', `candidature-${candidature.id}-${champs.prenom}-${champs.nom}`, identite.id, precedente?.salonDiscordId ?? null);
-    if (salonId) await prisma.candidature.update({ where: { id: candidature.id }, data: { salonDiscordId: salonId } });
-  } catch (e) { console.error('[candidatures] salon Discord', e); }
+  } catch (e) { for (const { image } of enregistrees) await retirerOuNettoyer(image); throw e; }
+  const { id: candidatureId } = candidature;
+  enArrierePlan('candidatures', async () => {
+    const precedente = await prisma.candidature.findFirst({ where: { discordId: identite.id, salonDiscordId: { not: null }, id: { not: candidatureId } }, orderBy: { creeLe: 'desc' }, select: { salonDiscordId: true } });
+    const salonId = await creerSalonDossier('candidatures_categorie_discord', `candidature-${candidatureId}-${champs.prenom}-${champs.nom}`, identite.id, precedente?.salonDiscordId ?? null);
+    if (salonId) await prisma.candidature.update({ where: { id: candidatureId }, data: { salonDiscordId: salonId } });
+  });
   return candidature;
 }
 

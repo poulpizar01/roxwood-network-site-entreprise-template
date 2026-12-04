@@ -9,8 +9,8 @@ import { auDessusDe, gradeDe } from '../../socle/droits.js';
 import { body, intParam, permission } from '../../socle/http.js';
 import { definirReglage } from '../../socle/reglages.js';
 import {
-  CLE_SOLDE_BANCAIRE, TYPES_ECRITURE, construireEtVerrouiller, corrigerLigneTotale, dernierReleve, ecrituresBrutes,
-  enregistrerReleve, estVerrouillee, graphiqueDot, marquerFichePaiePayee, publierFichesPaie, refuserSiVerrouillee, resumeDot, salariesDot, semaineCourante, semaineDate, semaineDemandee,
+  ALIAS_NOM_SALARIES, CLE_SOLDE_BANCAIRE, TYPES_ECRITURE, construireEtVerrouiller, corrigerLigneTotale, dernierReleve, ecrituresBrutes,
+  ecrireSemaine, enregistrerReleve, estVerrouillee, graphiqueDot, marquerFichePaiePayee, publierFichesPaie, refuserSiVerrouillee, resumeDot, salariesDot, semaineCourante, semaineDate, semaineDemandee,
 } from '../dot.js';
 import { verifierFacturationContrat } from '../contrats.js';
 import { lierEcheancesAFacture, planPaiementDeFacture } from '../echeanciers.js';
@@ -24,8 +24,9 @@ import { moduleActif } from '../../socle/site.js';
 import { ajouterArticleCatalogue, ajouterCategorieCatalogue, listeCategoriesCatalogue, renommerCategorieCatalogue, supprimerCategorieCatalogue, ordonnerCatalogue, classementFactures, contratsAvecSalon, definirQuotaFacture, envoyerFactureManuel, envoyerLienSignature, factureSignable, infoLienSignature, listerCatalogue, resumeSignature, signerFacture, modifierArticleCatalogue, quotasFacture, supprimerArticleCatalogue } from '../facture.js';
 import { Refus, traiter } from '../refus.js';
 import { servicesEnSuspensSemaine } from '../services.js';
-import { caBrutReleve, estLigneTotal, normaliserNom } from '../stats/releve.js';
-import { jourValide, versDate } from '../texte.js';
+import { caBrutReleve, estLigneTotal, indexColonne, minuscules, normaliserNom } from '../stats/releve.js';
+import { jourDeSemaineParis, jourParis, jourValide, versDate } from '../texte.js';
+import { semaineVerrouillee } from '../verrou-semaine.js';
 
 export const compta = Router();
 const gerer = permission('compta');
@@ -74,7 +75,9 @@ compta.post('/api/compta/tablettes', ...gerer, traiter(async (req, res) => {
   const lignes = corrigerLigneTotale(colonnes, brutes.map(l => (Array.isArray(l) ? l : []).map(c => String(c ?? '').slice(0, MAX_CELLULE))))
     .map(l => colonnes.map((_, i) => l[i] ?? ''));
   // un membre deux fois (tableau collé en double) compterait deux fois son montant dans le CA brut
-  const noms = lignes.filter(l => !estLigneTotal(l)).map(l => normaliserNom(l[0])).filter(Boolean);   // même normalisation que le calcul des ventes (dot.ts) : « Rossi-Delacroix » et « Rossi Delacroix » sont le même membre
+  // même colonne (retrouvée par son titre) et même normalisation que le calcul des ventes (dot.ts) : « Rossi-Delacroix » et « Rossi Delacroix » sont le même membre
+  const iNom = indexColonne(minuscules(colonnes), ALIAS_NOM_SALARIES);
+  const noms = iNom === -1 ? [] : lignes.filter(l => !estLigneTotal(l)).map(l => normaliserNom(l[iNom])).filter(Boolean);
   const doublonNom = noms.find((n, i) => noms.indexOf(n) !== i);
   if (doublonNom) throw new Refus(`« ${doublonNom} » apparaît deux fois : le tableau a peut-être été collé deux fois.`);
   // semaine du relevé : la semaine en cours par défaut ; une semaine verrouillée est figée, rien n'y change plus
@@ -129,16 +132,14 @@ compta.post('/api/compta/dot/ecritures', ...gerer, traiter(async (req, res) => {
   // un montant négatif inverserait le mouvement (une dépense augmenterait l'impôt) : on corrige en supprimant la ligne
   if (montant < 0) throw new Refus('Le montant doit être positif : pour annuler un mouvement, supprimez-le.');
   const semaine = semaineEcriture(b.semaine);
-  refuserSiVerrouillee(await estVerrouillee(semaine));
-  const e = await prisma.ecritureDot.create({ data: { type: String(b.type), semaine: semaineDate(semaine), dateEcriture: date, justificatif, montant: Math.round(montant), compteId: req.compte.id } });
+  const e = await ecrireSemaine(semaine, tx => tx.ecritureDot.create({ data: { type: String(b.type), semaine: semaineDate(semaine), dateEcriture: date, justificatif, montant: Math.round(montant), compteId: req.compte.id } }));
   res.status(201).json({ id: e.id });
 }));
 
 compta.delete('/api/compta/dot/ecritures/:id', ...gerer, traiter(async (req, res) => {
   const e = await prisma.ecritureDot.findUnique({ where: { id: intParam(req, 'id') } });
   if (!e) throw new Refus('Mouvement introuvable.', 404);
-  refuserSiVerrouillee(await prisma.declarationDot.findUnique({ where: { semaine: e.semaine }, select: { semaine: true } }).then(d => !!d));
-  await prisma.ecritureDot.delete({ where: { id: e.id } });
+  await ecrireSemaine(jourDeSemaineParis(e.semaine), tx => tx.ecritureDot.deleteMany({ where: { id: e.id } }));
   res.json({ ok: true });
 }));
 
@@ -147,8 +148,7 @@ compta.delete('/api/compta/dot/ecritures', ...gerer, traiter(async (req, res) =>
   const type = String(req.query.type ?? '').trim();
   if (!TYPES_ECRITURE.includes(type)) throw new Refus('Le paramètre « type » doit être « depense », « retrait » ou « recette ».');
   const semaine = semaineEcriture(req.query.semaine);
-  refuserSiVerrouillee(await estVerrouillee(semaine));
-  await prisma.ecritureDot.deleteMany({ where: { type, semaine: semaineDate(semaine) } });
+  await ecrireSemaine(semaine, tx => tx.ecritureDot.deleteMany({ where: { type, semaine: semaineDate(semaine) } }));
   res.json({ ok: true });
 }));
 
@@ -159,7 +159,7 @@ const STATUTS_PAYES = ['PAID', 'PAYEE'];   // valeurs de statutPaiement valant �
 // nom affiché de l'auteur d'une saisie manuelle (même règle que dernierReleve)
 // le jeton de signature est un secret d'accès, la copie figée est lue par la page de signature seulement : jamais renvoyés
 // ni l'ID Discord du signataire ni les identifiants internes du bot (idBot, ticket, salon, ID Discord du joueur) : aucune page ne les lit
-const DETAILS_INTERNES = ['ticketId', 'channelId', 'playerDiscord', 'jobId', 'sentAt'];
+const DETAILS_INTERNES = ['ticketId', 'channelId', 'playerDiscord', 'discordId', 'jobId', 'sentAt'];
 function sansSecrets<T extends { signatureJeton?: unknown; signatureDocumentFige?: unknown; signatureDiscordId?: unknown; idBot?: unknown; details?: unknown }>(f: T) {
   const { signatureJeton: _jeton, signatureDocumentFige: _fige, signatureDiscordId: _sid, idBot: _bot, details, ...reste } = f;
   const d = details && typeof details === 'object' && !Array.isArray(details) ? Object.fromEntries(Object.entries(details as Record<string, unknown>).filter(([k]) => !DETAILS_INTERNES.includes(k))) : details;
@@ -320,6 +320,7 @@ function construireLigneFacture(b: Record<string, unknown>) {
   const sousTotal = articles.reduce((s: number, a: { quantity: number; unitPrice: number }) => s + a.quantity * a.unitPrice, 0);
   const livraison = montant(b.livraison ?? 0);
   if (livraison === null || sousTotal > 2_147_483_647) throw new Refus('Les montants doivent être des nombres positifs.');
+  if (sousTotal + livraison > 2_147_483_647) throw new Refus('Le total de la facture dépasse 2 147 483 647 $ : réduisez les quantités, les prix ou la livraison.');
   const pourcentage = Number(b.reductionPourcentage ?? 0);
   if (!Number.isFinite(pourcentage) || pourcentage < 0 || pourcentage > 100) throw new Refus('La réduction doit être un pourcentage entre 0 et 100.');
   const reduction = Math.round(sousTotal * pourcentage / 100);
@@ -377,11 +378,23 @@ compta.patch('/api/compta/factures/:id', ...gererFactures, traiter(async (req, r
   const dateEcheance = String(b.dateEcheance ?? '').trim();
   if (dateEcheance && !jourValide(dateEcheance)) throw new Refus('La date d’échéance est invalide.');
   const dates = { dateFacture: versDate(dateFacture), dateEcheance: dateEcheance ? versDate(dateEcheance) : null };
+  // Changer la date de facture déplace la facture d'une semaine à l'autre, donc des totaux (quota, paie, DOT) : jamais vers le futur, jamais
+  // depuis ou vers une semaine figée pour une facture qui compte (bot ou créditée à un employé), ni pour créditer sa propre fiche
+  if (dateFacture !== jourParis(f.dateFacture)) {
+    if (dateFacture > jourParis()) throw new Refus('La date de la facture ne peut pas être dans le futur.');
+    if (f.employeId !== null) await pasSaPropreLigne(req, f.employeId);
+    if ((f.employeId !== null || f.source !== 'manuel') && (await semaineVerrouillee(f.dateFacture) || await semaineVerrouillee(dates.dateFacture)))
+      throw new Refus('La déclaration de l’ancienne ou de la nouvelle semaine est verrouillée : la date de cette facture ne peut plus changer.', 409);
+  }
   // seule une facture saisie à la main, et qui n'est pas elle-même un avoir (il reprend tels quels les montants qu'il
   // annule), a ses montants et articles modifiables ; les autres (bot, avoir) ne modifient que leurs dates
   // une facture dont un avoir a été émis n'a plus ses montants modifiables non plus : l'avoir reprend les anciens tels quels
   const aUnAvoir = f.source === 'manuel' && !f.avoirDeId && !!(await prisma.facture.findFirst({ where: { avoirDeId: f.id }, select: { id: true } }));
-  if (f.source === 'manuel' && !f.avoirDeId && !aUnAvoir) {
+  // un plan de règlement ou une échéance de contrat repose sur les montants actuels : les changer le contredirait, mais les dates restent corrigibles
+  // (la fenêtre envoie toujours les montants avec les dates : seule la date change alors, sans erreur)
+  const montantsFiges = f.source === 'manuel' && !f.avoirDeId && !aUnAvoir
+    && (!!(await planPaiementDeFacture(f.id)) || (await prisma.echeance.count({ where: { factureId: f.id } })) > 0);
+  if (f.source === 'manuel' && !f.avoirDeId && !aUnAvoir && !montantsFiges) {
     await prisma.facture.update({ where: { id: f.id }, data: { ...dates, ...construireLigneFacture(b) } });
   } else {
     await prisma.facture.update({ where: { id: f.id }, data: dates });
@@ -533,8 +546,7 @@ compta.put('/api/compta/dot/salaries/:employeId/prime', ...gerer, traiter(async 
   const montant = Math.round(Number(body(req).montant));
   if (!Number.isFinite(montant) || montant < 0 || montant > 2_147_483_647) throw new Refus('La prime doit être un nombre positif.');
   const semaine = semaineEcriture(req.query.semaine);
-  refuserSiVerrouillee(await estVerrouillee(semaine));
-  await prisma.primeEmployeSemaine.upsert({ where: { employeId_semaine: { employeId, semaine: semaineDate(semaine) } }, create: { employeId, semaine: semaineDate(semaine), montant }, update: { montant } });
+  await ecrireSemaine(semaine, tx => tx.primeEmployeSemaine.upsert({ where: { employeId_semaine: { employeId, semaine: semaineDate(semaine) } }, create: { employeId, semaine: semaineDate(semaine), montant }, update: { montant } }));
   res.json({ ok: true });
 }));
 
