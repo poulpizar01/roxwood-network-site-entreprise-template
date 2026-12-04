@@ -14,7 +14,7 @@
   const saisie = (type = 'text', max = 200, auto) => { const i = el('input'); i.type = type; i.maxLength = max; if (auto) i.autocomplete = auto; return i; };
 
   const params = new URLSearchParams(location.search);
-  const typeRetour = params.get('demande'), retour = typeRetour ? params.get('discord') : null;   // le marqueur « demande » distingue ce retour de celui des avis
+  const typeRetour = ['devis', 'contact'].includes(params.get('demande')) ? params.get('demande') : null, retour = typeRetour ? params.get('discord') : null;   // le marqueur « demande » distingue ce retour de celui des avis
   if (retour) {   // l'adresse redevient propre ; la fenêtre se rouvre plus bas
     params.delete('discord'); params.delete('demande');
     history.replaceState(null, '', location.pathname + (params.toString() ? `?${params}` : '') + location.hash);

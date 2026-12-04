@@ -37,13 +37,9 @@
   })[etatCommande(c)] || '';
   const nbArticles = c => c.lignes.reduce((a, l) => a + l.quantite, 0);
   const articlesTexte = n => `${n} article${n > 1 ? 's' : ''}`;
-  // heure d'une étape, lue dans le journal de la commande
-  const quandEtape = (c, s) => {
-    if (s === 'recue') return c.creeLe;
-    const cle = s === 'preparation' ? ['Prise en charge', LIBELLE.preparation] : [LIBELLE[s]];
-    return [...c.journal].reverse().find(e => cle.some(k => e.texte.startsWith(k)))?.le || null;
-  };
-  const retablieLe = c => [...c.journal].reverse().find(e => e.texte.startsWith('Rétablie'))?.le || null;
+  // heure d'une étape : le serveur ne renvoie que des étapes datées, sans nom d'employé
+  const quandEtape = (c, s) => (s === 'recue' ? c.creeLe : [...c.etapes].reverse().find(e => e.etape === s)?.le || null);
+  const retablieLe = c => [...c.etapes].reverse().find(e => e.etape === 'retablie')?.le || null;
 
   const tete = () => `<div class="mc__tete"><div><p class="surtitre">Espace client</p><h1>Mes commandes</h1></div>${identite ? `<div class="identite" style="margin:0"><span class="avatar" aria-hidden="true">${esc(identite.pseudo.charAt(0).toUpperCase())}</span><p>Connecté avec Discord<small>${esc(identite.pseudo)}</small></p><button type="button" class="lien" data-deconnecter>Se déconnecter</button></div>` : ''}</div>`;
   const boutonSalon = () => (D.salon ? `<a class="btn btn--ligne" href="${esc(D.salon)}" data-hors-jeu data-nouvel-onglet rel="noopener">Ouvrir mon salon Discord ${fleche('sortie')}</a>` : '');
@@ -80,7 +76,7 @@
         <span class="prix">${dollars(c.total)}</span>
         <span>${pastilleStatut(c.statut)} ${pastilleFacture(etat === 'annulee' ? null : etat)}</span>
         ${fleche('bas')}
-        ${c.statut === 'annulee' ? `<p class="historique__motif"><b>${c.annuleePar === 'client' ? 'Annulée par vous' : 'Annulée par l’équipe'}</b> ${aujourdhui(c.annuleeLe) ? 'aujourd’hui' : `le ${jour(c.annuleeLe)}`}${c.motif ? ` · ${esc(c.motif)}` : ''}${suiteArgent(c)}</p>` : ''}</summary>
+        ${c.statut === 'annulee' ? `<p class="historique__motif"><b>${c.annuleeParClient ? 'Annulée par vous' : 'Annulée par l’équipe'}</b> ${aujourdhui(c.annuleeLe) ? 'aujourd’hui' : `le ${jour(c.annuleeLe)}`}${c.motif ? ` · ${esc(c.motif)}` : ''}${suiteArgent(c)}</p>` : ''}</summary>
         <div class="historique__detail">
           <ul>${c.lignes.map(l => `<li><span>${l.quantite} × ${esc(l.nom)}</span><span class="prix" style="font-size:15px">${dollars(l.prix * l.quantite)}</span></li>`).join('')}${c.reception === 'livraison' ? `<li><span>Livraison</span><span class="prix" style="font-size:15px">${c.livraison ? dollars(c.livraison) : 'offerte'}</span></li>` : ''}</ul>
           <div class="boutons">${c.facture ? `<button type="button" class="btn btn--ligne btn--petit" data-facture="${c.facture.id}">Voir la facture</button>` : ''}${c.avoir ? `<button type="button" class="btn btn--ligne btn--petit" data-facture="${c.avoir.id}">Voir l’avoir</button>` : ''}<a class="btn btn--accent btn--petit" href="/boutique.html">Commander à nouveau</a></div>

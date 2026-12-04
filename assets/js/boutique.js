@@ -43,7 +43,7 @@
           : !B.ouverte ? ''
           : n ? quantite(a, n) : `<button type="button" class="btn btn--accent btn--petit" data-ajouter="${a.id}">Ajouter</button>`;
         return `<article class="produit${a.disponible ? '' : ' produit--indispo'}">
-          <div class="produit__visuel">${a.photo ? `<img src="${esc(a.photo)}" alt="" loading="lazy">` : ''}${a.categorie ? `<span class="produit__cat">${esc(a.categorie)}</span>` : ''}</div>
+          <div class="produit__visuel">${a.photoMini ? `<img src="${esc(a.photoMini)}" alt="" loading="lazy">` : ''}${a.categorie ? `<span class="produit__cat">${esc(a.categorie)}</span>` : ''}</div>
           <div class="produit__corps"><h3>${esc(a.nom)}</h3><p>${esc(a.description)}</p>
           <div class="produit__pied"><span class="prix">${dollars(a.prix)}</span>${action}</div></div></article>`;
       }).join('') : `<p class="bq-vide">Aucun article ne correspond à « ${esc(q)} ». <button type="button" class="lien" data-effacer>Effacer la recherche</button></p>`;

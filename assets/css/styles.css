@@ -1,7 +1,7 @@
 /* VITRINE (personnalisable) — styles de la page d'accueil et des pages publiques (404, confidentialité).
    Toutes les couleurs et polices viennent de theme.css. Point de départ : à transformer librement. */
 *,*::before,*::after{box-sizing:border-box}
-html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+html{scrollbar-gutter:stable;scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.6;overflow-x:hidden}
 img{max-width:100%;height:auto;display:block}
 a{color:inherit}
@@ -123,7 +123,8 @@ svg.fleche{width:1.1em;height:1.1em;vertical-align:-.2em;fill:none;stroke:curren
 .avis-carte__auteur span{display:block;font-weight:400;font-size:14px;color:var(--ink2)}
 .avis__pied{display:flex;flex-wrap:wrap;gap:12px;margin:32px 0 0}
 .avis-vide,.avis-compte,.avis-etat{color:var(--ink2)}
-.avis-compte{margin:0}
+.avis-compte{margin:0;min-height:1.6em}
+.avis-page{min-height:220px;align-content:start}   /* une rangée réservée : le bouton « Donner votre avis » ne descend pas quand les avis arrivent */
 .pagination{display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin-top:32px}
 .pagination .btn[disabled]{opacity:.45;cursor:default}
 .avis-depot{max-width:560px;margin-top:24px}

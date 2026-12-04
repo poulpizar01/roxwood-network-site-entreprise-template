@@ -16,7 +16,7 @@
 /* ---------- catalogue + panier ---------- */
 .bq-grille{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:32px;align-items:start;padding-bottom:80px}
 .bq-outils{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:22px}
-.bq-filtres{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;border:0}
+.bq-filtres{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;border:0;min-height:40px}   /* une rangée de puces réservée : la recherche et le catalogue ne descendent pas à l'arrivée des catégories */
 .bq-filtre{min-height:40px;padding:0 16px;border:1px solid var(--line);border-radius:999px;background:var(--bg2);color:var(--ink);font:500 15px var(--body);cursor:pointer}
 .bq-filtre[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg2)}
 .bq-recherche{position:relative;flex:0 1 260px}
@@ -141,7 +141,7 @@
 .frise time{display:block;font-weight:400;font-size:13px;color:var(--ink2)}
 
 /* ---------- Mes commandes ---------- */
-.mc{padding-top:48px;padding-bottom:80px}
+.mc{padding-top:48px;padding-bottom:80px;min-height:70svh}   /* le pied de page ne saute pas quand les commandes arrivent */
 .mc__tete{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:28px}
 .mc__tete h1{font-size:clamp(34px,5vw,52px);font-weight:800;letter-spacing:-.02em;margin:0}
 .mc h2{font-size:24px;margin:36px 0 14px}
