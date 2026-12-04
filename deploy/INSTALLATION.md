@@ -51,6 +51,22 @@ Dernière section de [`.env.example`](../.env.example). *À compléter : chaque 
 Ordre commun (super-admin, grades, employés) : [`server/README.md`](../server/README.md), « Première connexion ». Puis, propre à ce site :
 1. *À compléter : réglages de Gestion → Paramètres, onglet par onglet.*
 2. *À compléter : abonnements aux webhooks du bot, s'il y en a (Gestion → Webhooks → Abonnements).*
+3. **nginx : routes d'envoi d'image.** Traitement (sharp), quatre dépôts sur le stockage (jusqu'à 30 s chacun) et, pour une candidature, création du salon Discord peuvent dépasser les 60 s de nginx : l'utilisateur verrait une erreur alors que l'envoi aboutit. Ajouter dans le bloc HTTPS du site (`/etc/nginx/sites-available/<domaine>.conf`), après `location /`, puis `nginx -t` et recharger :
+   ```nginx
+   location ~ ^/api/(candidatures|rh/employes/\d+/piece-identite|apparence/\w+|compta/catalogue/\d+/photo|vitrine/services/\d+/photo)$ {
+       limit_req zone=<SITE_ID> burst=120 nodelay;
+       limit_req_status 429;
+       proxy_pass http://127.0.0.1:<HOST_PORT>;
+       proxy_http_version 1.1;
+       proxy_set_header Host $host;
+       proxy_set_header X-Real-IP $remote_addr;
+       proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+       proxy_set_header X-Forwarded-Proto $scheme;
+       proxy_set_header X-Forwarded-Host $host;
+       proxy_read_timeout 180s;
+   }
+   ```
+   `client_max_body_size 16m` du bloc HTTPS s'applique aussi ici (15 Mo par image ; 10 Mo en tout pour les pièces d'une candidature). Une route d'envoi ajoutée plus tard par le site s'ajoute au motif.
 
 ## 6. Vérifications
 

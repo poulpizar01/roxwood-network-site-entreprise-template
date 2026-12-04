@@ -16,6 +16,7 @@ Base de connaissance pour quiconque crée ou modifie une page, un composant ou u
   Vu : la navigation et la liste en dessous défilaient chacune de leur côté ; la molette agissait sur l'une ou l'autre selon la position de la souris.
 - **Rubriques sur une ligne, à hauteur fixe.** Un libellé sur deux lignes donne une colonne en dents de scie.
 - **Groupes repliables, état mémorisé par compte.** Chaque groupe est un `<details>`/`<summary>` natif ; replié ou non, c'est gardé par compte (`localStorage`, `gestion.groupesMenu.<id>`) — le groupe de la rubrique en cours s'ouvre toujours, sans changer cet état mémorisé. Viser que les groupes qu'un compte garde ouverts tiennent sans défilement à 800 px de haut (vérifier avec toutes les permissions) ; le menu entier déployé peut dépasser, la navigation au quotidien ne doit pas en dépendre.
+  Un `<details>` se pose fermé puis s'ouvre par script, jamais avec `open` dans le texte inséré par `innerHTML` : Chromium envoie alors « toggle » à chaque insertion, ce qui réécrirait l'état mémorisé à chaque page.
   Vu : à 18 rubriques et 6 groupes, le menu entier ne tenait plus sans défilement, et la seule signalétique (fondu, barre visible au survol) ne suffisait pas à rendre la scrollbar intuitive.
 - **Le menu est posé au premier affichage, avant toute réponse du serveur** (`gestion.coque()` le dessine d'après le compte gardé pour l'onglet, puis le corrige) ; sa place est réservée en CSS avant même l'appel.
   Vu : chaque page s'affichait d'abord sans menu, puis tout le contenu sautait de 256 px vers la droite.
