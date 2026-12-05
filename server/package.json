@@ -9,7 +9,7 @@
     "start": "prisma migrate deploy && node dist/index.js",
     "dev": "prisma generate && prisma migrate deploy && tsx src/index.ts",
     "typecheck": "tsc -p . --noEmit",
-    "test": "node --import tsx --test \"test/**/*.test.ts\""
+    "test": "node --import tsx --test --test-concurrency=1 \"test/**/*.test.ts\""
   },
   "engines": {
     "node": ">=22"
