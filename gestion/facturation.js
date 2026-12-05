@@ -172,7 +172,8 @@ const ONGLETS_FACTURES = {
   },
   devis: {
     nature: "devis", recherche: "Client ou n° de devis", vide: "Aucun devis ne correspond à ce filtre.",
-    sources: ["", "demande", "manuel"], libellesSource: { "": "Toutes les provenances", demande: "Demande", manuel: "Saisie manuelle" }, source: f => f.demandeId ? "demande" : "manuel",
+    // un devis n'a pas de provenance à filtrer : colonne et filtre absents (sa demande d'origine se lit dans sa fiche)
+    sansProvenance: true, sources: [""], libellesSource: { "": "Toutes les provenances" }, source: () => "",
     statuts: LIBELLES_STATUT_DEVIS, couleurs: COULEURS_STATUT_DEVIS, categorie: f => CATEGORIES_STATUT_DEVIS[codeStatut(f)] || "",
   },
 };
@@ -187,6 +188,8 @@ function peuplerFiltres() {
   remplirSelect("factures-filtre-source", o.sources.map(v => ({ valeur: v, libelle: o.libellesSource[v] })));
   remplirSelect("factures-filtre-statut", Object.keys(o.statuts).map(v => ({ valeur: v, libelle: o.statuts[v] })), { pastille: v => o.couleurs[v] });
   document.getElementById("factures-recherche").placeholder = o.recherche;
+  const filtreSource = document.getElementById("factures-filtre-source");
+  (filtreSource.closest(".d8-select-enveloppe") || filtreSource).classList.toggle("cache", !!o.sansProvenance);
 }
 
 // provenance, statut (deux <select>), recherche (client ou n°) et semaine affichée (FACTURES_SEMAINE, toujours
@@ -242,14 +245,15 @@ function afficherFactures() {
   vide.classList.add("cache"); resultat.classList.remove("cache");
   // une ligne par facture (composant .liste-lignes) : le nom du client ouvre le tiroir, le menu « ⋯ » porte les actions
   // secondaires ; en carte (place mesurée trop étroite), chaque cellule est précédée de son libellé
-  const entete = `<div class="liste-entete entete-tri">${TRI_FACTURES.bouton("client", "Client")}${TRI_FACTURES.bouton("date", "Date")}${TRI_FACTURES.bouton("source", "Provenance")}<span class="liste-entete-droite">${TRI_FACTURES.bouton("total", "Total")}</span>${TRI_FACTURES.bouton("statut", "Statut")}<span></span></div>`;
+  const entete = `<div class="liste-entete entete-tri">${TRI_FACTURES.bouton("client", "Client")}${TRI_FACTURES.bouton("date", "Date")}${o.sansProvenance ? "" : TRI_FACTURES.bouton("source", "Provenance")}<span class="liste-entete-droite">${TRI_FACTURES.bouton("total", "Total")}</span>${TRI_FACTURES.bouton("statut", "Statut")}<span></span></div>`;
+  document.getElementById("factures-liste").classList.toggle("liste-factures--sans-provenance", !!o.sansProvenance);
   document.getElementById("factures-liste").innerHTML = entete + lignes.map(f => `<button type="button" class="ligne-liste${f.statutPaiement === "ANNULEE" ? " ligne-liste--terminee" : ""}" data-facture-voir="${f.id}" aria-label="Ouvrir ${estDevis(f) ? "le devis" : "la facture"} de ${echapper(f.clientNom) || "client inconnu"}">
       <span class="ligne-identite">
         <span class="admin-avatar" aria-hidden="true">${echapper(initiales(f.clientNom || "?"))}</span>
         <span class="ligne-nom"><strong>${echapper(f.clientNom) || "Client inconnu"}</strong>${f.avoirDeId ? '<span class="puce puce-off">Avoir</span>' : ""}</span>
       </span>
       <span class="ligne-cellule" data-libelle="Date">${echapper(formaterDateAdmin(f.dateFacture))}</span>
-      <span class="ligne-cellule" data-libelle="Provenance">${echapper(libelleProvenance(f))}</span>
+      ${o.sansProvenance ? "" : `<span class="ligne-cellule" data-libelle="Provenance">${echapper(libelleProvenance(f))}</span>`}
       <span class="ligne-cellule ligne-cellule--montant" data-libelle="Total"><span>${formaterArgentStats(f.total)}</span></span>
       <span class="ligne-cellule" data-libelle="Statut"><span>${badgeStatutFacture(codeStatut(f))}</span></span>
       <span class="ligne-chevron" aria-hidden="true">${fleche("droite")}</span>
