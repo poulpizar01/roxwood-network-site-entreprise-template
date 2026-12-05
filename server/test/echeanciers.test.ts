@@ -12,6 +12,7 @@ import {
   facturerEtEnvoyerAutomatique, prolongerEcheanciers, repartir, reprendreContratsExistants, synchroniserEcheancierContrat,
 } from '../src/entreprise/echeanciers.js';
 import { jourParis, versDate, versJour } from '../src/entreprise/texte.js';
+import { botDiscordConfigure } from '../src/socle/discord.js';
 
 const contrats: number[] = [];
 const ajouter = (jours: number) => versJour(new Date(versDate(jourParis()).getTime() + jours * 864e5));
@@ -137,7 +138,8 @@ test('paiement en plusieurs fois : la facture se solde au dernier règlement, la
   assert.equal((await prisma.facture.findUniqueOrThrow({ where: { id: f.id } })).statutPaiement, 'PAYEE');
 });
 
-test('facturation automatique : seulement un contrat client en cours qui l’a activée, avec un salon ; jamais deux fois', async () => {
+// le repère « salon introuvable » vient du bot (simulé en dev : DISCORD_BOT_TOKEN=simulation) ; sans bot, l'envoi n'a pas lieu et la suite laisserait des lignes
+test('facturation automatique : seulement un contrat client en cours qui l’a activée, avec un salon ; jamais deux fois', { skip: !botDiscordConfigure() && 'bot Discord non configuré' }, async () => {
   const base = { partenaire: 'zz-test client', partie: 'client', montant: 100, periodicite: 'hebdomadaire', dateDebut: DEBUT };
   await assert.rejects(creerContrat({ ...base, facturationAutomatique: true }, 1), /salon/);
   await assert.rejects(creerContrat({ ...base, partie: 'fournisseur', salonDiscordId: '123456789012345678', facturationAutomatique: true }, 1), /contrat client/);
