@@ -51,6 +51,7 @@
     const $ = id => document.getElementById(id);
     const ATTRIBUTS = { lien: 'type="url" placeholder="https://…"', origine: 'type="url" placeholder="https://…"', 'id-discord': 'type="text" inputmode="numeric"', 'ids-discord': 'type="text"' };
     const APPARENCE = 'Images';
+    const ICONE_ONGLET = { Discord: 'globe', Quota: 'chart', Contrats: 'doc', [APPARENCE]: 'grid' };   // un onglet déclaré par le site, inconnu ici : engrenage
     let groupes = [], discord = { configure: false, roles: [], salons: [], categories: [] }, modifie = false;
     // jours d'accès des contrats (contrats_jours_acces) : sept cases à cocher plutôt qu'un texte « lundi, mercredi »
     // à taper à la main (même recette que les filtres de statut : groupe de puces, .comptes-filtre/.comptes-filtres)
@@ -123,7 +124,7 @@
     function afficher() {
       const onglets = [...new Set(groupes.map(g => g.onglet)), APPARENCE];
       if (!onglets.includes(onglet)) onglet = onglets[0];
-      $('onglets').innerHTML = onglets.map(o => `<button type="button" role="tab" class="compta-sous-onglet${o === onglet ? ' actif' : ''}" aria-selected="${o === onglet}" data-onglet="${echapper(o)}">${echapper(o)}</button>`).join('');
+      $('onglets').innerHTML = onglets.map(o => `<button type="button" role="tab" class="compta-sous-onglet${o === onglet ? ' actif' : ''}" aria-selected="${o === onglet}" data-onglet="${echapper(o)}">${gestion.ico(ICONE_ONGLET[o] || 'gear')}${echapper(o)}</button>`).join('');
       nettoyerSelectsPortee('parametres');   // listes flottantes de l’affichage précédent
       const apparence = onglet === APPARENCE;
       $('form').classList.toggle('cache', apparence);

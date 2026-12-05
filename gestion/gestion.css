@@ -1764,7 +1764,8 @@ small { font-size: max(var(--fs-1), 0.85em); }   /* jamais sous 12 px (le <small
   display: inline-flex; align-items: center; gap: 8px; padding: 8px 18px; border-radius: 999px; border: 1px solid var(--border);
   background: var(--bg-elevated); color: var(--text-faint); font-size: var(--fs-3); font-weight: 500;
 }
-.run-onglet .ico { width: 16px; height: 16px; }
+.run-onglet .ico, .grade-onglet .ico { width: 16px; height: 16px; }
+.grade-onglet { display: inline-flex; align-items: center; gap: 8px; }
 .run-onglet:hover { color: var(--text); border-color: var(--border-light); }
 .run-onglet.actif { background: var(--accent); color: var(--on-accent); border-color: transparent; font-weight: 600; }
 
@@ -2417,7 +2418,7 @@ html.en-jeu .squelette, html.en-jeu .quota-service-point { animation: none; }
 .compta-sous-onglet.actif, .run-onglet.actif { background: none; color: var(--text); border-bottom-color: var(--accent); }
 .compta-sous-onglet.actif .ico, .run-onglet.actif .ico { color: var(--accent); }
 /* téléphone : sans les icônes, les trois onglets de Quota tiennent sur une ligne à 375 px */
-@media (max-width: 480px) { .compta-sous-onglet .ico, .run-onglet .ico { display: none; } .compta-sous-onglet, .run-onglet { padding: 10px 8px; } }
+@media (max-width: 480px) { .compta-sous-onglet .ico, .run-onglet .ico, .grade-onglet .ico { display: none; } .compta-sous-onglet, .run-onglet { padding: 10px 8px; } }
 
 .comptes-filtres { border: 0; border-radius: var(--radius); background: var(--bg3); }
 .comptes-filtre { border-radius: var(--radius-sm); }
