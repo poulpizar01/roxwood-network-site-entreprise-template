@@ -21,6 +21,10 @@ Filtrez la liste avec **Toutes**, **Nouvelles**, **En cours**, **Traitées** ou 
 - [Refuser] écarte la demande, après confirmation. Elle reste visible dans « Refusées » et peut être rouverte plus tard.
 :::
 
+## Devis et factures
+
+Une demande « en cours » propose dans [Actions] **Établir un devis** (ouvre Facturation avec le client déjà rempli) ou **Facturer directement** (facture sans devis). Le bloc « Devis et factures » de la fiche liste ce qui a été établi pour cette demande ; un devis accepté y devient un lien vers sa facture. Seul le demandeur peut répondre au devis. Le détail est dans l'article « Créer une facture ».
+
 ::: si contrats
 ## Convertir en contrat
 

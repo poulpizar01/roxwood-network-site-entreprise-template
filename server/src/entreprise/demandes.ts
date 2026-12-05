@@ -4,6 +4,7 @@
 import { prisma } from '../socle/db.js';
 import { ID_DISCORD } from '../socle/discord.js';
 import type { IdentiteVerifiee } from '../socle/routes/discord-leger.js';
+import { devisExpire } from './devis.js';
 import { Refus } from './refus.js';
 import { enArrierePlan, salonClient } from './salon-dossier.js';
 
@@ -72,15 +73,24 @@ export async function listerDemandes() {
   // celles à traiter, plus les traitées ou refusées de l'année : la liste ne grossit pas sans fin
   const depuis = new Date(Date.now() - 365 * 86_400_000);
   const demandes = await prisma.demande.findMany({ where: { OR: [{ statut: { in: ['nouvelle', 'en_cours'] } }, { creeLe: { gte: depuis } }] }, orderBy: { creeLe: 'desc' }, take: 1000 });
-  const [comptes, contrats] = await Promise.all([
+  // devis et factures établis pour ces demandes (page Demandes, bloc « Devis et factures ») : l'état d'un devis est celui que Facturation affiche
+  const [comptes, contrats, documents] = await Promise.all([
     prisma.compte.findMany({ where: { id: { in: [...new Set(demandes.map(d => d.prisEnChargeParId).filter((id): id is number => id !== null))] } }, select: { id: true, nom: true, pseudo: true } }),
     prisma.contrat.findMany({ where: { id: { in: [...new Set(demandes.map(d => d.contratId).filter((id): id is number => id !== null))] } }, select: { id: true, partenaire: true } }),
+    prisma.facture.findMany({ where: { demandeId: { in: demandes.map(d => d.id) } }, orderBy: { id: 'asc' }, select: { id: true, demandeId: true, nature: true, numeroFacture: true, total: true, statutPaiement: true, dateEcheance: true, issueDuDevis: true, signatureSigneeLe: true } }),
   ]);
+  const documentsDe = new Map<number, { id: number; nature: string; numero: string; total: number; statut: string; expire: boolean; issueDuDevis: boolean; accordEnLigne: boolean }[]>();
+  for (const x of documents) {
+    const liste = documentsDe.get(x.demandeId!) ?? [];
+    liste.push({ id: x.id, nature: x.nature, numero: x.numeroFacture || `n° ${x.id}`, total: x.total, statut: x.statutPaiement, expire: devisExpire(x), issueDuDevis: x.issueDuDevis, accordEnLigne: x.signatureSigneeLe !== null });
+    documentsDe.set(x.demandeId!, liste);
+  }
   const nomCompte = new Map(comptes.map(c => [c.id, c.nom || c.pseudo]));
   const partenaire = new Map(contrats.map(c => [c.id, c.partenaire]));
   return demandes.map(({ discordId: _id, ...d }) => ({
     ...d, prisEnChargeParNom: d.prisEnChargeParId === null ? null : nomCompte.get(d.prisEnChargeParId) ?? null,
     contratPartenaire: d.contratId === null ? null : partenaire.get(d.contratId) ?? null,
+    documents: documentsDe.get(d.id) ?? [],
   }));
 }
 
@@ -127,10 +137,11 @@ export async function modifierSalonDemande(id: number, salonDiscordId: unknown):
   await prisma.demande.update({ where: { id }, data: { salonDiscordId: v } });
 }
 
-// suppression définitive : le salon Discord et le contrat né de la demande ne sont pas touchés (l'équipe les gère à part)
+// suppression définitive : le salon Discord et le contrat né de la demande ne sont pas touchés (l'équipe les gère à part) ; ses devis
+// et factures restent, détachés
 export async function supprimerDemande(id: number): Promise<void> {
   await demandeOu404(id);
-  await prisma.demande.delete({ where: { id } });
+  await prisma.$transaction([prisma.facture.updateMany({ where: { demandeId: id }, data: { demandeId: null } }), prisma.demande.delete({ where: { id } })]);
 }
 
 // « Créer le salon » : secours quand l'ouverture automatique a échoué (bot absent à l'envoi, catégorie réglée depuis)

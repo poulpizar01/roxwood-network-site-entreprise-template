@@ -3573,3 +3573,9 @@ p.service-apercu-titre { margin-bottom: 8px; font-size: var(--fs-6); font-weight
 
 /* Mon compte : les sections restent invisibles (place gardée) jusqu'à l'arrivée de toutes les données, pour que la page ne se recompose pas à vue */
 .compte-en-attente > section, .compte-en-attente > .accueil-colonnes { visibility: hidden; }
+
+/* Facturation : « Nouveau devis » à côté de « Nouvelle facture » (espace de la maquette validée), et une ligne par devis ou facture
+   établi pour une demande (fiche d'une demande, bloc « Devis et factures ») */
+#bouton-nouveau-devis { margin-right: 10px; }
+.modale-boutons.demande-document { flex-wrap: wrap; gap: 8px; align-items: center; }
+.demande-document .champ-aide { margin: 0; }

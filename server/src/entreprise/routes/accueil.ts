@@ -35,7 +35,7 @@ accueil.get('/api/accueil/a-traiter', ...valide, async (req, res) => {
     moduleActif('demandes') && peut(c, 'demandes-voir') ? nombreDemandesNouvelles() : sans,
     // semaine en cours seulement : Facturation n'affiche qu'une semaine à la fois, le lien doit montrer ce qu'il compte
     // mêmes statuts que la catégorie « En attente » de Facturation (facturation.js, CATEGORIES_STATUT)
-    peut(c, 'factures-voir') ? prisma.facture.count({ where: { statutPaiement: { in: ['EN_ATTENTE', 'UNPAID'] }, dateFacture: { gte: debutSemaineParis() } } }) : sans,
+    peut(c, 'factures-voir') ? prisma.facture.count({ where: { nature: 'facture', statutPaiement: { in: ['EN_ATTENTE', 'UNPAID'] }, dateFacture: { gte: debutSemaineParis() } } }) : sans,
     // facturer un contrat : il faut gérer les contrats (la fiche porte le bouton) et les factures
     peut(c, 'contrats') && peut(c, 'factures') ? nombreContratsAFacturer() : sans,
     // salon Discord introuvable (dernier envoi en 404, salon-discord.ts) : un salon supprimé sur Discord après avoir été

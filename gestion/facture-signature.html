@@ -18,17 +18,18 @@
        lecture. Accès par lien à jeton (?jeton=…, envoyé dans le salon du contrat, valable 7 jours), sans compte : son
        identité est prouvée par une connexion Discord légère (socle/routes/discord-leger.ts), jamais saisie. Le site
        garde une copie figée de la facture et le pseudo Discord de qui a confirmé : un accusé de lecture, pas une signature
-       au sens juridique. Serveur : /api/compta/factures/signature/:jeton (routes/compta.ts, facture.ts). -->
+       au sens juridique. Pour un DEVIS (nature « devis »), la même page s'appelle « Bon pour accord » : le client donne son accord
+       (le devis devient la facture) ou le refuse. Serveur : /api/compta/factures/signature/:jeton (routes/compta.ts, facture.ts). -->
   <div class="ecran-connexion">
     <main class="carte-connexion" style="max-width:640px;">
       <div class="logo-connexion"><img src="/assets/logo-mini.png" alt="" width="64" height="64"><span>{{nom}}</span></div>
-      <h1 class="connexion-titre">Confirmer la lecture de la facture</h1>
+      <h1 class="connexion-titre" id="titre-page">&nbsp;</h1>
       <div id="zone-message" role="status"></div>
       <section id="etape-facture" class="cache">
         <div id="facture-apercu" style="margin-top:1rem;"></div>
         <!-- étape 1 : se connecter avec Discord ; étape 2 : cocher et confirmer -->
         <div id="bloc-connexion" class="cache" style="margin-top:1.25rem;">
-          <p class="champ-aide">Pour confirmer, connectez-vous avec Discord : le site garde votre pseudo Discord avec cette confirmation, rien d’autre.</p>
+          <p class="champ-aide" id="aide-connexion">Pour confirmer, connectez-vous avec Discord : le site garde votre pseudo Discord avec cette confirmation, rien d’autre.</p>
           <div class="modale-boutons"><a class="btn btn-or" id="lien-connexion" href="#" data-hors-jeu>Se connecter avec Discord</a></div>
           <p class="champ-aide seulement-en-jeu">La connexion Discord ne fonctionne pas dans l’ordinateur du jeu : ouvrez ce site dans un navigateur pour la confirmer.</p>
         </div>
@@ -36,13 +37,13 @@
           <p class="champ-aide" style="margin-top:1.25rem;">Connecté en tant que <strong id="pseudo-connecte"></strong>. <button type="button" class="lien-discret" id="changer-compte">Se déconnecter</button></p>
           <label style="margin-top:.75rem;display:flex;gap:.75rem;align-items:flex-start;cursor:pointer;text-transform:none;letter-spacing:normal;font-size:var(--fs-3);color:var(--text);">
             <input type="checkbox" id="signature-case" required style="margin-top:.1875rem;">
-            <span>J’ai relu cette facture et je le confirme.</span>
+            <span id="texte-case">J’ai relu cette facture et je le confirme.</span>
           </label>
-          <div class="modale-boutons"><button type="submit" class="btn btn-or">Confirmer ma lecture</button></div>
+          <div class="modale-boutons" id="boutons-signature"><button type="submit" class="btn btn-or">Confirmer ma lecture</button></div>
         </form>
       </section>
       <section id="etape-fini" class="cache">
-        <p class="client-contrat">C’est fait : votre confirmation est enregistrée, l’équipe en est informée.</p>
+        <p class="client-contrat" id="texte-fini">C’est fait : votre confirmation est enregistrée, l’équipe en est informée.</p>
       </section>
     </main>
   </div>
@@ -57,9 +58,9 @@
         <header class="facture-doc-entete">
           <div class="facture-doc-marque"><img src="/assets/logo.png" alt="" class="facture-doc-logo"><strong>${echapper(socle.nomSite)}</strong></div>
           <div class="facture-doc-ref">
-            <span class="facture-doc-ref-libelle">Facture</span>
-            <strong>${echapper(f.numeroFacture) || 'Sans numéro'}</strong>
-            <span class="facture-doc-date">${echapper(formaterJour(f.dateFacture))}${f.dateEcheance ? ` · échéance ${echapper(formaterJour(f.dateEcheance))}` : ''}</span>
+            <span class="facture-doc-ref-libelle">${f.nature === 'devis' ? 'Devis' : 'Facture'}</span>
+            <strong>${echapper(f.numeroFacture) || (f.nature === 'devis' ? `N° ${f.id}` : 'Sans numéro')}</strong>
+            <span class="facture-doc-date">${echapper(formaterJour(f.dateFacture))}${f.dateEcheance ? ` · ${f.nature === 'devis' ? 'valable jusqu’au' : 'échéance'} ${echapper(formaterJour(f.dateEcheance))}` : ''}</span>
           </div>
         </header>
         <div class="facture-doc-bandeau" aria-hidden="true"></div>
@@ -78,7 +79,23 @@
     const JETON = new URLSearchParams(location.search).get('jeton') || '';
     const adresse = `/api/compta/factures/signature/${encodeURIComponent(JETON)}`;
     const montrer = (id, oui) => document.getElementById(id).classList.toggle('cache', !oui);
+    // un devis se répond (accord ou refus), une facture se confirme (lecture) : mêmes écrans, autres mots
+    let DEVIS = false, NUMERO = '';
+    function parler(devis) {
+      DEVIS = devis;
+      document.getElementById('titre-page').textContent = devis ? 'Bon pour accord' : 'Confirmer la lecture de la facture';
+      document.title = `${devis ? 'Bon pour accord' : 'Confirmer la lecture d’une facture'} — ${socle.nomSite}`;
+      document.getElementById('aide-connexion').textContent = devis
+        ? 'Pour donner votre accord ou refuser ce devis, connectez-vous avec Discord : le site garde votre pseudo Discord avec votre réponse, rien d’autre.'
+        : 'Pour confirmer, connectez-vous avec Discord : le site garde votre pseudo Discord avec cette confirmation, rien d’autre.';
+      document.getElementById('texte-case').textContent = devis ? 'J’ai lu ce devis et je donne mon accord.' : 'J’ai relu cette facture et je le confirme.';
+      document.getElementById('boutons-signature').innerHTML = devis
+        ? '<button type="button" class="btn btn-fantome" id="bouton-refus">Refuser le devis</button><button type="submit" class="btn btn-or">Donner mon accord</button>'
+        : '<button type="submit" class="btn btn-or">Confirmer ma lecture</button>';
+    }
     function dessiner(r) {
+      parler(r.facture.nature === 'devis');
+      NUMERO = r.facture.numeroFacture || `n° ${r.facture.id}`;
       document.getElementById('facture-apercu').innerHTML = rendreApercuFacture(r.facture);
       montrer('etape-facture', true);
       montrer('bloc-connexion', !r.discord);
@@ -88,7 +105,7 @@
       if (new URLSearchParams(location.search).get('discord') === 'erreur') gestion.message('zone-message', 'La connexion avec Discord a échoué. Réessayez.');
     }
     document.getElementById('lien-connexion').href = `/api/discord/connecter?next=${encodeURIComponent(`/gestion/facture-signature.html?jeton=${JETON}`)}`;
-    socle.api(adresse).then(dessiner).catch(e => gestion.message('zone-message', e.message));
+    socle.api(adresse).then(dessiner).catch(e => { parler(false); gestion.message('zone-message', e.message); });
     document.getElementById('changer-compte').addEventListener('click', async () => {
       await socle.api('/api/discord/oublier', { method: 'POST', body: {} }).catch(() => {});
       montrer('formulaire-signature', false); montrer('bloc-connexion', true);   // retour à l'étape de connexion
@@ -96,13 +113,23 @@
     document.getElementById('formulaire-signature').addEventListener('submit', async e => {
       e.preventDefault();
       gestion.message('zone-message', '');
-      if (!document.getElementById('signature-case').checked) { gestion.message('zone-message', 'Cochez la case pour confirmer que vous avez relu la facture.'); return; }
+      if (!document.getElementById('signature-case').checked) { gestion.message('zone-message', DEVIS ? 'Cochez la case pour donner votre accord au devis.' : 'Cochez la case pour confirmer que vous avez relu la facture.'); return; }
+      if (DEVIS) await repondre(adresse, `C’est fait : vous avez donné votre accord pour le devis ${NUMERO}, qui devient la facture ${NUMERO}. L’équipe vous écrit dans votre salon Discord pour la suite.`);
+      else await repondre(adresse);
+    });
+    // refuser : sans case à cocher (on ne « relit » pas pour refuser)
+    document.getElementById('formulaire-signature').addEventListener('click', e => {
+      if (e.target.closest('#bouton-refus')) repondre(`${adresse}/refus`, `C’est fait : vous avez refusé le devis ${NUMERO}. L’équipe vous écrit dans votre salon Discord pour la suite.`);
+    });
+    async function repondre(url, fini) {
+      gestion.message('zone-message', '');
       try {
-        await socle.api(adresse, { method: 'POST', body: {} });
+        await socle.api(url, { method: 'POST', body: {} });
+        if (fini) document.getElementById('texte-fini').textContent = fini;
         montrer('etape-facture', false);
         montrer('etape-fini', true);
       } catch (err) { gestion.message('zone-message', err.message); }
-    });
+    }
   </script>
 </body>
 </html>

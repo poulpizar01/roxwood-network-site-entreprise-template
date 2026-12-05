@@ -64,6 +64,7 @@ let DEMANDE_OUVERTE = null, OUVREUR_TIROIR = null;
 const demandeOuverte = () => CACHE_DEMANDES.find(d => d.id === DEMANDE_OUVERTE);
 const peutGerer = () => !!MOI && socle.peut(MOI, 'demandes-gerer');
 const peutConvertir = () => peutGerer() && socle.peut(MOI, 'contrats');
+const peutFacturer = () => peutGerer() && socle.peut(MOI, 'factures');   // établir un devis ou une facture : Facturation, en plus de gérer les demandes
 
 function sectionDetail(d) {
   return `<dl class="contrat-resume">
@@ -77,6 +78,28 @@ function sectionDetail(d) {
   </dl>
   <section class="tiroir-section" aria-labelledby="titre-message-demande"><h3 id="titre-message-demande">Message</h3><p class="contrat-notes">${echapper(d.message)}</p></section>
   ${d.contratPartenaire ? `<section class="tiroir-section" aria-labelledby="titre-suite-demande"><h3 id="titre-suite-demande">Suite donnée</h3><div class="modale-boutons"><a class="btn btn-fantome" href="/gestion/contrats.html?contrat=${d.contratId}">Voir le contrat avec ${echapper(d.contratPartenaire)}</a></div></section>` : ''}`;
+}
+// devis et factures établis pour cette demande (Facturation) : un devis en cours, ou devenu facture (bon pour accord du client ou validation
+// à la main), ou une facture saisie directement ; chacun ouvre sa fiche
+const argent = v => `${Math.round(Number(v) || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} $`;
+const PUCE_DEVIS = { EN_ATTENTE: ['puce-or', 'En attente d’accord'], REFUSE: ['puce-off', 'Refusé'], EXPIRE: ['puce-off', 'Expiré'] };
+const LIBELLE_FACTURE = { EN_ATTENTE: 'En attente', UNPAID: 'Non payée', PAYEE: 'Payée', PAID: 'Payée', ANNULEE: 'Annulée', A_REMBOURSER: 'À rembourser' };
+function ligneDocument(x) {
+  const lien = (icone, texte) => `<a class="btn btn-fantome" href="/gestion/facturation.html?facture=${x.id}">${gestion.ico(icone)} ${echapper(texte)}</a>`;
+  const puce = (classe, texte) => `<span class="puce ${classe}">${echapper(texte)}</span>`;
+  const facture = `Facture ${x.numero} · ${LIBELLE_FACTURE[x.statut] || x.statut}`;
+  if (x.nature === 'devis') {
+    const [classe, texte] = PUCE_DEVIS[x.expire ? 'EXPIRE' : x.statut] || ['', x.statut];
+    return `<div class="modale-boutons demande-document"><span>Devis ${echapper(x.numero)} · ${argent(x.total)}</span> ${puce(classe, texte)} ${lien('sheet', 'Ouvrir le devis')}</div>`;
+  }
+  if (x.issueDuDevis) {
+    return `<div class="modale-boutons demande-document"><span>Devis ${echapper(x.numero)} · ${argent(x.total)}</span> ${x.accordEnLigne ? puce('puce-ok', 'Bon pour accord') : puce('puce-or', 'Validé à la main')}<span class="champ-aide">devenu la</span> ${lien('receipt', facture)}</div>`;
+  }
+  return `<div class="modale-boutons demande-document">${lien('receipt', facture)}</div>`;
+}
+function sectionDocuments(d) {
+  if (!d.documents?.length) return '';
+  return `<section class="tiroir-section" aria-labelledby="titre-documents-demande"><h3 id="titre-documents-demande">Devis et factures</h3>${d.documents.map(ligneDocument).join('')}</section>`;
 }
 function sectionNotes(d) {
   return `<section class="tiroir-section" aria-labelledby="titre-notes-demande">
@@ -104,7 +127,7 @@ function dessinerTiroir() {
   $d('tiroir-demande-avatar').textContent = initiales(d.nom);
   $d('tiroir-demande-titre').textContent = d.nom;
   $d('tiroir-demande-sous-titre').innerHTML = `${badgeStatutDemande(d.statut)}<span>${LIBELLES_TYPE[d.type]}</span>`;
-  $d('tiroir-demande-corps').innerHTML = sectionDetail(d) + sectionSalon(d) + sectionNotes(d);
+  $d('tiroir-demande-corps').innerHTML = sectionDetail(d) + sectionSalon(d) + sectionDocuments(d) + sectionNotes(d);
   // pied comme celui d'une facture : actions à gauche (icône + libellé), Supprimer puis Enregistrer à droite — un seul bouton
   // d'enregistrement pour le salon et les notes (pas d'Annuler : le ✕ ferme)
   const actions = [];
@@ -112,6 +135,8 @@ function dessinerTiroir() {
   if (peutGerer()) {
     if (d.statut === 'nouvelle') actions.push(action('data-statut="en_cours"', 'check', 'Prendre en charge'), action('data-statut="refusee"', 'fermer', 'Refuser'));
     else if (d.statut === 'en_cours') {
+      // devis ou facture : le formulaire de Facturation s'ouvre, client repris de la demande
+      if (peutFacturer()) actions.push(action('data-etablir-devis', 'sheet', 'Établir un devis'), action('data-facturer-directement', 'receipt', 'Facturer directement'));
       actions.push(action('data-statut="refusee"', 'fermer', 'Refuser'));
       // suivie par quelqu'un d'autre (absent, parti…) : on peut la reprendre, avec confirmation
       if (d.prisEnChargeParId !== MOI.id) actions.push(action('data-reprendre', 'sync', 'Reprendre le suivi'));
@@ -149,6 +174,8 @@ $d('tiroir-demande').addEventListener('click', async e => {
   if (e.target.closest('[data-creer-salon]')) { await creerSalon(d); return; }
   if (e.target.closest('[data-reprendre]')) { await reprendreSuivi(d); return; }
   if (e.target.closest('[data-convertir-contrat]')) { ouvrirModaleContrat(d); return; }
+  if (e.target.closest('[data-etablir-devis]')) { location.href = `/gestion/facturation.html?nouveau=devis&demande=${d.id}`; return; }
+  if (e.target.closest('[data-facturer-directement]')) { location.href = `/gestion/facturation.html?nouveau=facture&demande=${d.id}`; return; }
 });
 async function agir(requete, succes) {
   try { await requete(); if (succes) gestion.notifier(succes); }
@@ -221,4 +248,10 @@ $d('formulaire-contrat-demande').addEventListener('submit', async e => {
   } catch (err) { gestion.message('zone-message-modale-contrat-demande', err.message); }
 });
 
-gestion.coque('demandes').then(async moi => { MOI = moi; await chargerDemandes(); });
+gestion.coque('demandes').then(async moi => {
+  MOI = moi;
+  await chargerDemandes();
+  // lien direct vers une demande (« Voir la demande » d'un devis ou d'une facture, page Facturation)
+  const id = Number(new URLSearchParams(location.search).get('demande'));
+  if (id && CACHE_DEMANDES.some(d => d.id === id)) ouvrirTiroir(id);
+});

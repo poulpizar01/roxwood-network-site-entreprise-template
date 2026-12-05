@@ -25,6 +25,7 @@
         <h1 style="margin-bottom:2px;">Facturation</h1>
         <p style="margin:0;font-size:var(--fs-3);">Commande Discord et facture constatée en jeu (reçues du bot), et saisie à la main.</p>
       </div>
+      <button type="button" class="btn btn-fantome" data-exige="factures" id="bouton-nouveau-devis"><svg class="ico" aria-hidden="true"><use href="#ico-plus"></use></svg> Nouveau devis</button>
       <button type="button" class="btn btn-or" data-exige="factures" id="bouton-nouvelle-facture"><svg class="ico" aria-hidden="true"><use href="#ico-plus"></use></svg> Nouvelle facture</button>
       <div class="contrats-entete-actions cache" id="actions-catalogue">
         <button type="button" class="btn btn-fantome" data-exige="factures" id="bouton-categories">Catégories</button>
@@ -34,6 +35,7 @@
 
     <div class="compta-sous-onglets" role="tablist" aria-label="Rubriques de la facturation">
       <button type="button" class="compta-sous-onglet actif" role="tab" aria-selected="true" aria-controls="panneau-factures" data-facturation-onglet="factures"><svg class="ico" aria-hidden="true"><use href="#ico-sheet"></use></svg> Factures</button>
+      <button type="button" class="compta-sous-onglet" role="tab" aria-selected="false" aria-controls="panneau-factures" data-facturation-onglet="devis"><svg class="ico" aria-hidden="true"><use href="#ico-sheet"></use></svg> Devis</button>
       <button type="button" class="compta-sous-onglet" role="tab" aria-selected="false" aria-controls="panneau-catalogue" data-exige="factures" data-facturation-onglet="catalogue"><svg class="ico" aria-hidden="true"><use href="#ico-list"></use></svg> Catalogue</button>
     </div>
 
@@ -77,7 +79,7 @@
       </div>
 
       <div id="factures-vide" class="etat-vide cache">
-        <p>Aucune facture ne correspond à ce filtre.</p>
+        <p id="factures-vide-texte">Aucune facture ne correspond à ce filtre.</p>
       </div>
       <div id="factures-resultat" class="cache">
         <div class="liste-lignes liste-factures" id="factures-liste"></div>
@@ -233,7 +235,7 @@
             <p class="champ-valeur" id="facture-lecture-client"></p>
           </div>
           <div class="champ">
-            <label>N° de facture</label>
+            <label id="facture-lecture-numero-libelle">N° de facture</label>
             <p class="champ-valeur" id="facture-lecture-numero"></p>
           </div>
         </div>
@@ -253,11 +255,11 @@
         </div>
         <div class="facture-form-ligne cache" id="facture-dates-lecture">
           <div class="champ">
-            <label>Date de la facture</label>
+            <label id="facture-lecture-date-libelle">Date de la facture</label>
             <p class="champ-valeur" id="facture-lecture-date"></p>
           </div>
           <div class="champ">
-            <label>Date d’échéance</label>
+            <label id="facture-lecture-echeance-libelle">Date d’échéance</label>
             <p class="champ-valeur" id="facture-lecture-echeance"></p>
           </div>
         </div>

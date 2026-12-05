@@ -32,3 +32,17 @@ Une commande Discord ou une facture constatée en jeu s'affiche en lecture seule
 ::: attention Supprimer une facture
 [Supprimer] n'existe que pour une facture saisie à la main. Après confirmation (« Supprimer la facture »), elle est définitivement supprimée.
 :::
+
+## Établir un devis
+
+Un devis est une facture marquée « devis » : il se saisit dans le même formulaire ([Nouveau devis], ou [Établir un devis] depuis une demande), avec « Valable jusqu'au » à la place de l'échéance. Il apparaît dans l'onglet **Devis** et **ne compte ni dans le chiffre d'affaires, ni dans les quotas, ni dans la paie** : seule la facture qu'il deviendra comptera.
+
+::: etapes
+**Envoyez-le** Dans [Actions], [Envoyer sur Discord] poste le devis dans le salon du client.
+**Demandez l'accord** [Demander l'accord du client] envoie un lien : le client se connecte avec Discord et clique sur « Donner mon accord » ou « Refuser le devis ». Sans date de validité, le lien reste valable 7 jours.
+**Il devient facture** Au bon pour accord, la même fiche passe en facture « En attente », datée du jour, et garde son numéro. Une copie du devis lu par le client est conservée.
+:::
+
+::: attention Accord donné à l'oral ou en jeu
+[Transformer en facture] fait le même passage à la main, après confirmation : le site garde la mention « accord donné hors du site ». Un devis refusé se remet en attente d'accord avant d'être transformé ; un devis expiré ne s'envoie plus.
+:::

@@ -182,6 +182,7 @@ export async function creerEcheancierLibre(b: Record<string, unknown>, compteId:
 export async function creerEcheancierPaiement(factureId: number, b: Record<string, unknown>, compteId: number) {
   const facture = await prisma.facture.findUnique({ where: { id: factureId } });
   if (!facture) throw new Refus('Facture introuvable.', 404);
+  if (facture.nature === 'devis') throw new Refus('Un devis ne se paie pas en plusieurs fois : transformez-le d’abord en facture.', 409);
   if (facture.avoirDeId !== null || facture.statutPaiement === 'ANNULEE') throw new Refus('Un avoir, ou une facture annulée, ne se paie pas en plusieurs fois.');
   if (STATUTS_PAYES.includes(facture.statutPaiement)) throw new Refus('Cette facture est déjà payée.', 409);
   if (await prisma.facture.findFirst({ where: { avoirDeId: factureId }, select: { id: true } })) throw new Refus('Cette facture est annulée par un avoir : elle ne se paie plus.', 409);

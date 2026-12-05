@@ -6,6 +6,7 @@ import { Prisma } from '../../generated/prisma/client.js';
 import { Router, type Request as RequeteExpress } from 'express';
 import { prisma } from '../../socle/db.js';
 import { body, intParam, permission } from '../../socle/http.js';
+import { peut } from '../../socle/droits.js';
 import { definirReglage } from '../../socle/reglages.js';
 import {
   ALIAS_NOM_SALARIES, CLE_SOLDE_BANCAIRE, TYPES_ECRITURE, construireEtVerrouiller, corrigerLigneTotale, dernierReleve, ecrituresBrutes,
@@ -21,7 +22,7 @@ import { changerImage, lireImage } from './apparence.js';
 import { storage } from '../../socle/storage.js';
 import { moduleActif } from '../../socle/site.js';
 import { paliersCommuns } from '../paie.js';
-import { ajouterArticleCatalogue, ajouterCategorieCatalogue, listeCategoriesCatalogue, renommerCategorieCatalogue, supprimerCategorieCatalogue, ordonnerCatalogue, classementFactures, contratsAvecSalon, envoyerFactureManuel, envoyerLienSignature, factureSignable, infoLienSignature, listerCatalogue, resumeSignature, signerFacture, modifierArticleCatalogue, supprimerArticleCatalogue } from '../facture.js';
+import { ajouterArticleCatalogue, ajouterCategorieCatalogue, listeCategoriesCatalogue, renommerCategorieCatalogue, supprimerCategorieCatalogue, ordonnerCatalogue, classementFactures, contratsAvecSalon, devisExpire, envoyerFactureManuel, envoyerLienSignature, factureSignable, infoLienSignature, listerCatalogue, refuserDevis, refuserDevisEnLigne, remettreDevisEnAttente, resumeSignature, signerFacture, transformerDevis, modifierArticleCatalogue, supprimerArticleCatalogue } from '../facture.js';
 import { Refus, traiter } from '../refus.js';
 import { servicesEnSuspensSemaine } from '../services.js';
 import { caBrutReleve, estLigneTotal, indexColonne, minuscules, normaliserNom } from '../stats/releve.js';
@@ -173,6 +174,28 @@ async function avecAuteurs<T extends { compteId: number | null }>(lignes: T[]) {
   return lignes.map(l => ({ ...l, saisiePar: l.compteId != null ? parId.get(l.compteId) ?? null : null }));
 }
 
+// compléments de lecture d'un lot de factures (liste et fiche) : demande d'origine, salon connu (celui du contrat, sinon celui de la
+// demande), possibilité d'envoyer un lien d'accord ou de confirmation, devis expiré. Un devis se signe tant qu'il attend l'accord, et le
+// salon se demande s'il n'y en a pas ; une facture, elle, exige le salon de son contrat.
+async function contexteFactures(factures: { contratId: number | null; demandeId: number | null }[]) {
+  const ids = (cle: 'contratId' | 'demandeId') => [...new Set(factures.map(f => f[cle]).filter((id): id is number => id !== null))];
+  const [avecSalon, demandes] = await Promise.all([
+    contratsAvecSalon(ids('contratId')),
+    ids('demandeId').length ? prisma.demande.findMany({ where: { id: { in: ids('demandeId') } }, select: { id: true, nom: true, salonDiscordId: true } }) : [],
+  ]);
+  const parId = new Map(demandes.map(d => [d.id, d]));
+  return (f: { contratId: number | null; demandeId: number | null; nature: string; statutPaiement: string; dateEcheance: Date | null; source: string; clientNom: string; avoirDeId: number | null }) => {
+    const d = f.demandeId !== null ? parId.get(f.demandeId) : undefined;
+    const duContrat = f.contratId !== null && avecSalon.has(f.contratId);
+    return {
+      demandeNom: d?.nom ?? null,
+      expire: devisExpire(f),
+      salonDiscord: duContrat || !!d?.salonDiscordId,
+      signable: f.nature === 'devis' ? factureSignable(f) && f.statutPaiement === 'EN_ATTENTE' && !devisExpire(f) : factureSignable(f) && duContrat,
+    };
+  };
+}
+
 // ---------- catalogue de prestations : raccourci de saisie d'un article, nom + prix (réservé à qui saisit des factures) ----------
 compta.get('/api/compta/catalogue', ...gererFactures, async (_req, res) => { res.json({ catalogue: await listerCatalogue(), categories: await listeCategoriesCatalogue(), boutique: moduleActif('boutique'), stockage: storage.accepte }); });
 
@@ -232,8 +255,8 @@ compta.get('/api/compta/factures', ...voirFactures, async (req, res) => {
   // planPaiementId : règlement en plusieurs fois (page Échéanciers) ; son statut suit alors les échéances
   const plans = ids.length ? await prisma.echeancier.findMany({ where: { factureId: { in: ids } }, select: { id: true, factureId: true } }) : [];
   const planDe = new Map(plans.map(p => [p.factureId, p.id]));
-  const avecSalon = await contratsAvecSalon([...new Set(factures.map(f => f.contratId).filter((id): id is number => id !== null))]);
-  res.json({ factures: (await avecAuteurs(factures)).map(f => ({ ...sansSecrets(f), avoirEmis: avoirsDe.has(f.id), planPaiementId: planDe.get(f.id) ?? null, salonDiscord: f.contratId !== null && avecSalon.has(f.contratId), signable: factureSignable(f) && f.contratId !== null && avecSalon.has(f.contratId), signature: resumeSignature(f) })) });
+  const contexte = await contexteFactures(factures);
+  res.json({ factures: (await avecAuteurs(factures)).map(f => ({ ...sansSecrets(f), avoirEmis: avoirsDe.has(f.id), planPaiementId: planDe.get(f.id) ?? null, ...contexte(f), signature: resumeSignature(f) })) });
 });
 
 // classement de la semaine : déclaré avant /:id pour ne pas être avalé par elle. Le quota d'un grade se règle page Paie.
@@ -256,17 +279,25 @@ compta.post('/api/compta/factures/signature/:jeton', limiteSignature, traiter(as
   res.json({ ok: true });
 }));
 
+// le client refuse le devis (même lien, même identité Discord que son bon pour accord)
+compta.post('/api/compta/factures/signature/:jeton/refus', limiteSignature, traiter(async (req, res) => {
+  const identite = identiteVerifiee(req);
+  if (!identite) throw new Refus('Connectez-vous avec Discord pour répondre à ce devis.', 401);
+  await refuserDevisEnLigne(String(req.params.jeton), identite);
+  res.json({ ok: true });
+}));
+
 compta.get('/api/compta/factures/:id', ...voirFactures, async (req, res) => {
   const f = await prisma.facture.findUnique({ where: { id: intParam(req, 'id') } });
   if (!f) { res.status(404).json({ error: 'Facture introuvable.' }); return; }
   const avoir = await prisma.facture.findFirst({ where: { avoirDeId: f.id }, select: { id: true } });
-  const salon = f.contratId !== null && (await contratsAvecSalon([f.contratId])).size > 0;
-  res.json({ ...sansSecrets((await avecAuteurs([f]))[0]), avoirEmis: !!avoir, salonDiscord: salon, signable: factureSignable(f) && salon, signature: resumeSignature(f) });
+  const contexte = await contexteFactures([f]);
+  res.json({ ...sansSecrets((await avecAuteurs([f]))[0]), avoirEmis: !!avoir, ...contexte(f), signature: resumeSignature(f) });
 });
 
 // envoyer le lien de signature dans le salon du contrat
 compta.post('/api/compta/factures/:id/signature', ...gererFactures, traiter(async (req, res) => {
-  try { await envoyerLienSignature(intParam(req, 'id')); }
+  try { await envoyerLienSignature(intParam(req, 'id'), String(body(req).salonId ?? '')); }
   catch (e) {
     if (e instanceof Refus) throw e;
     throw new Refus(e instanceof ErreurDiscord ? e.message : 'Envoi à Discord impossible.', e instanceof ErreurDiscord ? e.statut : 502);
@@ -323,6 +354,16 @@ function construireLigneFacture(b: Record<string, unknown>) {
   };
 }
 
+// demande d'origine d'un devis ou d'une facture : elle doit exister, et la lier exige aussi le droit de gérer les demandes
+async function demandeOuNull(v: unknown, compte: Parameters<typeof peut>[0]): Promise<number | null> {
+  if (v === undefined || v === null || v === '') return null;
+  if (!moduleActif('demandes')) throw new Refus('Les demandes ne sont pas activées sur ce site.');
+  if (!peut(compte, 'demandes-gerer')) throw new Refus('Établir un devis ou une facture pour une demande exige aussi le droit de gérer les demandes.', 403);
+  const id = Number(v);
+  if (!Number.isInteger(id) || !(await prisma.demande.findUnique({ where: { id }, select: { id: true } }))) throw new Refus('Cette demande n’existe plus : rouvrez la page Demandes.', 409);
+  return id;
+}
+
 compta.post('/api/compta/factures', ...gererFactures, traiter(async (req, res) => {
   const b = body(req);
   const ligne = construireLigneFacture(b);
@@ -332,8 +373,11 @@ compta.post('/api/compta/factures', ...gererFactures, traiter(async (req, res) =
   if (!jourValide(dateFacture)) throw new Refus('La date de la facture est obligatoire.');
   const dateEcheance = String(b.dateEcheance ?? '').trim();
   if (dateEcheance && !jourValide(dateEcheance)) throw new Refus('La date d’échéance est invalide.');
+  // devis : même saisie, nature « devis » (« valable jusqu'au » = la date d'échéance) ; issu d'une demande, il en reprend le lien
+  const nature = b.nature === 'devis' ? 'devis' : 'facture';
+  const demandeId = await demandeOuNull(b.demandeId, req.compte);
   const data = {
-    ...ligne, source: 'manuel', statutPaiement: 'EN_ATTENTE', compteId: req.compte.id,
+    ...ligne, source: 'manuel', statutPaiement: 'EN_ATTENTE', compteId: req.compte.id, nature, demandeId,
     dateFacture: versDate(dateFacture),
     dateEcheance: dateEcheance ? versDate(dateEcheance) : null,
   };
@@ -341,6 +385,7 @@ compta.post('/api/compta/factures', ...gererFactures, traiter(async (req, res) =
   // la même transaction que la création (jamais deux factures pour une même période)
   const contratId = b.contratId === undefined || b.contratId === null ? null : Number(b.contratId);
   if (contratId !== null && !Number.isInteger(contratId)) throw new Refus('Contrat invalide.');
+  if (contratId !== null && nature === 'devis') throw new Refus('Un devis ne se rattache pas à un contrat : facturez le contrat depuis sa fiche.');
   const f = contratId === null
     ? await prisma.facture.create({ data })
     : await prisma.$transaction(async tx => {
@@ -385,7 +430,8 @@ compta.patch('/api/compta/factures/:id', ...gererFactures, traiter(async (req, r
   const montantsFiges = f.source === 'manuel' && !f.avoirDeId && !aUnAvoir
     && (!!(await planPaiementDeFacture(f.id)) || (await prisma.echeance.count({ where: { factureId: f.id } })) > 0);
   if (f.source === 'manuel' && !f.avoirDeId && !aUnAvoir && !montantsFiges) {
-    await prisma.facture.update({ where: { id: f.id }, data: { ...dates, ...construireLigneFacture(b) } });
+    // un devis modifié n'est plus celui que le client a reçu : le lien d'accord envoyé ne sert plus (à renvoyer)
+    await prisma.facture.update({ where: { id: f.id }, data: { ...dates, ...construireLigneFacture(b), ...(f.nature === 'devis' ? { signatureJeton: null, signatureExpireLe: null } : {}) } });
   } else {
     await prisma.facture.update({ where: { id: f.id }, data: dates });
   }
@@ -411,6 +457,7 @@ const STATUTS_MANUELS = ['EN_ATTENTE', 'PAYEE', 'ANNULEE'];
 compta.post('/api/compta/factures/:id/statut', ...gererFactures, traiter(async (req, res) => {
   const f = await prisma.facture.findUnique({ where: { id: intParam(req, 'id') } });
   if (!f) throw new Refus('Facture introuvable.', 404);
+  if (f.nature === 'devis') throw new Refus('Un devis ne se paie pas : transformez-le en facture pour l’encaisser.', 409);
   // une facture de la boutique se marque payée (ou de nouveau en attente) ici ; elle s'annule avec sa commande (page Commandes)
   if (!['manuel', 'boutique'].includes(f.source) || f.avoirDeId) throw new Refus('Seule une facture saisie à la main ou de la boutique peut changer de statut.', 403);
   const statut = String(body(req).statut ?? '');
@@ -425,6 +472,11 @@ compta.post('/api/compta/factures/:id/statut', ...gererFactures, traiter(async (
   await prisma.facture.update({ where: { id: f.id }, data: { statutPaiement: statut } });
   res.json({ ok: true });
 }));
+
+// gestes de l'équipe sur un devis (facture.ts) : transformer (accord donné hors du site), refuser, remettre en attente d'accord
+compta.post('/api/compta/factures/:id/transformer', ...gererFactures, traiter(async (req, res) => { await transformerDevis(intParam(req, 'id')); res.json({ ok: true }); }));
+compta.post('/api/compta/factures/:id/refuser', ...gererFactures, traiter(async (req, res) => { await refuserDevis(intParam(req, 'id')); res.json({ ok: true }); }));
+compta.post('/api/compta/factures/:id/remettre', ...gererFactures, traiter(async (req, res) => { await remettreDevisEnAttente(intParam(req, 'id')); res.json({ ok: true }); }));
 
 // avoir : facture séparée à montants négatifs, liée à l'originale (avoirDeId) — une facture payée seulement, jamais
 // un second avoir sur le même avoir ni deux avoirs sur la même facture. Une originale saisie à la main passe à

@@ -20,11 +20,11 @@ function formaterJourFr(iso) {
 // ---- tri des colonnes du tableau des factures ----
 const TRI_FACTURES = gestion.tableauTriable("factures-liste", {
   date: (a, b) => new Date(a.dateFacture) - new Date(b.dateFacture),
-  source: (a, b) => labelSourceFacture(a.source).localeCompare(labelSourceFacture(b.source), "fr", { sensitivity: "base" }),
+  source: (a, b) => libelleProvenance(a).localeCompare(libelleProvenance(b), "fr", { sensitivity: "base" }),
   client: (a, b) => (a.clientNom || "").localeCompare(b.clientNom || "", "fr", { sensitivity: "base" }),
   numero: (a, b) => (a.numeroFacture || "").localeCompare(b.numeroFacture || "", "fr", { numeric: true }),
   total: (a, b) => a.total - b.total,
-  statut: (a, b) => a.statutPaiement.localeCompare(b.statutPaiement, "fr", { sensitivity: "base" }),
+  statut: (a, b) => codeStatut(a).localeCompare(codeStatut(b), "fr", { sensitivity: "base" }),
 }, () => afficherFactures(), { cle: "date", sens: -1 });
 
 
@@ -47,6 +47,8 @@ let FACTURE_COURANTE = null;
 let FACTURES_TOUTES = null;   // chargées une fois ; provenance, statut, recherche et semaine filtrent ensuite côté client (instantané)
 let FACTURES_SOURCE = "";
 let FACTURES_STATUT = "";
+let FACTURES_ONGLET = "factures";   // « factures » ou « devis » : même liste, mêmes composants (voir ONGLETS_FACTURES)
+let MOI = null;                     // compte connecté (lien vers la demande d'origine : seulement avec le droit de la voir)
 
 // ---- semaine affichée : même recette que Run (pilule, flèches, raccourci clavier T, lundi AAAA-MM-JJ calendrier
 // Paris), à une différence près : navigation libre dans les deux sens (une facture peut être antérieure, ou son
@@ -96,6 +98,11 @@ document.addEventListener("keydown", e => {
 });
 majNavSemaineFactures();
 
+// devis : une facture marquée « devis » (nature), établie pour une demande ou saisie à la main ; il ne compte nulle part dans l'argent
+// tant qu'il n'est pas devenu facture (server/src/entreprise/facture.ts)
+const estDevis = f => f?.nature === "devis";
+const numeroDocument = f => f.numeroFacture || `n° ${f.id}`;
+const libelleProvenance = f => estDevis(f) ? (f.demandeNom ? `Demande de ${f.demandeNom}` : "Saisie manuelle") : labelSourceFacture(f.source);
 function labelSourceFacture(s) {
   return s === "order" ? "Commande Discord" : s === "monitoring" ? "Facture en jeu" : s === "manuel" ? "Saisie manuelle" : s === "boutique" ? "Boutique" : s;
 }
@@ -107,7 +114,10 @@ const STATUTS_PAIEMENT = {
   PAYEE: ["Payée", "puce-ok"], EN_ATTENTE: ["En attente", "puce-or"], ANNULEE: ["Annulée", "puce-off"],
   // avoir d'une commande de la boutique annulée après paiement : la somme reste à rendre au client (page Commandes)
   A_REMBOURSER: ["À rembourser", "puce-alerte"],
+  // devis : en attente d'accord (statut EN_ATTENTE), refusé, ou expiré (EN_ATTENTE passé sa date de validité)
+  DEVIS_EN_ATTENTE: ["En attente d’accord", "puce-or"], REFUSE: ["Refusé", "puce-off"], EXPIRE: ["Expiré", "puce-off"],
 };
+const codeStatut = f => estDevis(f) ? (f.expire ? "EXPIRE" : f.statutPaiement === "EN_ATTENTE" ? "DEVIS_EN_ATTENTE" : f.statutPaiement) : f.statutPaiement;
 function badgeStatutFacture(statut) {
   if (!statut) return "—";
   const [libelle, classe] = STATUTS_PAIEMENT[statut] || [statut, ""];
@@ -149,30 +159,70 @@ const COULEURS_STATUT_FILTRE = { "": "var(--text-faint)", attente: "var(--accent
 // filtre provenance : même geste que le statut (select, pas des pilules — design-critique du 2026-10-21, trop de
 // place prise pour un seul choix actif à la fois)
 const LIBELLES_SOURCE_FILTRE = { "": "Toutes les provenances", order: "Commande Discord", monitoring: "Facture en jeu", manuel: "Saisie manuelle", boutique: "Boutique" };
+const LIBELLES_STATUT_DEVIS = { "": "Tous les statuts", attente: "En attente d’accord", refuse: "Refusé", expire: "Expiré" };
+const COULEURS_STATUT_DEVIS = { "": "var(--text-faint)", attente: "var(--accent-dark)", refuse: "var(--erreur)", expire: "var(--erreur)" };
+const CATEGORIES_STATUT_DEVIS = { DEVIS_EN_ATTENTE: "attente", REFUSE: "refuse", EXPIRE: "expire" };
+
+// onglets « Factures » et « Devis » : une seule liste, un seul tiroir ; chacun garde ses filtres, ses chiffres et ses libellés
+const ONGLETS_FACTURES = {
+  factures: {
+    nature: "facture", recherche: "Client ou n° de facture", vide: "Aucune facture ne correspond à ce filtre.",
+    sources: ["", "order", "monitoring", "manuel"], libellesSource: LIBELLES_SOURCE_FILTRE, source: f => f.source,
+    statuts: LIBELLES_STATUT_FILTRE, couleurs: COULEURS_STATUT_FILTRE, categorie: f => categorieStatutFacture(f.statutPaiement),
+  },
+  devis: {
+    nature: "devis", recherche: "Client ou n° de devis", vide: "Aucun devis ne correspond à ce filtre.",
+    sources: ["", "demande", "manuel"], libellesSource: { "": "Toutes les provenances", demande: "Demande", manuel: "Saisie manuelle" }, source: f => f.demandeId ? "demande" : "manuel",
+    statuts: LIBELLES_STATUT_DEVIS, couleurs: COULEURS_STATUT_DEVIS, categorie: f => CATEGORIES_STATUT_DEVIS[codeStatut(f)] || "",
+  },
+};
+const ongletFactures = () => ONGLETS_FACTURES[FACTURES_ONGLET];
+const documentsOnglet = () => (FACTURES_TOUTES || []).filter(f => (f.nature || "facture") === ongletFactures().nature);
+// filtres de l'onglet affiché (choix remis à zéro à chaque changement d'onglet)
+function peuplerFiltres() {
+  const o = ongletFactures();
+  FACTURES_SOURCE = ""; FACTURES_STATUT = "";
+  document.getElementById("factures-filtre-source").value = "";
+  document.getElementById("factures-filtre-statut").value = "";
+  remplirSelect("factures-filtre-source", o.sources.map(v => ({ valeur: v, libelle: o.libellesSource[v] })));
+  remplirSelect("factures-filtre-statut", Object.keys(o.statuts).map(v => ({ valeur: v, libelle: o.statuts[v] })), { pastille: v => o.couleurs[v] });
+  document.getElementById("factures-recherche").placeholder = o.recherche;
+}
 
 // provenance, statut (deux <select>), recherche (client ou n°) et semaine affichée (FACTURES_SEMAINE, toujours
 // renseignée — comme Run) appliqués ensemble, sur les données déjà chargées
 function facturesFiltrees() {
+  const o = ongletFactures();
   const recherche = document.getElementById("factures-recherche").value.trim().toLowerCase();
   const debutSemaine = new Date(`${FACTURES_SEMAINE}T00:00:00Z`);
   const finSemaine = new Date(debutSemaine.getTime() + 7 * 86400000);
-  return TRI_FACTURES.appliquer((FACTURES_TOUTES || []).filter(f =>
-    (!FACTURES_SOURCE || f.source === FACTURES_SOURCE) &&
-    (!FACTURES_STATUT || categorieStatutFacture(f.statutPaiement) === FACTURES_STATUT) &&
+  return TRI_FACTURES.appliquer(documentsOnglet().filter(f =>
+    (!FACTURES_SOURCE || o.source(f) === FACTURES_SOURCE) &&
+    (!FACTURES_STATUT || o.categorie(f) === FACTURES_STATUT) &&
     (!recherche || f.clientNom.toLowerCase().includes(recherche) || f.numeroFacture.toLowerCase().includes(recherche)) &&
     (new Date(f.dateFacture) >= debutSemaine && new Date(f.dateFacture) < finSemaine)
   ));
 }
 
+// chiffres clés des devis de la vue actuelle : ce qui attend une réponse, et ce qui n'aboutira pas
+function chiffresDevis(lignes) {
+  const attente = lignes.filter(f => codeStatut(f) === "DEVIS_EN_ATTENTE");
+  return [
+    carteChiffre("En attente d’accord", formaterArgentStats(attente.reduce((s, f) => s + f.total, 0)),
+      attente.length ? `${attente.length} devis ${attente.length > 1 ? "envoyés" : "envoyé"}, en attente de réponse` : "Aucun devis en attente de réponse", true),
+    carteChiffre("Refusés ou expirés", String(lignes.length - attente.length), ""),
+  ];
+}
+
 function afficherFactures() {
-  const toutes = FACTURES_TOUTES || [];
-  document.querySelectorAll("#factures-filtre-source option").forEach(o => {
-    const n = o.value ? toutes.filter(f => f.source === o.value).length : toutes.length;
-    o.textContent = `${LIBELLES_SOURCE_FILTRE[o.value]} (${n})`;
+  const o = ongletFactures(), toutes = documentsOnglet();
+  document.querySelectorAll("#factures-filtre-source option").forEach(opt => {
+    const n = opt.value ? toutes.filter(f => o.source(f) === opt.value).length : toutes.length;
+    opt.textContent = `${o.libellesSource[opt.value]} (${n})`;
   });
-  document.querySelectorAll("#factures-filtre-statut option").forEach(o => {
-    const n = o.value ? toutes.filter(f => categorieStatutFacture(f.statutPaiement) === o.value).length : toutes.length;
-    o.textContent = `${LIBELLES_STATUT_FILTRE[o.value]} (${n})`;
+  document.querySelectorAll("#factures-filtre-statut option").forEach(opt => {
+    const n = opt.value ? toutes.filter(f => o.categorie(f) === opt.value).length : toutes.length;
+    opt.textContent = `${o.statuts[opt.value]} (${n})`;
   });
   // réinitialiser : visible seulement si un filtre (hors semaine, qui n'en est pas un) est actif
   document.getElementById("factures-filtres-reinitialiser").classList.toggle("cache",
@@ -181,24 +231,27 @@ function afficherFactures() {
   const vide = document.getElementById("factures-vide"), resultat = document.getElementById("factures-resultat");
   // chiffres clés de la vue actuelle (provenance + statut + recherche) : le montant total facturé pèse plus que le
   // nombre de lignes, mis en avant (carteChiffre(..., accent=true))
-  document.getElementById("factures-chiffres").innerHTML = [
+  document.getElementById("factures-chiffres").innerHTML = (FACTURES_ONGLET === "devis" ? chiffresDevis(lignes) : [
     carteChiffre("Total facturé", formaterArgentStats(lignes.reduce((s, f) => s + f.total, 0)), FACTURES_SOURCE ? labelSourceFacture(FACTURES_SOURCE) : "Toutes provenances", true),
     carteChiffre("Factures", String(lignes.length), ""),
-  ].join("");
-  if (!lignes.length) { vide.classList.remove("cache"); resultat.classList.add("cache"); return; }
+  ]).join("");
+  if (!lignes.length) {
+    document.getElementById("factures-vide-texte").textContent = !toutes.length && FACTURES_ONGLET === "devis" ? "Aucun devis pour le moment. « Nouveau devis » en crée un, ou « Établir un devis » depuis une demande." : o.vide;
+    vide.classList.remove("cache"); resultat.classList.add("cache"); return;
+  }
   vide.classList.add("cache"); resultat.classList.remove("cache");
   // une ligne par facture (composant .liste-lignes) : le nom du client ouvre le tiroir, le menu « ⋯ » porte les actions
   // secondaires ; en carte (place mesurée trop étroite), chaque cellule est précédée de son libellé
   const entete = `<div class="liste-entete entete-tri">${TRI_FACTURES.bouton("client", "Client")}${TRI_FACTURES.bouton("date", "Date")}${TRI_FACTURES.bouton("source", "Provenance")}<span class="liste-entete-droite">${TRI_FACTURES.bouton("total", "Total")}</span>${TRI_FACTURES.bouton("statut", "Statut")}<span></span></div>`;
-  document.getElementById("factures-liste").innerHTML = entete + lignes.map(f => `<button type="button" class="ligne-liste${f.statutPaiement === "ANNULEE" ? " ligne-liste--terminee" : ""}" data-facture-voir="${f.id}" aria-label="Ouvrir la facture de ${echapper(f.clientNom) || "client inconnu"}">
+  document.getElementById("factures-liste").innerHTML = entete + lignes.map(f => `<button type="button" class="ligne-liste${f.statutPaiement === "ANNULEE" ? " ligne-liste--terminee" : ""}" data-facture-voir="${f.id}" aria-label="Ouvrir ${estDevis(f) ? "le devis" : "la facture"} de ${echapper(f.clientNom) || "client inconnu"}">
       <span class="ligne-identite">
         <span class="admin-avatar" aria-hidden="true">${echapper(initiales(f.clientNom || "?"))}</span>
         <span class="ligne-nom"><strong>${echapper(f.clientNom) || "Client inconnu"}</strong>${f.avoirDeId ? '<span class="puce puce-off">Avoir</span>' : ""}</span>
       </span>
       <span class="ligne-cellule" data-libelle="Date">${echapper(formaterDateAdmin(f.dateFacture))}</span>
-      <span class="ligne-cellule" data-libelle="Provenance">${echapper(labelSourceFacture(f.source))}</span>
+      <span class="ligne-cellule" data-libelle="Provenance">${echapper(libelleProvenance(f))}</span>
       <span class="ligne-cellule ligne-cellule--montant" data-libelle="Total"><span>${formaterArgentStats(f.total)}</span></span>
-      <span class="ligne-cellule" data-libelle="Statut"><span>${badgeStatutFacture(f.statutPaiement)}</span></span>
+      <span class="ligne-cellule" data-libelle="Statut"><span>${badgeStatutFacture(codeStatut(f))}</span></span>
       <span class="ligne-chevron" aria-hidden="true">${fleche("droite")}</span>
     </button>`).join("");
   gestion.listeEnCartes(document.getElementById("factures-liste"), 780, true);
@@ -218,6 +271,7 @@ const STATUTS_FACTURE_MANUELLE = {
 // avoir a été émis pour une facture payée (son statut ne peut plus changer, routes/compta.ts) ; Créer un avoir
 // n'apparaît que si l'action a un sens pour cette facture.
 function actionsFacture(f) {
+  if (estDevis(f)) return actionsDevis(f);
   // un avoir n'est pas modifiable : il reprend tels quels les montants qu'il annule (server/src/entreprise/routes/compta.ts)
   const editable = f.source === "manuel" && !f.avoirDeId;
   const items = [];
@@ -247,13 +301,25 @@ function actionsFacture(f) {
   }
   return items;
 }
+// Actions d'un devis : l'envoyer, demander l'accord du client (lien à jeton, même page que la confirmation de lecture), le transformer
+// en facture à la main (accord donné à l'oral ou en jeu), le marquer refusé — ou le remettre en attente d'accord s'il l'est.
+// Un devis expiré ne reçoit plus de demande d'accord (f.signable, serveur) : on change sa date de validité d'abord.
+function actionsDevis(f) {
+  const items = [`<button type="button" class="btn btn-fantome" data-exige="factures" data-facture-discord="${f.id}">${gestion.ico("sync")} Envoyer sur Discord</button>`];
+  if (f.signable) items.push(`<button type="button" class="btn btn-fantome" data-exige="factures" data-facture-signature="${f.id}">${gestion.ico("check")} Demander l’accord du client</button>`);
+  if (f.statutPaiement === "EN_ATTENTE") {
+    items.push(`<button type="button" class="btn btn-fantome" data-exige="factures" data-devis-transformer="${f.id}">${gestion.ico("receipt")} Transformer en facture</button>`,
+      `<button type="button" class="btn btn-fantome" data-exige="factures" data-devis-refuser="${f.id}">${gestion.ico("fermer")} Marquer refusé</button>`);
+  } else items.push(`<button type="button" class="btn btn-fantome" data-exige="factures" data-devis-remettre="${f.id}">${gestion.ico("sync")} Remettre en attente d’accord</button>`);
+  return items;
+}
 // pied du tiroir : Aperçu et actions à gauche ; Supprimer et Enregistrer/Ajouter à droite (pas d'Annuler : le ✕ ferme, avec confirmation si saisie)
 function dessinerPiedFacture(f, editable) {
   // actions sur leur ligne, puis Supprimer et Enregistrer groupés à gauche (même pied que les autres tiroirs)
   const actions = [], fin = [];
   if (f) actions.push(`<button type="button" class="btn btn-fantome" data-pied-apercu>${gestion.ico("sheet")} Aperçu</button>`, gestion.actionsPied(actionsFacture(f)));
   if (f && f.source === "manuel") fin.push(`<button type="button" class="btn btn-danger" data-exige="factures" data-pied-supprimer>${gestion.ico("trash")} Supprimer</button>`);
-  if (editable) fin.push(`<button type="submit" class="btn btn-or" data-exige="factures" id="bouton-facture-enregistrer">${f ? "Enregistrer" : "Ajouter"}</button>`);
+  if (editable) fin.push(`<button type="submit" class="btn btn-or" data-exige="factures" id="bouton-facture-enregistrer">${f ? "Enregistrer" : CREATION.nature === "devis" ? "Créer le devis" : "Ajouter"}</button>`);
   document.getElementById("facture-pied").innerHTML = `${actions.length ? `<div class="tiroir-pied-actions">${actions.join("")}</div>` : ""}${fin.length ? `<div class="tiroir-pied-fin">${fin.join("")}</div>` : ""}`;
 }
 document.getElementById("factures-liste").addEventListener("click", ev => {
@@ -271,9 +337,18 @@ document.getElementById("facture-pied").addEventListener("click", ev => {
   }
   if (bouton.dataset.factureDiscord) { envoyerFactureDiscord(Number(bouton.dataset.factureDiscord)); return; }
   if (bouton.dataset.factureSignature) {
-    actionFactureLigne(Number(bouton.dataset.factureSignature), "signature", { libelle: "Lien de confirmation envoyé", confirmation: { texte: "Un lien personnel, valable 7 jours, est envoyé dans le salon Discord du contrat. Le client s’y connecte avec Discord pour confirmer qu’il a relu la facture ; un nouveau lien remplace l’ancien.", titre: "Envoyer le lien de confirmation ?", bouton: "Envoyer le lien" } });
+    const id = Number(bouton.dataset.factureSignature), doc = FACTURES_TOUTES.find(x => x.id === id) || FACTURE_COURANTE;
+    if (estDevis(doc)) { demanderAccordDevis(doc); return; }
+    actionFactureLigne(id, "signature", { libelle: "Lien de confirmation envoyé", confirmation: { texte: "Un lien personnel, valable 7 jours, est envoyé dans le salon Discord du contrat. Le client s’y connecte avec Discord pour confirmer qu’il a relu la facture ; un nouveau lien remplace l’ancien.", titre: "Envoyer le lien de confirmation ?", bouton: "Envoyer le lien" } });
     return;
   }
+  if (bouton.dataset.devisTransformer) {
+    return actionFactureLigne(Number(bouton.dataset.devisTransformer), "transformer", { libelle: "Devis transformé en facture", confirmation: { texte: "Le client n’a pas donné son accord en ligne : la fiche devient une facture « en attente », datée d’aujourd’hui, et compte dans le chiffre d’affaires. Le lien d’accord envoyé, s’il y en a un, ne sert plus.", titre: "Transformer ce devis en facture ?", bouton: "Transformer en facture" } });
+  }
+  if (bouton.dataset.devisRefuser) {
+    return actionFactureLigne(Number(bouton.dataset.devisRefuser), "refuser", { libelle: "Devis marqué refusé", confirmation: { texte: "Le devis reste dans la liste, « Refusé », et le lien d’accord envoyé ne sert plus. Vous pourrez le remettre en attente d’accord.", titre: "Marquer ce devis refusé ?", bouton: "Marquer refusé" } });
+  }
+  if (bouton.dataset.devisRemettre) return actionFactureLigne(Number(bouton.dataset.devisRemettre), "remettre", { libelle: "Devis remis en attente d’accord", confirmation: null });
   if (bouton.dataset.facturePlusieursFois) { location.href = `echeanciers.html?nouveauPaiement=${bouton.dataset.facturePlusieursFois}`; return; }
   if (bouton.dataset.factureAvoir) {
     actionFactureLigne(Number(bouton.dataset.factureAvoir), "avoir",
@@ -285,14 +360,14 @@ const SALON_ID_VALIDE = /^\d{15,22}$/;
 
 // Fenêtre dédiée (pas gestion.confirmer, qui n'a pas de champ de saisie) : demande l'identifiant du salon où envoyer une
 // facture sans salon connu. Même recette que gestion.confirmer (focus piégé, Échap annule, focus rendu à l'origine).
-function demanderSalonDiscord() {
+function demanderSalonDiscord({ titre = "Envoyer sur Discord", texte = "Cette facture n’est liée à aucun salon : indiquez l’identifiant du salon Discord où l’envoyer." } = {}) {
   return new Promise(resolve => {
     const avant = document.activeElement;
     const fond = document.createElement("div");
     fond.className = "modale-fond modale-compacte";
     fond.innerHTML = `<div class="modale modale-compacte" style="max-width:420px;" role="dialog" aria-modal="true" aria-labelledby="salon-discord-titre">
-      <div class="modale-entete"><h2 class="modale-titre" id="salon-discord-titre">Envoyer sur Discord</h2></div>
-      <p>Cette facture n’est liée à aucun salon : indiquez l’identifiant du salon Discord où l’envoyer.</p>
+      <div class="modale-entete"><h2 class="modale-titre" id="salon-discord-titre">${echapper(titre)}</h2></div>
+      <p>${echapper(texte)}</p>
       <div class="champ" style="margin:14px 0;">
         <label for="salon-discord-id">Identifiant du salon</label>
         <input type="text" id="salon-discord-id" inputmode="numeric" autocomplete="off" placeholder="ex. 123456789012345678">
@@ -336,10 +411,21 @@ async function envoyerFactureDiscord(id) {
   const f = FACTURES_TOUTES.find(x => x.id === id) || (FACTURE_COURANTE?.id === id ? FACTURE_COURANTE : null);
   let salonId;
   if (!f?.salonDiscord) {
-    salonId = await demanderSalonDiscord();
+    salonId = await demanderSalonDiscord(estDevis(f) ? { texte: "Ce devis n’est lié à aucun salon : indiquez l’identifiant du salon Discord où l’envoyer." } : undefined);
     if (!salonId) return;
   }
-  actionFactureLigne(id, "discord", { libelle: "Facture envoyée sur Discord", confirmation: null, corps: salonId ? { salonId } : undefined });
+  actionFactureLigne(id, "discord", { libelle: estDevis(f) ? "Devis envoyé sur Discord" : "Facture envoyée sur Discord", confirmation: null, corps: salonId ? { salonId } : undefined });
+}
+// Demander l'accord du client : un lien personnel, dans le salon de la demande ou du client (demandé s'il n'y en a pas, jamais mémorisé)
+async function demanderAccordDevis(f) {
+  let salonId;
+  if (!f.salonDiscord) {
+    salonId = await demanderSalonDiscord({ titre: "Demander l’accord du client", texte: "Ce devis n’est lié à aucun salon : indiquez l’identifiant du salon Discord où envoyer le lien d’accord." });
+    if (!salonId) return;
+  }
+  const validite = f.dateEcheance ? `jusqu’au ${formaterJourFr(f.dateEcheance)}` : "7 jours";
+  actionFactureLigne(f.id, "signature", { libelle: "Demande d’accord envoyée", corps: salonId ? { salonId } : undefined,
+    confirmation: { texte: `Un lien personnel, valable ${validite}, est envoyé dans le salon Discord du client. Il y relit le devis, se connecte avec Discord, puis donne son accord ou le refuse ; un nouveau lien remplace l’ancien.`, titre: "Demander l’accord du client ?", bouton: "Envoyer le lien" } });
 }
 
 // changer de statut / créer un avoir, depuis le pied de la fiche ouverte : recharge la liste et redessine la fiche
@@ -355,7 +441,7 @@ async function actionFactureLigne(id, route, { libelle, confirmation, corps }) {
   }
 }
 
-ameliorerSelect(document.getElementById("factures-filtre-source"));
+peuplerFiltres();
 document.getElementById("factures-filtre-source").addEventListener("change", e => {
   FACTURES_SOURCE = e.target.value;
   afficherFactures();
@@ -365,7 +451,6 @@ const STATUT_DEMANDE = new URLSearchParams(location.search).get("statut");
 if (STATUT_DEMANDE && Object.prototype.hasOwnProperty.call(LIBELLES_STATUT_FILTRE, STATUT_DEMANDE)) {
   document.getElementById("factures-filtre-statut").value = FACTURES_STATUT = STATUT_DEMANDE;
 }
-ameliorerSelect(document.getElementById("factures-filtre-statut"), v => COULEURS_STATUT_FILTRE[v]);
 document.getElementById("factures-filtre-statut").addEventListener("change", e => {
   FACTURES_STATUT = e.target.value;
   afficherFactures();
@@ -416,15 +501,15 @@ function rendreDocumentFacture(f) {
     <header class="facture-doc-entete">
       <div class="facture-doc-marque"><img src="/assets/logo.png" alt="" class="facture-doc-logo"><strong>${echapper(socle.nomSite)}</strong></div>
       <div class="facture-doc-ref">
-        <span class="facture-doc-ref-libelle">Facture</span>
+        <span class="facture-doc-ref-libelle">${estDevis(f) ? "Devis" : "Facture"}</span>
         <strong>${echapper(f.numeroFacture) || `N° ${f.id}`}</strong>
-        <span class="facture-doc-date">${echapper(formaterDateAdmin(f.dateFacture))}${f.dateEcheance ? ` · échéance ${echapper(formaterDateAdmin(f.dateEcheance))}` : ""}</span>
+        <span class="facture-doc-date">${echapper(formaterDateAdmin(f.dateFacture))}${f.dateEcheance ? ` · ${estDevis(f) ? "valable jusqu’au" : "échéance"} ${echapper(formaterDateAdmin(f.dateEcheance))}` : ""}</span>
       </div>
     </header>
     <div class="facture-doc-bandeau" aria-hidden="true"></div>
     <div class="facture-doc-infos">
       <div><span class="facture-doc-petit">Client</span><strong>${echapper(f.clientNom) || "Client inconnu"}</strong></div>
-      <div><span class="facture-doc-petit">Statut</span>${badgeStatutDoc(f.statutPaiement)}</div>
+      <div><span class="facture-doc-petit">Statut</span>${badgeStatutDoc(codeStatut(f))}</div>
     </div>
     ${articles.length ? `<table class="facture-doc-table"><thead><tr><th>Article</th><th>Qté</th><th>Prix unitaire</th><th>Montant</th></tr></thead><tbody>${
       articles.map(a => `<tr><td>${echapper(a.name)}</td><td>${echapper(a.quantity)}</td><td>${formaterArgentStats(a.unitPrice)}</td><td>${formaterArgentStats(a.quantity * a.unitPrice)}</td></tr>`).join("")
@@ -440,7 +525,7 @@ function rendreDocumentFacture(f) {
 }
 function ouvrirApercuFacture(f) {
   if (!f) return;
-  document.getElementById("titre-modale-apercu-facture").textContent = f.numeroFacture ? `Facture ${f.numeroFacture}` : `Facture n° ${f.id}`;
+  document.getElementById("titre-modale-apercu-facture").textContent = `${estDevis(f) ? "Devis" : "Facture"} ${numeroDocument(f)}`;
   document.getElementById("apercu-facture-corps").innerHTML = rendreDocumentFacture(f);
   document.getElementById("modale-apercu-facture").classList.remove("cache");
   document.getElementById("fermer-modale-apercu-facture").focus();
@@ -532,14 +617,16 @@ document.getElementById("bouton-apercu-copier").addEventListener("click", async 
 async function supprimerFactureCourante() {
   const f = FACTURE_COURANTE;
   if (!f) return;
-  const ok = await gestion.confirmer("Cette facture saisie à la main sera définitivement supprimée.", "Supprimer cette facture ?", "Supprimer la facture");
+  const ok = estDevis(f)
+    ? await gestion.confirmer("Ce devis sera définitivement supprimé.", "Supprimer ce devis ?", "Supprimer le devis")
+    : await gestion.confirmer("Cette facture saisie à la main sera définitivement supprimée.", "Supprimer cette facture ?", "Supprimer la facture");
   if (!ok) return;
   try {
     await socle.api(`/api/compta/factures/${f.id}`, { method: "DELETE" });
     fermerModaleFactureForm();
     chargerFactures();
   } catch (e) {
-    gestion.message("zone-message-factures", "Impossible de supprimer cette facture : " + e.message);
+    gestion.message("zone-message-factures", `Impossible de supprimer ${estDevis(f) ? "ce devis" : "cette facture"} : ` + e.message);
   }
 }
 
@@ -637,7 +724,10 @@ champDateFr(document.getElementById("facture-echeance"));
 // employé de Ressources humaines (gestion/rh.js, ouvrirFicheEmploye). Tous les champs ne sont éditables qu'à la
 // création ou sur une facture saisie à la main et qui n'est pas elle-même un avoir (routes/compta.ts) : une facture
 // reçue du bot (commande Discord, facture en jeu) ou un avoir s'affiche entièrement en lecture seule.
-async function ouvrirFactureForm(id) {
+// ce que la création en cours établit : une facture ou un devis, éventuellement pour une demande (bouton « Établir un devis » /
+// « Facturer directement » de la page Demandes : ?nouveau=devis&demande=<id>)
+let CREATION = { nature: "facture", demande: null };
+async function ouvrirFactureForm(id, creation = { nature: "facture", demande: null }) {
   gestion.message("zone-message-modale-facture", "");
   let f = null;
   if (id) {
@@ -645,30 +735,43 @@ async function ouvrirFactureForm(id) {
     catch (e) { gestion.message("zone-message-factures", "Impossible d'ouvrir cette facture : " + e.message); return; }
   }
   FACTURE_COURANTE = f;
+  CREATION = creation;
+  const devis = f ? estDevis(f) : creation.nature === "devis";
+  // mêmes champs, autres mots : un devis est une facture sous un autre nom (« valable jusqu'au » = la date d'échéance)
+  const libelle = (selecteur, html) => { document.querySelector(selecteur).innerHTML = html; };
+  libelle('label[for="facture-numero"]', `N° de ${devis ? "devis" : "facture"} <small>facultatif</small>`);
+  libelle('label[for="facture-date"]', `Date ${devis ? "du devis" : "de la facture"}`);
+  libelle('label[for="facture-echeance"]', `${devis ? "Valable jusqu’au" : "Date d’échéance"} <small>facultatif</small>`);
+  libelle("#facture-lecture-numero-libelle", `N° de ${devis ? "devis" : "facture"}`);
+  libelle("#facture-lecture-date-libelle", `Date ${devis ? "du devis" : "de la facture"}`);
+  libelle("#facture-lecture-echeance-libelle", devis ? "Valable jusqu’au" : "Date d’échéance");
   noteContratFacture(f?.contratId ? { debut: f.periodeDebut?.slice(0, 10), fin: f.periodeFin?.slice(0, 10) } : null);
   etatSignatureFacture(f);
   // un avoir n'est pas modifiable : il reprend tels quels les montants qu'il annule (server/src/entreprise/routes/compta.ts)
   const editable = !f || (f.source === "manuel" && !f.avoirDeId);
 
-  document.getElementById("titre-modale-facture-form").textContent = f ? (f.numeroFacture ? `Facture ${f.numeroFacture}` : `Facture n° ${f.id}`) : "Nouvelle facture";
+  document.getElementById("titre-modale-facture-form").textContent = f ? `${devis ? "Devis" : "Facture"} ${numeroDocument(f)}` : devis ? "Nouveau devis" : "Nouvelle facture";
 
   // provenance, détail de la source et statut : seulement pour une facture existante
   document.getElementById("facture-infos").classList.toggle("cache", !f);
   if (f) {
     const detail = detailSourceFacture(f);
-    document.getElementById("facture-infos-texte").innerHTML = `${echapper(labelSourceFacture(f.source))}${detail ? ` · ${detail}` : ""}`;
-    document.getElementById("facture-infos-statut").innerHTML = badgeStatutFacture(f.statutPaiement);
+    document.getElementById("facture-infos-texte").innerHTML = devis
+      ? `${f.saisiePar ? `Saisi par ${echapper(f.saisiePar)}` : "Saisi à la main"}${f.demandeNom ? ` · Demande de ${echapper(f.demandeNom)}` : ""}`
+      : `${echapper(labelSourceFacture(f.source))}${detail ? ` · ${detail}` : ""}`;
+    document.getElementById("facture-infos-statut").innerHTML = badgeStatutFacture(codeStatut(f));
   }
   const noteAvoir = f?.avoirDeId ? `Avoir émis pour la facture n° ${f.avoirDeId}.` : f?.avoirEmis ? "Un avoir a été émis pour cette facture." : "";
   document.getElementById("facture-note-avoir").textContent = noteAvoir;
   document.getElementById("facture-note-avoir").classList.toggle("cache", !noteAvoir);
   document.getElementById("facture-aide-saisie").classList.toggle("cache", !!f);
+  if (!f) document.getElementById("facture-aide-saisie").innerHTML = aideSaisieFacture(creation);
 
   // client / n° : éditables (création, ou facture manuelle), texte simple sinon (le serveur les ignorerait de toute
   // façon pour une facture reçue du bot)
   document.getElementById("facture-identite-edition").classList.toggle("cache", !editable);
   document.getElementById("facture-identite-lecture").classList.toggle("cache", editable);
-  document.getElementById("facture-client").value = f?.clientNom || "";
+  document.getElementById("facture-client").value = f?.clientNom || creation.demande?.entrepriseNom || creation.demande?.nom || "";
   document.getElementById("facture-client").required = editable;
   document.getElementById("facture-numero").value = f?.numeroFacture || "";
   if (!editable) {
@@ -708,6 +811,14 @@ async function ouvrirFactureForm(id) {
 }
 function fermerModaleFactureForm() { document.getElementById("modale-facture-form").classList.add("cache"); }
 document.getElementById("bouton-nouvelle-facture").addEventListener("click", () => ouvrirFactureForm(null));
+document.getElementById("bouton-nouveau-devis").addEventListener("click", () => ouvrirFactureForm(null, { nature: "devis", demande: null }));
+// texte d'aide de la saisie (création seulement) : ce que ça crée, et pour qui
+function aideSaisieFacture({ nature, demande }) {
+  const pour = demande ? ` pour la demande de <b>${echapper(demande.nom)}</b>${demande.entrepriseNom ? ` (${echapper(demande.entrepriseNom)})` : ""}` : "";
+  if (nature === "devis") return `${demande ? `Devis${pour}.` : "Devis saisi à la main."} Il ne compte ni dans le chiffre d’affaires ni dans les quotas : seule la facture qu’il deviendra comptera.`;
+  if (!demande) return "Saisie manuelle : n'affecte pas les commandes Discord ni les factures reçues du bot. Elle est créée « en attente » ; vous la marquerez payée ou annulée depuis son détail.";
+  return `Facture${pour}. Elle est créée « en attente » ; vous la marquerez payée ou annulée depuis son détail.`;
+}
 document.getElementById("fermer-modale-facture-form").addEventListener("click", fermerModaleFactureForm);
 document.getElementById("modale-facture-form").addEventListener("click", (ev) => { if (ev.target.id === "modale-facture-form") fermerModaleFactureForm(); });
 
@@ -733,12 +844,14 @@ document.getElementById("formulaire-facture").addEventListener("submit", async (
   try {
     if (FACTURE_COURANTE) {
       await socle.api(`/api/compta/factures/${FACTURE_COURANTE.id}`, { method: "PATCH", body: corps });
-      gestion.notifier("Facture enregistrée ✓");
+      gestion.notifier(estDevis(FACTURE_COURANTE) ? "Devis enregistré ✓" : "Facture enregistrée ✓");
       await Promise.all([ouvrirFactureForm(FACTURE_COURANTE.id), chargerFactures()]);
     } else {
-      await socle.api("/api/compta/factures", { method: "POST", body: corps });
-      gestion.notifier("Facture ajoutée ✓");
+      const devis = CREATION.nature === "devis";
+      await socle.api("/api/compta/factures", { method: "POST", body: { ...corps, nature: CREATION.nature, demandeId: CREATION.demande?.id } });
+      gestion.notifier(devis ? "Devis créé ✓" : "Facture ajoutée ✓");
       fermerModaleFactureForm();
+      choisirOnglet(devis ? "devis" : "factures");   // le document créé se retrouve dans sa liste
       chargerFactures();
     }
   } catch (e) {
@@ -746,14 +859,30 @@ document.getElementById("formulaire-facture").addEventListener("submit", async (
   }
 });
 
-// lecture confirmée par le client (connexion Discord) : qui et quand ; ou lien envoyé, en attente
+// lecture confirmée par le client (connexion Discord) : qui et quand ; ou lien envoyé, en attente. Un devis dit où il en est (lien
+// d'accord envoyé, refusé, expiré) ; la facture née d'un devis dit d'où elle vient, avec un lien vers sa demande.
+const jourHeureFr = iso => {
+  const d = new Date(iso), o = { timeZone: "Europe/Paris" };
+  return `${d.toLocaleDateString("fr-FR", { ...o, day: "2-digit", month: "2-digit", year: "numeric" })} à ${d.toLocaleTimeString("fr-FR", { ...o, hour: "2-digit", minute: "2-digit" })}`;
+};
 function etatSignatureFacture(f) {
   const p = document.getElementById("facture-signature-etat"), s = f?.signature;
-  let texte = "";
-  if (s?.signeeLe) texte = `Lecture confirmée par ${s.signeePar || "le client"} (Discord) le ${new Date(s.signeeLe).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long", year: "numeric" })}. Le site garde une copie figée de la facture telle qu’elle a été lue.`;
-  else if (s?.lienEnvoye) texte = "Lien de confirmation envoyé au client : en attente de sa lecture (valable 7 jours).";
-  p.textContent = texte;
-  p.classList.toggle("cache", !texte);
+  const lienDemande = texte => f?.demandeId && MOI && socle.peut(MOI, "demandes-voir") ? ` <a href="/gestion/demandes.html?demande=${f.demandeId}">${echapper(texte)}</a>` : "";
+  let html = "";
+  if (estDevis(f)) {
+    if (f.statutPaiement === "REFUSE") html = `Devis refusé${f.devisRefusePar ? ` par ${echapper(f.devisRefusePar)} (Discord)` : ""} le ${echapper(formaterJourFr(f.devisRefuseLe))}.`;
+    else if (f.expire) html = `Ce devis a expiré le ${echapper(formaterJourFr(f.dateEcheance))} : le lien d’accord ne fonctionne plus. Changez sa date de validité pour le rouvrir.`;
+    else if (s?.lienEnvoye) html = `Demande d’accord envoyée au client dans son salon : en attente de sa réponse, valable ${f.dateEcheance ? `jusqu’au ${echapper(formaterJourFr(f.dateEcheance))}` : "7 jours"}.`;
+  } else if (f?.issueDuDevis) {
+    html = s?.signeeLe
+      ? `Issue du devis ${echapper(numeroDocument(f))} : bon pour accord de ${echapper(s.signeePar || "le client")} (Discord) le ${echapper(jourHeureFr(s.signeeLe))}, copie du devis conservée.${lienDemande(`Voir la demande de ${f.demandeNom}`)}`
+      : `Issue du devis ${echapper(numeroDocument(f))}, transformé en facture par l’équipe (accord donné hors du site).${lienDemande(`Voir la demande de ${f.demandeNom}`)}`;
+  } else if (f?.demandeId && f.demandeNom) {
+    html = `Établie pour la demande de ${echapper(f.demandeNom)}.${lienDemande("Voir la demande")}`;
+  } else if (s?.signeeLe) html = `Lecture confirmée par ${echapper(s.signeePar || "le client")} (Discord) le ${new Date(s.signeeLe).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long", year: "numeric" })}. Le site garde une copie figée de la facture telle qu’elle a été lue.`;
+  else if (s?.lienEnvoye) html = "Lien de confirmation envoyé au client : en attente de sa lecture (valable 7 jours).";
+  p.innerHTML = html;
+  p.classList.toggle("cache", !html);
 }
 
 // facture d'un contrat (créée depuis son échéancier) : la note dit quelles périodes elle couvre
@@ -766,27 +895,42 @@ function noteContratFacture(p) {
 
 // un seul appel de la coque pour toute la page (un second dessinerait le menu deux fois)
 const COQUE = gestion.coque('facturation');
-COQUE.then(async () => {
+COQUE.then(async moi => {
+  MOI = moi;
   await chargerFactures();
+  const params = new URLSearchParams(location.search);
   // lien direct vers une facture (« Voir la facture » de la page Commandes)
-  const id = Number(new URLSearchParams(location.search).get("facture"));
+  const id = Number(params.get("facture"));
   if (id) ouvrirFactureForm(id);
+  // « Établir un devis » / « Facturer directement » de la page Demandes : formulaire ouvert, client repris de la demande
+  const nouveau = params.get("nouveau"), idDemande = Number(params.get("demande"));
+  if (["devis", "facture"].includes(nouveau) && idDemande) {
+    try {
+      const demande = (await socle.api("/api/demandes")).demandes.find(d => d.id === idDemande);
+      if (!demande) throw new Error("Cette demande n’existe plus : rouvrez la page Demandes.");
+      choisirOnglet(nouveau === "devis" ? "devis" : "factures");
+      ouvrirFactureForm(null, { nature: nouveau, demande: { id: demande.id, nom: demande.nom, entrepriseNom: demande.entrepriseNom } });
+    } catch (e) { gestion.message("zone-message-factures", "Impossible d’ouvrir le formulaire : " + e.message); }
+  }
 });
 
 // ---------------------------------------------------------------------------
 // Catalogue de prestations : raccourci de saisie (nom + prix), toujours modifiable ensuite sur la facture.
 // ---------------------------------------------------------------------------
-document.querySelectorAll("[data-facturation-onglet]").forEach(btn => {
-  btn.addEventListener("click", () => {
-    document.querySelectorAll("[data-facturation-onglet]").forEach(b => { b.classList.toggle("actif", b === btn); b.setAttribute("aria-selected", String(b === btn)); });
-    document.getElementById("panneau-factures").classList.toggle("cache", btn.dataset.facturationOnglet !== "factures");
-    document.getElementById("panneau-catalogue").classList.toggle("cache", btn.dataset.facturationOnglet !== "catalogue");
-    // le bouton de l'en-tête crée ce que montre l'onglet
-    document.getElementById("bouton-nouvelle-facture").classList.toggle("cache", btn.dataset.facturationOnglet !== "factures");
-    document.getElementById("actions-catalogue").classList.toggle("cache", btn.dataset.facturationOnglet !== "catalogue");
-    if (btn.dataset.facturationOnglet === "catalogue") activerOrdreCatalogue();
-  });
-});
+document.querySelectorAll("[data-facturation-onglet]").forEach(btn => btn.addEventListener("click", () => choisirOnglet(btn.dataset.facturationOnglet)));
+// « factures » et « devis » partagent le panneau (même liste, autres filtres) ; « catalogue » a le sien
+function choisirOnglet(nom) {
+  const liste = nom !== "catalogue";
+  document.querySelectorAll("[data-facturation-onglet]").forEach(b => { const actif = b.dataset.facturationOnglet === nom; b.classList.toggle("actif", actif); b.setAttribute("aria-selected", String(actif)); });
+  document.getElementById("panneau-factures").classList.toggle("cache", !liste);
+  document.getElementById("panneau-catalogue").classList.toggle("cache", liste);
+  // les boutons de l'en-tête créent ce que montre l'onglet
+  document.getElementById("bouton-nouveau-devis").classList.toggle("cache", !liste);
+  document.getElementById("bouton-nouvelle-facture").classList.toggle("cache", !liste);
+  document.getElementById("actions-catalogue").classList.toggle("cache", liste);
+  if (liste && nom !== FACTURES_ONGLET) { FACTURES_ONGLET = nom; peuplerFiltres(); afficherFactures(); }
+  if (nom === "catalogue") activerOrdreCatalogue();
+}
 
 let CATALOGUE = [];
 let CATEGORIES = [];   // [{ id, nom }] : catégories du catalogue (bouton « Catégories »)

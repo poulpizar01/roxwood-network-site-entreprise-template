@@ -181,6 +181,16 @@ model Facture {
   contrat        Contrat?  @relation(fields: [contratId], references: [id], onDelete: SetNull)
   periodeDebut   DateTime? @map("periode_debut") @db.Date
   periodeFin     DateTime? @map("periode_fin") @db.Date
+  // devis : une facture marquée « devis » (même formulaire, mêmes articles), qui ne compte nulle part dans l'argent (facturesComptees)
+  // tant qu'elle n'est pas devenue facture. nature « devis » : « Valable jusqu'au » = dateEcheance ; statut EN_ATTENTE (en attente
+  // d'accord, ou expiré passé la date) ou REFUSE. Le bon pour accord du client (lien à jeton, signature*) ou « Transformer en
+  // facture » fait passer la même fiche à « facture » (jamais une copie) : issueDuDevis garde l'origine. demandeId : demande dont
+  // elle est issue (sans relation Prisma, comme contratId : une demande supprimée détache ses documents).
+  nature         String    @default("facture") @db.VarChar(10) // facture | devis
+  demandeId      Int?      @map("demande_id")
+  issueDuDevis   Boolean   @default(false) @map("issue_du_devis")
+  devisRefuseLe  DateTime? @map("devis_refuse_le") @db.Timestamptz(6)
+  devisRefusePar String?   @map("devis_refuse_par") @db.VarChar(100) // pseudo Discord du client qui a refusé en ligne ; null : refusé à la main par l'équipe
   majLe          DateTime  @default(now()) @updatedAt @map("maj_le") @db.Timestamptz(6)
   // signature par le client (accusé de lecture prouvé par sa connexion Discord) : lien à usage unique valable 7 jours,
   // jeton effacé une fois signée ; copie figée du document au moment de la signature (jamais rejouée si la facture
@@ -199,6 +209,8 @@ model Facture {
   @@index([compteId])
   @@index([employeId])
   @@index([contratId])
+  @@index([demandeId])
+  @@index([nature])
   @@map("factures")
 }
 
