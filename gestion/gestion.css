@@ -3589,4 +3589,4 @@ p.service-apercu-titre { margin-bottom: 8px; font-size: var(--fs-6); font-weight
 .paie-vitrine-interrupteur { font-size: var(--fs-5); }
 .paie-apercu-libelle { margin: 18px 0 8px; }
 /* aperçu des primes : la vitrine elle-même dans un cadre (mêmes feuilles que le site public) */
-.paie-apercu-vitrine { display: block; width: 100%; min-height: 160px; border: 1px solid var(--border-light); border-radius: var(--radius); background: transparent; }
+.paie-apercu-vitrine { display: block; width: 100%; min-height: 160px; border: 0; background: transparent; }
