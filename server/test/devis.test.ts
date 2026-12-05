@@ -8,6 +8,7 @@ import '../src/entreprise/index.js';   // d'abord : charge les routes dans l'ord
 import { prisma } from '../src/socle/db.js';
 import { supprimerDemande } from '../src/entreprise/demandes.js';
 import { devisExpire } from '../src/entreprise/devis.js';
+import { purgerDevis } from '../src/entreprise/purge.js';
 import {
   contenuMessageFacture, envoyerLienSignature, facturesComptees, infoLienSignature, refuserDevis, refuserDevisEnLigne, remettreDevisEnAttente,
   signerFacture, transformerDevis,
@@ -124,4 +125,18 @@ test('le message Discord d’un devis dit « Devis » et son état, jamais le co
   assert.match(contenuMessageFacture({ ...base, statutPaiement: 'REFUSE' }), /Statut : Refusé/);
   assert.match(contenuMessageFacture({ ...base, statutPaiement: 'EN_ATTENTE', dateEcheance: new Date('2020-01-01T00:00:00Z') }), /Statut : Expiré/);
   assert.match(contenuMessageFacture({ id: 7, numeroFacture: '', clientNom: 'zz-test', total: 900, statutPaiement: 'EN_ATTENTE' }), /\*\*Facture n° 7\*\*[\s\S]*Statut : EN_ATTENTE/, 'une facture reste inchangée');
+});
+
+test('purge : un devis refusé ou expiré depuis plus de 30 jours disparaît ; accepté, récent ou sans date, il reste', async () => {
+  const il = (jours: number) => new Date(Date.now() - jours * unJour);
+  const ancienRefus = await devis({ clientNom: 'zz-test devis purge', statutPaiement: 'REFUSE', devisRefuseLe: il(31) });
+  const recentRefus = await devis({ clientNom: 'zz-test devis purge', statutPaiement: 'REFUSE', devisRefuseLe: il(5) });
+  const ancienExpire = await devis({ clientNom: 'zz-test devis purge', dateEcheance: il(40) });
+  const recentExpire = await devis({ clientNom: 'zz-test devis purge', dateEcheance: il(10) });
+  const sansDate = await devis({ clientNom: 'zz-test devis purge' });
+  const factureIssue = await devis({ clientNom: 'zz-test devis purge', nature: 'facture', issueDuDevis: true, dateEcheance: il(40) });
+  await purgerDevis();
+  const restent = new Set((await prisma.facture.findMany({ where: { id: { in: [ancienRefus.id, recentRefus.id, ancienExpire.id, recentExpire.id, sansDate.id, factureIssue.id] } }, select: { id: true } })).map(f => f.id));
+  assert.deepEqual([ancienRefus.id, ancienExpire.id].filter(i => restent.has(i)), [], 'refusé et expiré depuis plus de 30 jours : effacés');
+  assert.deepEqual([recentRefus.id, recentExpire.id, sansDate.id, factureIssue.id].filter(i => !restent.has(i)), [], 'récents, sans date et facture issue d’un devis : gardés');
 });

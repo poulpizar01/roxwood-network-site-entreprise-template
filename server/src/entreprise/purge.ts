@@ -6,8 +6,19 @@ import { purgerCandidatures } from './candidatures.js';
 import { purgerPiecesIdentite, purgerReponses } from './rh.js';
 
 const JOUR = 24 * 3600e3;
-const ABSENCES_REFUSEES_JOURS = 30;
+const ABSENCES_REFUSEES_JOURS = 30, DEVIS_CLOS_JOURS = 30;
 const AGENDA_JOURS = 365, CANDIDATURES_JOURS = 365, SERVICES_JOURS = 365, DEMANDES_JOURS = 365, AVIS_REFUSES_JOURS = 365, RELEVES_GARDES = 20;
+
+// devis refusés (pseudo Discord de qui a refusé compris) ou expirés : 30 jours après le refus ou la date de validité. Un devis
+// accepté est devenu une facture (nature « facture »), jamais touché ; un devis en attente sans date n'expire pas, il reste.
+export async function purgerDevis(): Promise<number> {
+  const avant = new Date(Date.now() - DEVIS_CLOS_JOURS * JOUR);
+  const { count } = await prisma.facture.deleteMany({ where: { nature: 'devis', OR: [
+    { statutPaiement: 'REFUSE', devisRefuseLe: { lt: avant } },
+    { statutPaiement: 'EN_ATTENTE', dateEcheance: { lt: avant } },
+  ] } });
+  return count;
+}
 
 // une étape en échec ne bloque pas les suivantes (ni celles de demain : elle serait retentée chaque jour sans que rien d'autre ne soit purgé)
 async function etape<T>(nom: string, repli: T, f: () => Promise<T>): Promise<T> {
@@ -17,6 +28,7 @@ async function etape<T>(nom: string, repli: T, f: () => Promise<T>): Promise<T> 
 async function purger(): Promise<void> {
   await etape('réponses', undefined, async () => { await purgerReponses(); });
   const pieces = await etape('pièces d’identité', 0, purgerPiecesIdentite);
+  const devis = await etape('devis', 0, purgerDevis);
   const recrutement = await etape('candidatures', { pieces: 0, candidatures: 0 }, purgerCandidatures);   // candidatures du site : 90 jours, pièces comprises
   const avant = (jours: number) => new Date(Date.now() - jours * JOUR);
   const [agenda, absencesRefusees, candidatures, services, demandes, commandes, avisRefuses, salons] = await Promise.all([
@@ -46,7 +58,7 @@ async function purger(): Promise<void> {
   const gardes = await prisma.importCompta.findMany({ where: { type: 'tablettes' }, orderBy: [{ importeLe: 'desc' }, { id: 'desc' }], take: RELEVES_GARDES, select: { id: true } });
   const verrouillees = (await prisma.declarationDot.findMany({ select: { semaine: true } })).map(d => d.semaine);
   const releves = gardes.length < RELEVES_GARDES ? { count: 0 } : await prisma.importCompta.deleteMany({ where: { type: 'tablettes', id: { notIn: gardes.map(g => g.id) }, semaine: { in: verrouillees } } });
-  const effaces = { pieces, piecesCandidatures: recrutement.pieces, candidaturesSite: recrutement.candidatures, agenda: agenda.count, absencesRefusees: absencesRefusees.count, candidatures: candidatures.count, services: services.count, demandes: demandes.count, commandes: commandes.count, avisRefuses: avisRefuses.count, salons, releves: releves.count };
+  const effaces = { devis, pieces, piecesCandidatures: recrutement.pieces, candidaturesSite: recrutement.candidatures, agenda: agenda.count, absencesRefusees: absencesRefusees.count, candidatures: candidatures.count, services: services.count, demandes: demandes.count, commandes: commandes.count, avisRefuses: avisRefuses.count, salons, releves: releves.count };
   if (Object.values(effaces).some(Boolean)) console.log('[purge] effacés :', JSON.stringify(effaces));
 }
 

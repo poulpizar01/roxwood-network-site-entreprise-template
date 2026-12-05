@@ -44,5 +44,5 @@ Un devis est une facture marquée « devis » : il se saisit dans le même formu
 :::
 
 ::: attention Accord donné à l'oral ou en jeu
-[Transformer en facture] fait le même passage à la main, après confirmation : le site garde la mention « accord donné hors du site ». Un devis refusé se remet en attente d'accord avant d'être transformé ; un devis expiré ne s'envoie plus.
+[Transformer en facture] fait le même passage à la main, après confirmation : le site garde la mention « accord donné hors du site ». Un devis refusé se remet en attente d'accord avant d'être transformé ; un devis expiré ne s'envoie plus. Un devis refusé ou expiré est effacé automatiquement 30 jours après le refus ou sa date de validité ; un devis en attente sans date de validité reste, et la demande d'origine n'est jamais touchée.
 :::
