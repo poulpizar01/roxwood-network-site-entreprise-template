@@ -140,7 +140,7 @@ function apercuVitrineHtml(primes, quotaArrivee) {
   const u = echapper(UNITE);
   const cartes = primes.map(l => `<li class="primes__palier"><strong>${nb(l.seuil)}</strong><span>${u}</span><b>+ ${dol(l.prime)}</b><small>de prime</small>${PRIX_MOYEN ? `<small>≈ ${dol(l.seuil * PRIX_MOYEN)} de ventes</small>` : ''}</li>`).join('');
   const corps = `<div class="primes" id="primes-vitrine"><h3>Primes de la semaine</h3><p class="primes__intro">Paliers communs à tous les grades${quotaArrivee ? ` · à l’arrivée : ${nb(quotaArrivee)} ${u} par semaine, sans prime` : ''}.</p><ul class="primes__paliers">${cartes}</ul>${PRIX_MOYEN ? `<p class="primes__note">La prime s’ajoute à ce que rapportent les ventes (${dol(PRIX_MOYEN)} par ${u.replace(/s$/, '')} en moyenne).</p>` : ''}</div>`;
-  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/assets/css/styles.css"></head><body><div class="wrap" style="padding-top:16px;padding-bottom:16px"><style>.primes{margin-top:0}</style>${corps}</div></body></html>`;
+  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/assets/css/styles.css"></head><body><style>html,body{display:block!important;height:auto!important;overflow:visible!important}.section{border:0}.primes{margin-top:0}</style><section class="section section--alt"><div class="wrap">${corps}</div></section></body></html>`;
 }
 
 document.querySelectorAll('[data-ajouter-palier]').forEach(btn => btn.addEventListener('click', () => {
