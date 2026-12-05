@@ -43,7 +43,7 @@
             <div class="palier-lignes-entete palier-lignes--quota" aria-hidden="true"><span id="entete-seuil-run">Seuil</span><span>Prime ($)</span><span>Utilisé comme</span><span></span></div>
             <div id="paie-paliers-run"></div>
             <div class="palier-vide cache" id="paie-vide-run"><p>Aucun palier de run : personne ne touche de prime de run, et aucun grade ne peut avoir de quota de run.</p></div>
-            <button type="button" class="btn btn-fantome btn-petit" data-ajouter-palier="run" data-exige="paie"><svg class="ico" aria-hidden="true"><use href="#ico-plus"></use></svg> Ajouter un palier</button>
+            <button type="button" class="btn btn-fantome" data-ajouter-palier="run" data-exige="paie"><svg class="ico" aria-hidden="true"><use href="#ico-plus"></use></svg> Ajouter un palier</button>
           </section>
           <section class="accueil-panneau" aria-labelledby="titre-paliers-facture">
             <h2 id="titre-paliers-facture" class="paie-paliers-titre">Paliers de factures</h2>
@@ -51,7 +51,7 @@
             <div class="palier-lignes-entete palier-lignes--quota" aria-hidden="true"><span>Seuil ($)</span><span>Prime ($)</span><span>Utilisé comme</span><span></span></div>
             <div id="paie-paliers-facture"></div>
             <div class="palier-vide cache" id="paie-vide-facture"><p>Aucun palier de factures : personne ne touche de prime de factures, et aucun grade ne peut avoir de quota de factures.</p></div>
-            <button type="button" class="btn btn-fantome btn-petit" data-ajouter-palier="facture" data-exige="paie"><svg class="ico" aria-hidden="true"><use href="#ico-plus"></use></svg> Ajouter un palier</button>
+            <button type="button" class="btn btn-fantome" data-ajouter-palier="facture" data-exige="paie"><svg class="ico" aria-hidden="true"><use href="#ico-plus"></use></svg> Ajouter un palier</button>
           </section>
         </div>
         <p class="champ-aide" style="margin-top:12px;">Seul le palier le plus haut atteint compte, jamais cumulé. Une prime de run et une prime de factures s’additionnent. Les paliers sont les mêmes pour tous les grades ; chaque grade choisit son quota parmi eux (onglet Grades).</p>
@@ -62,10 +62,10 @@
               <h2 id="titre-paie-vitrine" class="paie-paliers-titre">Sur la vitrine</h2>
               <p class="champ-aide">Ce que les candidats voient sous les postes ouverts : seulement les paliers de run qui versent une prime, jamais de salaire.</p>
             </div>
-            <label class="paie-vitrine-interrupteur"><span class="d8-switch"><input type="checkbox" id="paie-primes-vitrine"><span class="d8-switch-piste"></span></span> Montrer les primes aux candidats</label>
+            <label class="paie-vitrine-interrupteur"><span class="d8-switch"><input type="checkbox" id="paie-primes-vitrine"><span class="d8-switch-piste"></span></span> Afficher les primes sur la vitrine</label>
           </div>
           <div class="compta-chiffres" id="paie-vitrine-chiffres"></div>
-          <p class="champ-aide" style="margin:14px 0 6px;">Aperçu</p>
+          <p class="champ-aide paie-apercu-libelle">Aperçu : tel qu’il s’affiche sous les postes ouverts de la vitrine</p>
           <div id="paie-vitrine-apercu"></div>
         </section>
         <div class="paie-actions"><button type="button" class="btn btn-or" id="enregistrer-paliers" data-exige="paie">Enregistrer les paliers</button></div>

@@ -116,11 +116,31 @@ function majVitrine() {
     carteChiffre('Quota à l’arrivée', arrivee ? (arrivee.quotaRun ? unites(arrivee.quotaRun) : 'Aucun quota') : 'Non réglé'),
     carteChiffre('Paliers montrés', `${primes.length} sur ${total}`),
   ].join('');
-  $('paie-vitrine-apercu').innerHTML = !$('paie-primes-vitrine').checked
-    ? '<p class="palier-apercu-vide">Les primes ne sont pas montrées sur la vitrine.</p>'
-    : primes.length
-      ? `<div class="palier-apercu-chips">${primes.map(p => `<span class="palier-apercu-chip">${echapper(unites(p.seuil))} ${fleche('droite')} <strong>+${formaterArgent(p.prime)}</strong>${PRIX_MOYEN ? ` <small>≈ ${formaterArgent(p.seuil * PRIX_MOYEN)} de ventes</small>` : ''}</span>`).join('')}</div>`
-      : '<p class="palier-apercu-vide">Aucun palier de run ne verse de prime : rien à montrer.</p>';
+  const zone = $('paie-vitrine-apercu');
+  if (!$('paie-primes-vitrine').checked || !primes.length) {
+    zone.innerHTML = `<p class="palier-apercu-vide">${!$('paie-primes-vitrine').checked ? 'Les primes ne sont pas affichées sur la vitrine.' : 'Aucun palier de run ne verse de prime : rien à afficher.'}</p>`;
+    return;
+  }
+  let cadre = zone.querySelector('iframe');
+  if (!cadre) {
+    zone.innerHTML = '<iframe class="paie-apercu-vitrine" title="Aperçu des primes sur la vitrine" tabindex="-1" scrolling="no"></iframe>';
+    cadre = zone.querySelector('iframe');
+    // la hauteur suit le contenu (polices chargées après coup, fenêtre redimensionnée) : jamais de défilement dans le cadre
+    cadre.addEventListener('load', () => new ResizeObserver(() => { cadre.style.height = `${cadre.contentDocument.body.scrollHeight}px`; }).observe(cadre.contentDocument.body));
+  }
+  const html = apercuVitrineHtml(primes, arrivee?.quotaRun || 0);
+  if (cadre.dataset.html !== html) { cadre.dataset.html = html; cadre.srcdoc = html; }
+}
+
+// Aperçu = la vraie vitrine : mêmes feuilles (theme.css, assets/css/styles.css) et même balisage que primesHtml
+// (server/src/entreprise/vitrine.ts) — les deux se modifient ensemble. Un site qui renomme sa feuille de vitrine l'adapte ici.
+const nb = n => Number(n).toLocaleString('fr-FR');
+const dol = n => `${nb(Math.round(n))} $`;
+function apercuVitrineHtml(primes, quotaArrivee) {
+  const u = echapper(UNITE);
+  const cartes = primes.map(l => `<li class="primes__palier"><strong>${nb(l.seuil)}</strong><span>${u}</span><b>+ ${dol(l.prime)}</b><small>de prime</small>${PRIX_MOYEN ? `<small>≈ ${dol(l.seuil * PRIX_MOYEN)} de ventes</small>` : ''}</li>`).join('');
+  const corps = `<div class="primes" id="primes-vitrine"><h3>Primes de la semaine</h3><p class="primes__intro">Paliers communs à tous les grades${quotaArrivee ? ` · à l’arrivée : ${nb(quotaArrivee)} ${u} par semaine, sans prime` : ''}.</p><ul class="primes__paliers">${cartes}</ul>${PRIX_MOYEN ? `<p class="primes__note">La prime s’ajoute à ce que rapportent les ventes (${dol(PRIX_MOYEN)} par ${u.replace(/s$/, '')} en moyenne).</p>` : ''}</div>`;
+  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/assets/css/styles.css"></head><body><div class="wrap" style="padding-top:16px;padding-bottom:16px"><style>.primes{margin-top:0}</style>${corps}</div></body></html>`;
 }
 
 document.querySelectorAll('[data-ajouter-palier]').forEach(btn => btn.addEventListener('click', () => {

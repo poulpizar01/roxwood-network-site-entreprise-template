@@ -3579,3 +3579,14 @@ p.service-apercu-titre { margin-bottom: 8px; font-size: var(--fs-6); font-weight
 .entete-boutons { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .modale-boutons.demande-document { flex-wrap: wrap; gap: 8px; align-items: center; }
 .demande-document .champ-aide { margin: 0; }
+
+/* Paie → Paliers : textes lisibles (les aides en 12 px et les en-têtes en 13 px étaient trop petits à côté des champs de 16 px) */
+#paie-panneau-paliers .champ-aide { font-size: var(--fs-4); }
+#paie-panneau-paliers .palier-lignes-entete { font-size: var(--fs-3); }
+#paie-panneau-paliers .palier-utilise { font-size: var(--fs-4); }
+#paie-panneau-paliers .palier-vide p, #paie-panneau-paliers .palier-apercu-vide { font-size: var(--fs-4); }
+.paie-paliers-titre { font-size: var(--fs-7); }
+.paie-vitrine-interrupteur { font-size: var(--fs-5); }
+.paie-apercu-libelle { margin: 18px 0 8px; }
+/* aperçu des primes : la vitrine elle-même dans un cadre (mêmes feuilles que le site public) */
+.paie-apercu-vitrine { display: block; width: 100%; min-height: 160px; border: 1px solid var(--border-light); border-radius: var(--radius); background: transparent; }

@@ -924,9 +924,9 @@ function choisirOnglet(nom) {
   document.querySelectorAll("[data-facturation-onglet]").forEach(b => { const actif = b.dataset.facturationOnglet === nom; b.classList.toggle("actif", actif); b.setAttribute("aria-selected", String(actif)); });
   document.getElementById("panneau-factures").classList.toggle("cache", !liste);
   document.getElementById("panneau-catalogue").classList.toggle("cache", liste);
-  // les boutons de l'en-tête créent ce que montre l'onglet
-  document.getElementById("bouton-nouveau-devis").classList.toggle("cache", !liste);
-  document.getElementById("bouton-nouvelle-facture").classList.toggle("cache", !liste);
+  // le bouton de l'en-tête crée ce que montre l'onglet : un devis sur « Devis », une facture sur « Factures », rien sur le catalogue
+  document.getElementById("bouton-nouveau-devis").classList.toggle("cache", nom !== "devis");
+  document.getElementById("bouton-nouvelle-facture").classList.toggle("cache", nom !== "factures");
   document.getElementById("actions-catalogue").classList.toggle("cache", liste);
   if (liste && nom !== FACTURES_ONGLET) { FACTURES_ONGLET = nom; peuplerFiltres(); afficherFactures(); }
   if (nom === "catalogue") activerOrdreCatalogue();
