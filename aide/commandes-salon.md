@@ -1,0 +1,23 @@
+---
+titre: Le salon Discord du client
+rubrique: commandes
+mots-cles: salon, discord, client, identifiant, créer le salon, catégorie
+permission: commandes
+voir-aussi: commandes-avancer
+---
+Chaque client a un salon Discord, ouvert à sa première commande ou à sa première demande. Le site y envoie ses factures et l'y prévient à chaque étape. C'est le même salon pour toutes ses commandes et toutes ses demandes.
+
+## Le salon n'a pas pu s'ouvrir
+
+Le bloc **Réception** de la fiche l'indique : le bot n'était pas relié, ou la catégorie des salons n'est pas réglée dans {chemin:Paramètres›Discord}. Deux solutions :
+
+- cliquez sur [-Créer le salon] pour que le bot le crée maintenant ;
+- ou indiquez un salon qui existe déjà : collez son identifiant dans « Identifiant du salon Discord », puis [-Enregistrer].
+
+::: info
+Pour copier l'identifiant d'un salon dans Discord : activez le mode développeur, puis clic droit sur le salon et « Copier l'identifiant ».
+:::
+
+::: attention Changer le salon vaut pour tout le client
+Le nouveau salon remplace l'ancien pour toutes ses commandes et ses demandes.
+:::

@@ -16,7 +16,7 @@ Le catalogue est une liste de prestations avec un nom et un prix. Il sert de rac
 
 ## Modifier, ranger ou retirer une prestation
 
-Cliquez sur le nom d'une carte pour ouvrir sa fiche, changez ce qu'il faut, puis [Enregistrer]. Pour changer l'ordre, faites glisser la poignée d'une carte, ou placez-vous dessus et utilisez les flèches haut et bas : la liste « Depuis le catalogue… » des factures et la boutique suivent le même ordre. [Supprimer], dans la fiche, retire la prestation après confirmation.
+Cliquez sur le nom d'une carte pour ouvrir sa fiche, changez ce qu'il faut, puis [Enregistrer]. Pour changer l'ordre, faites glisser la poignée d'une carte, ou placez-vous dessus et utilisez les flèches haut et bas : la liste « Depuis le catalogue… » des factures et la boutique suivent le même ordre. [Supprimer], dans la fiche, retire la prestation après confirmation.
 
 ::: info
 Retirer une prestation ne change pas les factures ni les commandes déjà passées.
@@ -24,10 +24,10 @@ Retirer une prestation ne change pas les factures ni les commandes déjà passé
 
 ## Vendre une prestation sur la boutique
 
-Si la boutique en ligne est installée, la fiche propose aussi une photo, une catégorie et une description, et deux interrupteurs en bas : **Vendu sur la boutique** (l'article apparaît sur la boutique du site) et **Disponible** (éteint, l'article reste affiché, grisé, sans bouton « Ajouter »). L'aperçu à droite montre la carte telle que les clients la verront.
+Si la boutique en ligne est installée, la fiche propose aussi une photo, une catégorie et une description, et deux interrupteurs en bas : **Vendu sur la boutique** (l'article apparaît sur la boutique du site) et **Disponible** (éteint, l'article reste affiché, grisé, sans bouton « Ajouter »). L'aperçu à droite montre la carte telle que les clients la verront.
 
-La catégorie se choisit dans une liste. Le bouton **Catégories**, à côté de « Nouvelle prestation », les crée, les renomme ou les supprime (les prestations d'une catégorie supprimée restent, sans catégorie). Sur la boutique, les clients filtrent par catégorie dès qu'il y en a au moins deux.
+La catégorie se choisit dans une liste. Le bouton **Catégories**, à côté de « Nouvelle prestation », les crée, les renomme ou les supprime (les prestations d'une catégorie supprimée restent, sans catégorie). Sur la boutique, les clients filtrent par catégorie dès qu'il y en a au moins deux.
 
 ## L'utiliser dans une facture
 
-Dans la fenêtre [Nouvelle facture], ouvrez la liste « Depuis le catalogue… » et choisissez la prestation : un article se remplit tout seul.
+Dans la fenêtre [Nouvelle facture], ouvrez la liste « Depuis le catalogue… » et choisissez la prestation : un article se remplit tout seul.

@@ -1,44 +1,37 @@
 ---
-titre: Traiter les commandes de la boutique
+titre: Suivre les commandes de la boutique
 rubrique: commandes
-mots-cles: commande, boutique, panier, livraison, retrait, remboursement, avoir, salon
-voir-aussi: facture-catalogue
+mots-cles: commande, boutique, panier, colonne, historique, fiche, client, statut
+voir-aussi: commandes-avancer, commandes-rembourser
 ---
-Les commandes viennent de la boutique du site. Le client s'est connecté avec Discord : l'équipe lui répond dans son salon Discord, où il est prévenu à chaque étape. Rien n'est payé en ligne : la facture se règle à la réception, en jeu.
+Les commandes passées sur la boutique du site arrivent dans {chemin:Commandes}. Le client s'est connecté avec Discord pour commander : il est prévenu dans son salon Discord à chaque étape. Rien n'est payé en ligne : la facture se règle en jeu, à la réception.
 
-## Suivre les commandes
+## Les colonnes
 
-L'onglet **En cours** range les commandes en colonnes. Ouvrez une carte pour voir les articles, la facture, le mode de réception et le salon du client. Une commande terminée reste un jour dans sa colonne, puis passe dans l'onglet **Historique**, avec les commandes annulées.
+L'onglet **En cours** range les commandes en quatre colonnes : **Reçues**, **En préparation**, **Prêtes** et **Terminées**. Chaque carte montre le numéro, l'heure, le client, les articles, le total et l'état de la facture (« Non facturée », « Facture à régler », « Facture payée »).
 
-::: cycle Reçue > En préparation > Prête > Terminée | Annulée
+::: cycle Reçue (commande envoyée) > En préparation > Prête (à retirer ou à livrer) > Terminée (un jour ici, puis Historique) | Annulée (par le client ou l'équipe)
 :::
 
-::: si commandes
-## Faire avancer une commande
+- Une carte avec un liseré est une commande reçue que vous n'avez pas encore ouverte.
+- La recherche « Client ou n° » filtre les cartes par nom, numéro ou pseudo Discord.
+- Le chiffre à côté de l'onglet **En cours** compte les commandes pas encore terminées.
 
-- Glissez la carte dans une autre colonne, ou cliquez une étape dans sa fiche : en avant comme en arrière. La notification propose [Annuler] pour revenir sur un geste de travers.
-- [Facturer] crée la facture avec les articles et la livraison, et l'envoie dans le salon du client.
-- [Annuler la commande], en bas du statut, demande un motif facultatif, montré au client. Une facture non réglée est annulée ; une facture payée reçoit un avoir « à rembourser ».
-- Une commande annulée se rétablit depuis sa fiche : elle repart en « Reçue ».
-- Le salon du client s'ouvre à sa première commande. S'il n'a pas pu s'ouvrir, [Créer le salon] le crée ; vous pouvez aussi coller l'identifiant d'un salon existant dans le bloc Réception. C'est le salon du client : il vaut pour toutes ses commandes et ses demandes.
+## La fiche d'une commande
 
-## Modifier une commande
+Cliquez sur une carte pour ouvrir sa fiche. Elle se lit de haut en bas :
 
-Tant qu'elle est en cours, [Modifier], dans le bloc Articles de la fiche, passe ce bloc en modification : change les quantités, retire ou ajoute un article (au prix du catalogue) et passe du retrait à la livraison, frais compris. Les articles déjà commandés gardent leur prix. Le client est prévenu sur Discord.
+- **Statut** : l'étape où en est la commande ;
+- **Articles** : ce qui a été commandé, au prix du moment de la commande, livraison comprise ;
+- **Facture** : son numéro et son état, avec [-Voir la facture] ;
+- **Réception** : l'ID Unique du personnage, le retrait sur place ou la livraison, la précision laissée par le client et son salon Discord ;
+- **Notes internes** : visibles de l'équipe seulement ;
+- **Historique de la commande** : chaque changement, avec son heure.
 
-Une facture pas encore réglée suit la commande : articles et montant sont mis à jour, et si le client avait confirmé sa lecture, il devra la confirmer de nouveau. Une facture payée ne se réécrit pas : annulez la commande (un avoir rembourse le client), il pourra en passer une nouvelle.
+## L'historique
 
-## Rembourser un client
+L'onglet **Historique** garde les commandes terminées depuis plus d'un jour et les commandes annulées, avec sa propre recherche. Une commande annulée dont la facture était payée y porte « À rembourser », puis « Remboursée ».
 
-Quand une commande payée est annulée, un rappel s'affiche en haut de la page. Rendez la somme au client en jeu, puis cliquez sur [Marquer remboursée] dans la fiche : le client le voit dans « Mes commandes ».
-
-## Fermer la boutique
-
-L'interrupteur **Commandes ouvertes** ferme la boutique : le catalogue reste visible, mais plus personne ne peut commander. Vous pouvez écrire le message montré aux clients.
-:::
-
-::: si commandes-parametrer
-## Régler les commandes
-
-L'onglet **Réglages des commandes** choisit d'où arrivent les commandes : le bot Discord ou le site, jamais les deux. Pour le site, il règle aussi les frais de livraison et le montant à partir duquel elle est offerte.
+::: info
+Le client suit sa commande dans « Mes commandes », sur le site. Il peut l'annuler lui-même tant qu'elle est « Reçue » ; ensuite, il doit vous le demander.
 :::

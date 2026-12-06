@@ -328,7 +328,7 @@ function dessinerPiedFacture(f, editable) {
   const actions = [], fin = [];
   if (f) actions.push(`<button type="button" class="btn btn-fantome" data-pied-apercu>${gestion.ico("sheet")} Aperçu</button>`, gestion.actionsPied(actionsFacture(f)));
   if (f && f.source === "manuel") fin.push(`<button type="button" class="btn btn-danger" data-exige="factures" data-pied-supprimer>${gestion.ico("trash")} Supprimer</button>`);
-  if (editable) fin.push(`<button type="submit" class="btn btn-or" data-exige="factures" id="bouton-facture-enregistrer">${f ? "Enregistrer" : CREATION.nature === "devis" ? "Créer le devis" : "Ajouter"}</button>`);
+  if (editable) fin.push(`<button type="submit" class="btn btn-or" data-exige="factures" id="bouton-facture-enregistrer">${f ? "Enregistrer" : "Ajouter"}</button>`);
   document.getElementById("facture-pied").innerHTML = `${actions.length ? `<div class="tiroir-pied-actions">${actions.join("")}</div>` : ""}${fin.length ? `<div class="tiroir-pied-fin">${fin.join("")}</div>` : ""}`;
 }
 document.getElementById("factures-liste").addEventListener("click", ev => {
