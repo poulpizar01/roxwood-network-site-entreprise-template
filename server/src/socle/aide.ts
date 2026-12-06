@@ -91,22 +91,24 @@ function rendreBloc(type: string, arg: string, lignes: string[]): { html: string
     // « À venir (pas encore facturée) > ~facturer > Facturée (facture émise) | Annulée (retour à « À venir ») » :
     // « (…) » = sous-titre de l'état, « ~mot » = légende de la flèche qui suit, « | » = état à part, sans flèche.
     const [principal, ...parts] = (arg || lignes.join(' ')).split('|');
-    const COULEURS = ['accent', 'alerte', 'ok'];
-    const carte = (e: string, i: number, aPart = false) => {
+    // couleur = sens de l'état, jamais son rang : étapes en cours dans l'accent, dernier état (aboutissement) en vert,
+    // état à part (annulée, refusée) en rouge — une couleur qui tourne donnait « Terminée » de la couleur de « Reçue »
+    const carte = (e: string, couleur: string, aPart = false) => {
       const m = /^([^(]+?)\s*(?:\((.*)\))?$/.exec(e.trim());
-      const couleur = aPart ? 'var(--erreur)' : `var(--${COULEURS[i % COULEURS.length] === 'accent' ? 'accent-dark' : COULEURS[i % COULEURS.length]})`;
-      return `<div class="etat${aPart ? ' etat-a-part' : ''}" style="--c:${couleur}"><b>${echapper(m?.[1] ?? e)}</b>${m?.[2] ? `<small>${echapper(m[2])}</small>` : ''}</div>`;
+      return `<div class="etat${aPart ? ' etat-a-part' : ''}" style="--c:var(--${couleur})"><b>${echapper(m?.[1] ?? e)}</b>${m?.[2] ? `<small>${echapper(m[2])}</small>` : ''}</div>`;
     };
     const jetons = principal.split('>').map(e => e.trim()).filter(Boolean);
+    const nbEtats = jetons.filter(j => !j.startsWith('~')).length;
     let html = '', etat = 0, etiquette = '';
     for (let k = 0; k < jetons.length; k++) {
       if (jetons[k].startsWith('~')) { etiquette = jetons[k].slice(1).trim(); continue; }
-      if (etat > 0) html += `<span class="fl" aria-hidden="true"><svg viewBox="0 0 34 14"><path d="M2 7h28M24 2l6 5-6 5"/></svg>${etiquette ? echapper(etiquette) : ''}</span>`;
-      etiquette = '';
-      html += carte(jetons[k], etat++);
+      const c = carte(jetons[k], etat === nbEtats - 1 && nbEtats > 1 ? 'ok' : 'accent-dark');
+      // la flèche et l'état qui la suit forment un bloc insécable : au retour à la ligne, une flèche ne reste jamais seule
+      html += etat > 0 ? `<span class="pas"><span class="fl" aria-hidden="true"><svg viewBox="0 0 34 14"><path d="M2 7h28M24 2l6 5-6 5"/></svg>${etiquette ? echapper(etiquette) : ''}</span>${c}</span>` : c;
+      etiquette = ''; etat++;
     }
-    html += parts.map(e => carte(e, 0, true)).join('');
-    return { html: `<div class="cycle">${html}</div>`, texte: `${principal} ${parts.join(' ')}`.replace(/[>~|()]/g, ' ') };
+    const aPart = parts.map(e => carte(e, 'erreur', true)).join('');
+    return { html: `<div class="cycle"><div class="cycle-suite">${html}</div>${aPart ? `<div class="cycle-part">${aPart}</div>` : ''}</div>`, texte: `${principal} ${parts.join(' ')}`.replace(/[>~|()]/g, ' ') };
   }
   if (type === 'attention' || type === 'info') {
     const icone = type === 'attention' ? 'alerte' : 'info';
@@ -266,11 +268,15 @@ const accesArticle = (compte: Compte | null, a: Article): boolean => accesNiveau
 
 function filtrerChunks(compte: Compte | null, chunks: Chunk[]): Chunk[] {
   // un compte en attente ou refusé qui garde un grade (rôle Discord, fiche RH) ne lit pas les passages réservés à ses permissions
-  return chunks.filter(c => c.permission === null || (compte?.statut === 'valide' && peut(compte, c.permission)))
-    .map(c => c.permission === null ? c : {
-      ...c,
-      html: `<div class="reserve"><div class="lib"><svg class="ico" aria-hidden="true"><use href="#ico-cle"></use></svg>Visible parce que vous avez « ${echapper(permissionLibelle(c.permission))} »</div>${c.html}</div>`,
-    });
+  const visibles = chunks.filter(c => c.permission === null || (compte?.statut === 'valide' && peut(compte, c.permission)));
+  // un seul bandeau par passage réservé : chaque paragraphe, liste ou intertitre d'un « si » est un chunk, et un bandeau
+  // par chunk répétait « Visible parce que… » cinq fois dans une même section
+  return visibles.map((c, i) => {
+    if (c.permission === null) return c;
+    const ouvre = visibles[i - 1]?.permission !== c.permission, ferme = visibles[i + 1]?.permission !== c.permission;
+    const debut = ouvre ? `<div class="reserve"><div class="lib"><svg class="ico" aria-hidden="true"><use href="#ico-cle"></use></svg>Visible parce que vous avez « ${echapper(permissionLibelle(c.permission))} »</div>` : '';
+    return { ...c, html: debut + c.html + (ferme ? '</div>' : '') };
+  });
 }
 
 // relu à chaque requête en dev (un article modifié s'affiche aussitôt, comme site.ts) ; mis en cache en production

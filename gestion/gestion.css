@@ -2872,7 +2872,7 @@ button.ligne-liste:focus-visible { background: rgba({{couleur_rvb}}, 0.07); outl
 .tiroir-corps h3, .aide-article h3 { margin: 26px 0 10px; font-family: var(--display); font-size: 18px; font-weight: 750; line-height: 1.12; }
 .tiroir-corps h3:first-child, .aide-article h3:first-child { margin-top: 0; }
 .tiroir-corps p, .aide-article p { margin: 0 0 10px; color: var(--text); max-width: 64ch; }
-.tiroir-corps ul, .aide-article ul { margin: 0 0 10px; padding-left: 1.2em; }
+.tiroir-corps ul, .aide-article ul { margin: 0 0 10px; padding-left: 1.2em; list-style: disc; }
 .aide-cap { font-size: var(--fs-1); color: var(--text-faint); margin: 6px 0 0; }
 
 .tiroir-corps .figure, .aide-article .figure { display: grid; grid-template-columns: 1.6fr 1fr; gap: 14px; align-items: center; margin: 6px 0 4px; }
@@ -2909,12 +2909,15 @@ button.ligne-liste:focus-visible { background: rgba({{couleur_rvb}}, 0.07); outl
   color: var(--text-faint); background: var(--bg3);
 }
 
-.tiroir-corps .cycle, .aide-article .cycle { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 10px 0; background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+.tiroir-corps .cycle, .aide-article .cycle { margin: 10px 0; background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+.tiroir-corps .cycle-suite, .aide-article .cycle-suite, .tiroir-corps .cycle .pas, .aide-article .cycle .pas { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tiroir-corps .cycle .pas, .aide-article .cycle .pas { flex-wrap: nowrap; }
+/* état à part (annulée, refusée) : sa propre rangée sous le parcours, jamais rejeté seul au bout d'une ligne */
+.tiroir-corps .cycle-part, .aide-article .cycle-part { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border); }
 .tiroir-corps .cycle .etat, .aide-article .cycle .etat { display: flex; flex-direction: column; gap: 2px; border-radius: 9px; padding: 8px 12px; border: 1px solid var(--border); background: var(--bg3); min-width: 112px; }
 .tiroir-corps .cycle .etat b, .aide-article .cycle .etat b { font-size: 13px; display: flex; align-items: center; gap: 6px; }
 .tiroir-corps .cycle .etat b::before, .aide-article .cycle .etat b::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c, #888); flex: 0 0 auto; }
 .tiroir-corps .cycle .etat small, .aide-article .cycle .etat small { font-size: 12px; color: var(--text-faint); }
-.tiroir-corps .cycle .etat-a-part, .aide-article .cycle .etat-a-part { margin-left: auto; }
 .tiroir-corps .cycle .fl, .aide-article .cycle .fl { color: var(--text-faint); display: flex; flex-direction: column; align-items: center; font-size: 12px; gap: 0; }
 .tiroir-corps .cycle .fl svg, .aide-article .cycle .fl svg { width: 34px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
 

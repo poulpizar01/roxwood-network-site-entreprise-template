@@ -54,6 +54,17 @@ test('passage réservé (::: si) retiré du HTML, jamais seulement masqué (D2, 
   assert.match(pourProprio.html, /Visible parce que vous avez/);   // bandeau D8
 });
 
+test('passage réservé de plusieurs paragraphes : un seul bandeau, un seul cadre', () => {
+  _chargerArticlesDepuis({
+    long: ['---', 'titre: Long', 'rubrique: accueil', '---',
+      '::: si factures', '## Un', 'Premier.', '', '- liste', '', '## Deux', 'Second.', ':::', '', 'Après.'].join('\n'),
+  });
+  const html = articleAide(PROPRIETAIRE, 'long')!.html;
+  assert.equal(html.match(/Visible parce que/g)?.length, 1);
+  assert.equal(html.match(/<div class="reserve">/g)?.length, 1);
+  assert.match(html, /Second\.<\/p><\/div><p>Après/);   // le cadre se ferme à la fin du passage, pas avant
+});
+
 test('index : seuls les articles accessibles au compte apparaissent', () => {
   _chargerArticlesDepuis({
     publique: '---\ntitre: Publique\nrubrique: vitrine\n---\nTexte.',
@@ -149,6 +160,8 @@ test('cycle de statut : sous-titres, légende de flèche, état à part', () => 
   assert.match(html, /<small>pas encore facturée<\/small>/);
   assert.match(html, /facturer<\/span>/);       // légende de la première flèche seulement
   assert.equal((html.match(/class="fl"/g) ?? []).length, 2);
+  assert.match(html, /--c:var\(--ok\)"><b>Réglée/);          // couleur selon le sens : l'aboutissement en vert
+  assert.match(html, /--c:var\(--erreur\)"><b>Annulée/);
 });
 
 test('étape dont la suite commence par une virgule : une seule phrase en gras, jamais une virgule en tête de ligne', () => {
