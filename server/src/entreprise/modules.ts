@@ -9,7 +9,7 @@ import { modulesActifs, moduleActif } from '../socle/site.js';
 // publiques : pages de la racine du site (sans .html) qui n'existent que si le module est allumé
 export const MODULES: Record<string, { pages: Record<string, string>; permissions: string[]; publiques?: string[] }> = {
   // deux onglets, chacun avec sa permission (vitrine-voir, postes-voir) : la page est ouverte à tout compte validé
-  vitrine: { pages: { vitrine: 'valide' }, permissions: ['vitrine-voir', 'vitrine', 'postes-voir', 'postes'] },
+  vitrine: { pages: { vitrine: 'vitrine-voir|postes-voir' }, permissions: ['vitrine-voir', 'vitrine', 'postes-voir', 'postes'] },
   avis: { pages: { avis: 'avis-voir' }, permissions: ['avis-voir', 'avis'], publiques: ['avis'] },
   demandes: { pages: { demandes: 'demandes-voir' }, permissions: ['demandes-voir', 'demandes-gerer'] },
   // permissions : celles de RH (rh-voir, rh-creer…), toujours déclarées ; le module n'en ajoute pas

@@ -942,7 +942,14 @@ COQUE.then(async moi => {
 // ---------------------------------------------------------------------------
 document.querySelectorAll("[data-facturation-onglet]").forEach(btn => btn.addEventListener("click", () => choisirOnglet(btn.dataset.facturationOnglet)));
 // « factures » et « devis » partagent le panneau (même liste, autres filtres) ; « catalogue » a le sien
+// le sous-titre décrit l'onglet affiché : un compte qui ne voit que les devis ne lit rien sur les factures du bot
+const SOUS_TITRES = {
+  factures: "Commande Discord et facture constatée en jeu (reçues du bot), et saisie à la main.",
+  devis: "Devis saisis à la main ou établis depuis une demande, avec l’accord du client.",
+  catalogue: "Les prestations proposées dans les factures et les devis, (et, avec la boutique, ses articles en vente).",
+};
 function choisirOnglet(nom) {
+  document.getElementById("facturation-sous-titre").textContent = SOUS_TITRES[nom];
   const liste = nom !== "catalogue";
   document.querySelectorAll("[data-facturation-onglet]").forEach(b => { const actif = b.dataset.facturationOnglet === nom; b.classList.toggle("actif", actif); b.setAttribute("aria-selected", String(actif)); });
   document.getElementById("panneau-factures").classList.toggle("cache", !liste);
