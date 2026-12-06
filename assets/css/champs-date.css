@@ -1,4 +1,4 @@
-/* Calendrier partagé par la vitrine et la gestion. */
+/* VITRINE et GESTION — calendrier de date jj/mm/aaaa (assets/js/champs-date.js), partagé par la vitrine et la gestion ; couleurs : theme.css. */
 .champ-date-enveloppe { position: relative; display: block; width: 100%; }
 .champ-date-enveloppe > input[data-selecteur-date] { padding-right: 42px; }
 /* champ désactivé ou en lecture seule : rien à choisir (le calendrier en aurait changé la valeur) */

@@ -11,9 +11,11 @@
     const d = el('div', 'champ'); const l = el('label', '', libelle); l.htmlFor = id; controle.id = id;
     if (facultatif) l.append(' ', el('small', '', 'facultatif'));
     d.append(l, controle);
-    if (aide) d.append(el('p', 'champ-aide', aide));
+    if (aide) { const a = el('p', 'champ-aide', aide); a.id = `${id}-aide`; controle.setAttribute('aria-describedby', a.id); d.append(a); }   // l'aide est lue avec le champ
     return d;
   };
+  const croix = () => { const b = el('button', 'fenetre-depot__fermer'); b.type = 'button'; b.setAttribute('aria-label', 'Fermer');   // croix dessinée, jamais le caractère ✕
+    b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>'; return b; };
   const saisie = (max, auto) => { const i = el('input'); i.type = 'text'; i.maxLength = max; if (auto) i.autocomplete = auto; return i; };
   const habiller = s => { if (typeof ameliorerSelect === 'function') ameliorerSelect(s); return s; };   // liste déroulante du site (liste-deroulante.js)
 
@@ -25,46 +27,51 @@
     history.replaceState(null, '', location.pathname + (params.toString() ? `?${params}` : '') + location.hash);
   }
 
-  const dialogue = el('dialog', 'fiche-service fenetre-demande');
+  const dialogue = el('dialog', 'fiche-service fenetre-depot fenetre-demande');
   dialogue.setAttribute('aria-labelledby', 'candidature-titre');
-  const corps = el('div', 'fiche-service__corps');
   const titre = el('h3', '', 'Postuler'); titre.id = 'candidature-titre';
+  const fermerX = croix(); const tete = el('div', 'fenetre-depot__tete'); tete.append(titre, fermerX);
 
   // étape 1 : connexion Discord
-  const bloc = el('div', 'avis-bloc');
+  const bloc = el('div', 'fenetre-depot__etape'); const blocCorps = el('div', 'fenetre-depot__corps avis-bloc'); const blocPied = el('div', 'fenetre-depot__pied');
   const lien = el('a', 'btn btn--accent', 'Se connecter avec Discord');
   lien.setAttribute('data-hors-jeu', '');
-  const sortie = el('button', 'btn btn--ligne', 'Annuler'); sortie.type = 'button';   // sans compte Discord ni Échap (téléphone), la fenêtre doit pouvoir se fermer
   const erreurDiscord = el('p', 'avis-etat', 'La connexion avec Discord a échoué. Réessayez.'); erreurDiscord.setAttribute('role', 'alert'); erreurDiscord.hidden = retour !== 'erreur';
-  bloc.append(el('p', '', 'Pour postuler, connectez-vous avec Discord : nous gardons votre pseudo Discord avec votre candidature, et l’équipe vous répond dans un salon dédié. Il n’est jamais affiché publiquement.'), lien, el('p', 'champ-aide seulement-en-jeu', 'La connexion Discord ne fonctionne pas dans l’ordinateur du jeu : ouvrez ce site dans un navigateur pour l’envoyer.'), sortie, erreurDiscord);
+  blocPied.append(lien); bloc.append(blocCorps, blocPied);
+  blocCorps.append(el('p', '', 'Pour postuler, connectez-vous avec Discord : nous gardons votre pseudo Discord avec votre candidature, et l’équipe vous répond dans un salon dédié. Il n’est jamais affiché publiquement.'), el('p', 'champ-aide seulement-en-jeu', 'La connexion Discord ne fonctionne pas dans l’ordinateur du jeu : ouvrez ce site dans un navigateur pour l’envoyer.'), erreurDiscord);
 
   // étape 2 : formulaire (corps reconstruit à chaque ouverture, d'après la configuration)
-  const form = el('form', 'avis-form'); form.noValidate = true; form.hidden = true;
+  const form = el('form', 'fenetre-depot__etape'); form.noValidate = true; form.hidden = true;
+  const formCorps = el('div', 'fenetre-depot__corps avis-form'); const formPied = el('div', 'fenetre-depot__pied');
   const qui = el('p', 'avis-etat'); const pseudo = el('strong');
   const deconnexion = el('button', 'lien', 'Se déconnecter'); deconnexion.type = 'button';
   qui.append('Connecté en tant que ', pseudo, '. ', deconnexion);
   const zoneChamps = el('div', 'avis-form');
   const erreur = el('p', 'avis-etat'); erreur.setAttribute('role', 'alert'); erreur.hidden = true;
   const envoyer = el('button', 'btn btn--accent', 'Envoyer ma candidature'); envoyer.type = 'submit';
-  const annuler = el('button', 'btn btn--ligne', 'Annuler'); annuler.type = 'button';
-  const boutons = el('div', 'avis-boutons'); boutons.append(envoyer, annuler);
-  form.append(qui, zoneChamps, erreur, boutons);
+  formPied.append(envoyer);
+  formCorps.append(qui, zoneChamps, erreur); form.append(formCorps, formPied);
 
   // étape 3 : merci
-  const merci = el('div', 'avis-bloc'); merci.hidden = true;
-  const fermer = el('button', 'btn btn--ligne', 'Fermer'); fermer.type = 'button';
-  const msgMerci = el('p', '', 'Merci ! Votre candidature est enregistrée : l’équipe vous répond sur Discord.'); msgMerci.setAttribute('role', 'status');
-  merci.append(msgMerci, fermer);
+  const merci = el('div', 'fenetre-depot__etape'); merci.hidden = true; const merciCorps = el('div', 'fenetre-depot__corps avis-bloc');
+  const msgMerci = el('p', '', 'Merci ! Votre candidature est enregistrée : l’équipe vous répond sur Discord.'); msgMerci.setAttribute('role', 'status'); msgMerci.tabIndex = -1;   // reçoit le focus à l'envoi : la croix reste la sortie
+  merciCorps.append(msgMerci); merci.append(merciCorps);
 
-  corps.append(titre, bloc, form, merci);
-  dialogue.append(corps);
+  // étape 0 : formulaire indisponible (chargement échoué ou candidatures fermées) — la fenêtre s'ouvre quand même et le dit
+  const indispo = el('div', 'fenetre-depot__etape'); indispo.hidden = true; const indispoCorps = el('div', 'fenetre-depot__corps avis-bloc');
+  const msgIndispo = el('p'); msgIndispo.setAttribute('role', 'alert'); msgIndispo.tabIndex = -1;
+  indispoCorps.append(msgIndispo); indispo.append(indispoCorps);
+
+  dialogue.append(tete, indispo, bloc, form, merci);
   document.body.append(dialogue);
 
   // ---- configuration du formulaire : questions et pièce, réglées dans la gestion ----
   let config = null, postes = null;
   let prenom, nom, poste, champsQuestions = [], champsPieces = [];
   async function charger() {
-    config = await (await fetch('/api/candidatures/formulaire')).json();
+    const r = await fetch('/api/candidatures/formulaire');
+    if (!r.ok) throw new Error('formulaire');
+    config = await r.json();
     try { postes = (await (await fetch('/api/postes/public')).json()).postes || []; } catch { postes = []; }   // module « vitrine » éteint : poste en texte libre
   }
   function construire(visee) {
@@ -105,8 +112,19 @@
     declencheur = depuis || declencheur;
     lien.href = `/api/discord/connecter?next=${encodeURIComponent(`${location.pathname}?candidature=1&poste=${encodeURIComponent(visee || '')}`)}`;
     merci.hidden = true; erreur.hidden = true;
-    try { await charger(); } catch { return; }
-    if (!config.ouvert) return;
+    // attente : bouton désactivé, sa largeur réservée pour que rien ne saute
+    const html = depuis?.innerHTML;
+    if (depuis) { depuis.style.minWidth = `${depuis.offsetWidth}px`; depuis.disabled = true; depuis.textContent = 'Chargement…'; }
+    let indisponible = '';
+    try { await charger(); if (!config.ouvert) indisponible = 'Les candidatures sont fermées pour le moment.'; }
+    catch { indisponible = 'Le formulaire n’a pas pu se charger. Réessayez dans un instant.'; }
+    if (depuis) { depuis.innerHTML = html; depuis.disabled = false; depuis.style.minWidth = ''; }
+    indispo.hidden = !indisponible;
+    if (indisponible) {
+      msgIndispo.textContent = indisponible; bloc.hidden = form.hidden = true;
+      if (!dialogue.open) dialogue.showModal();
+      msgIndispo.focus(); return;
+    }
     construire(visee);
     try { afficher((await (await fetch('/api/discord/moi', { credentials: 'same-origin' })).json()).discord); } catch { afficher(null); }
     if (!dialogue.open) dialogue.showModal();
@@ -117,9 +135,7 @@
   dialogue.addEventListener('click', e => { if (e.target === dialogue) dialogue.close(); });   // clic sur le fond
   dialogue.addEventListener('close', () => declencheur?.focus());
   dialogue.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); dialogue.close(); } });   // preventDefault : sinon le SDK du jeu ferme aussi la tablette (guide FBFA, B5)
-  annuler.addEventListener('click', () => dialogue.close());
-  sortie.addEventListener('click', () => dialogue.close());
-  fermer.addEventListener('click', () => dialogue.close());
+  fermerX.addEventListener('click', () => dialogue.close());
   // se déconnecter : le site oublie l'identité Discord vérifiée, la fenêtre revient à la connexion (en dev, reconnecter reconnecte aussitôt)
   deconnexion.addEventListener('click', async () => {
     await fetch('/api/discord/oublier', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
@@ -129,7 +145,7 @@
   form.addEventListener('submit', async e => {
     e.preventDefault();
     erreur.hidden = true;
-    const dire = (t, cible) => { erreur.textContent = t; erreur.hidden = false; cible?.focus(); };
+    const dire = (t, cible) => { erreur.textContent = t; erreur.hidden = false; cible ? cible.focus() : erreur.scrollIntoView({ block: 'nearest' }); };
     if (!prenom.value.trim() || !nom.value.trim()) return dire('Indiquez votre prénom et votre nom.', prenom.value.trim() ? nom : prenom);
     const reponses = {};
     for (const { q, c } of champsQuestions) {
@@ -150,7 +166,7 @@
     try {
       const r = await fetch('/api/candidatures', { method: 'POST', credentials: 'same-origin', body: donnees });
       if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'L’envoi a échoué. Réessayez dans un instant.');
-      form.hidden = true; merci.hidden = false; fermer.focus();
+      form.hidden = true; merci.hidden = false; msgMerci.focus();
     } catch (err) { dire(err.message); }
     finally { envoyer.disabled = false; }
   });

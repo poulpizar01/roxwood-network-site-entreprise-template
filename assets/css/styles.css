@@ -150,6 +150,20 @@ html.en-jeu .entete{backdrop-filter:none;background:var(--bg)}
 
 /* fenêtre de dépôt d'un avis (assets/js/avis-depot.js) : note en étoiles = boutons radio, donc flèches du clavier */
 .fenetre-avis,.fenetre-demande{width:min(520px,calc(100% - 32px))}
+/* fenêtre de dépôt en trois parties (comme .fenetre de boutique.css) : seul le corps défile, le titre, la croix et le bouton d'envoi restent en vue */
+.fenetre-depot{overflow:hidden}
+.fenetre-depot[open]{display:flex;flex-direction:column}
+.fenetre-depot__etape{display:flex;flex-direction:column;flex:1;min-height:0}
+.fenetre-depot__tete{display:flex;align-items:center;gap:12px;padding:12px 12px 12px 26px;border-bottom:1px solid var(--line)}
+.fenetre-depot__tete h3{flex:1;margin:0;font-size:22px}
+.fenetre-depot__fermer{flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border:0;border-radius:999px;background:none;color:var(--ink);cursor:pointer}
+.fenetre-depot__fermer:hover{background:var(--bg3)}
+.fenetre-depot__fermer:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.fenetre-depot__fermer svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.fenetre-depot__corps{flex:1;min-height:0;overflow:auto;padding:20px 26px}
+.fenetre-depot__corps p{margin:0}
+.fenetre-depot__pied{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;padding:14px 26px;border-top:1px solid var(--line)}
+@media (max-width:520px){.fenetre-depot__pied .btn{flex:1 1 150px}}
 .avis-bloc,.avis-form{display:flex;flex-direction:column;gap:14px;align-items:flex-start;width:100%}
 .avis-bloc p,.avis-form .champ,.avis-form .avis-etat{margin:0}
 .avis-form .champ{width:100%;margin-bottom:0}

@@ -188,6 +188,17 @@
   });
   // Échap : preventDefault, sinon le SDK du jeu ferme aussi la tablette (guide FBFA, B5) ; clic sur le fond : fermer
   document.querySelectorAll('dialog').forEach(dlg => {
+    // focus rendu à l'élément ouvrant à la fermeture ; rendre() redessine les boutons, d'où le repli par leur data-*
+    const ouvrir = dlg.showModal.bind(dlg);
+    dlg.showModal = () => {
+      const o = document.activeElement, [cle, val] = Object.entries(o?.dataset || {})[0] || [];
+      dlg._origine = { o, sel: o?.id ? `#${o.id}` : cle ? `[data-${cle.replace(/[A-Z]/g, m => '-' + m.toLowerCase())}="${val}"]` : null };
+      ouvrir();
+    };
+    dlg.addEventListener('close', () => {
+      const { o, sel } = dlg._origine || {};
+      (o?.isConnected ? o : sel && document.querySelector(sel))?.focus();
+    });
     dlg.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); dlg.close(); } });
     dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
   });
