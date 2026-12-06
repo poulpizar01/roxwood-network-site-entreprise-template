@@ -92,10 +92,12 @@ Base de connaissance pour quiconque crée ou modifie une page, un composant ou u
   Vu : « Supprimer le grade », « Supprimer la fiche », « Supprimer l'échéancier », en contour rouge ou en bouton fantôme selon la page.
 - **Sous une barre d'onglets, 20 px avant le premier bloc** (`.compta-sous-onglets`, margin-bottom), jamais 4.
   Vu : les cartes de Facturation et d'Employés collées au trait des onglets.
+- **Toute barre d'onglets porte une icône, une par onglet**, de la famille de traits du site (`<svg class="ico" aria-hidden="true"><use href="#ico-…"></use></svg>` devant le libellé), et l'icône nommée existe dans le sprite de la page. Un onglet sans icône dépare ses voisins ; un `href` vers un symbole absent n'affiche rien, sans erreur.
+  Vu : Agenda, Contrats, Employés, Grades et Paramètres sans aucune icône, puis l'icône « briefcase » de l'onglet Recrutement de la Vitrine, citée mais jamais définie.
 
 ## 6. Dates, heures, périodes
 
-- **À la française, à l'heure de Paris** : champ texte jj/mm/aaaa et 24 h (un champ natif suit la langue du navigateur : « 02:00 PM ») ; une date invalide affiche une erreur claire et bloque l'enregistrement (`champDateFr`, `champHeureFr`, `gestion.js`). « Aujourd'hui » se calcule avec `timeZone: 'Europe/Paris'`.
+- **À la française, à l'heure de Paris** : champ texte jj/mm/aaaa et 24 h (un champ natif suit la langue du navigateur : « 02:00 PM ») ; une date invalide affiche une erreur claire et bloque l'enregistrement (`champDateFr`, `champHeureFr`, `assets/js/champs-date.js` : la page le charge par `<script src="/assets/js/champs-date.js">`). « Aujourd'hui » se calcule avec `timeZone: 'Europe/Paris'`.
   Vu : une date saisie au hasard, aucune erreur, et rien d'enregistré.
 - **Un message d'erreur n'apparaît pas en quittant un champ** : il pousserait le bouton sur lequel on est en train de cliquer, et le clic tomberait à côté. En quittant le champ, seul son contour change (rien ne bouge) ; le message vient à l'envoi.
   Vu : « Ajouter » qui ne faisait rien après une date invalide corrigée — le message apparu au départ du champ avait déplacé le bouton.

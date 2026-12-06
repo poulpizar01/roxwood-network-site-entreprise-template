@@ -21,13 +21,13 @@ Ce que le socle apporte, prêt à l'emploi :
 - **Exploitation** : Docker (site, base, sauvegardes quotidiennes), nginx + HTTPS, plusieurs sites sur un même VPS, contrôle de santé, arrêt propre ;
 - **Règles et outils** pour Claude Code : [CLAUDE.md](../CLAUDE.md), commande `/audit`.
 
-Et un **point de départ** côté entreprise, à transformer : une vitrine sobre, une gestion avec connexion, accueil, mon compte, comptes, grades, un agenda complet (événements personnels, d’équipe et par grade, types et droits exacts dans la fiche des grades), et un exemple complet de modules métier (RH, sanctions, prises de service, quota, factures, échéanciers, DOT, paie, contrats) — détail de cet exemple dans [ENTREPRISE.md](../ENTREPRISE.md).
+Et un **point de départ** côté entreprise, à transformer : une vitrine sobre, une gestion avec connexion, accueil, mon compte, comptes, grades, un agenda complet (événements personnels, d’équipe et par grade, types et droits exacts dans la fiche des grades), et un exemple complet de modules métier (RH, sanctions, prises de service, quota, factures, échéanciers, DOT, paie, contrats, et les modules facultatifs de `site.json` : vitrine, avis, demandes, recrutement, boutique) — détail de cet exemple dans [ENTREPRISE.md](../ENTREPRISE.md).
 
 En bas de chaque vitrine : la signature **« Développé par Roxwood Network »** (à garder, style dans `socle/signature.css`).
 
 ## Créer un nouveau site
 1. **Nouveau dépôt** : sur GitHub, bouton **Use this template** → nom du dépôt du site. Le cloner sur le poste.
-2. **Identité** : remplir [`site.json`](../site.json). `nom` et `description` sont obligatoires, `couleur` (accent, `#rrggbb`) facultative ; le lien d’invitation au Discord de l’entreprise ne s’écrit pas ici : il se règle dans la gestion, Paramètres → Liens ; toute autre clé texte est libre (`slogan`, `secteur`, `adresse`, `horaires`…). Dans une page, `{{cle}}` insère la valeur, `{{Cle}}` la même avec une majuscule, `{{url}}` l'adresse du site (`BASE_URL`).
+2. **Identité** : remplir [`site.json`](../site.json). `nom` et `description` sont obligatoires, `couleur` (accent, `#rrggbb`) facultative ; `modules` : ne garder que les modules voulus (`vitrine avis demandes recrutement boutique`) — un module allumé publie ses pages et collecte des identités Discord ; le lien d’invitation au Discord de l’entreprise ne s’écrit pas ici : il se règle dans la gestion, Paramètres → Liens ; toute autre clé texte est libre (`slogan`, `secteur`, `adresse`, `horaires`…). Dans une page, `{{cle}}` insère la valeur, `{{Cle}}` la même avec une majuscule, `{{url}}` l'adresse du site (`BASE_URL`).
 3. **Direction artistique** : [`theme.css`](../theme.css) (couleurs, polices dans `assets/fonts/`, formes), chargé par toutes les pages. Puis la vitrine ([`index.html`](../index.html), [`assets/css/styles.css`](../assets/css/styles.css)) et la gestion ([`gestion/`](../gestion/)) : libres.
 4. **Visuels** (dans `assets/`) : `logo.png` (carré, fond transparent), `favicon.png`, `og-image.jpg` (1200 × 630). Ne pas toucher à `roxwood.png`.
 5. **Métier** : déclarer les permissions dans [`server/src/entreprise/permissions.ts`](../server/src/entreprise/permissions.ts), les tables dans [`entreprise.prisma`](../server/prisma/schema/entreprise.prisma), les routes dans `server/src/entreprise/routes/`, et brancher le tout dans [`server/src/entreprise/index.ts`](../server/src/entreprise/index.ts) (niveau d'accès des pages, routes, webhooks, liens et réglages de la page Paramètres).
@@ -45,7 +45,7 @@ docker cp <modèle>/server/prisma/schema/socle.prisma <site>-app:/tmp/sch/socle.
 docker exec -w /app/server <site>-app npx prisma migrate diff --from-schema prisma/schema --to-schema /tmp/sch --script
 ```
 
-Copier la sortie dans `server/prisma/migrations/<AAAAMMJJHHMMSS>_socle_<description>/migration.sql` du modèle (`_socle_` dans le nom : c'est ce qui la distingue de celles des sites). Une fois fusionné dans le site, `npx prisma migrate diff --from-config-datasource --to-schema prisma/schema --script` doit répondre « empty migration ». Pas d'opération qui exige un super-utilisateur (la prod migre avec `site_app`).
+Copier la sortie dans `server/prisma/migrations/<AAAAMMJJHHMMSS>_socle_<description>/migration.sql` du modèle (`_socle_` dans le nom : c'est ce qui la distingue de celles des sites). Seule exception : `20261121180000_webhooks_abonnements` (tables des abonnements webhook, du socle sans en porter le nom) : ne jamais la renommer, la retirer ni la regrouper. Une fois fusionné dans le site, `npx prisma migrate diff --from-config-datasource --to-schema prisma/schema --script` doit répondre « empty migration ». Pas d'opération qui exige un super-utilisateur (la prod migre avec `site_app`).
 
 ### Récupérer plus tard les améliorations du socle
 ```bash
@@ -83,7 +83,7 @@ docker compose up          # http://localhost:3000  ·  gestion : http://localho
 
 ## Organisation
 - `README.md` — présentation du site ; `site.json` — identité ; `theme.css` — couleurs et polices ; `ENTREPRISE.md` — notes du site
-- `index.html`, `404.html`, `confidentialite.html`, `robots.txt`, `sitemap.xml` — pages de la vitrine (toujours à la racine : seul niveau servi)
+- `index.html`, `404.html`, `confidentialite.html`, `robots.txt`, `sitemap.xml` — pages de la vitrine (plus `avis.html`, `boutique.html`, `mes-commandes.html` si leur module est allumé) (toujours à la racine : seul niveau servi)
 - `gestion/` — espace employés (pages libres ; `index`, `attente`, `refuse`, `accueil` : noms imposés)
 - `socle/` — scripts et styles communs servis au navigateur (`socle.js`, `folkos.js`, `signature.css`)
 - `assets/` — logo, favicon, image de partage, logo Roxwood ; `assets/js/` et `assets/css/` — scripts et feuilles de la vitrine ; `assets/img/` — illustrations ; `assets/fonts/`, `assets/vendor/` — polices, bibliothèques
