@@ -68,11 +68,13 @@
   // ---- configuration du formulaire : questions et pièce, réglées dans la gestion ----
   let config = null, postes = null;
   let prenom, nom, poste, champsQuestions = [], champsPieces = [];
+  let chargeLe = 0;   // formulaire préchargé à l'arrivée sur la page : le clic ouvre aussitôt, sans attente visible
   async function charger() {
     const r = await fetch('/api/candidatures/formulaire');
     if (!r.ok) throw new Error('formulaire');
     config = await r.json();
     try { postes = (await (await fetch('/api/postes/public')).json()).postes || []; } catch { postes = []; }   // module « vitrine » éteint : poste en texte libre
+    chargeLe = Date.now();
   }
   function construire(visee) {
     zoneChamps.replaceChildren();
@@ -112,13 +114,13 @@
     declencheur = depuis || declencheur;
     lien.href = `/api/discord/connecter?next=${encodeURIComponent(`${location.pathname}?candidature=1&poste=${encodeURIComponent(visee || '')}`)}`;
     merci.hidden = true; erreur.hidden = true;
-    // attente : bouton désactivé, sa largeur réservée pour que rien ne saute
-    const html = depuis?.innerHTML;
-    if (depuis) { depuis.style.minWidth = `${depuis.offsetWidth}px`; depuis.disabled = true; depuis.textContent = 'Chargement…'; }
+    // attente (préchargement absent ou périmé) : bouton gelé mais intact, son texte ne change pas
+    const frais = config && Date.now() - chargeLe < 60000;
+    if (depuis && !frais) { depuis.setAttribute('aria-busy', 'true'); depuis.style.pointerEvents = 'none'; }
     let indisponible = '';
-    try { await charger(); if (!config.ouvert) indisponible = 'Les candidatures sont fermées pour le moment.'; }
+    try { if (!frais) await charger(); if (!config.ouvert) indisponible = 'Les candidatures sont fermées pour le moment.'; }
     catch { indisponible = 'Le formulaire n’a pas pu se charger. Réessayez dans un instant.'; }
-    if (depuis) { depuis.innerHTML = html; depuis.disabled = false; depuis.style.minWidth = ''; }
+    if (depuis) { depuis.removeAttribute('aria-busy'); depuis.style.pointerEvents = ''; }
     indispo.hidden = !indisponible;
     if (indisponible) {
       msgIndispo.textContent = indisponible; bloc.hidden = form.hidden = true;
@@ -130,6 +132,7 @@
     if (!dialogue.open) dialogue.showModal();
     (form.hidden ? lien : prenom).focus();
   }
+  if (!retour) charger().catch(() => {});   // échec ignoré : le clic réessaie et dit l'erreur
   ouvrants.forEach(b => b.addEventListener('click', () => ouvrir(b, b.dataset.ouvrirCandidature)));
   if (retour) ouvrir(ouvrants[0], posteRetour);
   dialogue.addEventListener('click', e => { if (e.target === dialogue) dialogue.close(); });   // clic sur le fond
