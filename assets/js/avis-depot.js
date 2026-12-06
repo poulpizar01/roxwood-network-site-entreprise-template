@@ -34,7 +34,7 @@
   const fermerX = croix(); const tete = el('div', 'fenetre-depot__tete'); tete.append(titre, fermerX);
 
   // étape 1 : connexion Discord
-  const bloc = el('div', 'fenetre-depot__etape'); const blocCorps = el('div', 'fenetre-depot__corps avis-bloc'); const blocPied = el('div', 'fenetre-depot__pied');
+  const bloc = el('div', 'fenetre-depot__etape'); const blocCorps = el('div', 'fenetre-depot__corps avis-bloc avis-bloc--connexion'); const blocPied = el('div', 'fenetre-depot__pied');
   const lien = el('a', 'btn btn--accent', 'Se connecter avec Discord');
   lien.setAttribute('data-hors-jeu', '');
   lien.href = `/api/discord/connecter?next=${encodeURIComponent(`${location.pathname}?avis=1`)}`;

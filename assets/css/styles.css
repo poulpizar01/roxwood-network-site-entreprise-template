@@ -167,6 +167,16 @@ html.en-jeu .entete{backdrop-filter:none;background:var(--bg)}
 .avis-bloc,.avis-form{display:flex;flex-direction:column;gap:14px;align-items:flex-start;width:100%}
 .avis-bloc p,.avis-form .champ,.avis-form .avis-etat{margin:0}
 .avis-form .champ{width:100%;margin-bottom:0}
+/* étape « connexion Discord » des fenêtres de dépôt (classe posée par chaque *-depot.js) : centrée, une icône, le bouton pleine largeur */
+.avis-bloc--connexion{position:relative;align-items:center;text-align:center;gap:12px;padding:36px 32px 12px}
+.avis-bloc--connexion::before{content:"";width:64px;height:64px;margin-bottom:6px;border-radius:50%;background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--line)}
+.avis-bloc--connexion::after{content:"";position:absolute;width:30px;height:30px;top:53px;left:50%;margin-left:-15px;background:var(--accent);-webkit-mask:url(/assets/img/discord.svg) center/contain no-repeat;mask:url(/assets/img/discord.svg) center/contain no-repeat}
+.avis-bloc--connexion p:first-child{max-width:36ch;color:var(--ink);font-size:17px;line-height:1.45}
+.avis-bloc--connexion .champ-aide{max-width:40ch;font-size:13px}
+.avis-bloc--connexion+.fenetre-depot__pied{border-top:0;padding:12px 32px 32px}
+.avis-bloc--connexion+.fenetre-depot__pied .btn{flex:1 1 100%;min-height:52px;font-size:16px}
+/* message annoncé au lecteur d'écran (reçoit le focus par script) : pas de cadre autour du texte */
+.fenetre-depot__corps p[tabindex="-1"]{outline:0}
 .avis-boutons{display:flex;flex-wrap:wrap;gap:12px}
 .avis-note__etoiles{display:flex;gap:2px}
 .avis-note__etoiles label{position:relative;display:block;cursor:pointer}
