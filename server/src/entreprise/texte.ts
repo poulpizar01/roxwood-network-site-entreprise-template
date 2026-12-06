@@ -1,4 +1,4 @@
-// ENTREPRISE — normalisation des noms et des dates, partagée par les modules (RH, ventes, tableur, agenda).
+// ENTREPRISE — normalisation des noms et des dates, partagée par les modules (RH, run, factures, services, agenda).
 
 // pseudo Discord comparé sans casse ni espaces autour
 export const normaliserPseudo = (brut: unknown): string => String(brut ?? '').trim().toLowerCase();

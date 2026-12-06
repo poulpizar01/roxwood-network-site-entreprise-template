@@ -61,3 +61,25 @@ test('repli par nom : une seule fiche active sans ID Discord, sinon personne', (
   assert.equal(trouverFiche([f(1, 'actif', null), f(2, 'actif', null)], ev), null, 'homonymes : personne');
   assert.equal(trouverFiche([f(1, 'actif', '422222222222222222')], ev), null, 'fiche d’un autre compte Discord');
 });
+
+import { seChevauchent, verifierAnomalieAgissable } from '../src/entreprise/services.js';
+import type { Compte, Employe } from '../src/generated/prisma/client.js';
+
+test('chevauchement de services : plages qui se recoupent, pas celles qui se touchent ; un service ouvert court sans fin', () => {
+  const h = (n: number) => new Date(Date.UTC(2026, 10, 4, n));
+  assert.equal(seChevauchent({ debut: h(10), fin: h(12) }, { debut: h(11), fin: h(13) }), true);
+  assert.equal(seChevauchent({ debut: h(10), fin: h(14) }, { debut: h(11), fin: h(12) }), true);   // incluse
+  assert.equal(seChevauchent({ debut: h(10), fin: h(12) }, { debut: h(12), fin: h(13) }), false);  // se touchent
+  assert.equal(seChevauchent({ debut: h(10), fin: h(12) }, { debut: h(8), fin: h(9) }), false);
+  assert.equal(seChevauchent({ debut: h(10), fin: h(12) }, { debut: h(11), fin: null }), true);    // ouvert après le début
+  assert.equal(seChevauchent({ debut: h(10), fin: h(12) }, { debut: h(13), fin: null }), false);
+});
+
+test('anomalie : une fiche sans ID Discord ne se corrige que par le propriétaire (auto-attribution indétectable)', () => {
+  const acteur = (proprietaire: boolean) => ({ id: 1, discordId: '411111111111111111', gradeCle: 'zz-test', proprietaire }) as unknown as Compte;
+  const fiche = (discordId: string | null) => ({ id: 5, discordId, gradeCle: 'zz-test' }) as unknown as Employe;
+  assert.throws(() => verifierAnomalieAgissable(acteur(false), { employeId: 5, discordId: null }, fiche(null)), /Reliez d’abord la fiche à son compte Discord\./);
+  assert.doesNotThrow(() => verifierAnomalieAgissable(acteur(true), { employeId: 5, discordId: null }, fiche(null)));
+  // le service porte l'ID de l'acteur même si la fiche ne le porte pas : c'est bien lui
+  assert.throws(() => verifierAnomalieAgissable(acteur(false), { employeId: 5, discordId: '411111111111111111' }, fiche('422222222222222222')), /propres heures|hiérarchie|grade/i);
+});

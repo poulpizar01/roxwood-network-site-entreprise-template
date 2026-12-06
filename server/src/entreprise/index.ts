@@ -3,7 +3,7 @@
 import type { Entreprise } from '../socle/contrat.js';
 import { prisma } from '../socle/db.js';
 import { actualiserGrades } from '../socle/grades-imposes.js';
-import { definirReglage, reglage } from '../socle/reglages.js';
+import { chargerReglages, reglage } from '../socle/reglages.js';
 import { simulerBotsDiscord } from './discord-simulation.js';
 import { planifierNettoyageImages } from './images-retirees.js';
 import { moduleActif, pagesDesModules, pagesInactives, pagesPubliquesInactives } from './modules.js';
@@ -95,6 +95,7 @@ export const entreprise: Entreprise = {
     await tx.ecritureDot.updateMany({ where: { compteId }, data: { compteId: null } });
     await tx.apparenceImage.updateMany({ where: { compteId }, data: { compteId: null } });
     await tx.sanction.updateMany({ where: { compteId }, data: { compteId: null } });
+    await tx.historiqueEmploye.updateMany({ where: { compteId }, data: { compteId: null, auteur: '' } });   // l'historique reste, son auteur redevient anonyme
     await tx.contrat.updateMany({ where: { compteId }, data: { compteId: null } });
     await tx.declarationDot.updateMany({ where: { compteId }, data: { compteId: null } });
     await tx.demande.updateMany({ where: { prisEnChargeParId: compteId }, data: { prisEnChargeParId: null } });
@@ -115,7 +116,12 @@ export const entreprise: Entreprise = {
     await tx.facturesQuotaGrade.deleteMany({ where: { gradeCle } });
     await tx.agendaDroitsGrade.deleteMany({ where: { gradeCle } });
     // le grade d'arrivée des recrutements : recréer un grade sous la même clé ne doit pas le redonner aux nouveaux arrivants
-    if (reglage('rh.grade_arrivee') === gradeCle) await definirReglage('rh.grade_arrivee', null);
+    // dans la transaction : un grade dont la suppression échoue garde son réglage. Le cache de réglages n'a pas de crochet après validation :
+    // shortcut: rechargé 3 s plus tard (juste ou annulé, il relit la base), à remplacer si le socle expose un « après commit »
+    if (reglage('rh.grade_arrivee') === gradeCle) {
+      await tx.reglage.deleteMany({ where: { cle: 'rh.grade_arrivee' } });
+      setTimeout(() => { chargerReglages().catch(e => console.error('[rh] rechargement des réglages', e)); }, 3000).unref();
+    }
     const droits = await tx.agendaDroitsGrade.findMany();
     for (const ligne of droits) {
       await tx.agendaDroitsGrade.update({

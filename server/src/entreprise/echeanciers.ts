@@ -79,7 +79,7 @@ function versEcheance(type: TypeEcheancier, e: EcheanceLigne, aujourdhui: string
 }
 
 const INCLURE_ECHEANCES = { echeances: { orderBy: [{ datePrevue: 'asc' as const }, { id: 'asc' as const }], include: { facture: { select: { id: true, numeroFacture: true, statutPaiement: true } } } } };
-const INCLURE_FACTURE_PAIEMENT = { facture: { select: { id: true, numeroFacture: true, clientNom: true, sousTotal: true, livraison: true, reduction: true, total: true, details: true, dateFacture: true, dateEcheance: true, statutPaiement: true } } };
+const INCLURE_FACTURE_PAIEMENT = { facture: { select: { id: true, numeroFacture: true, clientNom: true, sousTotal: true, livraison: true, reduction: true, total: true, dateFacture: true, dateEcheance: true, statutPaiement: true } } };
 
 // `montantFacture` / `montantRegle` (jamais `facture` / `regle` seuls) : pas de collision avec la relation `facture`
 // de l'échéancier (la facture réglée en plusieurs fois)
@@ -100,7 +100,8 @@ export async function listerEcheanciers() {
     include: { ...INCLURE_ECHEANCES, ...INCLURE_FACTURE_PAIEMENT, contrat: { select: { id: true, partenaire: true } } },
   });
   const avoirs = await facturesAvecAvoir(lignes.flatMap(l => l.echeances.map(x => x.factureId)));
-  return lignes.map(({ echeances, ...e }) => {
+  // compteId (auteur de la saisie) reste côté serveur ; `details` n'est jamais sélectionné (discordId, ticket, salon du bot)
+  return lignes.map(({ echeances, compteId: _auteur, ...e }) => {
     const liste = echeances.map(x => versEcheance(e.type as TypeEcheancier, x, aujourdhui, avoirs));
     return { ...e, echeances: liste, ...totaux(e.type as TypeEcheancier, liste), aFacturerOuARegler: liste.some(x => x.statut === 'a-facturer' || x.statut === 'a-regler') };
   });
@@ -390,8 +391,11 @@ type Tx = Prisma.TransactionClient;
 // Un contrat fournisseur n'a pas d'échéancier (on le paie, on ne le facture pas). `regenerer` : retire d'abord les
 // échéances sans facture pour les refaire au montant du contrat (changement du contrat) ; sinon (prolongation
 // quotidienne) ne fait qu'ajouter les périodes manquantes, sans toucher à un montant ajusté à la main.
-export async function synchroniserEcheancierContrat(contrat: ContratSync, regenerer = true, tx: Tx | typeof prisma = prisma): Promise<void> {
+export async function synchroniserEcheancierContrat(contrat: ContratSync, regenerer = true, tx?: Tx): Promise<void> {
   if (contrat.partie !== 'client') return;
+  // sans transaction fournie, la suppression et la recréation des échéances ne se séparent pas : une erreur entre les
+  // deux laisserait un contrat daté sans échéances
+  if (!tx) return prisma.$transaction(t => synchroniserEcheancierContrat(contrat, regenerer, t));
   const periodicite = contrat.periodicite as Periodicite;
   const dateDebut = versJour(contrat.dateDebut), dateFin = contrat.dateFin ? versJour(contrat.dateFin) : null, aujourdhui = jourParis();
   const echeancier = await tx.echeancier.upsert({

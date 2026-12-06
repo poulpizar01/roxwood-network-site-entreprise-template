@@ -7,7 +7,7 @@ import { prisma } from '../socle/db.js';
 import { gradeDe } from '../socle/droits.js';
 import { reglage } from '../socle/reglages.js';
 import { facturesComptees } from './facture.js';
-import { calculerPaie, paieGrades } from './paie.js';
+import { calculerPaie, montantHoraire, paieGrades } from './paie.js';
 import { Refus } from './refus.js';
 import { nomComplet } from './rh.js';
 import { heuresServiceSemaine } from './services.js';
@@ -81,8 +81,8 @@ export async function ecrituresBrutes(iso: string) {
 // deux pipelines différentes pour la même activité, le relevé Tablettes n'est pas la source qui fait foi ailleurs sur
 // le site. VENTE et CA TOTAL RÉALISÉ restent lus dans le relevé Tablettes (colonnes « Ventes » et « Total
 // entreprise », retrouvées par nom) : 0 si l'employé n'y figure pas. Salaire = calculerPaie (fixe du grade + palier
-// run/facture le plus haut atteint, jamais cumulé) + paie à l'heure (services.ts, heuresServiceSemaine — plus le
-// relevé Tablettes : rattachée par employeId, jamais par nom) ; la Prime est saisie pour cette semaine (tableau des
+// run/facture le plus haut atteint, jamais cumulé) + paie à l'heure (services.ts, heuresServiceSemaine : rattachée par employeId, jamais par nom,
+// jamais lue dans le relevé Tablettes) ; la Prime est saisie pour cette semaine (tableau des
 // salariés).
 export const ALIAS_NOM_SALARIES = ['nom', "nom de l'employé", 'nom du salarié', 'employé', 'employe'];
 export async function salariesDot(iso: string) {
@@ -134,10 +134,10 @@ export async function salariesDot(iso: string) {
     const c = configParGrade.get(e.gradeCle);
     const salaire = c ? calculerPaie({ salaireFixe: c.salaireFixe, salaireActif: c.salaireActif, paliersRun: c.paliersRun, runs: run, paliersFacture: c.paliersFacture, factures: facture }).total : 0;
     const heuresServiceMinutes = heuresParEmploye.get(e.id) ?? 0;
-    const montantHoraire = Math.round((heuresServiceMinutes * (tauxHoraireParGrade.get(e.gradeCle) ?? 0)) / 60);
+    const paieHoraire = montantHoraire(heuresServiceMinutes, tauxHoraireParGrade.get(e.gradeCle) ?? 0);
     return {
       employeId: e.id, nom, grade: gradeDe(e.gradeCle)?.libelle ?? e.gradeCle, run, facture, vente, caTotalRealise,
-      heuresServiceMinutes, salaireTotal: salaire + montantHoraire, prime: primeParEmploye.get(e.id) ?? 0, ambigu,
+      heuresServiceMinutes, salaireTotal: salaire + paieHoraire, prime: primeParEmploye.get(e.id) ?? 0, ambigu,
     };
   });
   return { agents, tabletteTrouvee: !!releve };
@@ -191,18 +191,29 @@ export async function resumeDot(iso: string, salariesPrecalcules?: Awaited<Retur
 }
 
 // ---------- verrouillage (figer une semaine) ----------
+// Empreinte de tout ce qui nourrit le résumé et le tableau des salariés d'une semaine : mouvements, dernier relevé, primes,
+// ventes, factures comptées (nombre, dernier id, total) et services (nombre, dernière modification : une fin ou une
+// correction change `majLe`). Comparée avant et après le calcul d'une déclaration à figer (construireEtVerrouiller).
+export async function empreinteSemaine(iso: string): Promise<string> {
+  const { debut, fin } = plageSemaine(iso);
+  return JSON.stringify([
+    await ecrituresBrutes(iso),
+    (await prisma.importCompta.findFirst({ where: { type: 'tablettes', semaine: semaineDate(iso) }, orderBy: [{ importeLe: 'desc' }, { id: 'desc' }], select: { id: true } }))?.id ?? null,
+    await prisma.primeEmployeSemaine.findMany({ where: { semaine: semaineDate(iso) }, orderBy: { employeId: 'asc' }, select: { employeId: true, montant: true } }),
+    await prisma.run.aggregate({ where: { creeLe: { gte: debut, lt: fin } }, _count: { _all: true }, _max: { id: true } }),
+    await prisma.facture.aggregate({ where: { dateFacture: { gte: debut, lt: fin }, ...await facturesComptees() }, _count: { _all: true }, _max: { id: true }, _sum: { total: true } }),
+    await prisma.service.aggregate({ where: { debut: { gte: debut, lt: fin } }, _count: { _all: true }, _max: { majLe: true } }),
+  ]);
+}
+
 // Calcule le résumé, le tableau des salariés et les mouvements de la semaine, puis les fige dans une déclaration :
 // plus aucun recalcul ensuite, même si le barème, le relevé Tablettes ou le solde bancaire changent après coup.
 // `compteId` null = verrouillage automatique (verrouillage-dot.ts), sinon manuel (« Valider la déclaration »).
 export async function construireEtVerrouiller(iso: string, compteId: number | null, statut: 'validee' | 'auto') {
   if (await estVerrouillee(iso)) throw new Refus('Cette semaine est déjà verrouillée.', 409);
-  // lectures successives, sans transaction : si un mouvement, un relevé ou une prime est saisi pendant le calcul, le résumé ne
-  // correspondrait plus à ce qui est figé avec lui — on recommence (trois essais), l'état d'avant et d'après devant être identique
-  const empreinte = async () => JSON.stringify([
-    await ecrituresBrutes(iso),
-    (await prisma.importCompta.findFirst({ where: { type: 'tablettes', semaine: semaineDate(iso) }, orderBy: [{ importeLe: 'desc' }, { id: 'desc' }], select: { id: true } }))?.id ?? null,
-    await prisma.primeEmployeSemaine.findMany({ where: { semaine: semaineDate(iso) }, orderBy: { employeId: 'asc' }, select: { employeId: true, montant: true } }),
-  ]);
+  // lectures successives, sans transaction : si une saisie arrive pendant le calcul, le résumé ne correspondrait plus à ce qui
+  // est figé avec lui — on recommence (trois essais), l'empreinte d'avant et d'après devant être identique
+  const empreinte = () => empreinteSemaine(iso);
   let avant = '', salaries: Awaited<ReturnType<typeof salariesDot>>, resume: Awaited<ReturnType<typeof resumeDot>>, ecritures: Awaited<ReturnType<typeof ecrituresBrutes>>;
   for (let essai = 0; ; essai++) {
     avant = await empreinte();
@@ -210,7 +221,7 @@ export async function construireEtVerrouiller(iso: string, compteId: number | nu
     [resume, ecritures] = await Promise.all([resumeDot(iso, salaries), ecrituresBrutes(iso)]);
     if (await empreinte() === avant) break;
     // toujours en mouvement au troisième essai : on ne fige pas un résumé qui ne correspond plus à ses mouvements
-    // (le verrouillage automatique réessaie le lendemain)
+    // (le verrouillage automatique réessaie à l'heure suivante)
     if (essai >= 2) throw new Refus('Des saisies ont eu lieu pendant le calcul : réessayez dans un instant.', 409);
   }
   try {

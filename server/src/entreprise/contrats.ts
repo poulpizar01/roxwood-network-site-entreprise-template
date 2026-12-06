@@ -126,16 +126,20 @@ async function contratOu404(id: number) {
 }
 
 export async function creerContrat(b: Record<string, unknown>, compteId: number) {
-  const c = await prisma.contrat.create({ data: { ...await lireChamps(b), compteId } });
-  await synchroniserEcheancierContrat(c);
-  return c;
+  const data = { ...await lireChamps(b), compteId };
+  return prisma.$transaction(async tx => {
+    const c = await tx.contrat.create({ data });
+    await synchroniserEcheancierContrat(c, true, tx);
+    return c;
+  });
 }
 
 export async function modifierContrat(id: number, b: Record<string, unknown>): Promise<void> {
   const c = await contratOu404(id);
   const factures = (await contratAEcheancesFacturees(id)) ? 1 : c._count.factures;
-  const c2 = await prisma.contrat.update({ where: { id }, data: await lireChamps(b, { ...c, factures }) });
-  await synchroniserEcheancierContrat(c2);
+  const data = await lireChamps(b, { ...c, factures });
+  // mise à jour et échéances dans la même transaction : jamais un contrat daté sans ses échéances
+  await prisma.$transaction(async tx => synchroniserEcheancierContrat(await tx.contrat.update({ where: { id }, data }), true, tx));
 }
 
 export async function supprimerContrat(id: number): Promise<void> {
@@ -153,15 +157,16 @@ export async function terminerContrat(id: number, quand: unknown): Promise<void>
   if (quand === 'maintenant') {
     // un contrat qui n'a pas encore commencé finit à sa date de début (jamais une fin avant le début)
     const fin = aujourdhui < cal.dateDebut ? cal.dateDebut : aujourdhui;
-    await synchroniserEcheancierContrat(await prisma.contrat.update({ where: { id }, data: { statut: 'termine', dateFin: versDate(fin) } }));
+    await prisma.$transaction(async tx => synchroniserEcheancierContrat(await tx.contrat.update({ where: { id }, data: { statut: 'termine', dateFin: versDate(fin) } }), true, tx));
   } else if (quand === 'fin-periode') {
-    await synchroniserEcheancierContrat(await prisma.contrat.update({ where: { id }, data: { dateFin: versDate(finPeriodeEnCours(cal.dateDebut, cal.periodicite, aujourdhui)) } }));
+    const dateFin = versDate(finPeriodeEnCours(cal.dateDebut, cal.periodicite, aujourdhui));
+    await prisma.$transaction(async tx => synchroniserEcheancierContrat(await tx.contrat.update({ where: { id }, data: { dateFin } }), true, tx));
   } else throw new Refus('Choisissez quand le contrat prend fin.');
 }
 
 export async function reprendreContrat(id: number): Promise<void> {
   await contratOu404(id);
-  await synchroniserEcheancierContrat(await prisma.contrat.update({ where: { id }, data: { statut: 'actif', dateFin: null } }));
+  await prisma.$transaction(async tx => synchroniserEcheancierContrat(await tx.contrat.update({ where: { id }, data: { statut: 'actif', dateFin: null } }), true, tx));
 }
 
 // tâche quotidienne : pose le statut des contrats dont la date de fin est passée (les lectures le revérifient déjà)

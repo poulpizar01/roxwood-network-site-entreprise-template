@@ -4,7 +4,8 @@
 // grade est le seuil d'un de ces paliers (runs_quota_grades / factures_quota_grades). Simulateur : chiffres saisis à la main, ou repris des vraies tables run/facture
 // d'un employé sur une semaine (routes/paie.ts).
 import { prisma } from '../socle/db.js';
-import { tousLesGrades } from '../socle/droits.js';
+import { estAdmin, tousLesGrades } from '../socle/droits.js';
+import type { Compte } from '../generated/prisma/client.js';
 import { parametre } from '../socle/parametres.js';
 import { definirReglage, reglage } from '../socle/reglages.js';
 import { facturesComptees } from './facture.js';
@@ -35,7 +36,15 @@ export function calculerPaie(args: {
   return { salaireBase, primeRun, primeFacture, total: salaireBase + primeRun + primeFacture };
 }
 
+// Paie à l'heure : minutes de service comptées en paie × taux horaire du grade ; seule définition, partagée par la DOT et le simulateur.
+export const montantHoraire = (minutes: number, tauxHoraire: number): number => Math.round((minutes * tauxHoraire) / 60);
+
 export const PALIERS_MAX = 20;
+
+// Les paliers sont communs à tous les grades : qui a « paie » pourrait sinon relever sa propre prime et celle de ses supérieurs.
+export function verifierAdminPaliers(acteur: Pick<Compte, 'gradeCle' | 'proprietaire'>): void {
+  if (!estAdmin(acteur)) throw new Refus('Seul un administrateur peut modifier les paliers de prime, communs à tous les grades.', 403);
+}
 const CLE_PRIMES_VITRINE = 'paie.primes_vitrine';
 
 // Paliers communs d'un domaine, du plus bas au plus haut.
@@ -56,6 +65,8 @@ export function normaliserPaliers(liste: unknown): Palier[] {
     const seuil = Math.round(Number(o.seuil)), prime = Math.round(Number(o.prime));
     if (!Number.isFinite(seuil) || seuil < 0 || seuil > 1_000_000) throw new Refus('Chaque seuil doit être un nombre entier positif.');
     if (!Number.isFinite(prime) || prime < 0 || prime > 1_000_000) throw new Refus('Chaque prime doit être un nombre entier positif.');
+    // un palier à 0 avec une prime serait atteint par tous dès la première minute : une prime sans effort, presque toujours une faute de saisie
+    if (seuil === 0 && prime > 0) throw new Refus('Un palier de seuil 0 ne peut pas verser de prime : tout le monde l’atteindrait sans rien faire.');
     if (vus.has(seuil)) throw new Refus('Deux paliers ne peuvent pas avoir le même seuil.');
     vus.add(seuil);
     return { seuil, prime };

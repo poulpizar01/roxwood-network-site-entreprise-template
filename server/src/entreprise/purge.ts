@@ -20,6 +20,15 @@ export async function purgerDevis(): Promise<number> {
   return count;
 }
 
+// ses devis (factures) survivent à la demande, détachés d'elle, comme à `supprimerDemande` (demandes.ts)
+async function purgerDemandes(limite: Date): Promise<{ count: number }> {
+  return prisma.$transaction(async tx => {
+    const ids = (await tx.demande.findMany({ where: { statut: { in: ['traitee', 'refusee'] }, creeLe: { lt: limite } }, select: { id: true } })).map(d => d.id);
+    await tx.facture.updateMany({ where: { demandeId: { in: ids } }, data: { demandeId: null } });
+    return tx.demande.deleteMany({ where: { id: { in: ids } } });
+  });
+}
+
 // une étape en échec ne bloque pas les suivantes (ni celles de demain : elle serait retentée chaque jour sans que rien d'autre ne soit purgé)
 async function etape<T>(nom: string, repli: T, f: () => Promise<T>): Promise<T> {
   try { return await f(); } catch (e) { console.error('[purge]', nom, e); return repli; }
@@ -40,7 +49,7 @@ async function purger(): Promise<void> {
     // services terminés (un service en cours reste)
     prisma.service.deleteMany({ where: { fin: { lt: avant(SERVICES_JOURS) } } }),
     // demandes traitées ou refusées : un an après leur réception (confidentialite.html) ; une demande ouverte reste
-    prisma.demande.deleteMany({ where: { statut: { in: ['traitee', 'refusee'] }, creeLe: { lt: avant(DEMANDES_JOURS) } } }),
+    purgerDemandes(avant(DEMANDES_JOURS)),
     // commandes terminées ou annulées : un an après leur envoi (confidentialite.html) ; leurs factures restent (comptabilité)
     prisma.commande.deleteMany({ where: { statut: { in: ['terminee', 'annulee'] }, creeLe: { lt: avant(DEMANDES_JOURS) } } }),
     // avis refusés (jamais publiés : pseudo et ID Discord de leur auteur) : un an après leur dépôt (confidentialite.html)

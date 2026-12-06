@@ -322,6 +322,7 @@ export async function ordonnerCatalogue(ids: unknown): Promise<void> {
 // sa photo part au nettoyage du stockage comme un remplacement normal ; factures et commandes passées gardent nom et prix figés
 export async function supprimerArticleCatalogue(id: number): Promise<void> {
   await prisma.$transaction(async tx => {
+    await tx.$queryRaw`SELECT id FROM catalogue_factures WHERE id = ${id} FOR UPDATE`;   // même verrou que changerImage : pas de photo orpheline
     const photo = await tx.apparenceImage.findUnique({ where: { cle: `article-${id}` } });
     if (photo) {
       await tx.apparenceImage.delete({ where: { cle: `article-${id}` } });
@@ -386,10 +387,13 @@ export async function recevoirFactureCommande(e: EvenementBot): Promise<void> {
   // pas le remplacer. Lecture et écriture sous un verrou par commande : deux livraisons simultanées ne se croisent pas.
   await prisma.$transaction(async tx => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'order:' + idBot}))`;
-    const existante = await tx.facture.findUnique({ where: { idBot }, select: { details: true } });
+    const existante = await tx.facture.findUnique({ where: { idBot }, select: { details: true, dateFacture: true } });
     const dernier = Date.parse(String((existante?.details as Record<string, unknown> | null)?.sentAt ?? ''));
     if (Number.isFinite(dernier) && dernier >= Date.parse(e.sentAt)) return;
-    await tx.facture.upsert({ where: { idBot }, create: { idBot, dateFacture: instantEvenement(p, e.sentAt), ...data }, update: data });
+    // semaine figée par la DOT (celle de la facture existante, ou de la date à créer) : un renvoi ne change plus ni montant ni statut
+    const dateFacture = existante?.dateFacture ?? instantEvenement(p, e.sentAt);
+    if (await verrouSemaine(tx, semaineDe(dateFacture))) { console.warn('[facture] événement order.updated ignoré : semaine verrouillée'); return; }
+    await tx.facture.upsert({ where: { idBot }, create: { idBot, dateFacture, ...data }, update: data });
   });
 }
 
@@ -420,16 +424,17 @@ export async function recevoirFactureMonitoring(e: EvenementBot): Promise<void> 
     console.warn('[facture] événement monitoring.invoice ignoré : montant invalide');
     return;
   }
-  // Le log conserve son identité si le bot le renvoie à une autre heure.
+  // Le bot rejoue les paiements qu'une coupure lui a fait manquer avec un nouveau sentAt (docs/webhooks.md) : seul logTimestamp
+  // identifie le log. Absent ou illisible : ignoré sans erreur (le bot ne réessaie pas) plutôt que de risquer un doublon.
   const log = typeof p.logTimestamp === 'string' ? new Date(p.logTimestamp) : null;
-  const empreinte = (champs: unknown[]) => 'inv-' + crypto.createHash('sha256')
-    .update(JSON.stringify(champs)).digest('hex').slice(0, 40);
+  if (!log || Number.isNaN(log.getTime())) { console.warn('[facture] événement monitoring.invoice ignoré : logTimestamp absent ou illisible'); return; }
+  const idBot = 'inv-' + crypto.createHash('sha256')
+    .update(JSON.stringify([log.toISOString(), discordId, p.jobId, parsed.payerName, montant])).digest('hex').slice(0, 40);
+  // factures enregistrées avant l'abandon du repli sur sentAt : leur identifiant se calculait avec l'heure d'envoi
   const ancienId = 'inv-' + crypto.createHash('sha256')
     .update([e.sentAt, discordId, parsed.amount, parsed.payerName, p.jobId, p.logTimestamp, p.description].map(v => String(v ?? '')).join('|'))
     .digest('hex').slice(0, 40);
-  const idBot = log && !Number.isNaN(log.getTime())
-    ? empreinte([log.toISOString(), discordId, p.jobId, parsed.payerName, montant]) : ancienId;
-  if (ancienId !== idBot && await prisma.facture.findUnique({ where: { idBot: ancienId }, select: { id: true } })) return;
+  if (await prisma.facture.findUnique({ where: { idBot: ancienId }, select: { id: true } })) return;
   const dateFacture = instantLogBot(p, e.sentAt);
   // semaine verrouillée par la DOT : paiement abandonné, ni ajouté à cette semaine ni déplacé dans une autre ; contrôle
   // refait sous le verrou de la semaine, dans la transaction de l'écriture (verrou-semaine.ts)
@@ -461,13 +466,17 @@ export async function recevoirFactureMonitoring(e: EvenementBot): Promise<void> 
 
 // Factures qui comptent dans les totaux (quota, classement, paie, DOT) : jamais un devis ; une facture annulée sans avoir (saisie manuelle
 // passée à « annulée ») ne compte plus ; une annulée AVEC avoir reste comptée, et son avoir (montants négatifs) la compense.
-// Une commande du bot annulée (details.status = CANCELLED) ne compte plus non plus : elle n'a jamais d'avoir.
-export async function facturesComptees(): Promise<Prisma.FactureWhereInput> {
+// Une commande du bot annulée (details.status = CANCELLED) ne compte plus non plus, ni l'avoir émis avant son annulation (sinon
+// le montant serait déduit deux fois). debut/fin (facultatifs) bornent la recherche des exclusions à la période de l'appelant,
+// qui filtre lui-même dateFacture : sans eux, toute la table est relue.
+export async function facturesComptees(debut?: Date, fin?: Date): Promise<Prisma.FactureWhereInput> {
+  const plage = (col: 'f.date_facture' | 'a.date_facture') => debut && fin ? Prisma.sql`AND ${Prisma.raw(col)} >= ${debut} AND ${Prisma.raw(col)} < ${fin}` : Prisma.empty;
   // seules les annulées SANS avoir sont écartées : la liste reste courte, quel que soit le nombre d'avoirs de l'historique
-  const sansAvoir = await prisma.$queryRaw<{ id: number }[]>`SELECT f.id FROM factures f WHERE f.statut_paiement = 'ANNULEE' AND NOT EXISTS (SELECT 1 FROM factures a WHERE a.avoir_de_id = f.id)
-    UNION SELECT f.id FROM factures f WHERE f.source = 'order' AND f.details ->> 'status' = 'CANCELLED'`;
+  const exclues = await prisma.$queryRaw<{ id: number }[]>`SELECT f.id FROM factures f WHERE f.statut_paiement = 'ANNULEE' AND NOT EXISTS (SELECT 1 FROM factures a WHERE a.avoir_de_id = f.id) ${plage('f.date_facture')}
+    UNION SELECT f.id FROM factures f WHERE f.source = 'order' AND f.details ->> 'status' = 'CANCELLED' ${plage('f.date_facture')}
+    UNION SELECT a.id FROM factures a JOIN factures f ON f.id = a.avoir_de_id WHERE f.source = 'order' AND f.details ->> 'status' = 'CANCELLED' ${plage('a.date_facture')}`;
   // un devis ne compte nulle part : seule la facture qu'il deviendra compte (nature « facture »)
-  return { id: { notIn: sansAvoir.map(f => f.id) }, nature: 'facture' };
+  return { id: { notIn: exclues.map(f => f.id) }, nature: 'facture' };
 }
 
 // ---------- classement et quota de facturation (page Quota, onglet Quota facture / Classements) ----------
@@ -481,7 +490,7 @@ export async function classementFactures(semaineDemandee?: string) {
   const debut = semaineDemandee ? debutSemaineParis(semaineDemandee) : semaineCourante;
   if (debut > semaineCourante) debut.setTime(semaineCourante.getTime());
   const fin = finSemaineParis(debut);
-  const comptees = await facturesComptees();
+  const comptees = await facturesComptees(debut, fin);
   const [employes, factures, total, quotas] = await Promise.all([
     prisma.employe.findMany({ where: { statut: 'actif' } }),
     prisma.facture.groupBy({ by: ['employeId'], where: { dateFacture: { gte: debut, lt: fin }, employeId: { not: null }, ...comptees }, _sum: { total: true } }),

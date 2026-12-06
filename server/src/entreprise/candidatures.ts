@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 import { Prisma } from '../generated/prisma/client.js';
 import type { Compte } from '../generated/prisma/client.js';
 import { prisma } from '../socle/db.js';
-import { auDessusDe, gradeDe } from '../socle/droits.js';
+import { auDessusDe, gradeDe, peutAccorder, permissionsDe } from '../socle/droits.js';
 import { ID_DISCORD, posterMessage } from '../socle/discord.js';
 import { enregistrerImage, type ImageEnregistree } from '../socle/images.js';
 import { definirReglage, reglage } from '../socle/reglages.js';
@@ -43,6 +43,8 @@ export async function definirReglagesRecrutement(b: Record<string, unknown>, act
     if (g && !gradeDe(g)) throw new Refus('Grade d’arrivée invalide.');
     // jamais un grade égal ou supérieur à celui de qui règle (comme pour le recrutement par le bot)
     if (g && !auDessusDe(acteur, g)) throw new Refus('Le grade d’arrivée doit être sous le vôtre.', 403);
+    // comme dans Comptes : on n'accorde pas, par un grade, des permissions qu'on ne détient pas
+    if (g && !peutAccorder(acteur, [...permissionsDe({ gradeCle: g, proprietaire: false })])) throw new Refus('Ce grade porte des permissions que vous ne détenez pas.', 403);
     await definirReglage(CLE_GRADE_ARRIVEE, g || null);
   }
   if (b.champsFiche !== undefined) await definirChampsFiche(b.champsFiche);
@@ -362,7 +364,7 @@ export async function accepterCandidature(id: number, acteur: Compte): Promise<{
     }
     await tx.candidature.update({ where: { id }, data: { employeId: f.id } });
     if (pieceFiche) await tx.pieceCandidature.delete({ where: { id: pieceFiche.id } });   // le fichier est à la fiche désormais : jamais mis au nettoyage
-    await consignerHistorique(tx, f.id, auteur, [{ type: 'creation', texte: 'Fiche créée à l’acceptation de la candidature du site' }]);
+    await consignerHistorique(tx, f.id, auteur, [{ type: 'creation', texte: 'Fiche créée à l’acceptation de la candidature du site' }], acteur.id);
     return avecId;
   });
   await actualiserGrades([fiche.discordId]);   // le compte du site (s'il existe) prend le grade d'arrivée

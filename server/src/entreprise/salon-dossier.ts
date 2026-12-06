@@ -26,7 +26,7 @@ export function construireOverwritesSalon(categorie: { id?: unknown; type?: unkn
 // journalisé en clair ; le dossier se traite alors sans salon (créé à la main sur sa fiche). Pas de colonne « échec » en base
 // pour ces dossiers : en poser une exigerait une migration.
 export function enArrierePlan(contexte: string, tache: () => Promise<unknown>): void {
-  void tache().catch(e => console.error(`[${contexte}] salon Discord non créé, le dossier reste sans salon : ${e instanceof ErreurDiscord ? e.message : e}`));
+  void tache().catch(e => console.error(`[${contexte}] salon ou message Discord en échec (le dossier existe quand même) : ${e instanceof ErreurDiscord ? e.message : e}`));
 }
 
 // null si le bot ou la catégorie (réglage `cleCategorie`) manque. salonExistant : salon d'un dossier précédent de la même
@@ -52,7 +52,17 @@ export async function creerSalonDossier(cleCategorie: string, nom: string, disco
 
 // Salon d'un client (demandes et commandes) : celui que le site a créé pour son identifiant Discord, repris s'il existe
 // encore, recréé sinon (salons_clients). Jamais déduit de qui voit un salon : un employé voit tous ceux de la catégorie.
-export async function salonClient(discordId: string, pseudo: string): Promise<string | null> {
+// Deux tâches de fond du même client (deux commandes, une demande) lisaient « pas de salon » en même temps et en
+// créaient deux : on les met à la file par identifiant (la file survit à un échec, jamais bloquée par un rejet).
+const filesSalon = new Map<string, Promise<unknown>>();
+export function salonClient(discordId: string, pseudo: string): Promise<string | null> {
+  const suite = (filesSalon.get(discordId) ?? Promise.resolve()).catch(() => {}).then(() => salonClientUnique(discordId, pseudo));
+  const fin = suite.catch(() => {});
+  filesSalon.set(discordId, fin);
+  void fin.then(() => { if (filesSalon.get(discordId) === fin) filesSalon.delete(discordId); });
+  return suite;
+}
+async function salonClientUnique(discordId: string, pseudo: string): Promise<string | null> {
   const connu = await prisma.salonClient.findUnique({ where: { discordId } });
   const salon = await creerSalonDossier('demandes_categorie_discord', `client-${pseudo}`, discordId, connu?.salonId ?? null);
   if (salon && salon !== connu?.salonId) await prisma.salonClient.upsert({ where: { discordId }, create: { discordId, salonId: salon }, update: { salonId: salon } });

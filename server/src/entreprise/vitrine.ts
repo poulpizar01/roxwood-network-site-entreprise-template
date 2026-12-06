@@ -59,6 +59,7 @@ export async function ordonnerServices(ids: unknown): Promise<void> {
 // sa photo (apparence_images) part au nettoyage du stockage comme un remplacement normal
 export async function supprimerService(id: number): Promise<void> {
   await prisma.$transaction(async tx => {
+    await tx.$queryRaw`SELECT id FROM services_vitrine WHERE id = ${id} FOR UPDATE`;   // même verrou que changerImage : pas de photo orpheline
     const photo = await tx.apparenceImage.findUnique({ where: { cle: `service-${id}` } });
     if (photo) {
       await tx.apparenceImage.delete({ where: { cle: `service-${id}` } });
@@ -159,7 +160,7 @@ export function injecterVitrine(html: string, services: ServicePublic[], postes:
   if (services.length) {
     const cartes = services.map((s, i) => `<article class="carte carte--service">${s.urlPhotoMini ? `<img class="carte__photo" src="${esc(s.urlPhotoMini)}" alt="" loading="lazy" width="340" height="191">` : ''}<h3>${esc(s.nom)}</h3>${s.resume ? `<p>${esc(s.resume)}</p>` : ''}${etiquettesHtml(s.etiquettes)}${s.description || s.inclus.length ? `<button type="button" class="btn btn--ligne" data-service="${i}" aria-label="Découvrir : ${esc(s.nom)}">Découvrir</button>` : ''}</article>`).join('');
     // données de la fiche (fenêtre « Découvrir ») : « < » échappé, le bloc ne peut pas se refermer sur une saisie
-    const donnees = JSON.stringify(services).replace(/</g, '\\u003c');
+    const donnees = JSON.stringify(services.map(({ nom, description, inclus, urlPhoto, etiquettes }) => ({ nom, description, inclus, urlPhoto, etiquettes }))).replace(/</g, '\\u003c');
     html = html.replace('<div class="cartes cartes--services" id="services-liste"></div>', () => `<div class="cartes cartes--services" id="services-liste">${cartes}</div><script type="application/json" id="vitrine-services">${donnees}</script>`)
       .replace(/ data-si-services hidden/g, '');
   }

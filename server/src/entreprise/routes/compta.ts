@@ -17,8 +17,8 @@ import { lierEcheancesAFacture, planPaiementDeFacture } from '../echeanciers.js'
 import { ErreurDiscord } from '../../socle/discord.js';
 import { identiteVerifiee } from '../../socle/routes/discord-leger.js';
 import { limiter } from '../../socle/limites.js';
-import { enregistrerImage, recevoirImage, retirerImage } from '../../socle/images.js';
-import { changerImage, lireImage } from './apparence.js';
+import { enregistrerImage, recevoirImage } from '../../socle/images.js';
+import { changerImage, lireImage, retirerOuNettoyer } from './apparence.js';
 import { storage } from '../../socle/storage.js';
 import { moduleActif } from '../../socle/site.js';
 import { paliersCommuns } from '../paie.js';
@@ -26,8 +26,8 @@ import { ajouterArticleCatalogue, ajouterCategorieCatalogue, listeCategoriesCata
 import { Refus, traiter } from '../refus.js';
 import { servicesEnSuspensSemaine } from '../services.js';
 import { caBrutReleve, estLigneTotal, indexColonne, minuscules, normaliserNom } from '../stats/releve.js';
-import { jourDeSemaineParis, jourParis, jourValide, versDate } from '../texte.js';
-import { semaineVerrouillee } from '../verrou-semaine.js';
+import { debutSemaineParis, finSemaineParis, jourDeSemaineParis, jourParis, jourValide, versDate } from '../texte.js';
+import { semaineDe, verrouSemaine } from '../verrou-semaine.js';
 
 export const compta = Router();
 const gerer = permission('compta');
@@ -88,20 +88,31 @@ compta.post('/api/compta/tablettes', ...gerer, traiter(async (req, res) => {
   res.json({ ok: true });
 }));
 
-// retirer une ligne (un membre) du dernier relevé : nouvel import sans elle ; le nom envoyé sert de garde-fou si le
-// relevé a changé entre-temps
+// Retire la ligne `index` d'un relevé. Le nom envoyé sert de garde-fou si le relevé a changé entre-temps : il se compare à la
+// colonne du NOM (même titre reconnu que pour le calcul des ventes), pas à la première colonne, qui peut être autre chose.
+export function retirerLigneReleve(colonnes: string[], lignes: string[][], index: number, nom: unknown): string[][] {
+  if (!Number.isInteger(index) || index < 0 || index >= lignes.length) throw new Refus('Ligne introuvable.', 404);
+  const iNom = Math.max(0, indexColonne(minuscules(colonnes), ALIAS_NOM_SALARIES));   // sans colonne de nom reconnue : la première
+  if (nom != null && String(lignes[index][iNom] ?? '').trim() !== String(nom).trim()) throw new Refus('Le relevé a changé depuis l’affichage : rechargez la page avant de supprimer.', 409);
+  return lignes.filter((_, i) => i !== index);
+}
+
+// retirer une ligne (un membre) du dernier relevé : nouvel import sans elle. Lecture et écriture sous le verrou de la
+// semaine (ecrireSemaine) : tous les imports de la semaine s'y sérialisent, donc l'import lu est bien le dernier, et deux
+// retraits simultanés ne repartent pas de la même base (le second voit le premier et son garde-fou de nom le refuse).
 compta.delete('/api/compta/tablettes/lignes/:index', ...gerer, traiter(async (req, res) => {
   const semaine = semaineEcriture(req.query.semaine);
-  refuserSiVerrouillee(await estVerrouillee(semaine));
-  const r = await dernierReleve(semaine);
-  if (!r) throw new Refus('Aucun relevé importé.', 404);
   const index = Number(req.params.index);
-  if (!Number.isInteger(index) || index < 0 || index >= r.lignes.length) throw new Refus('Ligne introuvable.', 404);
   const nom = body(req).nom;
-  if (nom != null && String(r.lignes[index][0] ?? '').trim() !== String(nom).trim()) throw new Refus('Le relevé a changé depuis l’affichage : rechargez la page avant de supprimer.', 409);
-  const restantes = r.lignes.filter((_, i) => i !== index);
-  await enregistrerReleve(semaine, r.colonnes, restantes, req.compte.id);
-  res.json({ ok: true, restantes: restantes.length });
+  const restantes = await ecrireSemaine(semaine, async tx => {
+    const r = await tx.importCompta.findFirst({ where: { type: 'tablettes', semaine: semaineDate(semaine) }, orderBy: [{ importeLe: 'desc' }, { id: 'desc' }] });
+    const colonnes = (r?.colonnes as string[] | undefined) ?? [];
+    if (!r || !colonnes.length) throw new Refus('Aucun relevé importé.', 404);   // une réinitialisation enregistre un import sans colonnes
+    const lignes = retirerLigneReleve(colonnes, corrigerLigneTotale(colonnes, r.lignes as string[][]), index, nom);
+    await tx.importCompta.create({ data: { type: 'tablettes', semaine: semaineDate(semaine), colonnes, lignes, compteId: req.compte.id } });
+    return lignes.length;
+  });
+  res.json({ ok: true, restantes });
 }));
 
 // réinitialiser ne supprime rien : un import vide, l'historique reste en base
@@ -225,7 +236,7 @@ compta.post('/api/compta/catalogue/:id/photo', ...gererFactures, ...recevoirImag
   const a = await articleOu404(req);
   const image = await enregistrerImage('apparence', req.file);
   try { await changerImage(`article-${a.id}`, { cleImage: image.cle, url: image.url, cleMini: image.cleMini, urlMini: image.urlMini, compteId: req.compte.id }); }
-  catch (e) { await retirerImage(image).catch(() => {}); throw e; }
+  catch (e) { await retirerOuNettoyer(image); throw e; }
   res.json({ ok: true });
 }));
 compta.delete('/api/compta/catalogue/:id/photo', ...gererFactures, traiter(async (req, res) => { await changerImage(`article-${(await articleOu404(req)).id}`, null); res.json({ ok: true }); }));
@@ -242,10 +253,14 @@ compta.delete('/api/compta/catalogue/:id', ...gererFactures, traiter(async (req,
 
 compta.get('/api/compta/factures', ...voirFactures, async (req, res) => {
   const source = String(req.query.source ?? '');
+  // ?semaine=AAAA-MM-JJ : les documents DATÉS de cette semaine (calendrier de Paris, une semaine à venir est permise : une
+  // échéance peut l'être) ; sans elle, les plus récents. `take` borne la réponse, et `tronque` le dit à la page.
+  const debut = typeof req.query.semaine === 'string' && jourValide(req.query.semaine) ? debutSemaineParis(req.query.semaine) : null;
+  const TAILLE = 300;
   const factures = await prisma.facture.findMany({
-    where: SOURCES_FACTURE.includes(source) ? { source } : undefined,
+    where: { ...(SOURCES_FACTURE.includes(source) ? { source } : {}), ...(debut ? { dateFacture: { gte: debut, lt: finSemaineParis(debut) } } : {}) },
     orderBy: { dateFacture: 'desc' },
-    take: 300,
+    take: TAILLE,
   });
   // avoirEmis (bouton « Créer un avoir » de la liste) : un avoir peut dater d'une autre semaine que l'originale (sa
   // date de facture n'est pas reprise de l'originale), donc pas déductible des seules lignes déjà chargées
@@ -256,7 +271,7 @@ compta.get('/api/compta/factures', ...voirFactures, async (req, res) => {
   const plans = ids.length ? await prisma.echeancier.findMany({ where: { factureId: { in: ids } }, select: { id: true, factureId: true } }) : [];
   const planDe = new Map(plans.map(p => [p.factureId, p.id]));
   const contexte = await contexteFactures(factures);
-  res.json({ factures: (await avecAuteurs(factures)).map(f => ({ ...sansSecrets(f), avoirEmis: avoirsDe.has(f.id), planPaiementId: planDe.get(f.id) ?? null, ...contexte(f), signature: resumeSignature(f) })) });
+  res.json({ tronque: factures.length >= TAILLE, factures: (await avecAuteurs(factures)).map(f => ({ ...sansSecrets(f), avoirEmis: avoirsDe.has(f.id), planPaiementId: planDe.get(f.id) ?? null, ...contexte(f), signature: resumeSignature(f) })) });
 });
 
 // classement de la semaine : déclaré avant /:id pour ne pas être avalé par elle. Le quota d'un grade se règle page Paie.
@@ -413,13 +428,14 @@ compta.patch('/api/compta/factures/:id', ...gererFactures, traiter(async (req, r
   const dateEcheance = String(b.dateEcheance ?? '').trim();
   if (dateEcheance && !jourValide(dateEcheance)) throw new Refus('La date d’échéance est invalide.');
   const dates = { dateFacture: versDate(dateFacture), dateEcheance: dateEcheance ? versDate(dateEcheance) : null };
+  let semainesAFiger: string[] = [];
   // Changer la date de facture déplace la facture d'une semaine à l'autre, donc des totaux (quota, paie, DOT) : jamais vers le futur, jamais
   // depuis ou vers une semaine figée pour une facture qui compte (bot ou créditée à un employé), ni pour créditer sa propre fiche
   if (dateFacture !== jourParis(f.dateFacture)) {
     if (dateFacture > jourParis()) throw new Refus('La date de la facture ne peut pas être dans le futur.');
-    if (f.employeId !== null) await pasSaPropreLigne(req, f.employeId);
-    if ((f.employeId !== null || f.source !== 'manuel') && (await semaineVerrouillee(f.dateFacture) || await semaineVerrouillee(dates.dateFacture)))
-      throw new Refus('La déclaration de l’ancienne ou de la nouvelle semaine est verrouillée : la date de cette facture ne peut plus changer.', 409);
+    if (f.employeId !== null) await pasSaPropreLigne(req, f.employeId, false);
+    // verrou posé et état relu dans la transaction d'écriture ci-dessous : une validation de la DOT ne se glisse pas entre les deux
+    if (f.employeId !== null || f.source !== 'manuel') semainesAFiger = [...new Set([semaineDe(f.dateFacture), semaineDe(dates.dateFacture)])].sort();   // la plus ancienne d'abord : ordre fixe, pas d'interblocage
   }
   // seule une facture saisie à la main, et qui n'est pas elle-même un avoir (il reprend tels quels les montants qu'il
   // annule), a ses montants et articles modifiables ; les autres (bot, avoir) ne modifient que leurs dates
@@ -429,12 +445,15 @@ compta.patch('/api/compta/factures/:id', ...gererFactures, traiter(async (req, r
   // (la fenêtre envoie toujours les montants avec les dates : seule la date change alors, sans erreur)
   const montantsFiges = f.source === 'manuel' && !f.avoirDeId && !aUnAvoir
     && (!!(await planPaiementDeFacture(f.id)) || (await prisma.echeance.count({ where: { factureId: f.id } })) > 0);
-  if (f.source === 'manuel' && !f.avoirDeId && !aUnAvoir && !montantsFiges) {
-    // un devis modifié n'est plus celui que le client a reçu : le lien d'accord envoyé ne sert plus (à renvoyer)
-    await prisma.facture.update({ where: { id: f.id }, data: { ...dates, ...construireLigneFacture(b), ...(f.nature === 'devis' ? { signatureJeton: null, signatureExpireLe: null } : {}) } });
-  } else {
-    await prisma.facture.update({ where: { id: f.id }, data: dates });
-  }
+  // un devis modifié n'est plus celui que le client a reçu : le lien d'accord envoyé ne sert plus (à renvoyer)
+  const data = f.source === 'manuel' && !f.avoirDeId && !aUnAvoir && !montantsFiges
+    ? { ...dates, ...construireLigneFacture(b), ...(f.nature === 'devis' ? { signatureJeton: null, signatureExpireLe: null } : {}) } : dates;
+  await prisma.$transaction(async tx => {
+    for (const semaine of semainesAFiger) {
+      if (await verrouSemaine(tx, semaine)) throw new Refus('La déclaration de l’ancienne ou de la nouvelle semaine est verrouillée : la date de cette facture ne peut plus changer.', 409);
+    }
+    await tx.facture.update({ where: { id: f.id }, data });
+  });
   res.json({ ok: true });
 }));
 
@@ -493,11 +512,14 @@ compta.post('/api/compta/factures/:id/avoir', ...gererFactures, traiter(async (r
   // avoirDeId est unique en base (contrainte) : une seconde requête presque simultanée, passée malgré le contrôle
   // ci-dessus, échoue ici plutôt que de créer un second avoir.
   let avoir;
+  // daté de l'instant de création : sa semaine ne doit pas être figée (le facturé qu'il retire s'y compterait après la photo de la DOT)
+  const dateAvoir = new Date();
   try {
     avoir = await prisma.$transaction(async tx => {
+      if (await verrouSemaine(tx, semaineDe(dateAvoir))) throw new Refus('La déclaration de cette semaine est verrouillée : l’avoir, daté d’aujourd’hui, ne peut pas y être ajouté. Déverrouillez-la ou créez l’avoir à la semaine suivante.', 409);
       const a = await tx.facture.create({
         data: {
-          source: f.source, avoirDeId: f.id,
+          source: f.source, avoirDeId: f.id, dateFacture: dateAvoir,
           numeroFacture: `AVOIR-${f.numeroFacture || f.id}`,
           clientNom: f.clientNom,
           sousTotal: -f.sousTotal, livraison: -f.livraison, reduction: -f.reduction, total: -f.total,
@@ -564,9 +586,12 @@ compta.post('/api/compta/dot/publier', ...gerer, traiter(async (req, res) => {
 }));
 
 // ni sa propre prime ni son propre « payé » (hors super-admin) : sinon un salarié qui a « compta » se verserait ce qu'il veut
-async function pasSaPropreLigne(req: RequeteExpress, employeId: number): Promise<void> {
+// Fiche sans ID Discord : l'auto-attribution ne se détecte pas, refusée aussi (exigerLien) — sauf pour un simple changement
+// de date de facture, qui ne verse rien à la fiche.
+async function pasSaPropreLigne(req: RequeteExpress, employeId: number, exigerLien = true): Promise<void> {
   if (req.compte.proprietaire) return;
   const e = await prisma.employe.findUnique({ where: { id: employeId }, select: { discordId: true } });
+  if (exigerLien && !e?.discordId) throw new Refus('Reliez d’abord la fiche à son compte Discord.', 409);
   if (e?.discordId && e.discordId === req.compte.discordId) throw new Refus('Votre propre ligne de paie est réglée par un autre gestionnaire.', 403);
 }
 

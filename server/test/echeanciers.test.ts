@@ -9,7 +9,7 @@ import { creerContrat, modifierContrat } from '../src/entreprise/contrats.js';
 import { etatsPeriodes, periode, type FactureContrat } from '../src/entreprise/contrats-periodes.js';
 import {
   creerEcheancierPaiement, echeanciersDeContrats, facturerEcheances, marquerEcheancePayee, planPaiementDeFacture, modifierEcheance, supprimerEcheancier,
-  facturerEtEnvoyerAutomatique, prolongerEcheanciers, repartir, reprendreContratsExistants, synchroniserEcheancierContrat,
+  facturerEtEnvoyerAutomatique, listerEcheanciers, prolongerEcheanciers, repartir, reprendreContratsExistants, synchroniserEcheancierContrat,
 } from '../src/entreprise/echeanciers.js';
 import { jourParis, versDate, versJour } from '../src/entreprise/texte.js';
 import { botDiscordConfigure } from '../src/socle/discord.js';
@@ -133,6 +133,8 @@ test('paiement en plusieurs fois : la facture se solde au dernier règlement, la
   await assert.rejects(modifierEcheance(echeances[0].id, { datePrevue: jourParis(), montant: 1 }), /total/);
   for (const x of echeances.slice(0, 2)) await marquerEcheancePayee(x.id, 'Espèces');
   assert.equal((await prisma.facture.findUniqueOrThrow({ where: { id: f.id } })).statutPaiement, 'EN_ATTENTE');
+  const liste = (await listerEcheanciers()).find(x => x.id === e.id)!;   // la liste ne montre ni details (discordId, salon du bot) ni compteId
+  assert.ok(liste.facture && !('details' in liste.facture) && !('compteId' in liste));
   await assert.rejects(supprimerEcheancier(e.id), /Annulez les règlements/);
   await marquerEcheancePayee(echeances[2].id, 'Espèces');
   assert.equal((await prisma.facture.findUniqueOrThrow({ where: { id: f.id } })).statutPaiement, 'PAYEE');

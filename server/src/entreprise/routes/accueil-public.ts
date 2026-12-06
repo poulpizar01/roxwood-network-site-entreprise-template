@@ -7,6 +7,7 @@ import { config } from '../../socle/config.js';
 import { prisma } from '../../socle/db.js';
 import { renderFile, withNonce } from '../../socle/site.js';
 import { injecterAvis, listerAvisAccueil } from '../avis.js';
+import { cacheAccueil, DUREE_CACHE_ACCUEIL_MS } from '../cache-accueil.js';
 import { MODULES, moduleActif, pagesPubliquesInactives } from '../modules.js';
 import { recrutementSiteActif } from '../recrutement-mode.js';
 import { primesPourVitrine } from '../paie.js';
@@ -14,11 +15,34 @@ import { injecterVitrine, postesPublics, servicesPublics, urlPhoto } from '../vi
 
 export const accueilPublic = Router();
 
+// Les sections de l'accueil (services, postes, primes, avis) coûtent une dizaine de requêtes (dont 28 jours de ventes) : on
+// les garde 60 s pour tous les visiteurs. Rien de personnel ici ; les routes qui modifient ces données appellent
+// viderCacheAccueil() (un chargement déjà parti n'écrase pas un cache vidé : la page suivante en relance un).
+type Donnees = { services: Awaited<ReturnType<typeof servicesPublics>>; photos: { cle: string; majLe: Date }[]; postes: Awaited<ReturnType<typeof postesPublics>>; primes: Awaited<ReturnType<typeof primesPourVitrine>>; avis: Awaited<ReturnType<typeof listerAvisAccueil>> };
+async function chargerDonnees(): Promise<Donnees> {
+  const vitrine = moduleActif('vitrine');
+  const [photos, services, postes, primes, avis] = await Promise.all([
+    vitrine ? prisma.apparenceImage.findMany({ where: { cle: { startsWith: 'service-' } }, select: { cle: true, majLe: true } }) : [],
+    vitrine ? servicesPublics(() => null) : [], vitrine ? postesPublics() : [], vitrine ? primesPourVitrine() : [],
+    moduleActif('avis') ? listerAvisAccueil() : [],
+  ]);
+  return { photos, services, postes, primes, avis } as Donnees;
+}
+function donneesAccueil(): Promise<Donnees> {
+  if (!cacheAccueil.entree || Date.now() - cacheAccueil.entree.le > DUREE_CACHE_ACCUEIL_MS) {
+    const donnees = chargerDonnees();
+    const entree = { le: Date.now(), donnees };
+    cacheAccueil.entree = entree;
+    donnees.catch(() => { if (cacheAccueil.entree === entree) cacheAccueil.entree = null; });   // un échec n'est jamais gardé
+  }
+  return cacheAccueil.entree.donnees as Promise<Donnees>;
+}
+
 // Menu de la vitrine : un seul, le même sur chaque page publique, écrit ici d'après les modules allumés (avant, chaque page
 // avait le sien et il changeait d'une page à l'autre). Remplace le <nav class="menu"> de la page servie.
-async function menuVitrine(courante: string, aServices?: boolean): Promise<string> {
+async function menuVitrine(courante: string): Promise<string> {
   const liens: [string, string][] = [];
-  if (moduleActif('vitrine') && (aServices ?? (await servicesPublics(() => null)).length > 0)) liens.push(['/#services', 'Services']);
+  if (moduleActif('vitrine') && (await donneesAccueil()).services.length > 0) liens.push(['/#services', 'Services']);
   liens.push(['/#entreprise', "L'entreprise"]);
   if (moduleActif('boutique')) liens.push(['/boutique.html', 'Boutique']);
   if (moduleActif('avis')) liens.push(['/avis.html', 'Avis']);
@@ -29,7 +53,7 @@ ${liens.map(([href, texte]) => `        <a href="${href}"${href === courante ? '
 `).join('')}        <a class="btn btn--accent" href="/gestion/">Espace employés</a>
       </nav>`;
 }
-const avecMenu = async (html: string, courante: string, aServices?: boolean) => { const menu = await menuVitrine(courante, aServices); return html.replace(/<nav class="menu" id="menu">[\s\S]*?<\/nav>/, () => menu); };
+const avecMenu = async (html: string, courante: string) => { const menu = await menuVitrine(courante); return html.replace(/<nav class="menu" id="menu">[\s\S]*?<\/nav>/, () => menu); };
 
 // sans « .html » : redirigées, sinon le gabarit brut (ou sans menu) serait servi par le dossier statique
 accueilPublic.get('/index', (_req, res) => { res.redirect(301, '/'); });
@@ -59,24 +83,19 @@ accueilPublic.get(['/', '/index.html'], async (_req, res, next) => {
   try {
     let html: string;
     try { html = renderFile(join(config.root, 'index.html')); } catch { next(); return; }
-    let aServices: boolean | undefined;
+    const { photos, services, postes, primes, avis } = await donneesAccueil();
     if (moduleActif('vitrine')) {
-      const [photos, services, postes, primes] = await Promise.all([
-        prisma.apparenceImage.findMany({ where: { cle: { startsWith: 'service-' } }, select: { cle: true, majLe: true } }),
-        servicesPublics(() => null), postesPublics(), primesPourVitrine(),
-      ]);
-      aServices = services.length > 0;
       const parCle = new Map(photos.map(p => [p.cle, p]));
       // les photos se résolvent sur la liste déjà lue : une seule lecture des services pour la page et son menu
       html = injecterVitrine(html, services.map(s => ({ ...s, urlPhoto: urlPhoto(s, parCle.get(`service-${s.id}`)), urlPhotoMini: urlPhoto(s, parCle.get(`service-${s.id}`), true) })), postes, primes);
     }
-    if (moduleActif('avis')) html = injecterAvis(html, await listerAvisAccueil());
+    if (moduleActif('avis')) html = injecterAvis(html, avis);
     if (recrutementSiteActif()) {
       // la section Recrutement s'affiche même sans poste ouvert (candidature spontanée), et ses boutons « Postuler » se montrent
       html = html.replace(/ data-si-recrutement hidden/g, '').replace(/(<section[^>]*id="recrutement")[^>]*>/, '$1>');
     }
     if (moduleActif('demandes')) html = html.replace(/ data-si-demandes hidden/g, '');   // boutons « Demander un devis » / « Nous écrire »
     if (moduleActif('boutique')) html = html.replace(/ data-si-boutique hidden/g, '');   // lien « Boutique » du menu
-    res.type('text/html').send(withNonce(await avecMenu(html, '/', aServices ?? false), res));
+    res.type('text/html').send(withNonce(await avecMenu(html, '/'), res));
   } catch (e) { next(e); }
 });

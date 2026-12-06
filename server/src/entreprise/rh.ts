@@ -1,7 +1,7 @@
 // ENTREPRISE — ressources humaines : la fiche employé, source de vérité de l'identité, du grade et du statut (table
 // employes). Logique partagée par les routes (routes/rh.ts) et le traitement des candidatures du bot Discord.
 // Permissions (vérifiées côté serveur, l'interface ne fait que suivre) : rh-voir, rh-creer, rh-modifier,
-// rh-desactiver, rh-reactiver, rh-sensible-voir / rh-sensible (téléphone, RIB : consulter / modifier), rh-piece-voir /
+// rh-desactiver, rh-reactiver, rh-notes-voir (notes internes), rh-supprimer (suppression définitive d'une fiche), rh-sensible-voir / rh-sensible (téléphone, RIB : consulter / modifier), rh-piece-voir /
 // rh-piece (pièce d'identité), rh-sanctions-voir / rh-sanctionner, rh-parametrer (recrutement : origine bot ou site, formulaire, pièces demandées, fiche
 // créée à l'acceptation). Elles se cochent par grade dans la page Grades ; le super-admin et le compte propriétaire les ont toutes.
 import { recrutementSiteActif } from './recrutement-mode.js';
@@ -57,8 +57,9 @@ export function fichePublique(e: Employe, droits: Set<DroitRh>, detaillee = fals
 
 type Entree = { type: string; texte: string };
 type Journal = Pick<Prisma.TransactionClient, 'historiqueEmploye'>;
-export const consignerHistorique = (j: Journal, employeId: number, auteur: string, entrees: Entree[]) =>
-  entrees.length ? j.historiqueEmploye.createMany({ data: entrees.map(e => ({ employeId, auteur: auteur.slice(0, 100), type: e.type, texte: e.texte.slice(0, 300) })) }) : Promise.resolve();
+// compteId : le compte qui agit (le nom `auteur` n'est qu'un affichage, il se modifie) ; absent pour le bot et les tâches automatiques
+export const consignerHistorique = (j: Journal, employeId: number, auteur: string, entrees: Entree[], compteId?: number) =>
+  entrees.length ? j.historiqueEmploye.createMany({ data: entrees.map(e => ({ employeId, auteur: auteur.slice(0, 100), compteId: compteId ?? null, type: e.type, texte: e.texte.slice(0, 300) })) }) : Promise.resolve();
 
 const jourFr = (d: Date | null) => { const j = versJour(d); return j ? j.split('-').reverse().join('/') : ''; };
 const libelleGrade = (cle: string) => gradeDe(cle)?.libelle ?? cle;
@@ -92,7 +93,7 @@ export const historiqueDe = (employeId: number) =>
 const PIECE_JOURS = 90;
 // Pose (ou retire, `nouvelle` nul) la pièce. L'image remplacée n'est pas effacée ici : elle part dans la file de
 // nettoyage du stockage (images-retirees.ts) dans la même transaction, jamais un fichier en ligne sans trace en base.
-export async function changerPieceIdentite(id: number, nouvelle: ImageEnregistree | null, auteur: string, texteHistorique?: string, seulementSiParti?: Date): Promise<void> {
+export async function changerPieceIdentite(id: number, nouvelle: ImageEnregistree | null, auteur: string, texteHistorique?: string, seulementSiParti?: Date, compteId?: number): Promise<void> {
   await prisma.$transaction(async tx => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'piece-identite:' + id}))`;
     const avant = await tx.employe.findUnique({ where: { id }, select: { statut: true, dateDepart: true, pieceIdentiteCle: true, pieceIdentiteUrl: true, pieceIdentiteCleMini: true, pieceIdentiteUrlMini: true } });
@@ -104,14 +105,14 @@ export async function changerPieceIdentite(id: number, nouvelle: ImageEnregistre
       ? { pieceIdentiteCle: nouvelle.cle, pieceIdentiteUrl: nouvelle.url, pieceIdentiteCleMini: nouvelle.cleMini, pieceIdentiteUrlMini: nouvelle.urlMini }
       : { pieceIdentiteCle: null, pieceIdentiteUrl: null, pieceIdentiteCleMini: null, pieceIdentiteUrlMini: null } });
     if (avant.pieceIdentiteCle) await tx.imageRetiree.create({ data: { cle: avant.pieceIdentiteCle, url: avant.pieceIdentiteUrl ?? '', cleMini: avant.pieceIdentiteCleMini ?? '', urlMini: avant.pieceIdentiteUrlMini ?? '' } });
-    await consignerHistorique(tx, id, auteur, [{ type: 'piece', texte: texteHistorique ?? (nouvelle ? (avant.pieceIdentiteCle ? 'Pièce d’identité remplacée' : 'Pièce d’identité ajoutée') : 'Pièce d’identité retirée') }]);
+    await consignerHistorique(tx, id, auteur, [{ type: 'piece', texte: texteHistorique ?? (nouvelle ? (avant.pieceIdentiteCle ? 'Pièce d’identité remplacée' : 'Pièce d’identité ajoutée') : 'Pièce d’identité retirée') }], compteId);
   });
 }
 
 // Suppression définitive d'une fiche : ce qui identifiait la personne part avec elle (sanctions, historique, pièce
 // d'identité, candidature). Sur les semaines DOT verrouillées (leur copie JSON est figée) tout part : factures encaissées,
 // ventes, services, primes, « payé ». Sur les semaines non verrouillées, chiffre d'affaires, quotas et services ne bougent
-// pas : factures, ventes et services restent, détachés de la personne. Ses primes partent sur toutes les semaines. La pièce passe par la file de
+// pas : factures, ventes et services restent, détachés de la personne (nom et ID Discord vidés). Ses primes partent sur toutes les semaines. La pièce passe par la file de
 // nettoyage du stockage.
 export async function supprimerFiche(id: number): Promise<string> {
   const { anonymiserEntretien } = await import('./candidatures.js');   // import tardif : candidatures.ts importe déjà rh.ts
@@ -132,8 +133,10 @@ export async function supprimerFiche(id: number): Promise<string> {
     // l'avoir d'une facture effacée part avec elle (même sort : sans clé étrangère, il resterait orphelin dans les totaux)
     const avoirs = (await tx.facture.findMany({ where: { avoirDeId: { in: f.figes } }, select: { id: true } })).map(a => a.id);
     await tx.facture.deleteMany({ where: { id: { in: [...f.figes, ...avoirs] } } }); await tx.facture.updateMany({ where: { id: { in: f.ouverts } }, data: { employeId: null } });
-    await tx.run.deleteMany({ where: { id: { in: r.figes } } }); await tx.run.updateMany({ where: { id: { in: r.ouverts } }, data: { employeId: null } });
-    await tx.service.deleteMany({ where: { id: { in: s.figes } } }); await tx.service.updateMany({ where: { id: { in: s.ouverts } }, data: { employeId: null } });
+    await tx.run.deleteMany({ where: { id: { in: r.figes } } }); await tx.run.updateMany({ where: { id: { in: r.ouverts } }, data: { employeId: null, vendeurNom: '', vendeurDiscordId: null } });
+    await tx.service.deleteMany({ where: { id: { in: s.figes } } }); await tx.service.updateMany({ where: { id: { in: s.ouverts } }, data: { employeId: null, employeNom: '', discordId: null } });
+    // les lignes qui restent ne gardent ni nom ni ID Discord de la personne (confidentialite.html : la fiche supprimée ne laisse rien d'identifiant)
+    if (f.ouverts.length) await tx.$executeRaw`UPDATE factures SET details = details - 'playerDiscord' - 'playerName' WHERE id IN (${Prisma.join(f.ouverts)}) AND jsonb_typeof(details) = 'object'`;
     await tx.primeEmployeSemaine.deleteMany(lie);
     // candidature déposée sur le site (nom, réponses, pièces) : elle part avec la fiche, ses pièces au nettoyage du stockage
     const candidatures = await tx.candidature.findMany({ where: { OR: [{ employeId: id }, ...(e.discordId ? [{ discordId: e.discordId }] : [])] }, include: { pieces: true } });
@@ -266,6 +269,8 @@ export function lireChamps(b: Record<string, unknown>, existante: Employe | null
 export function verifierHierarchie(acteur: Compte, existante: Employe | null, gradeCle?: string | null): void {
   if (acteur.proprietaire) return;
   if (existante?.discordId && existante.discordId === acteur.discordId) throw new Refus('Votre propre fiche ne peut être modifiée que par un supérieur.', 403);
+  // sans ID Discord, rien ne dit si la fiche est celle de l'acteur : changer son grade (donc ses droits) exige de la relier d'abord
+  if (existante && !existante.discordId && gradeCle && gradeCle !== existante.gradeCle) throw new Refus('Reliez d’abord la fiche à son compte Discord.', 409);
   if (existante && !auDessusDe(acteur, existante.gradeCle)) throw new Refus('Cette fiche est d’un grade égal ou supérieur au vôtre.', 403);
   if (gradeCle && !auDessusDe(acteur, gradeCle)) throw new Refus('Vous ne pouvez attribuer qu’un grade inférieur au vôtre.', 403);
   // comme dans Comptes : on n'accorde pas, par un grade, des permissions qu'on ne détient pas
@@ -348,6 +353,8 @@ export async function reglerBot(b: Record<string, unknown>, acteur: Compte): Pro
     if (!gradeDe(v.gradeArrivee)) throw new Refus('Grade d’arrivée invalide.');
     // jamais un grade égal ou supérieur à celui de qui règle (ni un grade de direction donné d'office à un inconnu)
     if (!auDessusDe(acteur, v.gradeArrivee)) throw new Refus('Le grade d’arrivée doit être sous le vôtre.', 403);
+    // comme dans Comptes : on n'accorde pas, par un grade, des permissions qu'on ne détient pas
+    if (!peutAccorder(acteur, [...permissionsDe({ gradeCle: v.gradeArrivee, proprietaire: false })])) throw new Refus('Ce grade porte des permissions que vous ne détenez pas.', 403);
   }
   if (v.questionIdentite && (v.questionPrenom || v.questionNom)) throw new Refus('Choisissez soit une question « Prénom Nom », soit deux questions séparées, pas les deux.');
   if (!!v.questionPrenom !== !!v.questionNom) throw new Refus('Avec des questions séparées, réglez à la fois celle du prénom et celle du nom.');
@@ -472,7 +479,12 @@ export async function recevoirCandidature(e: EvenementBot): Promise<void> {
     return;
   }
   if (p.status !== 'ACCEPTED') {
-    if (!['PENDING', 'INTERVIEW'].includes(String(p.status))) console.warn('[rh] candidature ignorée : statut inattendu', String(p.status).slice(0, 40));
+    if (!['PENDING', 'INTERVIEW'].includes(String(p.status))) { console.warn('[rh] candidature ignorée : statut inattendu', String(p.status).slice(0, 40)); return; }
+    // le statut le plus récent est consigné : une acceptation plus ancienne livrée ensuite ne doit pas recréer une fiche
+    if (!deja) await prisma.arriveeBot.create({ data: { ticketId, discordId, resultat: 'ecartee', motif: 'Candidature en attente ou en entretien dans Discord.', evenementLe: quand } }).catch(e => { if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002')) throw e; });
+    // fiche déjà créée : rien n'est défait, RH est prévenue (comme pour un refus)
+    else if (deja.resultat === 'creee') await prisma.arriveeBot.update({ where: { id: deja.id }, data: { motif: 'Remise en entretien dans Discord après la création de la fiche : à vérifier.', evenementLe: quand } });
+    else if (quand) await prisma.arriveeBot.update({ where: { id: deja.id }, data: { evenementLe: quand } });
     return;
   }
   // écartée à la main dans RH : la décision du site tient, même si le bot renvoie le ticket comme accepté (il le fait à

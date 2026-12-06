@@ -64,3 +64,23 @@ test('primesHtml : paliers, estimation des ventes, unité échappée', () => {
   const sans = primesHtml({ unite: 'cartons', paliers: [{ seuil: 5000, prime: 5000 }], quotaArrivee: 0, prixMoyen: null });
   assert.ok(!sans.includes('de ventes') && !sans.includes('à l’arrivée'));
 });
+
+import { montantHoraire, verifierAdminPaliers } from '../src/entreprise/paie.js';
+
+test('normaliserPaliers : un palier de seuil 0 ne verse pas de prime (tout le monde l’atteindrait)', () => {
+  assert.throws(() => normaliserPaliers([{ seuil: 0, prime: 50 }]), Refus);
+  assert.deepEqual(normaliserPaliers([{ seuil: 1, prime: 50 }]), [{ seuil: 1, prime: 50 }]);
+});
+
+test('paliers communs : réservés à l’administrateur (propriétaire compris), pas à qui a seulement « paie »', () => {
+  // sans grade connu : aucune permission, donc pas administrateur
+  assert.throws(() => verifierAdminPaliers({ gradeCle: 'zz-inconnu', proprietaire: false }), (e: unknown) => e instanceof Refus && e.status === 403);
+  assert.doesNotThrow(() => verifierAdminPaliers({ gradeCle: null, proprietaire: true }));
+});
+
+test('montantHoraire : minutes × taux ÷ 60, arrondi (même calcul que la DOT et le simulateur)', () => {
+  assert.equal(montantHoraire(90, 100), 150);
+  assert.equal(montantHoraire(0, 100), 0);
+  assert.equal(montantHoraire(45, 0), 0);
+  assert.equal(montantHoraire(1, 100), 2);   // 1,67 arrondi
+});

@@ -10,7 +10,8 @@ import { prisma } from '../src/socle/db.js';
 import { chargerGrades, completerPermissions } from '../src/socle/droits.js';
 import { declarerParametres } from '../src/socle/parametres.js';
 import { entreprise } from '../src/entreprise/index.js';
-import { compta } from '../src/entreprise/routes/compta.js';
+import { debutSemaineParis, jourDeSemaineParis, versDate } from '../src/entreprise/texte.js';
+import { compta, retirerLigneReleve } from '../src/entreprise/routes/compta.js';
 import { contrats } from '../src/entreprise/routes/contrats.js';
 import { paie } from '../src/entreprise/routes/paie.js';
 
@@ -77,6 +78,40 @@ test('gérer permet d’écrire (la garde de permission ne bloque plus)', async 
 test('sans permission, ni lecture ni écriture', async () => {
   for (const chemin of LECTURES) assert.equal((await appeler('aucun', 'GET', chemin)).status, 403, `lecture ${chemin}`);
   for (const [methode, chemin, corps] of [...ECRITURES_SURES, ...ECRITURES_REELLES]) assert.equal((await appeler('aucun', methode, chemin, corps)).status, 403, `écriture ${methode} ${chemin}`);
+});
+
+test('prime ou « Payé » d’une fiche sans ID Discord : refusé hors propriétaire (auto-attribution indétectable)', async () => {
+  const e = await prisma.employe.create({ data: { idUnique: 'zz-test-sans-discord', idUniqueNormalise: 'zz-test-sans-discord', prenom: 'Sans', nom: 'Discord', gradeCle: PROFILS.aucun.cle } });
+  try {
+    for (const [chemin, corps] of [[`/api/compta/dot/salaries/${e.id}/prime`, { montant: 5 }], [`/api/compta/dot/salaries/${e.id}/paye`, { paye: true }]]) {
+      const r = await appeler('gestionnaire', 'PUT', chemin, corps);
+      assert.equal(r.status, 409, chemin);
+      assert.equal(((await r.json()) as { error: string }).error, 'Reliez d’abord la fiche à son compte Discord.');
+    }
+  } finally { await prisma.employe.delete({ where: { id: e.id } }); }
+});
+
+test('retirerLigneReleve : le nom se compare à la colonne du NOM, pas à la première ; relevé changé : refus', () => {
+  const colonnes = ['Rang', 'Nom', 'Total entreprise'], lignes = [['1', 'Anna Roy', '100'], ['2', 'Luc Pin', '50']];
+  assert.deepEqual(retirerLigneReleve(colonnes, lignes, 0, 'Anna Roy'), [lignes[1]]);
+  assert.throws(() => retirerLigneReleve(colonnes, lignes, 0, '1'), /a changé/);   // l'ancien garde-fou comparait la colonne 0
+  assert.throws(() => retirerLigneReleve(colonnes, lignes, 1, 'Anna Roy'), /a changé/);   // deux retraits simultanés : l'index a glissé
+  assert.throws(() => retirerLigneReleve(colonnes, lignes, 5, null), /introuvable/);
+  assert.deepEqual(retirerLigneReleve(['Prénom', 'X'], [['a', '1'], ['b', '2']], 1, 'b'), [['a', '1']]);   // sans colonne de nom : la première
+});
+
+test('avoir : refusé quand la semaine d’aujourd’hui est verrouillée, accepté sinon', async () => {
+  const lundi = jourDeSemaineParis(debutSemaineParis());
+  if (await prisma.declarationDot.findUnique({ where: { semaine: versDate(lundi) } })) return;   // vraie semaine déjà figée : pas touchée
+  const f = await prisma.facture.create({ data: { source: 'manuel', clientNom: 'zz-test avoir', sousTotal: 100, total: 100, statutPaiement: 'PAYEE' } });
+  await prisma.declarationDot.create({ data: { semaine: versDate(lundi), statut: 'auto', resume: {}, salaries: [], ecritures: [] } });
+  try {
+    assert.equal((await appeler('gestionnaire', 'POST', `/api/compta/factures/${f.id}/avoir`, {})).status, 409);
+    assert.equal(await prisma.facture.count({ where: { avoirDeId: f.id } }), 0);
+  } finally {
+    await prisma.declarationDot.deleteMany({ where: { semaine: versDate(lundi) } });
+    await prisma.facture.deleteMany({ where: { clientNom: 'zz-test avoir' } });
+  }
 });
 
 test('aucune donnée réelle n’a été écrite par ces essais', async () => {

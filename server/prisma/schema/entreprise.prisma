@@ -78,8 +78,8 @@ model AgendaDroitsGrade {
   @@map("agenda_droits_grades")
 }
 
-// Ressources humaines : la fiche employé, source de vérité de l'identité (routes/rh.ts). Les autres modules (ventes,
-// tableur, DOT) ne gardent que employeId et lisent ici nom, grade et statut. Un départ la passe « inactif » (historique gardé) ;
+// Ressources humaines : la fiche employé, source de vérité de l'identité (routes/rh.ts). Les autres modules (run,
+// factures, services, DOT) ne gardent que employeId et lisent ici nom, grade et statut. Un départ la passe « inactif » (historique gardé) ;
 // la suppression (rh-supprimer, supprimerFiche) efface la fiche et détache ce qui compte pour l'argent. Un employé n'a pas forcément de compte sur le site : le lien
 // avec un compte se fait par l'ID Discord.
 model Employe {
@@ -92,7 +92,7 @@ model Employe {
   telephone              String    @default("") @db.VarChar(30) // donnée sensible (permission rh-sensible)
   rib                    String    @default("") @db.VarChar(60) // donnée sensible (permission rh-sensible)
   discordId              String?   @unique @map("discord_id") @db.VarChar(22)
-  discordPseudo          String    @default("") @map("discord_pseudo") @db.VarChar(100) // pseudo envoyé avec les ventes
+  discordPseudo          String    @default("") @map("discord_pseudo") @db.VarChar(100) // pseudo Discord affiché (unique sans casse) ; les ventes se rattachent par le nom du personnage, jamais par lui
   discordPseudoNormalise String?   @unique @map("discord_pseudo_normalise") @db.VarChar(100)
   gradeCle               String    @map("grade") @db.VarChar(20) // clé d'un grade du site (page Grades)
   statut                 String    @default("actif") @db.VarChar(8) // actif | inactif
@@ -120,7 +120,8 @@ model HistoriqueEmploye {
   employeId Int      @map("employe_id")
   type      String   @db.VarChar(12)
   texte     String   @db.VarChar(300)
-  auteur    String   @default("") @db.VarChar(100)
+  auteur    String   @default("") @db.VarChar(100) // nom affiché (le nom RP se modifie : il ne prouve pas qui a agi)
+  compteId  Int?     @map("compte_id") // compte qui a écrit (null : bot, automatique, ou compte supprimé) ; sans relation Prisma
   creeLe    DateTime @default(now()) @map("cree_le") @db.Timestamptz(6)
 
   @@index([employeId, creeLe(sort: Desc)])
@@ -160,7 +161,7 @@ model ArriveeBot {
 // même principe que `runs` : la fiche RH de l'employé qui a enregistré le paiement, jamais le client).
 model Facture {
   id             Int      @id @default(autoincrement())
-  source         String   @db.VarChar(12) // order | monitoring | manuel
+  source         String   @db.VarChar(12) // order | monitoring | manuel | boutique
   idBot          String?  @unique @map("id_bot") @db.VarChar(100) // identifiant du bot (orderId…) : idempotence des renvois
   numeroFacture  String   @default("") @map("numero_facture") @db.VarChar(100)
   clientNom      String   @default("") @map("client_nom") @db.VarChar(200)
@@ -188,6 +189,7 @@ model Facture {
   // elle est issue (sans relation Prisma, comme contratId : une demande supprimée détache ses documents).
   nature         String    @default("facture") @db.VarChar(10) // facture | devis
   demandeId      Int?      @map("demande_id")
+  commandeId     Int?      @map("commande_id") // commande de la boutique à laquelle se rapporte la facture ou son avoir (sans relation Prisma) ; indexé pour « Mes commandes »
   issueDuDevis   Boolean   @default(false) @map("issue_du_devis")
   devisRefuseLe  DateTime? @map("devis_refuse_le") @db.Timestamptz(6)
   devisRefusePar String?   @map("devis_refuse_par") @db.VarChar(100) // pseudo Discord du client qui a refusé en ligne ; null : refusé à la main par l'équipe
@@ -209,6 +211,7 @@ model Facture {
   @@index([compteId])
   @@index([employeId])
   @@index([contratId])
+  @@index([commandeId])
   @@index([demandeId])
   @@index([nature])
   @@map("factures")
@@ -258,12 +261,13 @@ model FacturesQuotaGrade {
 
 // Rémunération par grade du site : salaire de base, paie à l'heure, indépendants et cumulables. Un grade sans ligne a
 // les valeurs par défaut (pas de salaire, pas de paie à l'heure). Salaire de base réglé page Paie (entreprise/paie.ts) ;
-// paie à l'heure toujours réglée en base seulement (pas d'UI), lue par stats/paie-horaire.ts.
+// taux horaire réglé dans la fiche du grade (page Paie), multiplié par les minutes de service comptées (heuresServiceSemaine,
+// services.ts) dans dot.ts.
 model RemunerationGrade {
   gradeCle     String  @id @map("grade") @db.VarChar(20)
   salaireFixe  Int?    @map("salaire_fixe")
   salaireActif Boolean @default(false) @map("salaire_actif")
-  tauxHoraire  Int     @default(0) @map("taux_horaire") // $ par heure de service (relevé Tablettes) ; 0 = pas de paie à l'heure
+  tauxHoraire  Int     @default(0) @map("taux_horaire") // $ par heure de service (heures de services.ts, jamais du relevé) ; 0 = pas de paie à l'heure
 
   @@map("remunerations_grades")
 }
@@ -554,7 +558,7 @@ model Contrat {
 }
 
 // Personne couverte par un contrat client (page Bénéficiaires, espace client). idUnique : l'« ID unique » du jeu, lu
-// sur un collage de tablette (contrats-tablette.ts) ; vide pour une saisie à la main. Deux homonymes se distinguent
+// sur un collage de tablette (contrats-beneficiaires.ts) ; vide pour une saisie à la main. Deux homonymes se distinguent
 // par lui ; sans lui, un même nom n'apparaît qu'une fois.
 model ContratBeneficiaire {
   id        Int     @id @default(autoincrement())

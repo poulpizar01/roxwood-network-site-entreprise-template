@@ -3,7 +3,7 @@
 // pas à l'écran.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calculerCommande, etapesClient, fraisLivraison, lignesModifiees } from '../src/entreprise/boutique.js';
+import { calculerCommande, etapesClient, fraisLivraison, lignesModifiees, messageCommande } from '../src/entreprise/boutique.js';
 
 const CATALOGUE = [
   { id: 1, nom: 'Kit de réparation', prix: 450, enBoutique: true, disponible: true },
@@ -65,4 +65,12 @@ test('etapesClient : étapes datées sans nom d’employé ni texte brut du jour
   assert.deepEqual(etapesClient(j), [{ etape: 'preparation', le: 'b' }, { etape: 'prete', le: 'c' }, { etape: 'retablie', le: 'e' }]);
   assert.ok(!JSON.stringify(etapesClient(j)).match(/Jean|Marie/));
   assert.deepEqual(etapesClient(null), []);
+});
+
+test('messageCommande : jamais plus de 2 000 caractères (limite Discord), mention et fin conservées', () => {
+  const lignes = Array.from({ length: 30 }, (_, i) => ({ quantite: 1, nom: `${i} ${'x'.repeat(200)}` }));
+  const m = messageCommande('123456789012345678', 7, [{ quantite: 2, nom: 'Kit' }], 4500, 'livraison');
+  assert.ok(m.startsWith('<@123456789012345678> Commande n° '));
+  const long = messageCommande('123456789012345678', 7, lignes, 4500, 'livraison');
+  assert.ok(long.length <= 2000 && long.includes('…') && long.endsWith('prend en charge.'));
 });

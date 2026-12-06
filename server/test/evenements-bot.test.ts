@@ -83,3 +83,21 @@ test('vente et facture du bot : une semaine verrouillée les ignore, une semaine
     await prisma.facture.deleteMany({ where: { clientNom: { startsWith: 'zz-test ' } } });
   }
 });
+
+test('commande du bot : un renvoi qui vise une facture d’une semaine verrouillée est ignoré ; hors semaine figée, il s’applique', async () => {
+  const figee = new Date('2021-03-08T00:00:00Z');   // un lundi, loin de toute vraie semaine
+  const commande = (orderId: string, paymentStatus: string) => ({ guildId: '', eventType: 'order.updated', sentAt: il_y_a(5), payload: { orderId, paymentStatus, total: 10, subtotal: 10, items: [] } });
+  await prisma.declarationDot.create({ data: { semaine: figee, statut: 'auto', resume: {}, salaries: [], ecritures: [] } });
+  try {
+    const base = { source: 'order', clientNom: 'zz-test fige', total: 10, sousTotal: 10, statutPaiement: 'UNPAID' };
+    await prisma.facture.create({ data: { ...base, idBot: 'zz-test-cmd-fige', dateFacture: new Date('2021-03-10T12:00:00Z') } });
+    await prisma.facture.create({ data: { ...base, idBot: 'zz-test-cmd-ouverte', dateFacture: new Date('2021-03-17T12:00:00Z') } });
+    await recevoirFactureCommande(commande('zz-test-cmd-fige', 'PAID'));
+    await recevoirFactureCommande(commande('zz-test-cmd-ouverte', 'PAID'));
+    assert.equal((await prisma.facture.findUnique({ where: { idBot: 'zz-test-cmd-fige' } }))?.statutPaiement, 'UNPAID');
+    assert.equal((await prisma.facture.findUnique({ where: { idBot: 'zz-test-cmd-ouverte' } }))?.statutPaiement, 'PAID');
+  } finally {
+    await prisma.declarationDot.deleteMany({ where: { semaine: figee } });
+    await prisma.facture.deleteMany({ where: { clientNom: 'zz-test fige' } });
+  }
+});

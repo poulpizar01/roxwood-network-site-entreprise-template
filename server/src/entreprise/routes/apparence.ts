@@ -15,6 +15,7 @@ import { permission } from '../../socle/http.js';
 import { enregistrerImage, recevoirImage, retirerImage } from '../../socle/images.js';
 import { storage } from '../../socle/storage.js';
 import { Refus, traiter } from '../refus.js';
+import { viderCacheAccueil } from '../cache-accueil.js';
 
 // largeur / hauteur : proportions de l'image livrée ; une image très différente serait déformée
 export const IMAGES_MARQUE = [
@@ -150,12 +151,21 @@ type Ligne = { cleImage: string; url: string; cleMini: string; urlMini: string }
 export async function changerImage(cle: string, nouvelle: (Ligne & { compteId: number }) | null): Promise<void> {
   await prisma.$transaction(async tx => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'apparence:' + cle}))`;
+    // photo d'un service ou d'un article : la ligne du service/article est verrouillée, sinon une photo envoyée pendant sa
+    // suppression laisserait une ligne orpheline (la suppression verrouille la même ligne avant de lire la photo)
+    if (nouvelle) {
+      const [, table, id] = /^(service|article)-(\d+)$/.exec(cle) ?? [];
+      const trouve = table === 'service' ? await tx.$queryRaw`SELECT id FROM services_vitrine WHERE id = ${Number(id)} FOR UPDATE`
+        : table === 'article' ? await tx.$queryRaw`SELECT id FROM catalogue_factures WHERE id = ${Number(id)} FOR UPDATE` : [1];
+      if (!(trouve as unknown[]).length) throw new Refus(table === 'service' ? 'Service introuvable.' : 'Article introuvable.', 404);
+    }
     const avant = await tx.apparenceImage.findUnique({ where: { cle } });
     if (nouvelle) await tx.apparenceImage.upsert({ where: { cle }, create: { cle, ...nouvelle }, update: nouvelle });
     else if (avant) await tx.apparenceImage.delete({ where: { cle } });
     if (avant) await tx.imageRetiree.create({ data: { cle: avant.cleImage, url: avant.url, cleMini: avant.cleMini, urlMini: avant.urlMini } });
   });
   reglees = null;
+  viderCacheAccueil();   // la photo d'un service est dans la page d'accueil
 }
 
 // retrait d'une image déposée mais jamais enregistrée en base : stockage injoignable → la file de nettoyage la réessaiera

@@ -87,7 +87,7 @@ rh.post('/api/rh/employes/:id/piece-identite', ...voir, exiger('piece', 'Vous n�
 }, ...recevoirImage, traiter(async (req, res) => {
   const image = await enregistrerImage('identites', req.file);
   // échec de l'enregistrement : le fichier tout juste déposé est retiré (jamais un fichier sans trace en base)
-  try { await changerPieceIdentite(intParam(req, 'id'), image, nomActeur(req)); }
+  try { await changerPieceIdentite(intParam(req, 'id'), image, nomActeur(req), undefined, undefined, req.compte.id); }
   catch (e) {
     // retrait impossible (stockage injoignable) : la file de nettoyage le réessaiera, jamais une pièce en ligne sans trace en base
     await retirerImage(image).catch(() => prisma.imageRetiree.create({ data: { cle: image.cle, url: image.url, cleMini: image.cleMini, urlMini: image.urlMini } }).catch(() => {}));
@@ -97,7 +97,7 @@ rh.post('/api/rh/employes/:id/piece-identite', ...voir, exiger('piece', 'Vous n�
 }));
 
 rh.delete('/api/rh/employes/:id/piece-identite', ...voir, exiger('piece', 'Vous n’avez pas le droit de gérer les pièces d’identité.'), traiter(async (req, res) => {
-  await changerPieceIdentite((await ficheSousMonGrade(req)).id, null, nomActeur(req));
+  await changerPieceIdentite((await ficheSousMonGrade(req)).id, null, nomActeur(req), undefined, undefined, req.compte.id);
   res.json({ ok: true });
 }));
 
@@ -174,7 +174,7 @@ rh.post('/api/rh/employes', ...voir, exiger('creer', 'Vous n’avez pas le droit
   await verifierUnicite(champs);
   const e = await prisma.$transaction(async tx => {
     const f = await tx.employe.create({ data: { statut: 'actif', ...champs } as Parameters<typeof prisma.employe.create>[0]['data'] });
-    await consignerHistorique(tx, f.id, nomActeur(req), [{ type: 'creation', texte: 'Fiche créée' }]);
+    await consignerHistorique(tx, f.id, nomActeur(req), [{ type: 'creation', texte: 'Fiche créée' }], req.compte.id);
     return f;
   }).catch(refusUnicite);
   await actualiserGrades([e.discordId]);
@@ -205,7 +205,7 @@ rh.patch('/api/rh/employes/:id', ...voir, exiger('modifier', 'Vous n’avez pas 
   await verifierUnicite(champs, id);
   await prisma.$transaction(async tx => {
     await tx.employe.update({ where: { id }, data: champs });
-    await consignerHistorique(tx, id, nomActeur(req), lignesHistorique(existante, champs));
+    await consignerHistorique(tx, id, nomActeur(req), lignesHistorique(existante, champs), req.compte.id);
   }).catch(refusUnicite);
   await actualiserGrades([existante.discordId, apres.discordId]);   // l'ancien compte relié perd le grade de la fiche
   res.json({ ok: true });
@@ -233,7 +233,7 @@ async function changerStatut(req: Request, res: Response, statut: 'actif' | 'ina
   } else { gradeExistePourReactivation(e.gradeCle); await verifierDroitsDuCompte(req.compte, e.discordId, e.gradeCle); }   // réactiver redonne le grade de la fiche
   await prisma.$transaction(async tx => {
     await tx.employe.update({ where: { id: e.id }, data: { statut, dateDepart } });
-    await consignerHistorique(tx, e.id, nomActeur(req), lignesHistorique(e, { statut, dateDepart }));
+    await consignerHistorique(tx, e.id, nomActeur(req), lignesHistorique(e, { statut, dateDepart }), req.compte.id);
   });
   await actualiserGrades([e.discordId]);   // départ : le compte retombe sur son rôle Discord
   res.json({ ok: true, employe: nomComplet(e) });

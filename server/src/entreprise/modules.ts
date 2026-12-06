@@ -13,7 +13,7 @@ export const MODULES: Record<string, { pages: Record<string, string>; permission
   avis: { pages: { avis: 'avis-voir' }, permissions: ['avis-voir', 'avis'], publiques: ['avis'] },
   demandes: { pages: { demandes: 'demandes-voir' }, permissions: ['demandes-voir', 'demandes-gerer'] },
   // permissions : celles de RH (rh-voir, rh-creer…), toujours déclarées ; le module n'en ajoute pas
-  // aucune page à part : le recrutement est l'onglet « Recrutement » de la page Employés (rh.html)
+  // aucune page à part : le recrutement est fait des onglets « Candidatures » et « Réglages du recrutement » de la page Employés (rh.html)
   recrutement: { pages: {}, permissions: [] },
   // boutique du site : articles du catalogue de facturation, commandes suivies dans gestion/commandes.html (boutique.ts)
   boutique: { pages: { commandes: 'commandes-voir' }, permissions: ['commandes-voir', 'commandes', 'commandes-parametrer'], publiques: ['boutique', 'mes-commandes'] },

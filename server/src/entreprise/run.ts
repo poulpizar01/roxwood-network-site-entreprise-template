@@ -47,13 +47,15 @@ export async function recevoirRun(e: EvenementBot): Promise<void> {
     console.warn('[run] événement monitoring.sale ignoré : quantité ou montant invalide');
     return;
   }
-  // Le log conserve son identité si le bot le renvoie à une autre heure.
+  // Le log conserve son identité si le bot le renvoie à une autre heure : le dédoublonnage ne repose que sur logTimestamp
+  // (docs/webhooks.md : le bot rejoue ses ventes avec un nouveau sentAt). Sans lui, la vente serait comptée deux fois au
+  // rejeu : ignorée et journalisée, sans erreur (le bot ne doit pas réessayer).
   const log = typeof p.logTimestamp === 'string' ? new Date(p.logTimestamp) : null;
+  if (!log || Number.isNaN(log.getTime())) { console.warn('[run] événement monitoring.sale ignoré : logTimestamp absent ou illisible'); return; }
   const ancienId = 'run-' + crypto.createHash('sha256')
     .update([e.sentAt, discordId, parsed.quantity, parsed.totalPrice, p.jobId, p.logTimestamp, p.description].map(v => String(v ?? '')).join('|'))
     .digest('hex').slice(0, 40);
-  const idBot = log && !Number.isNaN(log.getTime())
-    ? 'run-' + crypto.createHash('sha256').update(JSON.stringify([log.toISOString(), discordId, p.jobId, p.description])).digest('hex').slice(0, 40) : ancienId;
+  const idBot = 'run-' + crypto.createHash('sha256').update(JSON.stringify([log.toISOString(), discordId, p.jobId, p.description])).digest('hex').slice(0, 40);
   if (ancienId !== idBot && await prisma.run.findUnique({ where: { idBot: ancienId }, select: { id: true } })) return;
   const creeLe = instantLogBot(p, e.sentAt);
   // semaine verrouillée par la DOT : la vente est abandonnée, ni ajoutée à cette semaine ni déplacée dans une autre

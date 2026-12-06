@@ -117,7 +117,6 @@ export async function articlesBoutique() {
   const photo = new Map(photos.map(p => [p.cle, p.majLe.getTime()]));
   return articles.map(a => ({
     id: a.id, nom: a.nom, prix: a.prix, categorie: a.categorie?.nom ?? '', description: a.description, disponible: a.disponible,
-    photo: photo.has(`article-${a.id}`) ? `/assets/img/article-${a.id}.webp?v=${photo.get(`article-${a.id}`)}` : null,
     photoMini: photo.has(`article-${a.id}`) ? `/assets/img/article-${a.id}-mini.webp?v=${photo.get(`article-${a.id}`)}` : null,   // grille : la grande (1 800 px) n'y sert à rien
   }));
 }
@@ -147,6 +146,14 @@ async function aviser(c: { discordId: string }, message: string): Promise<void> 
 }
 
 // ---------- commande du client ----------
+// Discord refuse un message de plus de 2 000 caractères (30 lignes × noms de 200 : on peut les dépasser) : seule la
+// liste des articles est abrégée, l'en-tête (mention) et la fin du message restent entiers.
+export function messageCommande(discordId: string, id: number, lignes: { quantite: number; nom: string }[], total: number, reception: string): string {
+  let liste = lignes.map(l => `${l.quantite} × ${brut(l.nom)}`).join(', ');
+  if (liste.length > 1200) liste = `${liste.slice(0, 1200).replace(/\\$/, '')}…`;   // un antislash coupé en fin échapperait le « … »
+  return `<@${discordId}> Commande n° ${numeroCommande(id)} reçue : ${liste} · ${total.toLocaleString('fr-FR')} $ (${reception === 'livraison' ? 'livraison' : 'retrait sur place'}). L’équipe vous écrit ici dès qu’elle la prend en charge.`;
+}
+
 export async function creerCommande(b: Record<string, unknown>, identite: IdentiteVerifiee | null) {
   if (!identite) throw new Refus('Connectez-vous avec Discord pour envoyer votre commande.', 401);
   const r = reglagesBoutique();
@@ -171,7 +178,7 @@ export async function creerCommande(b: Record<string, unknown>, identite: Identi
   // le salon du client (partagé avec ses demandes) : la commande existe même si Discord ne répond pas, la fiche le signale
   enArrierePlan('boutique', async () => {
     const salon = await salonClient(identite.id, identite.pseudo);
-    if (salon) await posterMessage(salon, { content: `<@${identite.id}> Commande n° ${numeroCommande(commande.id)} reçue : ${calcul.lignes.map(l => `${l.quantite} × ${brut(l.nom)}`).join(', ')} · ${calcul.total.toLocaleString('fr-FR')} $ (${reception === 'livraison' ? 'livraison' : 'retrait sur place'}). L’équipe vous écrit ici dès qu’elle la prend en charge.` }, [identite.id]);
+    if (salon) await posterMessage(salon, { content: messageCommande(identite.id, commande.id, calcul.lignes, calcul.total, reception) }, [identite.id]);
   });
   return commande;
 }
@@ -180,7 +187,9 @@ export async function creerCommande(b: Record<string, unknown>, identite: Identi
 export async function espaceClient(identite: IdentiteVerifiee) {
   const commandes = await prisma.commande.findMany({ where: { discordId: identite.id }, orderBy: { creeLe: 'desc' }, take: 50 });
   // toutes ses factures de la boutique, même remplacées (« Facturer de nouveau »), et leurs avoirs (qui reprennent details)
-  const factures = await prisma.facture.findMany({ where: { source: 'boutique', details: { path: ['discordId'], equals: identite.id } }, orderBy: { dateFacture: 'desc' }, take: 100 });
+  // par commandeId (indexé) ; une facture dont la colonne serait restée vide est retrouvée par le lien de sa commande (factureId) ou de son avoir
+  const ids = commandes.map(c => c.id), courantes = commandes.map(c => c.factureId).filter((id): id is number => id !== null);
+  const factures = await prisma.facture.findMany({ where: { source: 'boutique', OR: [{ commandeId: { in: ids } }, { id: { in: courantes } }, { avoirDeId: { in: courantes } }] }, orderBy: { dateFacture: 'desc' }, take: 100 });
   const avoirDe = new Map(factures.filter(f => f.avoirDeId).map(a => [a.avoirDeId, a]));
   const salon = (await prisma.salonClient.findUnique({ where: { discordId: identite.id } }))?.salonId ?? null;
   return {
@@ -224,7 +233,8 @@ export async function annulerParClient(id: number, identite: IdentiteVerifiee): 
 // accusé de lecture d'une facture par son client (bouton « Confirmer la lecture » de « Mes commandes ») : même trace que
 // le lien de signature (copie figée du document, identité Discord), sans lien à jeton puisque l'identité est déjà prouvée
 export async function confirmerLecture(factureId: number, identite: IdentiteVerifiee): Promise<void> {
-  const f = await prisma.facture.findFirst({ where: { id: factureId, source: 'boutique', avoirDeId: null, details: { path: ['discordId'], equals: identite.id } } });
+  const commandes = await prisma.commande.findMany({ where: { discordId: identite.id }, select: { id: true, factureId: true } });
+  const f = await prisma.facture.findFirst({ where: { id: factureId, source: 'boutique', avoirDeId: null, OR: [{ commandeId: { in: commandes.map(c => c.id) } }, { id: { in: commandes.map(c => c.factureId).filter((id): id is number => id !== null) } }] } });
   if (!f) throw new Refus('Facture introuvable.', 404);
   if (f.statutPaiement === 'ANNULEE') throw new Refus('Une facture annulée ne se confirme pas.', 409);
   await prisma.facture.updateMany({ where: { id: f.id, signatureSigneeLe: null }, data: { signatureSigneeLe: new Date(), signatureDocumentFige: (await moduleFacture()).champsDocument(f), signatureDiscordId: identite.id, signatureDiscordPseudo: identite.pseudo.slice(0, 100) } });
@@ -300,7 +310,7 @@ export async function annulerCommande(id: number, motifBrut: unknown, compteId: 
     if (PAYEES.includes(f.statutPaiement) && !(await tx.facture.findFirst({ where: { avoirDeId: f.id }, select: { id: true } }))) {
       await tx.facture.create({
         data: {
-          source: 'boutique', avoirDeId: f.id, numeroFacture: `AVOIR-${f.numeroFacture || f.id}`, clientNom: f.clientNom,
+          source: 'boutique', avoirDeId: f.id, commandeId: f.commandeId ?? c.id, numeroFacture: `AVOIR-${f.numeroFacture || f.id}`, clientNom: f.clientNom,
           sousTotal: -f.sousTotal, livraison: -f.livraison, reduction: -f.reduction, total: -f.total,
           statutPaiement: 'A_REMBOURSER', compteId, details: f.details ?? Prisma.JsonNull,
         },
@@ -326,7 +336,7 @@ export async function facturerCommande(id: number, compteId: number) {
     }
     const f = await tx.facture.create({
       data: {
-        source: 'boutique', clientNom: c.nom, sousTotal: c.sousTotal, livraison: c.livraison, reduction: 0, total: c.total,
+        source: 'boutique', commandeId: c.id, clientNom: c.nom, sousTotal: c.sousTotal, livraison: c.livraison, reduction: 0, total: c.total,
         statutPaiement: 'EN_ATTENTE', compteId,
         details: { commandeId: c.id, discordId: c.discordId, reception: c.reception, articles: lignes.map(l => ({ name: l.nom, quantity: l.quantite, unitPrice: l.prix })) },
       },
