@@ -54,7 +54,7 @@ export const entreprise: Entreprise = {
     contrats: 'contrats-voir',
     beneficiaires: 'contrats-beneficiaires',
     'contrat-client': 'public',   // espace du client lui-même, par lien à jeton (sans compte) — routes/contrats.ts
-    facturation: 'factures-voir',
+    facturation: 'valide',   // onglets Factures, Devis, Catalogue : chacun sa permission (menu : factures-voir, devis-voir ou catalogue)
     'facture-signature': 'public',   // lecture confirmée par le client, par lien à jeton + connexion Discord — routes/compta.ts
     echeanciers: 'factures-voir',
     paie: 'paie-voir',

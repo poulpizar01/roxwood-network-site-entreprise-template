@@ -20,8 +20,11 @@ const PROFILS = {
   lecteur: { cle: 'zz-test-cl', position: 940, permissions: LECTEUR },
   gestionnaire: { cle: 'zz-test-cg', position: 941, permissions: [...LECTEUR, 'factures', 'contrats', 'compta', 'paie'] },
   aucun: { cle: 'zz-test-ca', position: 942, permissions: [] as string[] },
+  // devis et catalogue ont leurs propres permissions, indépendantes de « factures »
+  devis: { cle: 'zz-test-cd', position: 943, permissions: ['devis-voir', 'devis'] },
+  catalogue: { cle: 'zz-test-cc', position: 944, permissions: ['catalogue'] },
 };
-const D = { lecteur: '990000000000000601', gestionnaire: '990000000000000602', aucun: '990000000000000603' } as const;
+const D = { lecteur: '990000000000000601', gestionnaire: '990000000000000602', aucun: '990000000000000603', devis: '990000000000000604', catalogue: '990000000000000605' } as const;
 let srv: ReturnType<ReturnType<typeof express>['listen']>, url = '';
 const ids: Record<string, number> = {};
 
@@ -63,7 +66,7 @@ const ECRITURES_SURES: [string, string, unknown][] = [
 const ECRITURES_REELLES: [string, string, unknown][] = [['POST', '/api/compta/dot/verrouiller', {}], ['POST', '/api/compta/dot/publier', {}], ['PUT', '/api/compta/dot/solde-bancaire', { montant: 1 }]];
 
 test('chaque permission « agir » entraîne sa permission « voir »', () => {
-  for (const cle of ['factures', 'contrats', 'compta', 'paie']) assert.ok(completerPermissions([cle]).includes(`${cle}-voir`), cle);
+  for (const cle of ['factures', 'devis', 'contrats', 'compta', 'paie']) assert.ok(completerPermissions([cle]).includes(`${cle}-voir`), cle);
 });
 
 test('consulter permet de lire, jamais d’écrire', async () => {
@@ -78,6 +81,27 @@ test('gérer permet d’écrire (la garde de permission ne bloque plus)', async 
 test('sans permission, ni lecture ni écriture', async () => {
   for (const chemin of LECTURES) assert.equal((await appeler('aucun', 'GET', chemin)).status, 403, `lecture ${chemin}`);
   for (const [methode, chemin, corps] of [...ECRITURES_SURES, ...ECRITURES_REELLES]) assert.equal((await appeler('aucun', methode, chemin, corps)).status, 403, `écriture ${methode} ${chemin}`);
+});
+
+test('devis : leur propre lecture et leur propre gestion, sans les factures', async () => {
+  const natures = async (profil: string) => ((await (await appeler(profil, 'GET', '/api/compta/factures')).json()) as { factures: { nature: string }[] }).factures.map(f => f.nature);
+  assert.ok((await natures('devis')).every(n => n === 'devis'), 'qui ne voit que les devis ne reçoit aucune facture');
+  assert.ok((await natures('lecteur')).every(n => n === 'facture'), 'qui ne voit que les factures ne reçoit aucun devis');
+  // la garde de nature passe avant la validation : corps vide, seul le droit décide
+  assert.notEqual((await appeler('devis', 'POST', '/api/compta/factures', { nature: 'devis' })).status, 403);
+  assert.equal((await appeler('devis', 'POST', '/api/compta/factures', {})).status, 403);
+  assert.equal((await appeler('gestionnaire', 'POST', '/api/compta/factures', { nature: 'devis' })).status, 403);
+  // transformer crée une facture : « devis » seul ne suffit pas, « factures » seul non plus
+  assert.equal((await appeler('devis', 'POST', '/api/compta/factures/0/transformer')).status, 403);
+  assert.equal((await appeler('gestionnaire', 'POST', '/api/compta/factures/0/transformer')).status, 403);
+  assert.equal((await appeler('catalogue', 'GET', '/api/compta/factures')).status, 403);
+});
+
+test('catalogue : lu par qui saisit une facture ou un devis, tenu par « catalogue » seulement', async () => {
+  for (const profil of ['gestionnaire', 'devis', 'catalogue']) assert.equal((await appeler(profil, 'GET', '/api/compta/catalogue')).status, 200, profil);
+  assert.equal((await appeler('lecteur', 'GET', '/api/compta/catalogue')).status, 403);
+  assert.notEqual((await appeler('catalogue', 'POST', '/api/compta/catalogue', {})).status, 403);   // corps vide : refusé après la garde
+  for (const profil of ['gestionnaire', 'devis']) assert.equal((await appeler(profil, 'POST', '/api/compta/catalogue', {})).status, 403, profil);
 });
 
 test('prime ou « Payé » d’une fiche sans ID Discord : refusé hors propriétaire (auto-attribution indétectable)', async () => {

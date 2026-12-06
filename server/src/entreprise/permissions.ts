@@ -11,7 +11,7 @@ const RH = 'Ressources humaines';
 
 const declarees: Permission[] = [
   // Ressources humaines : chaque permission rh-* suppose rh-voir (vérifié par les routes)
-  { cle: 'rh-voir', domaine: RH, libelle: 'Consulter les fiches', description: 'Voir les fiches employés, l’effectif et les candidatures reçues' },
+  { cle: 'rh-voir', domaine: RH, libelle: 'Consulter les fiches', description: 'Voir les fiches employés, l’effectif et les candidatures reçues, et voter sur une candidature' },
   { cle: 'rh-notes-voir', requiert: ['rh-voir'], domaine: RH, sensible: true, libelle: 'Consulter les notes internes', description: 'Lire les notes internes des fiches d’un grade sous le sien, jamais la sienne ; les écrire demande aussi de pouvoir modifier la fiche' },
   { cle: 'rh-sensible-voir', domaine: RH, libelle: 'Consulter le téléphone et le RIB', description: 'Voir le téléphone et le RIB des employés, sans pouvoir les modifier' },
   { cle: 'rh-sensible', domaine: RH, libelle: 'Modifier le téléphone et le RIB', description: 'Changer le téléphone et le RIB d’un employé', requiert: ['rh-sensible-voir'] },
@@ -21,38 +21,44 @@ const declarees: Permission[] = [
   // la page Sanctions se consulte sans pouvoir sanctionner ; elle liste aussi les employés, d'où rh-voir
   { cle: 'rh-sanctions-voir', domaine: RH, libelle: 'Consulter les sanctions', description: 'Voir les sanctions des employés d’un grade sous le sien, et les siennes (page Sanctions)', requiert: ['rh-voir'] },
   { cle: 'rh-sanctionner', domaine: RH, libelle: 'Gérer les sanctions', description: 'Ajouter ou retirer une sanction sur une fiche employé', requiert: ['rh-sanctions-voir'] },
-  { cle: 'rh-creer', domaine: RH, libelle: 'Ajouter un employé', description: 'Créer une fiche ; retraiter ou écarter une candidature reçue' },
+  { cle: 'rh-creer', domaine: RH, libelle: 'Ajouter un employé', description: 'Créer une fiche ; convoquer, accepter, refuser, annoter ou supprimer une candidature' },
   { cle: 'rh-supprimer', domaine: RH, libelle: 'Supprimer une fiche', description: 'Effacer définitivement la fiche d’un employé (préférer le départ, qui garde l’historique)', requiert: ['rh-voir'] },
   { cle: 'rh-reactiver', domaine: RH, libelle: 'Réintégrer un ancien employé', description: 'Remettre un ancien employé dans l’effectif actif' },
   { cle: 'rh-desactiver', domaine: RH, libelle: 'Enregistrer un départ', description: 'Passer un employé en « ancien employé »' },
   { cle: 'rh-parametrer', domaine: RH, libelle: 'Paramétrer le recrutement', description: 'Régler le recrutement : origine (bot ou site), formulaire, pièces demandées, fiche créée à l’acceptation' },
-  // Comptabilité : chaque domaine a une lecture (« voir ») et une écriture qui l'entraîne
-  { cle: 'factures-voir', domaine: 'Comptabilité', libelle: 'Consulter les factures', description: 'Voir les factures, quelle que soit leur provenance, et leur aperçu imprimable' },
-  { cle: 'factures', domaine: 'Comptabilité', libelle: 'Gérer les factures', description: 'Saisir, modifier, annuler et supprimer des factures, créer un avoir', requiert: ['factures-voir'] },
-  { cle: 'paie-voir', domaine: 'Comptabilité', libelle: 'Consulter la paie', description: 'Voir le salaire de base et les primes par palier de chaque grade, et utiliser le simulateur' },
-  { cle: 'paie', domaine: 'Comptabilité', libelle: 'Gérer la paie', description: 'Modifier le salaire de base et les primes par palier de quota (run, facture) par grade', requiert: ['paie-voir'] },
-  { cle: 'compta-voir', domaine: 'Comptabilité', libelle: 'Consulter la DOT', description: 'Voir le relevé Tablettes, la déclaration de chaque semaine et le graphique' },
-  { cle: 'compta', domaine: 'Comptabilité', libelle: 'Gérer la DOT', description: 'Importer le relevé, saisir mouvements, primes et solde bancaire, valider une déclaration, publier les fiches de paie', requiert: ['compta-voir'] },
-  { cle: 'contrats-voir', domaine: 'Comptabilité', libelle: 'Consulter les contrats', description: 'Voir les contrats passés avec d’autres entreprises, leurs échéances et leurs bénéficiaires' },
-  { cle: 'contrats', domaine: 'Comptabilité', libelle: 'Gérer les contrats', description: 'Créer, modifier, facturer et terminer les contrats, donner l’accès au client', requiert: ['contrats-voir'] },
+  // Facturation : factures et devis séparés (un vendeur établit des devis sans toucher aux factures) ; « Transformer en facture »
+  // exige les deux. Le catalogue est à part : c'est aussi la liste des articles de la boutique, tenue par qui la gère.
+  { cle: 'factures-voir', domaine: 'Facturation', libelle: 'Consulter les factures', description: 'Voir les factures, quelle que soit leur provenance, leur aperçu et les échéanciers' },
+  { cle: 'factures', domaine: 'Facturation', libelle: 'Gérer les factures', description: 'Saisir, modifier, supprimer une facture, la marquer payée ou annulée, créer un avoir, l’envoyer sur Discord, la régler en plusieurs fois', requiert: ['factures-voir'] },
+  { cle: 'devis-voir', domaine: 'Facturation', libelle: 'Consulter les devis', description: 'Voir les devis et l’accord ou le refus du client' },
+  { cle: 'devis', domaine: 'Facturation', libelle: 'Gérer les devis', description: 'Établir, modifier, supprimer un devis, l’envoyer et demander l’accord du client ; le transformer en facture exige aussi la gestion des factures', requiert: ['devis-voir'] },
+  { cle: 'catalogue', domaine: 'Facturation', libelle: 'Gérer le catalogue', description: 'Créer, modifier, ordonner ou retirer les prestations et leurs catégories ; avec la boutique, ses articles en vente, leur photo et leur disponibilité' },
+  // Contrats
+  { cle: 'contrats-voir', domaine: 'Contrats', libelle: 'Consulter les contrats', description: 'Voir les contrats passés avec d’autres entreprises, leurs échéances et leurs bénéficiaires' },
+  { cle: 'contrats', domaine: 'Contrats', libelle: 'Gérer les contrats', description: 'Créer, modifier et terminer les contrats, donner l’accès au client ; les facturer exige aussi la gestion des factures', requiert: ['contrats-voir'] },
   // indépendante de « contrats » : la Direction coche les deux pour voir aussi la page Bénéficiaires
-  { cle: 'contrats-beneficiaires', domaine: 'Comptabilité', libelle: 'Consulter les bénéficiaires', description: 'Vérifier qui est couvert par un contrat client en cours, sans voir les montants ni gérer les contrats' },
+  { cle: 'contrats-beneficiaires', domaine: 'Contrats', libelle: 'Consulter les bénéficiaires', description: 'Vérifier qui est couvert par un contrat client en cours, sans voir les montants ni gérer les contrats' },
+  // Paie et DOT : chacune une lecture (« voir ») et une écriture qui l'entraîne
+  { cle: 'paie-voir', domaine: 'Paie', libelle: 'Consulter la paie', description: 'Voir le salaire, le taux horaire et le quota de chaque grade, les paliers de prime, et utiliser le simulateur' },
+  { cle: 'paie', domaine: 'Paie', libelle: 'Gérer la paie', description: 'Modifier le salaire, le taux horaire et le quota des grades sous le sien ; les paliers de prime communs sont réservés à l’administrateur', requiert: ['paie-voir'] },
+  { cle: 'compta-voir', domaine: 'DOT', libelle: 'Consulter la DOT', description: 'Voir le relevé Tablettes, la déclaration de chaque semaine et le graphique' },
+  { cle: 'compta', domaine: 'DOT', libelle: 'Gérer la DOT', description: 'Importer le relevé, saisir mouvements, primes et solde bancaire, valider une déclaration, publier les fiches de paie', requiert: ['compta-voir'] },
   { cle: 'agenda-types', domaine: 'Agenda', libelle: 'Gérer les types d’événements', description: 'Créer, renommer, colorer et supprimer les types qui classent les événements de l’agenda' },
-  // Site : module « vitrine » (site.json) — services, étiquettes et postes ouverts de la page d'accueil, chacun sa paire consulter / gérer
-  { cle: 'vitrine-voir', domaine: 'Site', libelle: 'Consulter la vitrine', description: 'Voir le catalogue de services affiché sur l’accueil et ses étiquettes' },
-  { cle: 'vitrine', domaine: 'Site', libelle: 'Gérer la vitrine', description: 'Créer, modifier, ordonner ou supprimer un service ou une étiquette', requiert: ['vitrine-voir'] },
-  { cle: 'postes-voir', domaine: 'Site', libelle: 'Consulter les postes ouverts', description: 'Voir les postes affichés dans la section Recrutement de l’accueil' },
-  { cle: 'postes', domaine: 'Site', libelle: 'Gérer les postes ouverts', description: 'Créer, modifier ou supprimer un poste ouvert', requiert: ['postes-voir'] },
-  // Site : module « avis » (site.json) — file de modération des avis déposés sur la vitrine
-  { cle: 'avis-voir', domaine: 'Site', libelle: 'Consulter les avis', description: 'Voir la file de modération des avis déposés sur la vitrine' },
-  { cle: 'avis', domaine: 'Site', libelle: 'Modérer les avis', description: 'Publier, refuser, épingler ou supprimer un avis', requiert: ['avis-voir'] },
-  // Site : module « demandes » (site.json) — boîte des demandes de contact et de devis reçues du site
-  { cle: 'demandes-voir', domaine: 'Site', libelle: 'Consulter les demandes', description: 'Voir la boîte des demandes de contact et de devis reçues du site' },
-  { cle: 'demandes-gerer', domaine: 'Site', libelle: 'Traiter les demandes', description: 'Prendre en charge, refuser, annoter une demande ; la convertir en contrat exige aussi la gestion des contrats', requiert: ['demandes-voir'] },
-  // Site : module « boutique » (site.json) — commandes passées sur la boutique du site
-  { cle: 'commandes-voir', domaine: 'Site', libelle: 'Consulter les commandes', description: 'Voir les commandes de la boutique du site, leur facture et leur historique' },
-  { cle: 'commandes', domaine: 'Site', libelle: 'Traiter les commandes', description: 'Faire avancer, annuler, rétablir une commande, ouvrir ou fermer la boutique ; la facturer exige aussi la gestion des factures', requiert: ['commandes-voir'] },
-  { cle: 'commandes-parametrer', domaine: 'Site', libelle: 'Régler les commandes', description: 'Choisir d’où arrivent les commandes (bot Discord ou site) et régler les frais de livraison', requiert: ['commandes-voir'] },
+  // module « boutique » (site.json) — commandes passées sur la boutique du site ; ses articles relèvent du catalogue
+  { cle: 'commandes-voir', domaine: 'Boutique', libelle: 'Consulter les commandes', description: 'Voir les commandes de la boutique du site, leur facture et leur historique' },
+  { cle: 'commandes', domaine: 'Boutique', libelle: 'Traiter les commandes', description: 'Faire avancer, modifier, facturer, annuler, rétablir une commande, confirmer un remboursement, ouvrir ou fermer la boutique', requiert: ['commandes-voir'] },
+  { cle: 'commandes-parametrer', domaine: 'Boutique', libelle: 'Régler les commandes', description: 'Choisir d’où arrivent les commandes (bot Discord ou site) et régler les frais de livraison', requiert: ['commandes-voir'] },
+  // module « demandes » (site.json) — boîte des demandes de contact et de devis reçues du site
+  { cle: 'demandes-voir', domaine: 'Demandes', libelle: 'Consulter les demandes', description: 'Voir la boîte des demandes de contact et de devis reçues du site' },
+  { cle: 'demandes-gerer', domaine: 'Demandes', libelle: 'Traiter les demandes', description: 'Prendre en charge, refuser, rouvrir, annoter, supprimer une demande ; y répondre par un devis ou une facture exige aussi leur gestion, la convertir en contrat celle des contrats', requiert: ['demandes-voir'] },
+  // module « vitrine » (site.json) — services, étiquettes et postes ouverts de la page d'accueil, chacun sa paire consulter / gérer
+  { cle: 'vitrine-voir', domaine: 'Vitrine', libelle: 'Consulter les services', description: 'Voir le catalogue de services affiché sur l’accueil et ses étiquettes' },
+  { cle: 'vitrine', domaine: 'Vitrine', libelle: 'Gérer les services', description: 'Créer, modifier, ordonner ou supprimer un service ou une étiquette', requiert: ['vitrine-voir'] },
+  { cle: 'postes-voir', domaine: 'Vitrine', libelle: 'Consulter les postes ouverts', description: 'Voir les postes affichés dans la section Recrutement de l’accueil' },
+  { cle: 'postes', domaine: 'Vitrine', libelle: 'Gérer les postes ouverts', description: 'Créer, modifier ou supprimer un poste ouvert', requiert: ['postes-voir'] },
+  // module « avis » (site.json) — file de modération des avis déposés sur la vitrine
+  { cle: 'avis-voir', domaine: 'Avis', libelle: 'Consulter les avis', description: 'Voir la file de modération des avis déposés sur la vitrine' },
+  { cle: 'avis', domaine: 'Avis', libelle: 'Modérer les avis', description: 'Publier, refuser, épingler ou supprimer un avis', requiert: ['avis-voir'] },
 ];
 
 // celles d'un module éteint (site.json) ne sont pas déclarées : absentes de la page Grades, refusées par les routes

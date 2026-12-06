@@ -1,7 +1,7 @@
 // ENTREPRISE — routes du module « boutique » (montées seulement s'il est allumé dans site.json). Public : catalogue, photo
 // d'un article, commande et « Mes commandes » (identité Discord vérifiée exigée, jamais la session). Gestion : page
-// Commandes. « commandes-voir » : lecture ; « commandes » : traiter (suppose commandes-voir) ; facturer exige en plus
-// « factures » ; « commandes-parametrer » : Réglages des commandes (bot ou site, frais de livraison).
+// Commandes. « commandes-voir » : lecture ; « commandes » : traiter (suppose commandes-voir), facturer comprise ;
+// « commandes-parametrer » : Réglages des commandes (bot ou site, frais de livraison).
 import { Router, type Response } from 'express';
 import { prisma } from '../../socle/db.js';
 import { body, intParam, permission } from '../../socle/http.js';
@@ -17,7 +17,6 @@ import { CACHE_COURT, lireImage } from './apparence.js';
 export const boutique = Router();
 const voir = permission('commandes-voir');
 const gerer = permission('commandes');
-const facturer = [...gerer, ...permission('factures')];
 const parametrer = permission('commandes-parametrer');
 
 const identite = (req: Parameters<typeof identiteVerifiee>[0]) => {
@@ -68,7 +67,8 @@ boutique.put('/api/commandes/ouverture', ...gerer, traiter(async (req, res) => {
 boutique.put('/api/commandes/reglages', ...parametrer, traiter(async (req, res) => { await definirReglagesBoutique(body(req)); res.json({ reglages: reglagesBoutique() }); }));
 boutique.post('/api/commandes/:id/statut', ...gerer, traiter(async (req, res) => { await changerStatut(intParam(req, 'id'), body(req).statut, req.compte.id); res.json({ ok: true }); }));
 boutique.post('/api/commandes/:id/annuler', ...gerer, traiter(async (req, res) => { await annulerCommande(intParam(req, 'id'), body(req).motif, req.compte.id); res.json({ ok: true }); }));
-boutique.post('/api/commandes/:id/facturer', ...facturer, traiter(async (req, res) => { res.status(201).json(await facturerCommande(intParam(req, 'id'), req.compte.id)); }));
+// la facture d'une commande reprend ce que la commande a figé (aucune saisie libre) : « Traiter les commandes » suffit
+boutique.post('/api/commandes/:id/facturer', ...gerer, traiter(async (req, res) => { res.status(201).json(await facturerCommande(intParam(req, 'id'), req.compte.id)); }));
 boutique.post('/api/commandes/:id/rembourser', ...gerer, traiter(async (req, res) => { await marquerRembourse(intParam(req, 'id'), req.compte.id); res.json({ ok: true }); }));
 boutique.delete('/api/commandes/:id/rembourser', ...gerer, traiter(async (req, res) => { await annulerRemboursement(intParam(req, 'id')); res.json({ ok: true }); }));
 boutique.put('/api/commandes/:id/contenu', ...gerer, traiter(async (req, res) => { await modifierCommande(intParam(req, 'id'), body(req), req.compte.id); res.json({ ok: true }); }));

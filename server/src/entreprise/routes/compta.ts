@@ -3,9 +3,9 @@
 // mouvements, salariés, résumé, verrouillage) vit dans ../dot.ts, partagé avec la tâche planifiée de verrouillage
 // automatique (verrouillage-dot.ts).
 import { Prisma } from '../../generated/prisma/client.js';
-import { Router, type Request as RequeteExpress } from 'express';
+import { Router, type Request as RequeteExpress, type RequestHandler } from 'express';
 import { prisma } from '../../socle/db.js';
-import { body, intParam, permission } from '../../socle/http.js';
+import { body, intParam, permission, valide } from '../../socle/http.js';
 import { peut } from '../../socle/droits.js';
 import { definirReglage } from '../../socle/reglages.js';
 import {
@@ -32,7 +32,26 @@ import { semaineDe, verrouSemaine } from '../verrou-semaine.js';
 export const compta = Router();
 const gerer = permission('compta');
 const gererFactures = permission('factures');
-const voirFactures = permission('factures-voir');
+const gererCatalogue = permission('catalogue');
+// l'une des permissions suffit : la page Facturation réunit factures, devis et catalogue, chacun avec ses propres droits ;
+// chaque route resserre ensuite selon le document visé (droitSur)
+function lUneDe(...cles: string[]): RequestHandler[] {
+  for (const c of cles) permission(c);   // même contrôle au démarrage qu'une garde simple : une clé inconnue fait échouer
+  return [...valide, (req, res, next) => { if (cles.some(c => peut(req.compte, c))) next(); else res.status(403).json({ error: 'interdit', permission: cles[0] }); }];
+}
+const voirDocuments = lUneDe('factures-voir', 'devis-voir');
+const gererDocuments = lUneDe('factures', 'devis');
+// un devis relève de « devis », tout le reste (facture, avoir) de « factures »
+function exigerDroitSur(req: RequeteExpress, nature: string) {
+  if (nature === 'devis' ? !peut(req.compte, 'devis') : !peut(req.compte, 'factures'))
+    throw new Refus(nature === 'devis' ? 'Il vous faut la permission « Gérer les devis ».' : 'Il vous faut la permission « Gérer les factures ».', 403);
+}
+const naturesVisibles = (req: RequeteExpress) => [...(peut(req.compte, 'factures-voir') ? ['facture'] : []), ...(peut(req.compte, 'devis-voir') ? ['devis'] : [])];
+async function documentOu404(req: RequeteExpress) {
+  const f = await prisma.facture.findUnique({ where: { id: intParam(req, 'id') } });
+  if (!f) throw new Refus('Facture introuvable.', 404);
+  return f;
+}
 const voirDot = permission('compta-voir');
 
 // ---------- relevé Tablettes ----------
@@ -207,58 +226,59 @@ async function contexteFactures(factures: { contratId: number | null; demandeId:
   };
 }
 
-// ---------- catalogue de prestations : raccourci de saisie d'un article, nom + prix (réservé à qui saisit des factures) ----------
-compta.get('/api/compta/catalogue', ...gererFactures, async (_req, res) => { res.json({ catalogue: await listerCatalogue(), categories: await listeCategoriesCatalogue(), boutique: moduleActif('boutique'), stockage: storage.accepte }); });
+// ---------- catalogue de prestations : raccourci de saisie d'un article (lu par qui saisit une facture ou un devis), et articles de la
+// boutique ; tenu par « catalogue » ----------
+compta.get('/api/compta/catalogue', ...lUneDe('factures', 'devis', 'catalogue'), async (_req, res) => { res.json({ catalogue: await listerCatalogue(), categories: await listeCategoriesCatalogue(), boutique: moduleActif('boutique'), stockage: storage.accepte }); });
 
-compta.post('/api/compta/catalogue', ...gererFactures, traiter(async (req, res) => {
+compta.post('/api/compta/catalogue', ...gererCatalogue, traiter(async (req, res) => {
   const a = await ajouterArticleCatalogue(body(req));
   res.status(201).json({ id: a.id });
 }));
 
 // catégories (bouton « Catégories » de l'onglet Catalogue) : chaque écriture renvoie la liste à jour
-compta.post('/api/compta/catalogue/categories', ...gererFactures, traiter(async (req, res) => { await ajouterCategorieCatalogue(body(req).nom); res.status(201).json({ categories: await listeCategoriesCatalogue() }); }));
-compta.put('/api/compta/catalogue/categories/:id', ...gererFactures, traiter(async (req, res) => { await renommerCategorieCatalogue(intParam(req, 'id'), body(req).nom); res.json({ categories: await listeCategoriesCatalogue() }); }));
-compta.delete('/api/compta/catalogue/categories/:id', ...gererFactures, traiter(async (req, res) => { await supprimerCategorieCatalogue(intParam(req, 'id')); res.json({ categories: await listeCategoriesCatalogue() }); }));
+compta.post('/api/compta/catalogue/categories', ...gererCatalogue, traiter(async (req, res) => { await ajouterCategorieCatalogue(body(req).nom); res.status(201).json({ categories: await listeCategoriesCatalogue() }); }));
+compta.put('/api/compta/catalogue/categories/:id', ...gererCatalogue, traiter(async (req, res) => { await renommerCategorieCatalogue(intParam(req, 'id'), body(req).nom); res.json({ categories: await listeCategoriesCatalogue() }); }));
+compta.delete('/api/compta/catalogue/categories/:id', ...gererCatalogue, traiter(async (req, res) => { await supprimerCategorieCatalogue(intParam(req, 'id')); res.json({ categories: await listeCategoriesCatalogue() }); }));
 // déclarée avant /:id, qui la prendrait sinon pour l'id « ordre »
-compta.put('/api/compta/catalogue/ordre', ...gererFactures, traiter(async (req, res) => { await ordonnerCatalogue(body(req).ids); res.json({ ok: true }); }));
+compta.put('/api/compta/catalogue/ordre', ...gererCatalogue, traiter(async (req, res) => { await ordonnerCatalogue(body(req).ids); res.json({ ok: true }); }));
 // photo d'un article de la boutique : image d'apparence « article-<id> », lue ici par la gestion (publique seulement en vente, routes/boutique.ts)
 const articleOu404 = async (req: RequeteExpress) => {
   const a = await prisma.catalogueFacture.findUnique({ where: { id: intParam(req, 'id') } });
   if (!a) throw new Refus('Prestation introuvable.', 404);
   return a;
 };
-compta.get('/api/compta/catalogue/:id/photo', ...gererFactures, traiter(async (req, res) => {
+compta.get('/api/compta/catalogue/:id/photo', ...gererCatalogue, traiter(async (req, res) => {
   const photo = await prisma.apparenceImage.findUnique({ where: { cle: `article-${(await articleOu404(req)).id}` }, select: { urlMini: true } });
   if (!photo) { res.status(404).end(); return; }
   res.set({ 'Content-Type': 'image/webp', 'Cache-Control': 'private, no-store' }).send(await lireImage(photo.urlMini));
 }));
-compta.post('/api/compta/catalogue/:id/photo', ...gererFactures, ...recevoirImage, traiter(async (req, res) => {
+compta.post('/api/compta/catalogue/:id/photo', ...gererCatalogue, ...recevoirImage, traiter(async (req, res) => {
   const a = await articleOu404(req);
   const image = await enregistrerImage('apparence', req.file);
   try { await changerImage(`article-${a.id}`, { cleImage: image.cle, url: image.url, cleMini: image.cleMini, urlMini: image.urlMini, compteId: req.compte.id }); }
   catch (e) { await retirerOuNettoyer(image); throw e; }
   res.json({ ok: true });
 }));
-compta.delete('/api/compta/catalogue/:id/photo', ...gererFactures, traiter(async (req, res) => { await changerImage(`article-${(await articleOu404(req)).id}`, null); res.json({ ok: true }); }));
+compta.delete('/api/compta/catalogue/:id/photo', ...gererCatalogue, traiter(async (req, res) => { await changerImage(`article-${(await articleOu404(req)).id}`, null); res.json({ ok: true }); }));
 
-compta.put('/api/compta/catalogue/:id', ...gererFactures, traiter(async (req, res) => {
+compta.put('/api/compta/catalogue/:id', ...gererCatalogue, traiter(async (req, res) => {
   await modifierArticleCatalogue(intParam(req, 'id'), body(req));
   res.json({ ok: true });
 }));
 
-compta.delete('/api/compta/catalogue/:id', ...gererFactures, traiter(async (req, res) => {
+compta.delete('/api/compta/catalogue/:id', ...gererCatalogue, traiter(async (req, res) => {
   await supprimerArticleCatalogue(intParam(req, 'id'));
   res.json({ ok: true });
 }));
 
-compta.get('/api/compta/factures', ...voirFactures, async (req, res) => {
+compta.get('/api/compta/factures', ...voirDocuments, async (req, res) => {
   const source = String(req.query.source ?? '');
   // ?semaine=AAAA-MM-JJ : les documents DATÉS de cette semaine (calendrier de Paris, une semaine à venir est permise : une
   // échéance peut l'être) ; sans elle, les plus récents. `take` borne la réponse, et `tronque` le dit à la page.
   const debut = typeof req.query.semaine === 'string' && jourValide(req.query.semaine) ? debutSemaineParis(req.query.semaine) : null;
   const TAILLE = 300;
   const factures = await prisma.facture.findMany({
-    where: { ...(SOURCES_FACTURE.includes(source) ? { source } : {}), ...(debut ? { dateFacture: { gte: debut, lt: finSemaineParis(debut) } } : {}) },
+    where: { nature: { in: naturesVisibles(req) }, ...(SOURCES_FACTURE.includes(source) ? { source } : {}), ...(debut ? { dateFacture: { gte: debut, lt: finSemaineParis(debut) } } : {}) },
     orderBy: { dateFacture: 'desc' },
     take: TAILLE,
   });
@@ -302,16 +322,17 @@ compta.post('/api/compta/factures/signature/:jeton/refus', limiteSignature, trai
   res.json({ ok: true });
 }));
 
-compta.get('/api/compta/factures/:id', ...voirFactures, async (req, res) => {
+compta.get('/api/compta/factures/:id', ...voirDocuments, async (req, res) => {
   const f = await prisma.facture.findUnique({ where: { id: intParam(req, 'id') } });
-  if (!f) { res.status(404).json({ error: 'Facture introuvable.' }); return; }
+  if (!f || !naturesVisibles(req).includes(f.nature)) { res.status(404).json({ error: 'Facture introuvable.' }); return; }
   const avoir = await prisma.facture.findFirst({ where: { avoirDeId: f.id }, select: { id: true } });
   const contexte = await contexteFactures([f]);
   res.json({ ...sansSecrets((await avecAuteurs([f]))[0]), avoirEmis: !!avoir, ...contexte(f), signature: resumeSignature(f) });
 });
 
 // envoyer le lien de signature dans le salon du contrat
-compta.post('/api/compta/factures/:id/signature', ...gererFactures, traiter(async (req, res) => {
+compta.post('/api/compta/factures/:id/signature', ...gererDocuments, traiter(async (req, res) => {
+  exigerDroitSur(req, (await documentOu404(req)).nature);
   try { await envoyerLienSignature(intParam(req, 'id'), String(body(req).salonId ?? '')); }
   catch (e) {
     if (e instanceof Refus) throw e;
@@ -322,7 +343,8 @@ compta.post('/api/compta/factures/:id/signature', ...gererFactures, traiter(asyn
 
 // envoyer la facture sur Discord : salon de son contrat par défaut ; sans contrat, le salon donné à la main (salonId,
 // demandé par la page faute de salon à en déduire)
-compta.post('/api/compta/factures/:id/discord', ...gererFactures, traiter(async (req, res) => {
+compta.post('/api/compta/factures/:id/discord', ...gererDocuments, traiter(async (req, res) => {
+  exigerDroitSur(req, (await documentOu404(req)).nature);
   try { await envoyerFactureManuel(intParam(req, 'id'), String(body(req).salonId ?? '')); }
   catch (e) {
     if (e instanceof Refus) throw e;
@@ -379,8 +401,9 @@ async function demandeOuNull(v: unknown, compte: Parameters<typeof peut>[0]): Pr
   return id;
 }
 
-compta.post('/api/compta/factures', ...gererFactures, traiter(async (req, res) => {
+compta.post('/api/compta/factures', ...gererDocuments, traiter(async (req, res) => {
   const b = body(req);
+  exigerDroitSur(req, b.nature === 'devis' ? 'devis' : 'facture');   // avant toute validation : un refus de droit ne dépend pas du contenu
   const ligne = construireLigneFacture(b);
   // date de la facture : obligatoire à la saisie (la gestion la pré-remplit avec aujourd'hui) ; échéance facultative,
   // jamais déduite
@@ -419,9 +442,9 @@ compta.post('/api/compta/factures', ...gererFactures, traiter(async (req, res) =
 // articles, eux, ne se modifient que sur une facture saisie à la main (une facture reçue du bot reflète ce que
 // Discord a réellement enregistré, le site ne le corrige pas directement ; un avoir reprend tels quels les montants
 // qu'il annule, il ne se modifie pas non plus).
-compta.patch('/api/compta/factures/:id', ...gererFactures, traiter(async (req, res) => {
-  const f = await prisma.facture.findUnique({ where: { id: intParam(req, 'id') } });
-  if (!f) throw new Refus('Facture introuvable.', 404);
+compta.patch('/api/compta/factures/:id', ...gererDocuments, traiter(async (req, res) => {
+  const f = await documentOu404(req);
+  exigerDroitSur(req, f.nature);
   const b = body(req);
   const dateFacture = String(b.dateFacture ?? '').trim();
   if (!jourValide(dateFacture)) throw new Refus('La date de la facture est invalide.');
@@ -458,9 +481,9 @@ compta.patch('/api/compta/factures/:id', ...gererFactures, traiter(async (req, r
 }));
 
 // retirer une saisie manuelle erronée : jamais une facture reçue du bot (son historique fait foi)
-compta.delete('/api/compta/factures/:id', ...gererFactures, traiter(async (req, res) => {
-  const f = await prisma.facture.findUnique({ where: { id: intParam(req, 'id') } });
-  if (!f) throw new Refus('Facture introuvable.', 404);
+compta.delete('/api/compta/factures/:id', ...gererDocuments, traiter(async (req, res) => {
+  const f = await documentOu404(req);
+  exigerDroitSur(req, f.nature);
   if (f.source !== 'manuel') throw new Refus('Seule une facture saisie à la main peut être supprimée.', 403);
   if (await planPaiementDeFacture(f.id)) throw new Refus('Cette facture est réglée en plusieurs fois : supprimez d’abord son plan de règlement (page Échéanciers).', 409);
   await prisma.facture.delete({ where: { id: f.id } });
@@ -492,10 +515,11 @@ compta.post('/api/compta/factures/:id/statut', ...gererFactures, traiter(async (
   res.json({ ok: true });
 }));
 
-// gestes de l'équipe sur un devis (facture.ts) : transformer (accord donné hors du site), refuser, remettre en attente d'accord
-compta.post('/api/compta/factures/:id/transformer', ...gererFactures, traiter(async (req, res) => { await transformerDevis(intParam(req, 'id')); res.json({ ok: true }); }));
-compta.post('/api/compta/factures/:id/refuser', ...gererFactures, traiter(async (req, res) => { await refuserDevis(intParam(req, 'id')); res.json({ ok: true }); }));
-compta.post('/api/compta/factures/:id/remettre', ...gererFactures, traiter(async (req, res) => { await remettreDevisEnAttente(intParam(req, 'id')); res.json({ ok: true }); }));
+// gestes de l'équipe sur un devis (facture.ts) : transformer (accord donné hors du site : crée une facture, d'où les deux
+// permissions), refuser, remettre en attente d'accord
+compta.post('/api/compta/factures/:id/transformer', ...permission('devis'), ...gererFactures, traiter(async (req, res) => { await transformerDevis(intParam(req, 'id')); res.json({ ok: true }); }));
+compta.post('/api/compta/factures/:id/refuser', ...permission('devis'), traiter(async (req, res) => { await refuserDevis(intParam(req, 'id')); res.json({ ok: true }); }));
+compta.post('/api/compta/factures/:id/remettre', ...permission('devis'), traiter(async (req, res) => { await remettreDevisEnAttente(intParam(req, 'id')); res.json({ ok: true }); }));
 
 // avoir : facture séparée à montants négatifs, liée à l'originale (avoirDeId) — une facture payée seulement, jamais
 // un second avoir sur le même avoir ni deux avoirs sur la même facture. Une originale saisie à la main passe à
