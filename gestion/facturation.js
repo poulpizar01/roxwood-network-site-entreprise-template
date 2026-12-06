@@ -49,6 +49,7 @@ let FACTURES_SOURCE = "";
 let FACTURES_STATUT = "";
 let FACTURES_ONGLET = "factures";   // « factures » ou « devis » : même liste, mêmes composants (voir ONGLETS_FACTURES)
 let MOI = null;                     // compte connecté (lien vers la demande d'origine : seulement avec le droit de la voir)
+const peutFacturation = cle => !!MOI && socle.peut(MOI, cle);
 
 // ---- semaine affichée : même recette que Run (pilule, flèches, raccourci clavier T, lundi AAAA-MM-JJ calendrier
 // Paris), à une différence près : navigation libre dans les deux sens (une facture peut être antérieure, ou son
@@ -314,12 +315,13 @@ function actionsFacture(f) {
 // en facture à la main (accord donné à l'oral ou en jeu), le marquer refusé — ou le remettre en attente d'accord s'il l'est.
 // Un devis expiré ne reçoit plus de demande d'accord (f.signable, serveur) : on change sa date de validité d'abord.
 function actionsDevis(f) {
-  const items = [`<button type="button" class="btn btn-fantome" data-exige="factures" data-facture-discord="${f.id}">${gestion.ico("sync")} Envoyer sur Discord</button>`];
-  if (f.signable) items.push(`<button type="button" class="btn btn-fantome" data-exige="factures" data-facture-signature="${f.id}">${gestion.ico("check")} Demander l’accord du client</button>`);
+  const items = [`<button type="button" class="btn btn-fantome" data-exige="devis" data-facture-discord="${f.id}">${gestion.ico("sync")} Envoyer sur Discord</button>`];
+  if (f.signable) items.push(`<button type="button" class="btn btn-fantome" data-exige="devis" data-facture-signature="${f.id}">${gestion.ico("check")} Demander l’accord du client</button>`);
   if (f.statutPaiement === "EN_ATTENTE") {
-    items.push(`<button type="button" class="btn btn-fantome" data-exige="factures" data-devis-transformer="${f.id}">${gestion.ico("receipt")} Transformer en facture</button>`,
-      `<button type="button" class="btn btn-fantome" data-exige="factures" data-devis-refuser="${f.id}">${gestion.ico("fermer")} Marquer refusé</button>`);
-  } else items.push(`<button type="button" class="btn btn-fantome" data-exige="factures" data-devis-remettre="${f.id}">${gestion.ico("sync")} Remettre en attente d’accord</button>`);
+    // transformer crée une facture : il faut aussi « Gérer les factures » (le serveur l'exige)
+    if (peutFacturation("factures")) items.push(`<button type="button" class="btn btn-fantome" data-exige="devis" data-devis-transformer="${f.id}">${gestion.ico("receipt")} Transformer en facture</button>`);
+    items.push(`<button type="button" class="btn btn-fantome" data-exige="devis" data-devis-refuser="${f.id}">${gestion.ico("fermer")} Marquer refusé</button>`);
+  } else items.push(`<button type="button" class="btn btn-fantome" data-exige="devis" data-devis-remettre="${f.id}">${gestion.ico("sync")} Remettre en attente d’accord</button>`);
   return items;
 }
 // pied du tiroir : Aperçu et actions à gauche ; Supprimer et Enregistrer/Ajouter à droite (pas d'Annuler : le ✕ ferme, avec confirmation si saisie)
@@ -327,8 +329,9 @@ function dessinerPiedFacture(f, editable) {
   // actions sur leur ligne, puis Supprimer et Enregistrer groupés à gauche (même pied que les autres tiroirs)
   const actions = [], fin = [];
   if (f) actions.push(`<button type="button" class="btn btn-fantome" data-pied-apercu>${gestion.ico("sheet")} Aperçu</button>`, gestion.actionsPied(actionsFacture(f)));
-  if (f && f.source === "manuel") fin.push(`<button type="button" class="btn btn-danger" data-exige="factures" data-pied-supprimer>${gestion.ico("trash")} Supprimer</button>`);
-  if (editable) fin.push(`<button type="submit" class="btn btn-or" data-exige="factures" id="bouton-facture-enregistrer">${f ? "Enregistrer" : "Ajouter"}</button>`);
+  const droit = (f ? estDevis(f) : CREATION.nature === "devis") ? "devis" : "factures";   // un devis relève de « devis »
+  if (f && f.source === "manuel") fin.push(`<button type="button" class="btn btn-danger" data-exige="${droit}" data-pied-supprimer>${gestion.ico("trash")} Supprimer</button>`);
+  if (editable) fin.push(`<button type="submit" class="btn btn-or" data-exige="${droit}" id="bouton-facture-enregistrer">${f ? "Enregistrer" : "Ajouter"}</button>`);
   document.getElementById("facture-pied").innerHTML = `${actions.length ? `<div class="tiroir-pied-actions">${actions.join("")}</div>` : ""}${fin.length ? `<div class="tiroir-pied-fin">${fin.join("")}</div>` : ""}`;
 }
 document.getElementById("factures-liste").addEventListener("click", ev => {
@@ -651,7 +654,7 @@ function creerLigneArticle(a) {
     <input type="text" class="facture-article-nom" maxlength="200" autocomplete="off" placeholder="Description" aria-label="Description de l'article" value="${echapper(a?.name || "")}">
     <input type="number" class="facture-article-qte" min="1" step="1" value="${Number.isInteger(a?.quantity) && a.quantity > 0 ? a.quantity : 1}" aria-label="Quantité">
     <div class="champ-dollar"><input type="number" class="facture-article-prix" min="0" step="1" value="${Number(a?.unitPrice) || 0}" aria-label="Prix unitaire"></div>
-    <button type="button" class="facture-article-retirer" data-exige="factures" aria-label="Retirer cet article"><svg class="ico" aria-hidden="true"><use href="#ico-trash"></use></svg></button>`;
+    <button type="button" class="facture-article-retirer" aria-label="Retirer cet article"><svg class="ico" aria-hidden="true"><use href="#ico-trash"></use></svg></button>`;
   return ligne;
 }
 function ajouterLigneArticle(focus, a) {
@@ -757,7 +760,8 @@ async function ouvrirFactureForm(id, creation = { nature: "facture", demande: nu
   noteContratFacture(f?.contratId ? { debut: f.periodeDebut?.slice(0, 10), fin: f.periodeFin?.slice(0, 10) } : null);
   etatSignatureFacture(f);
   // un avoir n'est pas modifiable : il reprend tels quels les montants qu'il annule (server/src/entreprise/routes/compta.ts)
-  const editable = !f || (f.source === "manuel" && !f.avoirDeId);
+  // modifiable : saisie manuelle (jamais un avoir), et le droit de gérer ce que c'est (devis ou facture) ; sinon en lecture
+  const editable = (!f || (f.source === "manuel" && !f.avoirDeId)) && peutFacturation(devis ? "devis" : "factures");
 
   document.getElementById("titre-modale-facture-form").textContent = f ? `${devis ? "Devis" : "Facture"} ${numeroDocument(f)}` : devis ? "Nouveau devis" : "Nouvelle facture";
 
@@ -906,6 +910,16 @@ function noteContratFacture(p) {
 const COQUE = gestion.coque('facturation');
 COQUE.then(async moi => {
   MOI = moi;
+  // page ouverte par l'un de ses trois onglets : on arrive sur le premier que le compte peut consulter
+  if (!peutFacturation("factures-voir")) {
+    if (peutFacturation("devis-voir")) choisirOnglet("devis");
+    else {
+      // catalogue seul : pas de liste à charger ; aucun des trois (adresse tapée à la main) : le dire plutôt qu'une page vide
+      if (peutFacturation("catalogue")) choisirOnglet("catalogue");
+      else gestion.message("zone-message-factures", "Votre grade ne donne accès ni aux factures, ni aux devis, ni au catalogue. Demandez-le à un responsable si vous en avez besoin.");
+      return;
+    }
+  }
   await chargerFactures();
   const params = new URLSearchParams(location.search);
   // lien direct vers une facture (« Voir la facture » de la page Commandes)
@@ -1119,9 +1133,9 @@ document.getElementById("facture-catalogue-choix").addEventListener("change", e 
   }
   majApercuTotalFacture();
 });
-// le catalogue ne sert qu'à qui saisit des factures (la route l'exige) : un lecteur ne le charge pas
+// le catalogue sert à qui saisit une facture ou un devis (raccourci) et à qui le tient (la route l'exige) : un simple lecteur ne le charge pas
 COQUE.then(moi => {
-  if (!socle.peut(moi, 'factures')) return;
+  if (!["factures", "devis", "catalogue"].some(c => socle.peut(moi, c))) return;
   chargerCatalogue();
   if (location.hash === '#catalogue') document.querySelector('[data-facturation-onglet="catalogue"]').click();   // « Articles en vente » (Commandes)
 });

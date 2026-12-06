@@ -22,7 +22,7 @@ const GESTION_NAV = [
   { cle: 'sanctions', href: 'sanctions.html', label: 'Sanctions', icone: 'alerte', permission: 'rh-sanctions-voir' },
   { cle: 'services', href: 'services.html', label: 'Anomalies', icone: 'clock', permission: 'rh-voir' },
   { groupe: 'Comptabilité' },
-  { cle: 'facturation', href: 'facturation.html', label: 'Facturation', icone: 'receipt', permission: 'factures-voir' },
+  { cle: 'facturation', href: 'facturation.html', label: 'Facturation', icone: 'receipt', permission: 'factures-voir', ou: ['devis-voir', 'catalogue'] },
   { cle: 'echeanciers', href: 'echeanciers.html', label: 'Échéanciers', icone: 'list', permission: 'factures-voir' },
   { cle: 'contrats', href: 'contrats.html', label: 'Contrats', icone: 'archive', permission: 'contrats-voir' },
   { cle: 'paie', href: 'paie.html', label: 'Paie', icone: 'coins', permission: 'paie-voir' },
@@ -132,7 +132,8 @@ const memoCoque = {
 };
 
 // Permissions « agir » dont les commandes se masquent pour qui n'a que la lecture (data-exige, voir dessiner())
-const DROITS_ECRITURE = ['factures', 'contrats', 'compta', 'paie', 'commandes', 'commandes-parametrer'];
+// et les lectures qui ouvrent un onglet d'une page partagée (Facturation : factures-voir, devis-voir)
+const DROITS_ECRITURE = ['factures', 'factures-voir', 'devis', 'devis-voir', 'catalogue', 'contrats', 'compta', 'paie', 'commandes', 'commandes-parametrer'];
 
 // « En service » : un indicateur (bas du menu sur écran large, barre du haut sur téléphone) qui ouvre la liste dans un
 // panneau. Pas dans le menu lui-même : une liste qui bouge seule n'a rien à faire dans la navigation (et l'Accueil a
@@ -250,7 +251,7 @@ const suiPage = (cle, reperes = []) => schemaPage(cle) ? `<div class="sui">${sch
 
 // une rubrique est visible avec sa permission (ou l'alternative « ou ») et si son module est allumé dans site.json (modules : liste
 // des modules actifs, renvoyée par /api/moi ; absente = pas de filtre)
-const rubriqueVisible = (l, peutFn, modules) => (!l.module || !modules || modules.includes(l.module)) && (!l.permission || peutFn(l.permission) || (l.ou && peutFn(l.ou)));
+const rubriqueVisible = (l, peutFn, modules) => (!l.module || !modules || modules.includes(l.module)) && (!l.permission || peutFn(l.permission) || [].concat(l.ou || []).some(c => peutFn(c)));   // ou : une clé ou une liste
 
 // pages du menu que ce compte peut ouvrir (hors Aide) : même règle que la barre latérale
 function pagesMenu(moi) {

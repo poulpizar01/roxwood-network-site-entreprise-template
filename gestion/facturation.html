@@ -26,19 +26,19 @@
         <p style="margin:0;font-size:var(--fs-3);">Commande Discord et facture constatée en jeu (reçues du bot), et saisie à la main.</p>
       </div>
       <div class="entete-boutons">
-        <button type="button" class="btn btn-or cache" data-exige="factures" id="bouton-nouveau-devis"><svg class="ico" aria-hidden="true"><use href="#ico-plus"></use></svg> Nouveau devis</button>
+        <button type="button" class="btn btn-or cache" data-exige="devis" id="bouton-nouveau-devis"><svg class="ico" aria-hidden="true"><use href="#ico-plus"></use></svg> Nouveau devis</button>
         <button type="button" class="btn btn-or" data-exige="factures" id="bouton-nouvelle-facture"><svg class="ico" aria-hidden="true"><use href="#ico-plus"></use></svg> Nouvelle facture</button>
       </div>
       <div class="contrats-entete-actions cache" id="actions-catalogue">
-        <button type="button" class="btn btn-fantome" data-exige="factures" id="bouton-categories">Catégories</button>
-        <button type="button" class="btn btn-or" data-exige="factures" id="bouton-nouvelle-prestation"><svg class="ico" aria-hidden="true"><use href="#ico-plus"></use></svg> Nouvelle prestation</button>
+        <button type="button" class="btn btn-fantome" data-exige="catalogue" id="bouton-categories">Catégories</button>
+        <button type="button" class="btn btn-or" data-exige="catalogue" id="bouton-nouvelle-prestation"><svg class="ico" aria-hidden="true"><use href="#ico-plus"></use></svg> Nouvelle prestation</button>
       </div>
     </div>
 
     <div class="compta-sous-onglets" role="tablist" aria-label="Rubriques de la facturation">
-      <button type="button" class="compta-sous-onglet actif" role="tab" aria-selected="true" aria-controls="panneau-factures" data-facturation-onglet="factures"><svg class="ico" aria-hidden="true"><use href="#ico-sheet"></use></svg> Factures</button>
-      <button type="button" class="compta-sous-onglet" role="tab" aria-selected="false" aria-controls="panneau-factures" data-facturation-onglet="devis"><svg class="ico" aria-hidden="true"><use href="#ico-sheet"></use></svg> Devis</button>
-      <button type="button" class="compta-sous-onglet" role="tab" aria-selected="false" aria-controls="panneau-catalogue" data-exige="factures" data-facturation-onglet="catalogue"><svg class="ico" aria-hidden="true"><use href="#ico-list"></use></svg> Catalogue</button>
+      <button type="button" class="compta-sous-onglet actif" role="tab" aria-selected="true" aria-controls="panneau-factures" data-exige="factures-voir" data-facturation-onglet="factures"><svg class="ico" aria-hidden="true"><use href="#ico-sheet"></use></svg> Factures</button>
+      <button type="button" class="compta-sous-onglet" role="tab" aria-selected="false" aria-controls="panneau-factures" data-exige="devis-voir" data-facturation-onglet="devis"><svg class="ico" aria-hidden="true"><use href="#ico-sheet"></use></svg> Devis</button>
+      <button type="button" class="compta-sous-onglet" role="tab" aria-selected="false" aria-controls="panneau-catalogue" data-exige="catalogue" data-facturation-onglet="catalogue"><svg class="ico" aria-hidden="true"><use href="#ico-list"></use></svg> Catalogue</button>
     </div>
 
     <section id="panneau-factures">
@@ -272,7 +272,7 @@
             <div class="facture-articles-entete" aria-hidden="true"><span>Article</span><span>Qté</span><span>Prix unitaire</span></div>
             <div id="facture-articles"></div>
             <div class="facture-articles-boutons">
-              <button type="button" class="btn btn-fantome facture-article-ajouter" data-exige="factures" id="bouton-ajouter-article">
+              <button type="button" class="btn btn-fantome facture-article-ajouter" id="bouton-ajouter-article">
                 <svg class="ico" aria-hidden="true"><use href="#ico-plus"></use></svg> Ajouter un article
               </button>
               <select id="facture-catalogue-choix" aria-label="Ajouter depuis le catalogue"><option value="">Depuis le catalogue…</option></select>

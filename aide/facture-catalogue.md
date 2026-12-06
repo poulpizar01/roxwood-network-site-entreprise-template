@@ -2,7 +2,7 @@
 titre: Tenir le catalogue de prestations
 rubrique: facturation
 mots-cles: catalogue, prestation, prix, article, boutique, photo, disponible
-permission: factures
+permission: catalogue
 ---
 Le catalogue est une liste de prestations avec un nom et un prix. Il sert de raccourci : à la création d'une facture, choisir une prestation remplit le nom et le prix d'un article, que vous pouvez ensuite modifier. Avec la boutique en ligne, c'est aussi la liste des articles en vente.
 

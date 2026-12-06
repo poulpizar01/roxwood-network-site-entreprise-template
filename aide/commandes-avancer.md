@@ -21,7 +21,7 @@ Tout se fait depuis {chemin:Commandes›En cours}. Le client est prévenu sur Di
 **Confirmez** [Facturer et envoyer] crée la facture avec les articles et la livraison, puis l'envoie dans le salon du client.
 :::
 
-Le bouton n'apparaît que si vous avez aussi le droit de gérer les factures. Si la facture n'a pas pu partir sur Discord, la notification le dit : envoyez-la depuis Facturation. Quand le client a payé en jeu, marquez la facture payée dans {chemin:Comptabilité›Facturation} : la carte affiche alors « Facture payée ».
+Si la facture n'a pas pu partir sur Discord, la notification le dit : envoyez-la depuis Facturation. Quand le client a payé en jeu, marquez la facture payée dans {chemin:Comptabilité›Facturation} : la carte affiche alors « Facture payée ».
 
 ## Annuler une commande
 

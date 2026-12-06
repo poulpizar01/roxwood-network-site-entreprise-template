@@ -95,7 +95,7 @@
     const figee = agir && ['recue', 'preparation', 'prete'].includes(c.statut) && etatFacture(c) === 'Payée'
       ? '<p class="champ-aide" style="margin:8px 0 0">Facture payée : la commande ne se modifie plus. Pour changer un article, annulez-la (un avoir rembourse le client) : le client pourra en passer une nouvelle.</p>' : '';
     const lignes = c.lignes.map(l => `<tr><td class="q">${l.quantite} ×</td><td>${echapper(l.nom)}</td><td class="n">${dollars(l.prix * l.quantite)}</td></tr>`).join('');
-    const facturer = agir && peut('factures');
+    const facturer = agir;   // « Traiter les commandes » suffit : la facture reprend ce que la commande a figé
     const refaire = c.statut === 'annulee' || !facturer || etatAvoir(c) === 'À rembourser' ? '' : '<button type="button" class="btn btn-or" data-facturer>Facturer de nouveau</button>';
     const voir = (id, texte) => peut('factures-voir') ? `<a class="btn btn-fantome" href="/gestion/facturation.html?facture=${id}">${texte}</a>` : '';
     const f = etatFacture(c), av = etatAvoir(c), nAv = `<span class="nowrap">${echapper(c.avoir?.numeroFacture || '')}</span>`;

@@ -2,7 +2,7 @@
 titre: Établir un devis et obtenir l'accord du client
 rubrique: facturation
 mots-cles: devis, accord, bon pour accord, transformer en facture, refusé, expiré, valable
-permission: factures
+permission: devis
 voir-aussi: facture-creer, demandes-devis
 ---
 Un devis se saisit comme une facture, mais **ne compte ni dans le chiffre d'affaires, ni dans les quotas, ni dans la paie** : seule la facture qu'il deviendra comptera. Les devis sont dans l'onglet **Devis** de {chemin:Comptabilité›Facturation}.
@@ -26,7 +26,7 @@ Les boutons du devis sont dans [-Actions], en bas de sa fiche.
 
 ## Accord donné à l'oral ou en jeu
 
-[-Transformer en facture] fait le même passage à la main, après confirmation : le site note que l'accord a été donné hors du site.
+[-Transformer en facture] fait le même passage à la main, après confirmation : le site note que l'accord a été donné hors du site. Ce bouton demande aussi le droit de gérer les factures, puisqu'il en crée une.
 
 ## Refus et expiration
 

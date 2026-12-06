@@ -64,7 +64,8 @@ let DEMANDE_OUVERTE = null, OUVREUR_TIROIR = null;
 const demandeOuverte = () => CACHE_DEMANDES.find(d => d.id === DEMANDE_OUVERTE);
 const peutGerer = () => !!MOI && socle.peut(MOI, 'demandes-gerer');
 const peutConvertir = () => peutGerer() && socle.peut(MOI, 'contrats');
-const peutFacturer = () => peutGerer() && socle.peut(MOI, 'factures');   // établir un devis ou une facture : Facturation, en plus de gérer les demandes
+// répondre par un devis ou une facture : la permission de ce document, en plus de gérer les demandes
+const peutDocument = cle => peutGerer() && socle.peut(MOI, cle);
 
 function sectionDetail(d) {
   return `<dl class="contrat-resume">
@@ -136,7 +137,8 @@ function dessinerTiroir() {
     if (d.statut === 'nouvelle') actions.push(action('data-statut="en_cours"', 'check', 'Prendre en charge'), action('data-statut="refusee"', 'fermer', 'Refuser'));
     else if (d.statut === 'en_cours') {
       // devis ou facture : le formulaire de Facturation s'ouvre, client repris de la demande
-      if (peutFacturer()) actions.push(action('data-etablir-devis', 'sheet', 'Établir un devis'), action('data-facturer-directement', 'receipt', 'Facturer directement'));
+      if (peutDocument('devis')) actions.push(action('data-etablir-devis', 'sheet', 'Établir un devis'));
+      if (peutDocument('factures')) actions.push(action('data-facturer-directement', 'receipt', 'Facturer directement'));
       actions.push(action('data-statut="refusee"', 'fermer', 'Refuser'));
       // suivie par quelqu'un d'autre (absent, parti…) : on peut la reprendre, avec confirmation
       if (d.prisEnChargeParId !== MOI.id) actions.push(action('data-reprendre', 'sync', 'Reprendre le suivi'));

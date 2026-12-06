@@ -1,6 +1,7 @@
 ---
 titre: Retrouver et consulter une facture
 rubrique: facturation
+permission: factures-voir
 mots-cles: facture, rechercher, filtre, semaine, provenance, statut, aperçu, copier en image
 voir-aussi: facture-suivre
 ---
