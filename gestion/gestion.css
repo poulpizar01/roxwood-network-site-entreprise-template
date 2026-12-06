@@ -126,7 +126,7 @@ label, .eyebrow-label {
   padding: 0 20px;
   border-radius: var(--rayon-pilule);
   font-family: var(--body);
-  font-size: var(--fs-1);
+  font-size: var(--fs-2);
   font-weight: 500;
   text-transform: uppercase;
   letter-spacing: 0.16em;
@@ -138,10 +138,10 @@ label, .eyebrow-label {
 .btn:active { transform: translateY(1px); }
 .btn:focus-visible { outline: 2px solid var(--accent-dark); outline-offset: 3px; }
 
-.btn-large { height: 52px; padding: 0 34px; font-size: var(--fs-1); }
+.btn-large { height: 52px; padding: 0 34px; font-size: var(--fs-2); }
 /* petit écran : un long libellé passe à la ligne plutôt que de déborder de la page */
 @media (max-width: 480px) { .btn-large { height: auto; min-height: 52px; padding: 12px 22px; white-space: normal; text-align: center; max-width: 100%; } }
-.btn-petit { height: 34px; padding: 0 16px; font-size: var(--fs-1); }
+.btn-petit { height: 34px; padding: 0 16px; font-size: var(--fs-2); }
 
 .btn-or {
   position: relative;
@@ -619,8 +619,8 @@ label, .eyebrow-label {
 /* La zone de contenu ne doit jamais déborder du viewport : les tableaux larges
    défilent dans leur propre conteneur (.carte-table est en overflow-x:auto). */
 .admin-contenu { min-width: 0; }
-/* Le contenu occupe toute la largeur disponible (plus de plafond) : sur les
-   grands écrans, tableau, cartes et indicateurs s'étirent jusqu'aux bords. */
+/* Le contenu occupe toute la largeur disponible, sans plafond : sur les grands écrans, tableau, cartes et
+   indicateurs s'étirent jusqu'aux bords. */
 .admin-contenu { max-width: none; width: 100%; }
 
 /* ---- en-tête de panneau + filet or ---- */
@@ -874,7 +874,7 @@ label, .eyebrow-label {
 @media (max-width: 560px) {
   .palier-lignes--quota { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 42px; }
   .palier-lignes--quota .palier-utilise { grid-column: 1 / -1; grid-row: 2; }
-  .palier-lignes--quota .palier-utilise:has(.palier-utilise-vide) { display: none; }
+  .palier-lignes--quota .palier-utilise.palier-utilise--vide { display: none; }
   .palier-lignes-entete.palier-lignes--quota { display: none; }
 }
 
@@ -1250,8 +1250,8 @@ main.admin-contenu:focus { outline: none; }
 /* téléphone : une tuile par ligne (deux colonnes réduisaient le texte à 4 ou 5 lignes de quelques mots) */
 @media (max-width: 480px) { .accueil-a-traiter ul { grid-template-columns: minmax(0, 1fr); } }
 .accueil-panneaux { align-items: start; }
-/* deux colonnes indépendantes au-delà de 1 024 px : la journée à gauche, l'équipe à droite (plus de panneaux de
-   hauteurs inégales sur une même grille) */
+/* deux colonnes indépendantes au-delà de 1 024 px : la journée à gauche, l'équipe à droite (chaque colonne a sa
+   propre hauteur, sans grille commune) */
 .accueil-colonnes { display: grid; grid-template-columns: 1fr; gap: 16px; align-items: start; margin: 6px 0 22px; }
 .accueil-colonnes > .accueil-pile { display: grid; gap: 16px; min-width: 0; }
 @media (min-width: 1024px) { .accueil-colonnes { grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); } }
@@ -1292,7 +1292,8 @@ main.admin-contenu:focus { outline: none; }
 .champ-masque input { flex: 1; min-width: 0; width: auto; border: 0; background: none; }
 .champ-masque input:focus { outline: none; box-shadow: none; }
 .champ-masque-bouton { flex: none; border: 0; border-left: 1px solid var(--border); border-radius: 0; background: none; color: var(--text-faint); padding: 0 12px; cursor: pointer; display: flex; align-items: center; min-width: 44px; justify-content: center; }
-.champ-masque-bouton:hover, .champ-masque-bouton:focus-visible { background: var(--bg3); color: var(--text); outline: none; }
+.champ-masque-bouton:hover { background: var(--bg3); color: var(--text); }
+.champ-masque-bouton:focus-visible { outline: 2px solid var(--accent-dark); outline-offset: -2px; }
 /* chiffre relié à sa page : tout le bloc est le lien, pas seulement le libellé */
 .accueil-chiffre-lien { display: block; color: inherit; text-decoration: none; }
 .accueil-chiffre-lien:hover .accueil-chiffre-libelle { color: var(--accent-dark); }
@@ -2436,7 +2437,7 @@ html.en-jeu .squelette, html.en-jeu .quota-service-point { animation: none; }
 .accueil-ecart--hausse { color: var(--ok); }
 .accueil-ecart--baisse { color: var(--erreur); }
 
-/* compte en bas du menu : un lien vers « Mon compte » (qui n'est plus une rubrique), la déconnexion reste à côté */
+/* compte en bas du menu : un lien vers « Mon compte » (page hors menu), la déconnexion reste à côté */
 .admin-barre-laterale .admin-compte-lien { display: flex; flex: 1; align-items: center; gap: 6px; min-width: 0; min-height: 44px; padding: 4px 6px; margin-left: -6px; border-radius: var(--radius-sm); color: inherit; }
 .admin-barre-laterale .admin-compte-lien:hover { background: var(--bg3); }
 .admin-barre-laterale .admin-compte-lien.actif { background: var(--accent-soft); }
@@ -2730,7 +2731,7 @@ button.ligne-liste:focus-visible { background: rgba({{couleur_rvb}}, 0.07); outl
 .tiroir-pied-espace { flex: 1 1 0; }
 /* pied à deux groupes (Demandes) : les actions se replient entre elles, puis Supprimer + Enregistrer ensemble, à gauche, tout en bas */
 .tiroir-pied-actions { display: flex; flex: 1 1 100%; flex-wrap: wrap; gap: 10px; }
-.tiroir-pied-fin { display: flex; gap: 10px; }
+.tiroir-pied-fin { display: flex; flex-wrap: wrap; gap: 10px; }
 .tiroir-section { padding: 18px 0 0; margin-top: 18px; border-top: 1px solid var(--border); }
 .tiroir-section h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: var(--fs-4); }
 .tiroir-compte { min-width: 24px; padding: 1px 8px; border-radius: 999px; background: var(--bg3); color: var(--text-muted); font-size: var(--fs-2); font-weight: 500; text-align: center; font-variant-numeric: tabular-nums; }
@@ -3087,8 +3088,8 @@ a.aide-pas:hover b, a.aide-pas:focus-visible b { text-decoration: underline; }
 .grade-agenda-matrice--etroite .grade-agenda-ligne label span { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; }
 /* bouton rouge posé sur .btn-fantome : sans ça, le survol bleu du bouton fantôme l'emportait (texte rouge sur fond bleu) */
 .btn.grade-supprimer:hover { background: var(--erreur-soft); border-color: var(--erreur); color: var(--erreur); }
-/* ---- fiche d'un grade en tiroir (grades.html) : liste à gauche, tiroir à droite, par onglets — remplace l'ancienne
-   modale. Les classes .grade-* ci-dessus (identité, domaine, permission, agenda) sont réutilisées telles quelles. */
+/* ---- fiche d'un grade en tiroir (grades.html) : liste à gauche, tiroir à droite, par onglets. Les classes
+   .grade-* ci-dessus (identité, domaine, permission, agenda) en sont les composants. */
 /* 900px, pas la largeur générique de .tiroir (560px) : la grille de droits d'agenda (4 colonnes, minimum 540px de
    contenu) a besoin de plus de 760px pour respirer. */
 .tiroir-grade { width: min(900px, 100%); }

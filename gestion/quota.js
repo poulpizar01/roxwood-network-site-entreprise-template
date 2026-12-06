@@ -241,7 +241,7 @@ async function chargerRun() {
     afficherPodium('run-marches', 'run-podium', run.classement, MOI_ID_RUN, l => unitesRun(l.unites));
     afficherPodium('facture-marches', 'facture-podium', factures.classement, MOI_ID_RUN, l => formaterMontant(l.montant));
   } catch (e) {
-    gestion.message('zone-message-run', `Impossible de charger le suivi des quotas : ${e.message}`);
+    gestion.message('zone-message-run', `Impossible de charger le suivi des quotas : ${String(e.message).replace(/[.]+$/, "")}. Rechargez la page ; si le problème continue, prévenez la personne qui s’occupe du site.`);
   }
 }
 

@@ -1,10 +1,22 @@
-/* GESTION — recrutement sur le site (module « recrutement », mode « site »), dans l'onglet Recrutement de la page Employés (rh.html),
+/* GESTION — recrutement sur le site (module « recrutement », mode « site »), dans les onglets Candidatures et Réglages du recrutement de la page Employés (rh.html),
    permissions « rh-voir » (consulter, voter) et « rh-creer » (convoquer, accepter, refuser, annoter). Colonnes par statut ; une carte
    ouvre la fiche (tiroir). Changer de colonne : glisser la carte ou un bouton du pied — mêmes actions, jamais un autre chemin. Droits
    revérifiés par le serveur (entreprise/routes/candidatures.ts). rh.js l'appelle : window.recrutementSite.init(moi). */
 (() => {
 
 const $r = id => document.getElementById(id);
+// Sortable (44 Ko) ne sert qu'aux onglets Candidatures (mode site) et Réglages du recrutement : chargé à la première demande, pas avec la page
+// (même recette que le catalogue de facturation.js) ; recrutement-reglages.js l'appelle aussi. Sans la bibliothèque, l'ordre reste fixe.
+let sortableChargement = null;
+window.chargerSortable = () => sortableChargement ||= new Promise(resolve => {
+  if (typeof Sortable !== 'undefined') { resolve(); return; }
+  const s = document.createElement('script');
+  s.src = '/gestion/vendor/Sortable.min.js';
+  s.onload = () => resolve();
+  s.onerror = () => { sortableChargement = null; resolve(); };
+  document.head.appendChild(s);
+});
+let jetonColonnes = 0;
 let CACHE_CANDIDATURES = [], MON_VOTE = null, MOI = null;
 let CANDIDATURE_OUVERTE = null, OUVREUR_TIROIR = null;
 
@@ -41,7 +53,11 @@ function afficherColonnes() {
     </div>`;
   }).join('');
   // glisser-déposer : composant commun (glisserColonnes, gestion.js), partagé avec les avis ; sans droit, aucune transition
-  glisserColonnes('#candidatures-colonnes', { carte: '.candidature-carte', transitions: peutGerer() ? TRANSITIONS : {}, surDepot: (item, _de, vers) => deposer(item, vers) });
+  // un dessin plus récent annule l'attache en attente (sinon deux instances Sortable sur les mêmes colonnes)
+  const jeton = ++jetonColonnes;
+  window.chargerSortable().then(() => {
+    if (jeton === jetonColonnes && typeof Sortable !== 'undefined') glisserColonnes('#candidatures-colonnes', { carte: '.candidature-carte', transitions: peutGerer() ? TRANSITIONS : {}, surDepot: (item, _de, vers) => deposer(item, vers) });
+  });
 }
 async function deposer(item, vers) {
   const c = CACHE_CANDIDATURES.find(x => x.id === Number(item.dataset.ouvrirCandidature));

@@ -198,11 +198,11 @@
         if (b.dataset.action === 'supprimer') {
           if (!await gestion.confirmer(`Le compte de ${nom} sera supprimé du site. Il pourra refaire une demande en se reconnectant.`, 'Supprimer ce compte ?', 'Supprimer le compte')) return;
           await socle.api(`/api/comptes/${id}`, { method: 'DELETE' });
-          gestion.message('zone-message', ''), gestion.notifier(`Compte de ${nom} supprimé.`);
+          gestion.message('zone-message', ''), gestion.notifier(`Compte de ${nom} supprimé ✓`);
         } else if (b.dataset.action === 'refuse' && c.statut === 'valide') {
           if (!await gestion.confirmer(`${nom} n’aura plus accès à l’espace de gestion. Son compte est conservé : vous pourrez rétablir l’accès.`, 'Suspendre l’accès ?', 'Suspendre l’accès', { danger: false })) return;
           await socle.api(`/api/comptes/${id}`, { method: 'PATCH', body: { statut: 'refuse' } });
-          gestion.message('zone-message', ''), gestion.notifier(`Accès de ${nom} suspendu.`);
+          gestion.message('zone-message', ''), gestion.notifier(`Accès de ${nom} suspendu ✓`);
         } else {
           // une demande se valide avec le grade choisi sur sa carte, en un seul envoi
           const corps = { statut: b.dataset.action };
@@ -217,7 +217,7 @@
     document.querySelector('main').addEventListener('change', async e => {
       const id = e.target.closest('[data-id]')?.dataset.id;
       if (!e.target.matches('[data-grade]') || !id) return;
-      try { await socle.api(`/api/comptes/${id}`, { method: 'PATCH', body: { grade: e.target.value || null } }); gestion.message('zone-message', ''), gestion.notifier('Grade enregistré.'); }
+      try { await socle.api(`/api/comptes/${id}`, { method: 'PATCH', body: { grade: e.target.value || null } }); gestion.message('zone-message', ''), gestion.notifier('Grade enregistré ✓'); }
       catch (err) { gestion.message('zone-message', err.message); }
       await charger();
     });

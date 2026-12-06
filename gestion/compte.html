@@ -202,7 +202,7 @@
       const echec = [nom, fiche].find(r => r.status === 'rejected');
       if (echec) { gestion.message('zone-message', echec.reason.message); return; }
       gestion.message('zone-message', '');
-      gestion.notifier('Coordonnées enregistrées.');
+      gestion.notifier('Coordonnées enregistrées ✓');
     });
     $('supprimer').addEventListener('click', async () => {
       if (!await gestion.confirmer('Votre compte est effacé du site. Vous pourrez refaire une demande en vous reconnectant.', 'Supprimer votre compte ?', 'Supprimer mon compte')) return;

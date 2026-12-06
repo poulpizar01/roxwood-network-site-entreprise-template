@@ -9,6 +9,9 @@ let FILTRE_TYPE = '';
 let MOI = null;
 let ECHEANCIER_OUVERT = null, OUVREUR_TIROIR = null;
 
+// dates à la française (jj/mm/aaaa) ; .value reste AAAA-MM-JJ pour le serveur. Les fenêtres sont dans la page : on attache une fois.
+['echeancier-premiere', 'echeance-date', 'ajuster-date'].forEach(id => champDateFr($c(id)));
+
 const formaterMontant = n => `${Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} $`;
 const jourFr = (iso, options = { day: 'numeric', month: 'short', year: 'numeric' }) => (iso ? new Date(`${iso}T00:00:00Z`).toLocaleDateString('fr-FR', { timeZone: 'UTC', ...options }) : '');
 const jourCourt = iso => jourFr(iso, { day: 'numeric', month: 'short' });

@@ -308,7 +308,7 @@
 .agenda-invite-puce svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
 /* présence (corrigée après coup) : un bouton texte, pas le rond d'icône générique ci-dessus */
 .agenda-invite-puce .agenda-invite-presence {
-  width: auto; height: 26px; padding: 0 9px; border-radius: 999px; font-size: var(--fs-1); font-weight: 600;
+  width: auto; height: 26px; padding: 0 9px; border-radius: 999px; font-size: var(--fs-2); font-weight: 600;
   background: rgba({{couleur_rvb}}, 0.12); color: var(--accent-clair);
 }
 .agenda-invite-absent .agenda-invite-presence { background: var(--erreur-soft); color: var(--erreur); }

@@ -52,7 +52,7 @@ async function chargerAnomaliesServices() {
     PEUT_CORRIGER_SERVICES = peutCorriger;
     CACHE_ANOMALIES = anomalies;
     afficherAnomaliesServices();
-  } catch (e) { gestion.message('zone-message-services', `Impossible de charger les anomalies : ${e.message}`); }
+  } catch (e) { gestion.message('zone-message-services', `Impossible de charger les anomalies : ${String(e.message).replace(/[.]+$/, "")}. Rechargez la page ; si le problème continue, prévenez la personne qui s’occupe du site.`); }
 }
 
 // ---- menu « ⋯ » par ligne (même recette que Contrats/RH/Comptes) ----

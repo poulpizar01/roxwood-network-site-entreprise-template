@@ -432,7 +432,7 @@ function rendreEcrituresDot() {
       return `<tr>
           <td>${echapper(e.date_ecriture) || "—"}</td>
           <td>${echapper(e.justificatif)}</td>
-          <td><span class="dot-tag dot-tag--${echapper(e.type)}">${t.libelle}</span></td>
+          <td><span class="dot-tag dot-tag--${echapper(e.type)}">${echapper(t.libelle)}</span></td>
           <td class="dot-montant">${e.type === "recette" ? "+ " : "− "}${formaterArgentStats(e.montant)}</td>
           <td class="col-actions">${ECRITURES_VERROUILLEES ? "" : `<button type="button" class="actions-icone actions-icone--erreur" data-exige="compta" data-ecriture-supprimer="${e.id}" title="Supprimer" aria-label="Supprimer le mouvement « ${echapper(e.justificatif)} »">${gestion.ico("trash")}</button>`}</td>
         </tr>`;
@@ -601,6 +601,8 @@ function comptaColonneEstNumerique(lignes, index) {
 // ligne Total) pour retirer un membre du relevé — utilisée seulement sur le
 // tableau enregistré, pas sur l'aperçu de la modale d'import.
 function rendreTableCompta(colonnes, lignes, avecSuppression) {
+  // la ligne à retirer se désigne par le NOM du membre : colonne du nom (mêmes titres que ALIAS_NOM_SALARIES côté serveur), pas la première
+  const iNom = Math.max(0, indexColonneTabletteClient(colonnes.map((c) => String(c).trim().toLowerCase()), ["nom", "nom de l'employé", "nom du salarié", "employé", "employe"]));
   const numerique = colonnes.map((_, i) => comptaColonneEstNumerique(lignes, i));
   const thead = `<thead><tr>${colonnes
     .map((c, i) => `<th${numerique[i] ? ' style="text-align:right;"' : ""}>${echapper(c)}</th>`)
@@ -612,7 +614,7 @@ function rendreTableCompta(colonnes, lignes, avecSuppression) {
         .map((_, i) => `<td${numerique[i] ? ' style="text-align:right;"' : ""}>${echapper(ligne[i] || "")}</td>`)
         .join("");
       const action = avecSuppression
-        ? `<td class="col-actions">${total ? "" : `<button type="button" class="actions-icone actions-icone--erreur" data-index="${index}" data-nom="${echapper(ligne[0] || "")}" title="Retirer ${echapper(ligne[0] || "cette ligne")} du relevé" aria-label="Retirer ${echapper(ligne[0] || "cette ligne")} du relevé">${gestion.ico("trash")}</button>`}</td>`
+        ? `<td class="col-actions">${total ? "" : `<button type="button" class="actions-icone actions-icone--erreur" data-index="${index}" data-nom="${echapper(ligne[iNom] || "")}" title="Retirer ${echapper(ligne[iNom] || "cette ligne")} du relevé" aria-label="Retirer ${echapper(ligne[iNom] || "cette ligne")} du relevé">${gestion.ico("trash")}</button>`}</td>`
         : "";
       return `<tr${total ? ' class="ligne-total"' : ""}>${cellules}${action}</tr>`;
     })
@@ -703,7 +705,7 @@ async function chargerTablette() {
       btn.addEventListener("click", () => supprimerLigneTablette(Number(btn.dataset.index), btn.dataset.nom));
     });
   } catch (e) {
-    gestion.message("zone-message-tablette", "Impossible de charger les données : " + e.message);
+    gestion.message("zone-message-tablette", "Impossible de charger les données : " + String(e.message).replace(/[.]+$/, "") + ". Rechargez la page ; si le problème continue, prévenez la personne qui s’occupe du site.");
   }
 }
 

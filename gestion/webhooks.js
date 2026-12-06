@@ -76,7 +76,7 @@ function afficherAbonnements() {
 }
 async function chargerAbonnements() {
   try { ABONNEMENTS = (await socle.api('/api/webhooks/abonnements')).abonnements || []; afficherAbonnements(); }
-  catch (e) { gestion.message('zone-message', `Impossible de charger les abonnements : ${e.message}`); }
+  catch (e) { gestion.message('zone-message', `Impossible de charger les abonnements : ${String(e.message).replace(/[.]+$/, '')}. Rechargez la page ; si le problème continue, prévenez la personne qui s’occupe du site.`); }
 }
 
 // menus « ⋯ » : un seul ouvert à la fois (même recette que gestion/comptes.html)
@@ -202,7 +202,7 @@ async function enregistrerCle(type) {
   try {
     await socle.api(`/api/webhooks/abonnements/${encodeURIComponent(type)}/cle`, { method: 'POST', body: { cle, expirationAncienne: radio ? radio.value : '24h' } });
     fermerTiroirAbonnement();
-    gestion.notifier('Clé enregistrée.');
+    gestion.notifier('Clé enregistrée ✓');
     await chargerAbonnements();
   } catch (e) {
     if (e.data?.error === 'discord-recent') {
@@ -231,7 +231,7 @@ document.getElementById('liste-abonnements').addEventListener('click', async e =
   else if (action.dataset.action === 'voir-evenements') allerAuJournal(type);
   else if (action.dataset.action === 'retirer') {
     if (!await gestion.confirmer(`La clé de « ${a.type} » sera supprimée : le site refusera ces événements, et il faudra la recoller depuis Discord pour les reprendre. Retirez aussi l’abonnement côté bot (panneau Monitoring), sinon il réessaiera pendant quelques heures.`, 'Supprimer la clé ?', 'Supprimer la clé')) return;
-    try { await socle.api(`/api/webhooks/abonnements/${encodeURIComponent(type)}`, { method: 'DELETE' }); gestion.notifier('Abonnement retiré.'); await chargerAbonnements(); }
+    try { await socle.api(`/api/webhooks/abonnements/${encodeURIComponent(type)}`, { method: 'DELETE' }); gestion.notifier('Abonnement retiré ✓'); await chargerAbonnements(); }
     catch (err) {
       if (err.data?.error === 'discord-recent') {
         if (document.documentElement.classList.contains('en-jeu')) { gestion.message('zone-message', 'Une connexion Discord récente est nécessaire, et elle ne fonctionne pas dans l’ordinateur du jeu : reconnectez-vous avec Discord depuis un navigateur.'); return; }
@@ -285,7 +285,7 @@ async function chargerJournal() {
     remplirSelect('filtre-type', types.map(t => ({ valeur: t, libelle: t })), { placeholder: 'Tous les types' });
     majEnteteJournal();
     afficherJournal();
-  } catch (e) { gestion.message('zone-message', `Impossible de charger les webhooks : ${e.message}`); }
+  } catch (e) { gestion.message('zone-message', `Impossible de charger les webhooks : ${String(e.message).replace(/[.]+$/, '')}. Rechargez la page ; si le problème continue, prévenez la personne qui s’occupe du site.`); }
 }
 remplirSelect('filtre-type', [], { placeholder: 'Tous les types' });   // reconstruit avec les vrais types au premier chargement
 remplirSelect('filtre-traite', [

@@ -328,7 +328,7 @@ async function chargerAgenda(reinitialiserDefilement) {
     if (data.droits) AGENDA_DROITS = data.droits;
     if (data.types) { AGENDA_TYPES = data.types; dessinerLegende(); }
   } catch (e) {
-    gestion.message("zone-message-agenda", "Impossible de charger l’agenda : " + e.message);
+    gestion.message("zone-message-agenda", `Impossible de charger l’agenda : ${String(e.message).replace(/[.]+$/, '')}. Rechargez la page ; si le problème continue, prévenez la personne qui s’occupe du site.`);
     CACHE_EVENEMENTS = [];
   }
   rendreAgenda(reinitialiserDefilement);
@@ -392,7 +392,7 @@ async function chargerMonPlanning() {
     PLANNING_EVENEMENTS = agenda.evenements || [];
     dessinerMonPlanning();
   } catch (e) {
-    zone.innerHTML = `<p class="agenda-vide">Impossible de charger votre planning : ${echapper(e.message)}. Rechargez la page dans un instant.</p>`;
+    zone.innerHTML = `<p class="agenda-vide">Impossible de charger votre planning : ${echapper(e.message)}. Rechargez la page ; si le problème continue, prévenez la personne qui s’occupe du site.</p>`;
   }
 }
 

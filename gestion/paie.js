@@ -43,7 +43,7 @@ let SIM_SEMAINE = SIM_SEMAINE_COURANTE;
 let MOI, GRADES_ORDRE = [], PAIE_GRADES = [], EMPLOYES_SIM = [], EDITION = null, MODE_SIM = 'manuel', OUVREUR = null;
 // paliers communs ({ run, facture }), seuils qui servent de quota ({ domaine: { seuil: [grades] } }), unité vendue (« cartons »),
 // prix moyen constaté, affichage vitrine, grade d'arrivée : tout vient de GET /api/paie/grades
-let PALIERS = { run: [], facture: [] }, UTILISES = { run: {}, facture: {} }, UNITE = 'unités', PRIX_MOYEN = null, PRIMES_VITRINE = true, GRADE_ARRIVEE = null;
+let PALIERS = { run: [], facture: [] }, UTILISES = { run: {}, facture: {} }, UNITE = 'unités', PRIX_MOYEN = null, PRIMES_VITRINE = true, GRADE_ARRIVEE = null, PEUT_PALIERS = false;
 const unites = n => `${formaterNombre(n)} ${UNITE}`;
 // rang d'un grade (0 = sommet) ; même règle que le serveur (socle/droits.ts) et que la page Grades
 const rang = cle => { const i = GRADES_ORDRE.findIndex(g => g.cle === cle); return i < 0 ? GRADES_ORDRE.length : i; };
@@ -83,7 +83,10 @@ function ajouterLignePalier(domaine, seuil = 0, prime = 0, existant = false) {
   ligne.querySelector('.palier-prime').value = prime;
   if (existant) ligne.dataset.origine = String(seuil);   // le seuil enregistré : c'est lui que les quotas des grades désignent
   const grades = existant ? gradesDuSeuil(domaine, seuil) : [];
-  ligne.querySelector('.palier-utilise').innerHTML = grades.length ? `<span class="grades-tag accent">Quota : ${grades.map(echapper).join(', ')}</span>` : '<span class="palier-utilise-vide" aria-label="Pas utilisé comme quota">—</span>';
+  const utilise = ligne.querySelector('.palier-utilise');
+  utilise.innerHTML = grades.length ? `<span class="grades-tag accent">Quota : ${grades.map(echapper).join(', ')}</span>` : '<span class="palier-utilise-vide" aria-label="Pas utilisé comme quota">—</span>';
+  utilise.classList.toggle('palier-utilise--vide', !grades.length);   // le CSS cible cette classe (pas de :has(), inconnu du navigateur du jeu)
+  if (!PEUT_PALIERS) { ligne.querySelectorAll('input').forEach(i => { i.disabled = true; }); ligne.querySelector('.facture-article-retirer').classList.add('cache'); }
   $(`paie-paliers-${domaine}`).appendChild(ligne);
   if (!existant) ligne.querySelector('.palier-seuil').focus();
 }
@@ -98,6 +101,10 @@ function afficherPaliers() {
   $('aide-paliers-run').textContent = `${UNITE.charAt(0).toUpperCase()}${UNITE.slice(1)} vendus dans la semaine.`;
   document.querySelectorAll('.unite-run').forEach(el => { el.textContent = UNITE; });
   $('paie-primes-vitrine').checked = PRIMES_VITRINE;
+  // paliers communs à tous les grades : seul un administrateur les modifie, les autres les consultent
+  $('paie-primes-vitrine').disabled = !PEUT_PALIERS;
+  $('paie-paliers-lecture').classList.toggle('cache', PEUT_PALIERS);
+  document.querySelectorAll('[data-ajouter-palier], #enregistrer-paliers').forEach(b => b.classList.toggle('cache', !PEUT_PALIERS));
   majVitrine();
 }
 function majVidePaliers(d) {
@@ -332,12 +339,14 @@ $('formulaire-simulateur').addEventListener('submit', async ev => {
     $('simulateur-chiffres').innerHTML = [
       carteChiffre('Salaire de base', formaterArgent(r.salaireBase)),
       carteChiffre('Primes', formaterArgent(r.primeRun + r.primeFacture)),
+      // données réelles : la paie à l'heure de la semaine s'ajoute, comme dans la déclaration DOT (le total égale la fiche de paie)
+      ...(r.source === 'reel' ? [carteChiffre(`Paie à l’heure (${Math.floor(r.minutesService / 60)} h ${String(r.minutesService % 60).padStart(2, '0')})`, formaterArgent(r.paieHoraire))] : []),
       carteChiffre('Total', formaterArgent(r.total), true),
     ].join('');
     $('simulateur-echelles').innerHTML = echelle('Run', r.runs, 'u', r.paliers.run) + echelle('Factures', r.factures, '$', r.paliers.facture);
     const base = `${r.gradeLibelle} — ${unites(r.runs)} de run, ${formaterArgent(r.factures)} facturés`;
     $('simulateur-detail').textContent = r.source === 'reel'
-      ? `${base}, semaine du ${formaterJourFr(r.debutSemaine)} (données réelles).`
+      ? `${base}, semaine du ${formaterJourFr(r.debutSemaine)} (données réelles, heures de service comprises).`
       : `${base} (données fictives).`;
   } catch (e) { gestion.message('zone-message-simulateur', e.message); }
 });
@@ -354,7 +363,7 @@ $('bouton-copier-simulateur').addEventListener('click', async () => {
 // ---------------------------------------------------------------------------
 async function chargerPaieGrades() {
   const r = await socle.api('/api/paie/grades');
-  PAIE_GRADES = r.grades; PALIERS = r.paliers; UTILISES = r.utilises; UNITE = r.unite; PRIX_MOYEN = r.prixMoyen; PRIMES_VITRINE = r.primesVitrine; GRADE_ARRIVEE = r.gradeArrivee;
+  PAIE_GRADES = r.grades; PALIERS = r.paliers; UTILISES = r.utilises; UNITE = r.unite; PRIX_MOYEN = r.prixMoyen; PRIMES_VITRINE = r.primesVitrine; GRADE_ARRIVEE = r.gradeArrivee; PEUT_PALIERS = !!r.peutModifierPaliers;
   afficherPaliers();
   afficherGrades();
   $('simulateur-grade').innerHTML = PAIE_GRADES.map(g => `<option value="${echapper(g.cle)}">${echapper(g.libelle)}</option>`).join('');

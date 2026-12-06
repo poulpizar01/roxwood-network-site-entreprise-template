@@ -336,7 +336,7 @@
       try {
         R = (await socle.api('/api/commandes/reglages', { method: 'PUT', body: corps })).reglages;
         remplirReglages(); appliquerMode();
-        gestion.notifier('Réglages des commandes enregistrés.');
+        gestion.notifier('Réglages des commandes enregistrés ✓');
       } catch (e) { gestion.notifier(e.message, 'erreur'); }
     };
     if (MODE_CHOISI === R.mode) return envoyer();

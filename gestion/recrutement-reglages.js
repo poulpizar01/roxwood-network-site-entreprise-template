@@ -57,7 +57,7 @@
     }, 350);
   }
   function brancherOrdre() {
-    if (typeof Sortable !== 'undefined') Sortable.create($q('recrutement-questions'), { handle: '[data-poignee]', draggable: '[data-id]', animation: 150, ghostClass: 'question-ligne--fantome', onEnd: enregistrerOrdre });
+    window.chargerSortable().then(() => { if (typeof Sortable !== 'undefined') Sortable.create($q('recrutement-questions'), { handle: '[data-poignee]', draggable: '[data-id]', animation: 150, ghostClass: 'question-ligne--fantome', onEnd: enregistrerOrdre }); });
     // au clavier : la poignée prend le focus, les flèches haut et bas déplacent la ligne (annoncé aux lecteurs d'écran)
     $q('recrutement-questions').addEventListener('keydown', e => {
       const poignee = e.target.closest('[data-poignee]');

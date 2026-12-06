@@ -152,7 +152,7 @@ async function chargerSanctions() {
     $s('bouton-nouvelle-sanction').classList.toggle('cache', !PEUT_SANCTIONNER);
     dessinerLegendeSanction();
     afficherSanctions();
-  } catch (e) { gestion.message('zone-message-sanctions', `Impossible de charger les sanctions : ${e.message}`); }
+  } catch (e) { gestion.message('zone-message-sanctions', `Impossible de charger les sanctions : ${String(e.message).replace(/[.]+$/, '')}. Rechargez la page ; si le problème continue, prévenez la personne qui s’occupe du site.`); }
 }
 
 // ---- ajout d'une sanction (modale, employé choisi dans une liste) ----

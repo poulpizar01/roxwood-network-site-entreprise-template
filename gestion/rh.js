@@ -46,7 +46,7 @@ async function chargerRh() {
     afficherAFaire();
     await chargerArriveesBot();   // le décompte des candidatures fait partie du bloc « À traiter » : on montre l'onglet quand il est complet
   } catch (e) {
-    gestion.message('zone-message-rh', `Impossible de charger les fiches : ${e.message}`);
+    gestion.message('zone-message-rh', `Impossible de charger les fiches : ${String(e.message).replace(/[.]+$/, '')}. Rechargez la page ; si le problème continue, prévenez la personne qui s’occupe du site.`);
   } finally {
     $rh('rh-panneau-effectif').classList.remove('rh-attente');
   }

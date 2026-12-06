@@ -29,7 +29,7 @@ function ligneDemande(d) {
       <span class="admin-avatar" aria-hidden="true">${echapper(initiales(d.nom))}</span>
       <span class="ligne-nom"><strong>${echapper(d.nom)}</strong>${d.entrepriseNom ? `<small>${echapper(d.entrepriseNom)}</small>` : ''}</span>
     </span>
-    <span class="ligne-cellule" data-libelle="Type">${LIBELLES_TYPE[d.type] || d.type}</span>
+    <span class="ligne-cellule" data-libelle="Type">${socle.esc(LIBELLES_TYPE[d.type] || d.type)}</span>
     <span class="ligne-cellule" data-libelle="Service">${d.prestation ? echapper(d.prestation) : '—'}</span>
     <span class="ligne-cellule" data-libelle="Suivi par">${d.prisEnChargeParNom ? echapper(d.prisEnChargeParNom) : '—'}</span>
     <span class="ligne-cellule" data-libelle="Statut">${badgeStatutDemande(d.statut)}</span>

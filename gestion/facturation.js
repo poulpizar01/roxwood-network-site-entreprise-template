@@ -44,7 +44,7 @@ const carteChiffre = (libelle, valeur, precision, accent) => `<div class="compta
 // ---------------------------------------------------------------------------
 
 let FACTURE_COURANTE = null;
-let FACTURES_TOUTES = null;   // chargées une fois ; provenance, statut, recherche et semaine filtrent ensuite côté client (instantané)
+let FACTURES_TOUTES = null;   // celles de la semaine affichée (le serveur filtre sur la date, rechargées à chaque changement de semaine) ; provenance, statut et recherche filtrent côté client
 let FACTURES_SOURCE = "";
 let FACTURES_STATUT = "";
 let FACTURES_ONGLET = "factures";   // « factures » ou « devis » : même liste, mêmes composants (voir ONGLETS_FACTURES)
@@ -81,7 +81,7 @@ function majNavSemaineFactures() {
 function allerSemaineFacture(iso) {
   FACTURES_SEMAINE = iso;
   majNavSemaineFactures();
-  afficherFactures();
+  chargerFactures();
 }
 document.getElementById("factures-semaine-aujourdhui").addEventListener("click", () => allerSemaineFacture(FACTURES_SEMAINE_COURANTE));
 document.getElementById("factures-semaine-precedente").addEventListener("click", () => allerSemaineFacture(decalerSemaineFacture(FACTURES_SEMAINE, -1)));
@@ -145,10 +145,15 @@ function categorieStatutFacture(statut) {
 async function chargerFactures() {
   gestion.message("zone-message-factures", "");
   try {
-    FACTURES_TOUTES = (await socle.api("/api/compta/factures")).factures;
+    const semaine = FACTURES_SEMAINE;
+    const r = await socle.api(`/api/compta/factures?semaine=${semaine}`);
+    if (semaine !== FACTURES_SEMAINE) return;   // une autre semaine a été demandée entre-temps : sa réponse fait foi
+    FACTURES_TOUTES = r.factures;
     afficherFactures();
+    // plafond du serveur atteint : la liste est coupée, jamais sans le dire
+    if (r.tronque) gestion.message("zone-message-factures", "Cette semaine compte plus de 300 documents : seuls les 300 plus récents s’affichent.");
   } catch (e) {
-    gestion.message("zone-message-factures", "Impossible de charger les factures : " + e.message);
+    gestion.message("zone-message-factures", `Impossible de charger les factures : ${String(e.message).replace(/[.]+$/, "")}. Rechargez la page ; si le problème continue, prévenez la personne qui s’occupe du site.`);
   }
 }
 
@@ -637,7 +642,7 @@ async function supprimerFactureCourante() {
 // saisie manuelle : le total s'affiche en aperçu (sous-total + livraison − réduction en %) mais n'est jamais envoyé,
 // pour qu'il ne puisse jamais contredire les autres montants — c'est le serveur qui le calcule (routes/compta.ts).
 // Liste d'articles de la saisie manuelle (description/quantité/prix unitaire), même principe que order.updated : le
-// montant des articles n'est plus saisi directement, il se calcule depuis ces lignes. Toujours au moins une ligne à
+// montant des articles se calcule depuis ces lignes, il n'est jamais saisi directement. Toujours au moins une ligne à
 // l'écran ; la retirer vide ses champs plutôt que de fermer le formulaire sur une liste vide.
 function creerLigneArticle(a) {
   const ligne = document.createElement("div");
@@ -1096,7 +1101,7 @@ $c("formulaire-prestation").addEventListener("submit", async e => {
 $c("prestation-supprimer").addEventListener("click", async () => {
   const p = PRESTATION;
   if (!p || !await gestion.confirmer("Les factures et commandes déjà passées la gardent.", `Supprimer « ${p.nom} » ?`, "Supprimer la prestation")) return;
-  try { await socle.api(`/api/compta/catalogue/${p.id}`, { method: "DELETE" }); fermerPrestation(); gestion.notifier("Prestation supprimée. Les factures et commandes passées la gardent."); await chargerCatalogue(); }
+  try { await socle.api(`/api/compta/catalogue/${p.id}`, { method: "DELETE" }); fermerPrestation(); gestion.notifier("Prestation supprimée ✓"); await chargerCatalogue(); }
   catch (err) { gestion.message("zone-message-prestation", err.message); }
 });
 $c("catalogue-liste").addEventListener("click", e => { const b = e.target.closest("[data-prestation]"); if (b) ouvrirPrestation(Number(b.dataset.prestation)); });
