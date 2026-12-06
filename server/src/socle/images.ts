@@ -145,7 +145,8 @@ async function traiter(dossier: string, fichier: Express.Multer.File, creneau: C
   try {
     const url = await storage.put(cle, grande.data);
     const urlMini = await storage.put(cleMini, mini);
-    await prisma.imageEnvoiInacheve.delete({ where: { cle } });
+    // la ligne reste : l'appelant n'a pas encore enregistré la clé, et un arrêt du processus entre les deux laisserait un
+    // fichier orphelin sans trace. La purge (une heure plus tard) l'efface si une table référence la clé, sinon supprime le fichier.
     return { cle, url, cleMini, urlMini, largeur: grande.info.width, hauteur: grande.info.height };
   } catch (e) {
     await nettoyerEnvoi(aNettoyer).catch(() => {}); // la tâche réessaie si le stockage ne répond pas
@@ -159,6 +160,21 @@ async function nettoyerEnvoi(image: { cle: string; cleMini: string; local: boole
   await Promise.all([storage.remove(image.cle, adresse), storage.remove(image.cleMini, adresse)]);
   await prisma.imageEnvoiInacheve.deleteMany({ where: { cle: image.cle } });
 }
+// Une table (hors suivi des envois et des retraits) contient-elle la clé, seule ou dans une adresse ou un JSON ?
+// shortcut: parcourt toutes les colonnes texte/json, une fois par envoi (≤ 20 par passe) ; à indexer si les tables deviennent énormes.
+export async function cleReferencee(cle: string): Promise<boolean> {
+  const base = cle.replace(/\.webp$/, '');   // la grande image ou sa miniature : une seule suffit à garder les deux fichiers
+  const colonnes = await prisma.$queryRaw<{ t: string; c: string }[]>`
+    SELECT table_name AS t, column_name AS c FROM information_schema.columns
+    WHERE table_schema = current_schema() AND data_type IN ('text', 'character varying', 'json', 'jsonb')
+      AND table_name NOT IN ('images_envois_inacheves', 'images_retirees', 'session', '_prisma_migrations')`;
+  for (const { t, c } of colonnes) {
+    if (!/^\w+$/.test(t) || !/^\w+$/.test(c)) continue;
+    const r = await prisma.$queryRawUnsafe<unknown[]>(`SELECT 1 FROM "${t}" WHERE strpos("${c}"::text, $1) > 0 LIMIT 1`, base);
+    if (r.length) return true;
+  }
+  return false;
+}
 let nettoyageEnCours = false;
 export async function purgerEnvoisInacheves(): Promise<void> {
   if (nettoyageEnCours) return;
@@ -169,6 +185,8 @@ export async function purgerEnvoisInacheves(): Promise<void> {
     });
     for (const image of images) {
       await prisma.imageEnvoiInacheve.updateMany({ where: { cle: image.cle }, data: { reessayerLe: dansUneHeure() } });
+      // envoi abouti : la clé est enregistrée quelque part, le fichier est à garder, il ne reste que la ligne de suivi
+      if (await cleReferencee(image.cle).catch(() => true)) { await prisma.imageEnvoiInacheve.deleteMany({ where: { cle: image.cle } }); continue; }
       await nettoyerEnvoi(image).catch(() => {});
     }
   } finally { nettoyageEnCours = false; }

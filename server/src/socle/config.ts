@@ -44,6 +44,8 @@ if (!devLogin && sessionSecret.length < 32) fail('SESSION_SECRET trop court dans
 // vide, à la racine commune à tous les sites
 const storageUrl = adresse('STORAGE_URL');
 const storagePrefix = env.STORAGE_PREFIX ?? 'site/';
+// en production, un STORAGE_PREFIX oublié mettrait les fichiers de ce site dans le dossier « site/ » commun à d'autres sites
+if (storageUrl && env.NODE_ENV === 'production' && env.STORAGE_PREFIX === undefined) fail('STORAGE_PREFIX manquant dans .env : le dossier de ce site sur le stockage distant (ex. monsite/, terminé par « / »)');
 if (!!storageUrl !== !!env.STORAGE_TOKEN) fail('STORAGE_URL et STORAGE_TOKEN vont ensemble dans .env : remplir les deux, ou aucun');
 if (storageUrl && !/^[\w.-]+(\/[\w.-]+)*\/$/.test(storagePrefix)) fail(`STORAGE_PREFIX dans .env doit être un dossier terminé par « / » (ex. monsite/) : « ${storagePrefix} »`);
 

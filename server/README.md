@@ -125,6 +125,7 @@ Une sauvegarde contient les données de l'entreprise et les identifiants Discord
   0 4 * * * rclone copy ~/<dossier-du-site>/backups sauvegardes:<SITE_ID>/ --max-age 48h >> ~/rclone-<SITE_ID>.log 2>&1
   0 5 * * * rclone delete sauvegardes:<SITE_ID>/ --include 'site-*.sql.gz' --min-age 30d >> ~/rclone-<SITE_ID>.log 2>&1
   ```
+- Garder une copie de `secrets/cle-maitresse` **hors du serveur**, à part des sauvegardes (gestionnaire de mots de passe, par exemple) : sans elle, les clés d'abonnement des webhooks d'une base restaurée sont illisibles et chacune est à ressaisir depuis le bot.
 - Le `.env` contient les secrets (base, Discord, stockage, webhooks) : il doit rester lisible par vous seul (`chmod 600 .env` ; `ls -l .env` doit afficher `-rw-------`).
 
 ## Application Discord

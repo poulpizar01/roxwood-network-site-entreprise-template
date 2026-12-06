@@ -25,6 +25,10 @@
     };
   }
 
+  // Gestion : une page restaurée depuis le cache de navigation (« Précédent » après une déconnexion) se recharge, pour que le
+  // serveur la redemande (connexion exigée) au lieu de montrer des données personnelles restées en mémoire.
+  if (location.pathname.startsWith('/gestion/')) addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
+
   // nom du site (site.json), lu dans la page : <meta name="application-name" content="{{nom}}">.
   // Jamais de {{…}} dans une chaîne JavaScript : une apostrophe dans la valeur casserait le script.
   const nomSite = document.querySelector('meta[name="application-name"]')?.content || '';

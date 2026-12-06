@@ -24,8 +24,9 @@ export const auth = Router();
 const CHEMIN_SUR = /^\/(?![/\\])[^\s\\]*$/;
 
 // nouvelle session à chaque connexion (évite la fixation de session), puis rattachement du compte
-const ouvrirSession = (req: Request, compteId: number) => new Promise<void>((ok, ko) =>
-  req.session.regenerate(err => { if (err) ko(err); else { req.session.compteId = compteId; ok(); } }));
+// connecteLe : heure de la connexion Discord qui a ouvert la session (la connexion IG reprend celle du compte, sans la rafraîchir)
+const ouvrirSession = (req: Request, compteId: number, connecteLe = Date.now()) => new Promise<void>((ok, ko) =>
+  req.session.regenerate(err => { if (err) ko(err); else { req.session.compteId = compteId; req.session.connecteLe = connecteLe; ok(); } }));
 
 // Connexion de dev : seulement pour une requête arrivée directement sur la machine (adresse localhost, sans passer par
 // un proxy). Derrière nginx, le Host est le domaine et nginx ajoute X-Forwarded-For : refusée même si DEV_LOGIN était
@@ -178,7 +179,7 @@ auth.get('/auth/folkos', async (req, res) => {
     if (!c) { echec('inconnu'); return; }
     // parti du serveur Discord depuis (vu par le bot, synchro-discord.ts) : refusé aussi, sans attendre les 30 jours
     if (!c.connecteLe || c.quitteLe || Date.now() - c.connecteLe.getTime() > DISCORD_RECENT_MS) { echec('discord'); return; }
-    await ouvrirSession(req, c.id);
+    await ouvrirSession(req, c.id, c.connecteLe.getTime());
     req.session.cookie.maxAge = Math.min(req.session.cookie.maxAge ?? Infinity, c.connecteLe.getTime() + DISCORD_RECENT_MS - Date.now());
     if (c.statut !== 'valide') { res.redirect(arrivee(PAGE_ATTENTE)); return; }
     res.redirect(arrivee(cheminSur(req.query.next, PAGE_ACCUEIL)));

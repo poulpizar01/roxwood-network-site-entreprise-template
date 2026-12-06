@@ -10,6 +10,7 @@ declare module 'express-session' {
     compteId: number;
     oauthState: string;
     oauthNext?: string;   // retour après connexion Discord (auth.ts), ex. vers un tiroir qui exige une reconfirmation
+    connecteLe?: number;  // heure (ms) de la connexion Discord de CETTE session : la reconfirmation « récente » (webhooks) la lit ici, pas sur le compte
     csrf?: string;        // jeton de la session, exigé des requêtes à « Origin: null » du navigateur du jeu (csrf.ts)
   }
 }

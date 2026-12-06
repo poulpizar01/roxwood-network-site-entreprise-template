@@ -13,10 +13,11 @@ import { chiffrer, dechiffrerCleActive } from '../webhooks-cle.js';
 export const webhooksAbonnements = Router();
 
 const CLE_FORME = /^[0-9a-f]{64}$/i;
-// Enregistrer ou remplacer une clé exige une connexion Discord de moins de 5 min (socle/routes/auth.ts met à jour
-// connecteLe à chaque connexion, dev local comprise) : une session restée ouverte longtemps ne suffit pas à elle
-// seule à reprendre un abonnement.
+// Enregistrer ou remplacer une clé exige une connexion Discord de moins de 5 min, lue dans la SESSION (auth.ts y note
+// l'heure de sa connexion, dev local comprise) : le connecteLe du compte serait rafraîchi par une autre session du même
+// compte. Une session restée ouverte longtemps ne suffit pas à elle seule à reprendre un abonnement.
 const RECONFIRMATION_MS = 5 * 60_000;
+const connexionRecente = (req: { session: { connecteLe?: number } }) => !!req.session.connecteLe && Date.now() - req.session.connecteLe <= RECONFIRMATION_MS;
 
 const typeDeclare = (type: string): boolean => !!entreprise.webhooks && Object.hasOwn(entreprise.webhooks, type);
 
@@ -61,7 +62,7 @@ webhooksAbonnements.get('/api/webhooks/abonnements/:type/historique', ...permiss
 webhooksAbonnements.post('/api/webhooks/abonnements/:type/cle', ...permission('webhooks'), async (req, res) => {
   const type = text(req.params.type, 64);
   if (!typeDeclare(type)) { res.status(404).json({ error: 'type inconnu' }); return; }
-  if (!req.compte.connecteLe || Date.now() - req.compte.connecteLe.getTime() > RECONFIRMATION_MS) { res.status(403).json({ error: 'discord-recent' }); return; }
+  if (!connexionRecente(req)) { res.status(403).json({ error: 'discord-recent' }); return; }
   const c = body(req);
   const cle = text(c.cle, 128);
   if (!CLE_FORME.test(cle)) { res.status(400).json({ error: 'Clé invalide : 64 caractères hexadécimaux attendus (celle affichée par le bot).' }); return; }
@@ -90,7 +91,7 @@ webhooksAbonnements.delete('/api/webhooks/abonnements/:type', ...permission('web
   const type = text(req.params.type, 64);
   if (!typeDeclare(type)) { res.status(404).json({ error: 'type inconnu' }); return; }
   // comme l'enregistrement d'une clé : couper la réception d'un type d'événement exige une connexion Discord récente
-  if (!req.compte.connecteLe || Date.now() - req.compte.connecteLe.getTime() > RECONFIRMATION_MS) { res.status(403).json({ error: 'discord-recent' }); return; }
+  if (!connexionRecente(req)) { res.status(403).json({ error: 'discord-recent' }); return; }
   await modifierAbonnement(res, async tx => {
     const { count } = await tx.abonnementWebhook.deleteMany({ where: { type } });
     if (count) await tx.historiqueAbonnementWebhook.create({

@@ -51,8 +51,9 @@ export async function synchroniserComptes(): Promise<{ lus: number; modifies: nu
       let roles: string[] | null;
       try { roles = await rolesDuMembre(c.discordId); }
       catch (e) {
-        // une erreur propre à ce compte (403, 429 répété…) ne bloque pas les autres ; réseau (0) ou Discord en panne (5xx) : inutile d'insister
-        if (e instanceof ErreurDiscord && e.statut >= 400 && e.statut < 500) { console.warn(`[synchro discord] compte ${c.id} ignoré : ${e.message}`); continue; }
+        // seul un 403 est propre à ce compte (le « membre inconnu » 404/10007 est déjà traité plus haut) ; 401 (jeton), autre 404
+        // (bot absent du serveur), 429 persistant, réseau ou 5xx touchent tous les comptes : la passe s'interrompt (journalisée une fois)
+        if (e instanceof ErreurDiscord && e.statut === 403) { console.warn(`[synchro discord] compte ${c.id} ignoré : ${e.message}`); continue; }
         throw e;
       }
       bilan.lus++;

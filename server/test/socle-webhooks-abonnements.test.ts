@@ -17,6 +17,7 @@ const TYPES = [TYPE_ETAT, TYPE_ECHEC, TYPE_CONCURRENT];
 const DISCORD = '97' + crypto.randomBytes(8).readBigUInt64BE().toString().padStart(20, '0');
 let serveur: Server;
 let url: string;
+let connecteLe = Date.now();   // heure de connexion de la session simulée
 
 const cle = () => crypto.randomBytes(32).toString('hex');
 const abonnement = (type: string) => prisma.abonnementWebhook.findUnique({ where: { type } });
@@ -33,7 +34,7 @@ before(async () => {
   });
   const app = express();
   const session: RequestHandler = (req, _res, next) => {
-    req.session = { compteId: compte.id } as typeof req.session;
+    req.session = { compteId: compte.id, connecteLe } as typeof req.session;
     next();
   };
   const erreur: ErrorRequestHandler = (_err, _req, res, _next) => { res.sendStatus(500); };
@@ -75,6 +76,16 @@ test('une clé illisible est signalée même après une livraison réussie', asy
   assert.ok(!JSON.stringify(etat).includes(lieeAutreType.chiffre));
   assert.equal((await enregistrer(TYPE_ETAT, cle())).status, 200);
   assert.equal((await lire()).etat, 'actif');
+});
+
+test('une session dont la connexion Discord date de plus de 5 minutes ne peut ni enregistrer ni retirer une clé', async () => {
+  connecteLe = Date.now() - 6 * 60_000;
+  try {
+    const r = await enregistrer(TYPE_ETAT, cle());
+    assert.equal(r.status, 403);
+    assert.equal((await r.json()).error, 'discord-recent');
+    assert.equal((await retirer(TYPE_ETAT)).status, 403);
+  } finally { connecteLe = Date.now(); }
 });
 
 test('un échec du journal annule la création, le remplacement et le retrait', async () => {
