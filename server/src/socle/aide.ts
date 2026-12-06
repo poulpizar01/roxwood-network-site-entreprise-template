@@ -262,7 +262,7 @@ function accesNiveau(compte: Compte | null, niveau: NiveauPage | undefined): boo
   if (niveau === 'public') return true;
   if (niveau === 'connecte') return !!compte;
   if (!compte || compte.statut !== 'valide') return false;
-  return peut(compte, niveau);
+  return niveau.split('|').some(cle => peut(compte, cle));
 }
 const accesArticle = (compte: Compte | null, a: Article): boolean => accesNiveau(compte, a.permission ?? niveauPage[a.rubrique]);
 
@@ -302,7 +302,7 @@ export function indexAide(compte: Compte | null): ArticleResume[] {
 function pastillesDe(compte: Compte | null, a: Article): string[] {
   if (!compte || compte.statut !== 'valide') return [];
   const niveau = a.permission ?? niveauPage[a.rubrique];
-  const cles = [niveau, ...a.chunks.map(c => c.permission)].filter((c): c is string => !!c && !['public', 'connecte', 'valide'].includes(c));
+  const cles = [...(niveau?.split('|') ?? []), ...a.chunks.map(c => c.permission)].filter((c): c is string => !!c && !['public', 'connecte', 'valide'].includes(c));
   return [...new Set(cles)].filter(c => peut(compte, c)).map(c => `Vous pouvez ${premiereMinuscule(permissionLibelle(c))}`);
 }
 

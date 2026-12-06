@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { _chargerArticlesDepuis, articleAide, chercherAide, declarerNiveauPage, indexAide } from '../src/socle/aide.js';
 import type { Compte } from '../src/generated/prisma/client.js';
 
-declarerNiveauPage({ accueil: 'valide', facturation: 'factures', vitrine: 'connecte', index: 'public' });
+declarerNiveauPage({ accueil: 'valide', facturation: 'factures', vitrine: 'connecte', index: 'public', multi: 'factures|zz-inconnue' });
 
 // Un compte sans grade a un jeu de permissions vide tant qu'aucun grade n'est chargé en base (droits.ts, module non
 // sollicité ici) : il sert à tester « sans la permission ». proprietaire: true contourne tout (super-admin).
@@ -63,6 +63,12 @@ test('passage réservé de plusieurs paragraphes : un seul bandeau, un seul cadr
   assert.equal(html.match(/Visible parce que/g)?.length, 1);
   assert.equal(html.match(/<div class="reserve">/g)?.length, 1);
   assert.match(html, /Second\.<\/p><\/div><p>Après/);   // le cadre se ferme à la fin du passage, pas avant
+});
+
+test('niveau de page à plusieurs clés (a|b) : l’une suffit', () => {
+  _chargerArticlesDepuis({ m: '---\ntitre: M\nrubrique: multi\n---\nTexte.' });
+  assert.ok(articleAide(PROPRIETAIRE, 'm'));
+  assert.equal(articleAide(VALIDE, 'm'), null);
 });
 
 test('index : seuls les articles accessibles au compte apparaissent', () => {

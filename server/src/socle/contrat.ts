@@ -19,7 +19,8 @@ import type { Prisma } from '../generated/prisma/client.js';
 export type Permission = { cle: string; libelle: string; description?: string; domaine?: string; requiert?: string[]; sensible?: boolean };
 
 // Niveau d'accès d'une page de gestion/ : 'public' (sans connexion), 'connecte' (compte même en attente),
-// 'valide' (compte validé), ou une clé de permission. Une page non déclarée exige un compte validé.
+// 'valide' (compte validé), une clé de permission, ou plusieurs clés séparées par « | » (l'une suffit : page à onglets,
+// chacun sa permission). Une page non déclarée exige un compte validé.
 export type NiveauPage = 'public' | 'connecte' | 'valide' | string;
 
 // Événement reçu du bot Discord entreprise (corps du webhook, signature déjà vérifiée, serveur Discord contrôlé)

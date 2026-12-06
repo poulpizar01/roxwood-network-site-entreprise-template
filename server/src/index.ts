@@ -134,7 +134,7 @@ app.use((req, res, next) => {
 // Niveaux : ceux du socle ci-dessous, puis ceux que déclare l'entreprise ; une page non déclarée exige un compte validé.
 const NIVEAU_PAGE: Record<string, NiveauPage> = { parametres: 'parametres', webhooks: 'webhooks', ...entreprise.pages, index: 'public', refuse: 'public', attente: 'connecte', aide: 'connecte' };
 for (const [page, niveau] of Object.entries(NIVEAU_PAGE)) {
-  if (!['public', 'connecte', 'valide'].includes(niveau) && !CLES_PERMISSIONS.has(niveau)) throw new Error(`entreprise.pages : niveau inconnu « ${niveau} » pour la page ${page}`);
+  if (!['public', 'connecte', 'valide'].includes(niveau) && !niveau.split('|').every(c => CLES_PERMISSIONS.has(c))) throw new Error(`entreprise.pages : niveau inconnu « ${niveau} » pour la page ${page}`);
 }
 declarerNiveauPage(NIVEAU_PAGE);   // l'aide en ligne hérite du même niveau que la page qu'un article décrit (D3)
 // La page est déduite du chemin tel que le serveur de fichiers le lira : décodé, normalisé, sans casse (compt%65s.html,
@@ -165,7 +165,7 @@ async function accesPage(req: express.Request, res: express.Response, next: expr
   if (!c) return res.redirect(PAGE_CONNEXION);
   if (niveau === 'connecte') return next();
   if (c.statut !== 'valide') return res.redirect(PAGE_ATTENTE);
-  if (niveau === 'valide' || peut(c, niveau)) return next();
+  if (niveau === 'valide' || niveau.split('|').some(cle => peut(c, cle))) return next();
   res.status(403).type('html').send(withNonce(renderFile(join(config.root, 'gestion', 'refuse.html')), res));
 }
 app.use('/gestion', pages(join(config.root, 'gestion')), express.static(join(config.root, 'gestion'), statics));
