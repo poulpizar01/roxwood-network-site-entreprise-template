@@ -13,3 +13,6 @@ secrets/
 *.backup
 # Réglages de dev propres à un poste (port, secrets de test) : COMPOSE_FILE=compose.yaml;compose.override.yaml;compose.local.yaml dans .env
 compose.local.yaml
+
+# Plans de suivi des audits (/audit) : documents de travail propres au poste
+audits/

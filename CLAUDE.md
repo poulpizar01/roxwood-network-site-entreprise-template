@@ -105,7 +105,7 @@ Le site doit rester propre de 360 px à l'écran large : aucun débordement hori
 
 ## Audits
 
-`/audit [angle]` (`.claude/skills/audit/`) lance les prompts de `docs/audits.md` : accès et sessions, navigateur, webhooks et intégrations, fiabilité, socle, ergonomie — chacun dans un agent séparé, puis un rapport fusionné. À lancer avant une mise en prod ou après une grosse fonctionnalité. Dans un site, un défaut trouvé dans un fichier du socle se corrige **dans le modèle**.
+`/audit [angle]` (`.claude/skills/audit/`) lance les prompts de `docs/audits.md` : accès et sessions, navigateur, webhooks et intégrations, fiabilité, socle, ergonomie — chacun dans un agent séparé, puis un rapport fusionné et un plan numéroté (`audits/plan-*.md`, ignoré par git). À lancer avant une mise en prod ou après une grosse fonctionnalité. `/audit corriger` traite ensuite ce plan : lots d'agents par fichiers, découpage validé par l'utilisateur avant tout lancement, plan mis à jour après chaque lot, contre-vérification, et rien n'est fini tant qu'un point reste ouvert. Dans un site, un défaut trouvé dans un fichier du socle se corrige **dans le modèle**.
 
 ## Git
 

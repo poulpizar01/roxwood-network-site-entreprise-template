@@ -2,7 +2,7 @@
 
 Une revue généraliste (« est-ce prêt pour la prod ? ») trouve surtout un type de problème et passe à côté des autres. Ces prompts découpent l'audit en **angles indépendants**, à lancer séparément avant une mise en prod, après une grosse fonctionnalité, ou périodiquement.
 
-Dans Claude Code : `/audit` lance les sept angles en parallèle et fusionne les rapports, `/audit <angle>` un seul (voir `.claude/skills/audit/`). Ce fichier est la seule source des prompts : les modifier ici suffit.
+Dans Claude Code : `/audit` lance les sept angles en parallèle et fusionne les rapports, `/audit <angle>` un seul (voir `.claude/skills/audit/`) ; chacun écrit un plan numéroté des points trouvés (`audits/`, ignoré par git), que `/audit corriger` traite ensuite par lots d'agents validés par l'utilisateur, jusqu'au dernier point. Ce fichier est la seule source des prompts : les modifier ici suffit.
 
 Fichier du socle : on l'améliore dans le modèle, chaque site le récupère avec le reste du socle. Les angles couvrent le socle **et** le code de l'entreprise : dans un site, c'est surtout ce dernier qui change d'un audit à l'autre.
 
@@ -21,6 +21,25 @@ Pour chaque problème trouvé :
 - zone : socle (server/src/index.ts, server/src/socle/, socle/, socle.prisma, compose, docs…) ou entreprise (le reste)
 
 Classe les problèmes par gravité. Ne signale rien que tu n'as pas vérifié dans le code. N'écris aucune modification : rapport uniquement, en français.
+```
+
+## Consigne commune de correction
+
+Donnée à chaque agent de la phase de correction (`/audit corriger`), suivie de ses points et de la liste des fichiers de son lot. La correction se fait par lots, en parallèle, et le plan (`audits/plan-*.md`) suit chaque point jusqu'à sa clôture : voir `.claude/skills/audit/SKILL.md`.
+
+```
+Lis CLAUDE.md (et ENTREPRISE.md qu'il importe) avant de commencer ; avant de toucher une page, un composant ou un texte affiché, lis aussi docs/design.md. Ces règles sont des décisions prises : une correction qui en contredirait une n'est pas faite, elle est signalée.
+
+Tu corriges les seuls points listés ci-dessous, dans les seuls fichiers de ton lot. D'autres agents modifient d'autres fichiers en même temps : n'en touche aucun autre, ne lance aucune commande git qui modifie le dépôt (ni add, ni commit, ni checkout, ni stash), ne lance pas de migration Prisma sauf si ton lot le prévoit. Si un point exige un fichier hors de ton lot, ne le corrige pas : statut « bloqué », avec le fichier nécessaire.
+
+Pour chaque point : relis le code à la ligne indiquée (elle a pu bouger), confirme que le défaut existe toujours, corrige à la racine avec la modification la plus petite qui le règle entièrement, en suivant le style et les fonctions existantes du code voisin. Un calcul d'argent, une analyse de fichier reçu ou un contrôle de sécurité modifié reçoit ou ajuste un test (server/test/). Vérifie ce que tu peux : typage (docker exec -w /app/server <SITE_ID ou site>-app npx tsc -p . --noEmit ; sous Git Bash, préfixe MSYS_NO_PATHCONV=1), test ciblé, curl.
+
+Rends, en français, une ligne par identifiant reçu, sans en omettre aucun :
+- identifiant
+- statut : « corrigé », « bloqué » (avec la raison) ou « à écarter ? » (le défaut n'existe pas ou plus, ou sa correction contredit une règle documentée : cite-la)
+- fichiers modifiés et, en une phrase, ce qui a changé
+- vérifié par : la commande lancée et son résultat, ou « non vérifiable par l'agent » et ce qu'il faut contrôler (ex. un rendu à 375 px)
+Puis, à part, tout effet de bord remarqué hors de ton lot. Rien d'autre : pas de récapitulatif.
 ```
 
 ## 1. Accès et sessions (serveur)
