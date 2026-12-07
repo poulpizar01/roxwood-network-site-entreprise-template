@@ -39,8 +39,11 @@ export async function recevoirRun(e: EvenementBot): Promise<void> {
   const discordId = texte(p.playerDiscord, 22);
   const vendeur = texte(parsed.sellerName, 120);
   const nom = (texte(p.playerName, 120) || vendeur).replace(/[`*_<>@]/g, '');
-  // l'ID Discord fait foi quand le log le porte ; le pseudo (playerName), modifiable, ne sert jamais au rattachement
-  const employe = /^\d{15,22}$/.test(discordId) ? await prisma.employe.findUnique({ where: { discordId } }) : await ficheParNom(vendeur);
+  // l'ID Discord d'une fiche ACTIVE fait foi quand le log le porte (il ne le porte normalement pas) ; sinon, ou s'il ne désigne
+  // aucune fiche active, le nom du personnage. Une fiche inactive n'est jamais créditée. Le pseudo (playerName), modifiable, ne
+  // sert jamais au rattachement.
+  const parDiscord = /^\d{15,22}$/.test(discordId) ? await prisma.employe.findFirst({ where: { discordId, statut: 'actif' } }) : null;
+  const employe = parDiscord ?? await ficheParNom(vendeur);
   // valeurs hors bornes (colonnes entières) ou sans sens : donnée invalide, ignorée — un 500 ferait réessayer le bot dix fois pour rien
   const quantite = entier(parsed.quantity), totalPrice = entier(parsed.totalPrice), companyShare = entier(parsed.companyShare);
   if ([quantite, totalPrice, companyShare].some(n => n < 0 || n > 2_147_483_647) || quantite === 0) {

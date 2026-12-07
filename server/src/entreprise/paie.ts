@@ -5,7 +5,7 @@
 // d'un employé sur une semaine (routes/paie.ts).
 import { prisma } from '../socle/db.js';
 import { estAdmin, tousLesGrades } from '../socle/droits.js';
-import type { Compte } from '../generated/prisma/client.js';
+import type { Compte, Prisma } from '../generated/prisma/client.js';
 import { parametre } from '../socle/parametres.js';
 import { definirReglage, reglage } from '../socle/reglages.js';
 import { facturesComptees } from './facture.js';
@@ -18,11 +18,12 @@ export type Palier = { seuil: number; prime: number };
 export const DOMAINES_PALIER = ['run', 'facture'] as const;
 export type DomainePalier = typeof DOMAINES_PALIER[number];
 
-// Un seul palier compte : le plus haut atteint (comme le barème d'imposition de la DOT) — jamais la somme des
-// paliers franchis.
+// Un seul palier compte : le plus haut atteint (comme le barème d'imposition de la DOT), qui verse SA prime — jamais la
+// somme des paliers franchis, ni la plus grosse prime d'un palier plus bas. Même règle dans gestion/quota.js (lignePrime).
 export function primeDePalier(paliers: readonly Palier[], valeur: number): number {
-  const atteints = paliers.filter(p => valeur >= p.seuil);
-  return atteints.length ? Math.max(...atteints.map(p => p.prime)) : 0;
+  let haut: Palier | null = null;
+  for (const p of paliers) if (valeur >= p.seuil && (!haut || p.seuil > haut.seuil)) haut = p;
+  return haut?.prime ?? 0;
 }
 
 export function calculerPaie(args: {
@@ -74,8 +75,8 @@ export function normaliserPaliers(liste: unknown): Palier[] {
 }
 
 // Quota de chaque grade (0 = aucun) par domaine : le seuil d'un palier commun.
-async function quotasParDomaine(): Promise<Record<DomainePalier, Map<string, number>>> {
-  const [run, facture] = await Promise.all([prisma.runsQuotaGrade.findMany(), prisma.facturesQuotaGrade.findMany()]);
+async function quotasParDomaine(db: Prisma.TransactionClient = prisma): Promise<Record<DomainePalier, Map<string, number>>> {
+  const [run, facture] = await Promise.all([db.runsQuotaGrade.findMany(), db.facturesQuotaGrade.findMany()]);
   return { run: new Map(run.map(l => [l.gradeCle, l.quota])), facture: new Map(facture.map(l => [l.gradeCle, l.quota])) };
 }
 
@@ -111,8 +112,8 @@ export async function paieGrades() {
 }
 
 // Grades (libellés) qui utilisent un seuil comme quota, par domaine : ces seuils ne se retirent ni ne se modifient.
-export async function seuilsUtilises(): Promise<Record<DomainePalier, Map<number, string[]>>> {
-  const quotas = await quotasParDomaine();
+export async function seuilsUtilises(db: Prisma.TransactionClient = prisma): Promise<Record<DomainePalier, Map<number, string[]>>> {
+  const quotas = await quotasParDomaine(db);
   const out = { run: new Map<number, string[]>(), facture: new Map<number, string[]>() };
   for (const d of DOMAINES_PALIER) {
     for (const g of tousLesGrades()) {
@@ -135,22 +136,31 @@ export function verifierSeuilsUtilises(listes: Record<DomainePalier, readonly Pa
 }
 
 // Enregistre les deux listes et l'affichage vitrine d'un coup. Refus si un seuil utilisé comme quota disparaît.
+// Paliers et quotas se règlent sous un même verrou, contrôle relu dans la transaction : un palier retiré pendant qu'on le
+// choisit comme quota ne laisse jamais un grade dont le quota désigne un palier disparu.
+const verrouPaliers = (tx: Prisma.TransactionClient) => tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('paie:paliers'))`;
 export async function definirPaliersCommuns(listes: Record<DomainePalier, Palier[]>, primesVitrine: boolean): Promise<void> {
-  verifierSeuilsUtilises(listes, await seuilsUtilises());
-  await prisma.$transaction(DOMAINES_PALIER.flatMap(d => [
-    prisma.palierPrime.deleteMany({ where: { domaine: d } }),
-    prisma.palierPrime.createMany({ data: listes[d].map(p => ({ domaine: d, seuil: p.seuil, prime: p.prime })) }),
-  ]));
+  await prisma.$transaction(async tx => {
+    await verrouPaliers(tx);
+    verifierSeuilsUtilises(listes, await seuilsUtilises(tx));
+    for (const d of DOMAINES_PALIER) {
+      await tx.palierPrime.deleteMany({ where: { domaine: d } });
+      await tx.palierPrime.createMany({ data: listes[d].map(p => ({ domaine: d, seuil: p.seuil, prime: p.prime })) });
+    }
+  });
   await definirReglage(CLE_PRIMES_VITRINE, primesVitrine ? '1' : '0');
 }
 
 // Quota d'un grade : 0 (aucun) ou le seuil d'un palier commun du domaine.
 export async function definirQuotaGrade(gradeCle: string, domaine: DomainePalier, quota: number): Promise<void> {
-  if (quota > 0 && !await prisma.palierPrime.findUnique({ where: { domaine_seuil: { domaine, seuil: quota } } })) {
-    throw new Refus('Ce quota doit être un des paliers réglés dans l’onglet Paliers.');
-  }
-  const donnees = { where: { gradeCle }, create: { gradeCle, quota }, update: { quota } };
-  await (domaine === 'run' ? prisma.runsQuotaGrade.upsert(donnees) : prisma.facturesQuotaGrade.upsert(donnees));
+  await prisma.$transaction(async tx => {
+    await verrouPaliers(tx);
+    if (quota > 0 && !await tx.palierPrime.findUnique({ where: { domaine_seuil: { domaine, seuil: quota } } })) {
+      throw new Refus('Ce quota doit être un des paliers réglés dans l’onglet Paliers.');
+    }
+    const donnees = { where: { gradeCle }, create: { gradeCle, quota }, update: { quota } };
+    await (domaine === 'run' ? tx.runsQuotaGrade.upsert(donnees) : tx.facturesQuotaGrade.upsert(donnees));
+  });
 }
 
 // Ce que la vitrine montre (route publique, jamais de salaire) : paliers de run, quota du grade d'arrivée, prix moyen.

@@ -98,8 +98,9 @@ const unitesRun = n => `${n} ${UNITE_RUN}`;
 // prime déjà gagnée et prochain palier (les paliers sont communs à tous les grades) ; rien si aucun palier n'est réglé
 function lignePrime(valeur, paliers, format) {
   if (!paliers.length) return '';
-  const atteints = paliers.filter(p => valeur >= p.seuil);
-  const prime = atteints.length ? Math.max(...atteints.map(p => p.prime)) : 0;
+  // le palier le plus haut atteint verse sa prime (même règle que primeDePalier, server/src/entreprise/paie.ts)
+  const haut = paliers.filter(p => valeur >= p.seuil).sort((a, b) => b.seuil - a.seuil)[0];
+  const prime = haut ? haut.prime : 0;
   const suivant = paliers.find(p => p.seuil > valeur);
   return `<span class="run-progression-texte run-progression-prime">Prime : ${prime > 0 ? `+${formaterMontant(prime)}` : formaterMontant(0)}${suivant ? ` · prochain palier ${format(suivant.seuil)} (encore ${format(suivant.seuil - valeur)})` : ' · dernier palier atteint'}</span>`;
 }

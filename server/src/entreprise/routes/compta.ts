@@ -27,7 +27,7 @@ import { Refus, traiter } from '../refus.js';
 import { servicesEnSuspensSemaine } from '../services.js';
 import { caBrutReleve, estLigneTotal, indexColonne, minuscules, normaliserNom } from '../stats/releve.js';
 import { debutSemaineParis, finSemaineParis, jourDeSemaineParis, jourParis, jourValide, versDate } from '../texte.js';
-import { semaineDe, verrouSemaine } from '../verrou-semaine.js';
+import { exigerSemainesOuvertes, semaineDe, verrouSemaine } from '../verrou-semaine.js';
 
 export const compta = Router();
 const gerer = permission('compta');
@@ -424,14 +424,17 @@ compta.post('/api/compta/factures', ...gererDocuments, traiter(async (req, res) 
   const contratId = b.contratId === undefined || b.contratId === null ? null : Number(b.contratId);
   if (contratId !== null && !Number.isInteger(contratId)) throw new Refus('Contrat invalide.');
   if (contratId !== null && nature === 'devis') throw new Refus('Un devis ne se rattache pas à un contrat : facturez le contrat depuis sa fiche.');
-  const f = contratId === null
-    ? await prisma.facture.create({ data })
-    : await prisma.$transaction(async tx => {
-      const p = await verifierFacturationContrat(tx, contratId, b.periodeDebut, b.periodeFin);
-      const creee = await tx.facture.create({ data: { ...data, contratId, periodeDebut: p.debut, periodeFin: p.fin } });
-      await lierEcheancesAFacture(tx, contratId, p.debut, p.fin, creee.id, creee.total);   // l'échéancier suit la facture
-      return creee;
-    });
+  // une facture (pas un devis, qui ne compte nulle part) n'entre pas dans une semaine figée par la DOT ; contrat verrouillé
+  // d'abord, puis la semaine (même ordre que facturerEcheances : jamais d'interblocage)
+  const ouverte = (tx: Prisma.TransactionClient) => nature === 'facture' ? exigerSemainesOuvertes(tx, [data.dateFacture], 'La déclaration de cette semaine est verrouillée : datez la facture dans une semaine encore ouverte.') : Promise.resolve();
+  const f = await prisma.$transaction(async tx => {
+    if (contratId === null) { await ouverte(tx); return tx.facture.create({ data }); }
+    const p = await verifierFacturationContrat(tx, contratId, b.periodeDebut, b.periodeFin);
+    await ouverte(tx);
+    const creee = await tx.facture.create({ data: { ...data, contratId, periodeDebut: p.debut, periodeFin: p.fin } });
+    await lierEcheancesAFacture(tx, contratId, p.debut, p.fin, creee.id, creee.total);   // l'échéancier suit la facture
+    return creee;
+  });
   res.status(201).json({ id: f.id });
 }));
 
@@ -451,14 +454,12 @@ compta.patch('/api/compta/factures/:id', ...gererDocuments, traiter(async (req, 
   const dateEcheance = String(b.dateEcheance ?? '').trim();
   if (dateEcheance && !jourValide(dateEcheance)) throw new Refus('La date d’échéance est invalide.');
   const dates = { dateFacture: versDate(dateFacture), dateEcheance: dateEcheance ? versDate(dateEcheance) : null };
-  let semainesAFiger: string[] = [];
-  // Changer la date de facture déplace la facture d'une semaine à l'autre, donc des totaux (quota, paie, DOT) : jamais vers le futur, jamais
-  // depuis ou vers une semaine figée pour une facture qui compte (bot ou créditée à un employé), ni pour créditer sa propre fiche
-  if (dateFacture !== jourParis(f.dateFacture)) {
+  // Changer la date de facture déplace la facture d'une semaine à l'autre, donc des totaux (quota, paie, DOT) : jamais vers le futur, ni pour
+  // créditer sa propre fiche
+  const dateChangee = dateFacture !== jourParis(f.dateFacture);
+  if (dateChangee) {
     if (dateFacture > jourParis()) throw new Refus('La date de la facture ne peut pas être dans le futur.');
     if (f.employeId !== null) await pasSaPropreLigne(req, f.employeId, false);
-    // verrou posé et état relu dans la transaction d'écriture ci-dessous : une validation de la DOT ne se glisse pas entre les deux
-    if (f.employeId !== null || f.source !== 'manuel') semainesAFiger = [...new Set([semaineDe(f.dateFacture), semaineDe(dates.dateFacture)])].sort();   // la plus ancienne d'abord : ordre fixe, pas d'interblocage
   }
   // seule une facture saisie à la main, et qui n'est pas elle-même un avoir (il reprend tels quels les montants qu'il
   // annule), a ses montants et articles modifiables ; les autres (bot, avoir) ne modifient que leurs dates
@@ -472,8 +473,10 @@ compta.patch('/api/compta/factures/:id', ...gererDocuments, traiter(async (req, 
   const data = f.source === 'manuel' && !f.avoirDeId && !aUnAvoir && !montantsFiges
     ? { ...dates, ...construireLigneFacture(b), ...(f.nature === 'devis' ? { signatureJeton: null, signatureExpireLe: null } : {}) } : dates;
   await prisma.$transaction(async tx => {
-    for (const semaine of semainesAFiger) {
-      if (await verrouSemaine(tx, semaine)) throw new Refus('La déclaration de l’ancienne ou de la nouvelle semaine est verrouillée : la date de cette facture ne peut plus changer.', 409);
+    // une facture (pas un devis) dont la date ou les montants changent : ni son ancienne ni sa nouvelle semaine ne doit être figée
+    // (verrou posé et état relu dans cette transaction : une validation de la DOT ne se glisse pas entre les deux)
+    if (f.nature === 'facture' && (dateChangee || data !== dates)) {
+      await exigerSemainesOuvertes(tx, [f.dateFacture, dates.dateFacture], 'La déclaration de l’ancienne ou de la nouvelle semaine est verrouillée : cette facture ne peut plus changer.');
     }
     await tx.facture.update({ where: { id: f.id }, data });
   });
@@ -486,7 +489,10 @@ compta.delete('/api/compta/factures/:id', ...gererDocuments, traiter(async (req,
   exigerDroitSur(req, f.nature);
   if (f.source !== 'manuel') throw new Refus('Seule une facture saisie à la main peut être supprimée.', 403);
   if (await planPaiementDeFacture(f.id)) throw new Refus('Cette facture est réglée en plusieurs fois : supprimez d’abord son plan de règlement (page Échéanciers).', 409);
-  await prisma.facture.delete({ where: { id: f.id } });
+  await prisma.$transaction(async tx => {
+    if (f.nature === 'facture') await exigerSemainesOuvertes(tx, [f.dateFacture], 'La déclaration de cette semaine est verrouillée : cette facture ne peut plus être supprimée.');
+    await tx.facture.delete({ where: { id: f.id } });
+  });
   res.json({ ok: true });
 }));
 
@@ -511,7 +517,11 @@ compta.post('/api/compta/factures/:id/statut', ...gererFactures, traiter(async (
     const avoir = await prisma.facture.findFirst({ where: { avoirDeId: f.id }, select: { id: true } });
     if (avoir) throw new Refus('Un avoir a été émis pour cette facture : son statut ne peut plus changer.', 409);
   }
-  await prisma.facture.update({ where: { id: f.id }, data: { statutPaiement: statut } });
+  await prisma.$transaction(async tx => {
+    // annuler ou rétablir fait sortir ou rentrer la facture des totaux de sa semaine ; « en attente » / « payée » ne change aucun total
+    if (statut === 'ANNULEE' || f.statutPaiement === 'ANNULEE') await exigerSemainesOuvertes(tx, [f.dateFacture], 'La déclaration de cette semaine est verrouillée : cette facture ne peut plus être annulée ni rétablie.');
+    await tx.facture.update({ where: { id: f.id }, data: { statutPaiement: statut } });
+  });
   res.json({ ok: true });
 }));
 

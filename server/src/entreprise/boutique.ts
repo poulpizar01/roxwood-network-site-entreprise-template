@@ -16,6 +16,7 @@ import type { IdentiteVerifiee } from '../socle/routes/discord-leger.js';
 const moduleFacture = () => import('./facture.js');
 import { Refus } from './refus.js';
 import { enArrierePlan, salonClient } from './salon-dossier.js';
+import { exigerSemainesOuvertes } from './verrou-semaine.js';
 
 export const STATUTS_COMMANDE = ['recue', 'preparation', 'prete', 'terminee', 'annulee'] as const;
 export type StatutCommande = typeof STATUTS_COMMANDE[number];
@@ -164,16 +165,20 @@ export async function creerCommande(b: Record<string, unknown>, identite: Identi
   if (!idUnique) throw new Refus('Indiquez l’ID Unique de votre personnage.');
   const reception = b.reception === 'livraison' ? 'livraison' : b.reception === 'retrait' ? 'retrait' : null;
   if (!reception) throw new Refus('Choisissez le retrait sur place ou la livraison.');
-  if (await prisma.commande.count({ where: { discordId: identite.id, statut: 'recue' } }) >= RECUES_MAX) {
-    throw new Refus('Vous avez déjà plusieurs commandes en attente : l’équipe les prend en charge avant que vous puissiez en envoyer une autre.', 409);
-  }
   const calcul = calculerCommande(b.lignes, await prisma.catalogueFacture.findMany(), reception, r);
-  const commande = await prisma.commande.create({
-    data: {
-      discordId: identite.id, pseudoDiscord: identite.pseudo.slice(0, 100), nom, idUnique, reception, precision: texte(b.precision, 500),
-      lignes: calcul.lignes, sousTotal: calcul.sousTotal, livraison: calcul.livraison, total: calcul.total,
-      journal: [entreeJournal(`Passée par @${identite.pseudo}`)],
-    },
+  // compte et création sous un verrou par personne : des envois simultanés ne dépassent pas la limite de commandes « Reçue »
+  const commande = await prisma.$transaction(async tx => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'commandes:' + identite.id}))`;
+    if (await tx.commande.count({ where: { discordId: identite.id, statut: 'recue' } }) >= RECUES_MAX) {
+      throw new Refus('Vous avez déjà plusieurs commandes en attente : l’équipe les prend en charge avant que vous puissiez en envoyer une autre.', 409);
+    }
+    return tx.commande.create({
+      data: {
+        discordId: identite.id, pseudoDiscord: identite.pseudo.slice(0, 100), nom, idUnique, reception, precision: texte(b.precision, 500),
+        lignes: calcul.lignes, sousTotal: calcul.sousTotal, livraison: calcul.livraison, total: calcul.total,
+        journal: [entreeJournal(`Passée par @${identite.pseudo}`)],
+      },
+    });
   });
   // le salon du client (partagé avec ses demandes) : la commande existe même si Discord ne répond pas, la fiche le signale
   enArrierePlan('boutique', async () => {
@@ -223,6 +228,8 @@ export async function annulerParClient(id: number, identite: IdentiteVerifiee): 
   await prisma.$transaction(async tx => {
     const facture = c.factureId ? await tx.facture.findUnique({ where: { id: c.factureId } }) : null;
     if (facture && PAYEES.includes(facture.statutPaiement)) throw new Refus('Cette commande est déjà payée : écrivez à l’équipe dans votre salon Discord pour l’annuler.', 409);
+    // facture d'une semaine déjà déclarée (verrouillée par la DOT) : elle ne sort plus des totaux de cette semaine
+    if (facture && facture.statutPaiement !== 'ANNULEE') await exigerSemainesOuvertes(tx, [facture.dateFacture], 'Cette commande ne peut plus être annulée en ligne : écrivez à l’équipe dans votre salon Discord.');
     const { count } = await tx.commande.updateMany({ where: { id, statut: 'recue' }, data: { statut: 'annulee', annuleePar: 'client', annuleeLe: new Date(), motif: null, journal: avecJournal(c, 'Annulée par le client') } });
     if (!count) throw new Refus('Votre commande vient d’être prise en charge : écrivez à l’équipe dans votre salon Discord.', 409);
     if (facture) await tx.facture.update({ where: { id: facture.id }, data: { statutPaiement: 'ANNULEE' } });
@@ -303,11 +310,18 @@ export async function annulerCommande(id: number, motifBrut: unknown, compteId: 
   if (c.statut === 'annulee') throw new Refus('Cette commande est déjà annulée : rechargez la page.', 409);
   const motif = texte(motifBrut, 200) || null, qui = await nomCompte(compteId);
   await prisma.$transaction(async tx => {
+    const f = c.factureId ? await tx.facture.findUnique({ where: { id: c.factureId } }) : null;
+    const aFacture = !!f && f.statutPaiement !== 'ANNULEE';
+    const avoir = aFacture && PAYEES.includes(f.statutPaiement) && !(await tx.facture.findFirst({ where: { avoirDeId: f.id }, select: { id: true } }));
+    // payée : la facture reste comptée (son avoir la compense) et l'avoir, daté d'aujourd'hui, entre dans la semaine en cours ;
+    // non payée : la facture sort des totaux de SA semaine. La semaine touchée ne doit pas être figée par la DOT.
+    if (aFacture) await exigerSemainesOuvertes(tx, [avoir ? new Date() : f!.dateFacture], avoir
+      ? 'La déclaration de cette semaine est verrouillée : l’avoir, daté d’aujourd’hui, ne peut pas y être ajouté.'
+      : 'La facture de cette commande est dans une semaine déjà déclarée (verrouillée) : la commande ne peut plus être annulée.');
     const { count } = await tx.commande.updateMany({ where: { id, statut: c.statut }, data: { statut: 'annulee', annuleePar: qui, annuleeLe: new Date(), motif, termineeLe: null, journal: avecJournal(c, `Annulée par ${qui}`) } });
     if (!count) throw new Refus('Cette commande vient d’être modifiée par quelqu’un d’autre : rechargez la page.', 409);
-    const f = c.factureId ? await tx.facture.findUnique({ where: { id: c.factureId } }) : null;
-    if (!f || f.statutPaiement === 'ANNULEE') return;
-    if (PAYEES.includes(f.statutPaiement) && !(await tx.facture.findFirst({ where: { avoirDeId: f.id }, select: { id: true } }))) {
+    if (!f || !aFacture) return;
+    if (avoir) {
       await tx.facture.create({
         data: {
           source: 'boutique', avoirDeId: f.id, commandeId: f.commandeId ?? c.id, numeroFacture: `AVOIR-${f.numeroFacture || f.id}`, clientNom: f.clientNom,
@@ -330,6 +344,7 @@ export async function facturerCommande(id: number, compteId: number) {
   const facture = await prisma.$transaction(async tx => {
     const actuelle = c.factureId ? await tx.facture.findUnique({ where: { id: c.factureId }, select: { statutPaiement: true } }) : null;
     if (actuelle && actuelle.statutPaiement !== 'ANNULEE') throw new Refus('Cette commande est déjà facturée : rechargez la page.', 409);
+    await exigerSemainesOuvertes(tx, [new Date()], 'La déclaration de cette semaine est verrouillée : la facture, datée d’aujourd’hui, ne peut pas y être ajoutée.');
     // un remboursement encore dû sur l'ancienne facture se règle d'abord : la commande ne pointe ensuite plus que sur la nouvelle
     if (c.factureId && await tx.facture.findFirst({ where: { avoirDeId: c.factureId, statutPaiement: 'A_REMBOURSER' }, select: { id: true } })) {
       throw new Refus('Le remboursement de l’ancienne facture est encore à faire : confirmez-le avant de facturer de nouveau.', 409);
@@ -398,6 +413,7 @@ export async function modifierCommande(id: number, b: Record<string, unknown>, c
   await prisma.$transaction(async tx => {
     const f = c.factureId ? await tx.facture.findUnique({ where: { id: c.factureId } }) : null;
     if (f && PAYEES.includes(f.statutPaiement)) throw new Refus('La facture est déjà payée : elle ne se réécrit pas. Annulez la commande (un avoir rembourse le client) : le client pourra en passer une nouvelle.', 409);
+    if (f && f.statutPaiement !== 'ANNULEE') await exigerSemainesOuvertes(tx, [f.dateFacture], 'La facture de cette commande est dans une semaine déjà déclarée (verrouillée) : la commande ne peut plus être modifiée.');
     const { count } = await tx.commande.updateMany({
       where: { id, statut: c.statut, factureId: c.factureId },
       data: { lignes, reception, sousTotal, livraison, total, journal: avecJournal(c, `Modifiée par ${qui} (total ${total.toLocaleString('fr-FR')} $)`) },

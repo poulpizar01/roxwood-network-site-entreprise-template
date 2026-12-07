@@ -18,7 +18,7 @@ import { Refus } from './refus.js';
 import { nomComplet } from './rh.js';
 import { salonIntrouvable } from './salon-discord.js';
 import { debutSemaineParis, finSemaineParis, instantEvenement, instantLogBot, instantParis, jourDeSemaineParis, jourParis } from './texte.js';
-import { semaineDe, verrouSemaine } from './verrou-semaine.js';
+import { exigerSemainesOuvertes, semaineDe, verrouSemaine } from './verrou-semaine.js';
 
 const texte = (v: unknown, max: number) => String(v ?? '').trim().slice(0, max);
 const entier = (v: unknown): number => { const n = Math.round(Number(v)); return Number.isFinite(n) ? n : 0; };
@@ -174,9 +174,13 @@ export async function signerFacture(jeton: string, identite: IdentiteVerifiee): 
   const f = await factureDuJeton(jeton);
   const devis = f.nature === 'devis';
   if (devis) await verifierDemandeur(f, identite);
-  const { count } = await prisma.facture.updateMany({
-    where: { id: f.id, signatureJeton: jeton },
-    data: { signatureSigneeLe: new Date(), signatureDocumentFige: champsDocument(f), signatureJeton: null, signatureExpireLe: null, signatureDiscordId: identite.id, signatureDiscordPseudo: identite.pseudo.slice(0, 100), ...(devis ? DEVENIR_FACTURE() : {}) },
+  const { count } = await prisma.$transaction(async tx => {
+    // un devis accepté devient une facture datée d'aujourd'hui : la semaine en cours ne doit pas être figée par la DOT
+    if (devis) await exigerSemainesOuvertes(tx, [new Date()], 'Votre accord ne peut pas être enregistré pour le moment : contactez l’entreprise dans votre salon Discord.');
+    return tx.facture.updateMany({
+      where: { id: f.id, signatureJeton: jeton },
+      data: { signatureSigneeLe: new Date(), signatureDocumentFige: champsDocument(f), signatureJeton: null, signatureExpireLe: null, signatureDiscordId: identite.id, signatureDiscordPseudo: identite.pseudo.slice(0, 100), ...(devis ? DEVENIR_FACTURE() : {}) },
+    });
   });
   if (!count) throw new Refus('Ce lien a déjà servi. Demandez-en un nouveau.', 404);
   const { salon, contratId } = await salonDuDocument(f);
@@ -226,8 +230,12 @@ const dejaFait = () => new Refus('Ce devis vient d’être modifié par quelqu�
 export async function transformerDevis(id: number): Promise<void> {
   const f = await devisOu404(id);
   if (f.statutPaiement === 'REFUSE') throw new Refus('Ce devis est refusé : remettez-le en attente d’accord avant de le transformer en facture.', 409);
-  const { count } = await prisma.facture.updateMany({ where: { id, nature: 'devis', statutPaiement: 'EN_ATTENTE' }, data: { ...DEVENIR_FACTURE(), signatureJeton: null, signatureExpireLe: null } });
-  if (!count) throw dejaFait();
+  // devenu facture, il est daté d'aujourd'hui et entre dans les totaux de la semaine en cours : elle ne doit pas être figée
+  await prisma.$transaction(async tx => {
+    await exigerSemainesOuvertes(tx, [new Date()], 'La déclaration de cette semaine est verrouillée : le devis ne peut pas y devenir une facture.');
+    const { count } = await tx.facture.updateMany({ where: { id, nature: 'devis', statutPaiement: 'EN_ATTENTE' }, data: { ...DEVENIR_FACTURE(), signatureJeton: null, signatureExpireLe: null } });
+    if (!count) throw dejaFait();
+  });
 }
 export async function refuserDevis(id: number): Promise<void> {
   const f = await devisOu404(id);
@@ -416,8 +424,8 @@ export async function recevoirFactureMonitoring(e: EvenementBot): Promise<void> 
   const discordId = texte(p.playerDiscord, 22);
   const nom = texte(p.playerName, 120).replace(/[`*_<>@]/g, '');
   // rattachement par ID Discord seulement : le pseudo en jeu est modifiable et pas garanti unique, un homonyme
-  // créditerait la mauvaise fiche (donc son quota et sa paie)
-  const employe = /^\d{15,22}$/.test(discordId) ? await prisma.employe.findUnique({ where: { discordId } }) : null;
+  // créditerait la mauvaise fiche (donc son quota et sa paie). Une fiche inactive (employé parti) n'est jamais créditée.
+  const employe = /^\d{15,22}$/.test(discordId) ? await prisma.employe.findFirst({ where: { discordId, statut: 'actif' } }) : null;
   // montant hors bornes (colonne entière) : donnée invalide, ignorée — un 500 ferait réessayer le bot dix fois pour rien
   const montant = entier(parsed.amount);
   if (montant <= 0 || montant > 2_147_483_647) {

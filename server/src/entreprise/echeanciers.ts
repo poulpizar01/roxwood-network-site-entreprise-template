@@ -13,6 +13,7 @@ import { debutPeriode, indexPeriode, periode, type Periodicite } from './contrat
 import { envoyerFactureSurDiscord } from './facture.js';
 import { Refus } from './refus.js';
 import { jourParis, jourValide, versDate, versJour } from './texte.js';
+import { exigerSemainesOuvertes } from './verrou-semaine.js';
 
 export const TYPES_ECHEANCIER = ['facturation', 'paiement'] as const;
 export type TypeEcheancier = typeof TYPES_ECHEANCIER[number];
@@ -295,6 +296,8 @@ export async function facturerEcheances(echeancierId: number, ids: number[], com
   const crees: number[] = [];
   await prisma.$transaction(async tx => {
     if (e.contratId !== null) await tx.$queryRaw`SELECT id FROM contrats WHERE id = ${e.contratId} FOR UPDATE`;
+    // factures datées d'aujourd'hui : la semaine en cours ne doit pas être figée par la DOT (contrat verrouillé d'abord, comme la saisie)
+    await exigerSemainesOuvertes(tx, [new Date()], 'La déclaration de cette semaine est verrouillée : les échéances ne peuvent pas y être facturées.');
     for (const x of choisies) {
       const f = await tx.facture.create({
         data: {
