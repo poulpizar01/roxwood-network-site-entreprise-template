@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import '../src/entreprise/index.js';   // d'abord : charge les routes dans l'ordre voulu (sinon dépendance circulaire)
 import { prisma } from '../src/socle/db.js';
 import {
-  creerEtiquette, creerPoste, injecterVitrine, creerService, lireService, listerEtiquettes, listerServices, ordonnerServices, postesPublics, supprimerEtiquette, supprimerService,
+  alternerFonds, creerEtiquette, creerPoste, injecterVitrine, creerService, lireService, listerEtiquettes, listerServices, ordonnerServices, postesPublics, supprimerEtiquette, supprimerService,
 } from '../src/entreprise/vitrine.js';
 
 after(async () => {
@@ -81,4 +81,13 @@ test('injecterVitrine : sections remplies et montrées, saisies échappées, don
 
 test('injecterVitrine : rien à montrer, sections laissées cachées', () => {
   assert.equal(injecterVitrine(PAGE, [], []), PAGE);
+});
+
+test('fonds alternés : comptés sur les sections affichées seulement', () => {
+  const html = alternerFonds('<section class="section" id="a"><section class="section" id="b" data-si-postes hidden><section class="section" id="c"><section class="section" id="d"><section class="hero">');
+  assert.match(html, /<section class="section" id="a">/);
+  assert.match(html, /<section class="section" id="b" data-si-postes hidden>/);   // cachée : ni touchée ni comptée
+  assert.match(html, /<section class="section section--alt" id="c">/);
+  assert.match(html, /<section class="section" id="d">/);
+  assert.match(html, /<section class="hero">/);
 });

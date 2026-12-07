@@ -25,7 +25,8 @@
 </head>
 <body>
   <!-- VITRINE (personnalisable) : point de départ. Remplacer les textes marqués « Texte à remplacer », ajouter, retirer
-       ou réordonner les sections librement. Garder la signature Roxwood Network en pied de page. -->
+       ou réordonner les sections librement. Garder la signature Roxwood Network en pied de page.
+       Fonds alternés : posés par le serveur sur les sections de classe « section » affichées (alternerFonds, vitrine.ts), jamais écrits ici. -->
   <header class="entete">
     <div class="wrap entete__barre">
       <a class="marque" href="/"><img src="/assets/logo-mini.png" alt="" width="36" height="36"><span>{{nom}}</span></a>
@@ -79,16 +80,22 @@
       </div>
     </section>
 
-    <section class="section section--alt" id="entreprise">
-      <div class="wrap colonnes">
+    <section class="section" id="entreprise">
+      <div class="wrap qui">
         <div>
           <p class="surtitre">L'entreprise</p>
           <h2 class="section__titre">Qui sommes-nous</h2>
-        </div>
-        <div class="texte">
+          <div class="texte">
           <p>Texte à remplacer : l'histoire de l'entreprise, ses valeurs, ce qui la distingue.</p>
-          <p>Texte à remplacer : où la trouver en ville, ses horaires, comment se passe une commande.</p>
+          <p>Texte à remplacer : comment se passe une commande, une livraison, un rendez-vous.</p>
+          </div>
         </div>
+        <!-- repères en un coup d'œil : valeurs de site.json, lignes à ajouter ou retirer librement -->
+        <dl class="faits">
+          <div><dt>Téléphone</dt><dd>{{telephone}}</dd></div>
+          <div><dt>Adresse</dt><dd>{{adresse}}</dd></div>
+          <div><dt>Horaires</dt><dd>{{horaires}}</dd></div>
+        </dl>
       </div>
     </section>
 
@@ -109,8 +116,9 @@
       <div class="wrap contact">
         <div>
           <p class="surtitre">Contact</p>
-          <h2 class="section__titre">Nous rejoindre ou passer commande</h2>
-          <p>Toutes les demandes passent par notre serveur Discord : commandes, rendez-vous, candidatures.</p>
+          <h2 class="section__titre">Nous contacter</h2>
+          <p data-si-demandes hidden>Un devis ou une question : écrivez-nous ici après vous être connecté avec Discord. L'équipe vous répond dans un salon Discord ouvert pour vous.</p>
+          <p data-sans-demandes>Commandes, rendez-vous, candidatures : tout passe par notre serveur Discord.</p>
         </div>
         <div class="contact__actions">
           <button type="button" class="btn btn--accent btn--grand" data-ouvrir-demande="devis" data-si-demandes hidden>Demander un devis</button>
@@ -123,8 +131,8 @@
 
   <footer class="pied">
     <div class="wrap pied__grille">
-      <p><strong>{{nom}}</strong> · {{slogan}}</p>
-      <p><a href="/confidentialite.html">Confidentialité</a> · <a href="/gestion/">Espace employés</a></p>
+      <p class="pied__ligne"><strong>{{nom}}</strong><span>Téléphone : {{telephone}}</span><span>{{adresse}}</span></p>
+      <p class="pied__ligne"><a href="/confidentialite.html">Confidentialité</a><a href="/mes-commandes.html" data-si-boutique hidden>Mes commandes</a><a href="/gestion/">Espace employés</a></p>
     </div>
   </footer>
   <!-- signature commune aux sites Roxwood Network : à garder telle quelle (style : socle/signature.css) -->

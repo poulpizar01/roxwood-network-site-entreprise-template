@@ -11,7 +11,7 @@ import { cacheAccueil, DUREE_CACHE_ACCUEIL_MS } from '../cache-accueil.js';
 import { MODULES, moduleActif, pagesPubliquesInactives } from '../modules.js';
 import { recrutementSiteActif } from '../recrutement-mode.js';
 import { primesPourVitrine } from '../paie.js';
-import { injecterVitrine, postesPublics, servicesPublics, urlPhoto } from '../vitrine.js';
+import { alternerFonds, injecterVitrine, postesPublics, servicesPublics, urlPhoto } from '../vitrine.js';
 
 export const accueilPublic = Router();
 
@@ -42,18 +42,31 @@ function donneesAccueil(): Promise<Donnees> {
 // avait le sien et il changeait d'une page à l'autre). Remplace le <nav class="menu"> de la page servie.
 async function menuVitrine(courante: string): Promise<string> {
   const liens: [string, string][] = [];
-  if (moduleActif('vitrine') && (await donneesAccueil()).services.length > 0) liens.push(['/#services', 'Services']);
+  if (moduleActif('vitrine')) {
+    const { services, postes } = await donneesAccueil();
+    if (services.length > 0) liens.push(['/#services', 'Services']);
+    // la section Recrutement existe s'il y a des postes ouverts, ou en mode site (candidature spontanée)
+    if (recrutementSiteActif() || postes.length > 0) liens.push(['/#recrutement', 'Recrutement']);
+  }
   liens.push(['/#entreprise', "L'entreprise"]);
   if (moduleActif('boutique')) liens.push(['/boutique.html', 'Boutique']);
   if (moduleActif('avis')) liens.push(['/avis.html', 'Avis']);
-  liens.push(['/#contact', 'Contact']);
-  if (moduleActif('boutique')) liens.push(['/mes-commandes.html', 'Mes commandes']);
+  // avec les demandes, le bouton « Demander un devis » mène au contact (fenêtre sur l'accueil) ; « Mes commandes » est au pied de page
+  const devis = moduleActif('demandes');
+  if (!devis) liens.push(['/#contact', 'Contact']);
+  const boutons = (devis ? '<a class="btn btn--accent" href="/#contact" data-ouvrir-demande="devis">Demander un devis</a>\n        ' : '')
+    + `<a class="btn ${devis ? 'btn--ligne' : 'btn--accent'}" href="/gestion/">Espace employés</a>`;
   return `<nav class="menu" id="menu">
 ${liens.map(([href, texte]) => `        <a href="${href}"${href === courante ? ' aria-current="page"' : ''}>${texte}</a>
-`).join('')}        <a class="btn btn--accent" href="/gestion/">Espace employés</a>
+`).join('')}        ${boutons}
       </nav>`;
 }
-const avecMenu = async (html: string, courante: string) => { const menu = await menuVitrine(courante); return html.replace(/<nav class="menu" id="menu">[\s\S]*?<\/nav>/, () => menu); };
+// menu commun, et lien « Mes commandes » du pied de page sur toutes les pages publiques
+const avecMenu = async (html: string, courante: string) => {
+  const menu = await menuVitrine(courante);
+  if (moduleActif('boutique')) html = html.replace(/ data-si-boutique hidden/g, '');
+  return html.replace(/<nav class="menu" id="menu">[\s\S]*?<\/nav>/, () => menu);
+};
 
 // sans « .html » : redirigées, sinon le gabarit brut (ou sans menu) serait servi par le dossier statique
 accueilPublic.get('/index', (_req, res) => { res.redirect(301, '/'); });
@@ -94,8 +107,9 @@ accueilPublic.get(['/', '/index.html'], async (_req, res, next) => {
       // la section Recrutement s'affiche même sans poste ouvert (candidature spontanée), et ses boutons « Postuler » se montrent
       html = html.replace(/ data-si-recrutement hidden/g, '').replace(/(<section[^>]*id="recrutement")[^>]*>/, '$1>');
     }
-    if (moduleActif('demandes')) html = html.replace(/ data-si-demandes hidden/g, '');   // boutons « Demander un devis » / « Nous écrire »
-    if (moduleActif('boutique')) html = html.replace(/ data-si-boutique hidden/g, '');   // lien « Boutique » du menu
+    // boutons « Demander un devis » / « Nous écrire », et leur texte à la place de celui qui renvoie à Discord
+    if (moduleActif('demandes')) html = html.replace(/ data-si-demandes hidden/g, '').replace(/\s*<p data-sans-demandes>[\s\S]*?<\/p>/g, '');
+    html = alternerFonds(html);   // en dernier : chaque section est montrée ou laissée cachée
     res.type('text/html').send(withNonce(await avecMenu(html, '/'), res));
   } catch (e) { next(e); }
 });

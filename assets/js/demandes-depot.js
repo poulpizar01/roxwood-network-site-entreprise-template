@@ -98,7 +98,7 @@
     if (!dialogue.open) dialogue.showModal();
     (form.hidden ? lien : nom).focus();
   }
-  ouvrants.forEach(b => b.addEventListener('click', () => ouvrir(b, b.dataset.ouvrirDemande)));
+  ouvrants.forEach(b => b.addEventListener('click', e => { if (b.tagName === 'A') e.preventDefault(); ouvrir(b, b.dataset.ouvrirDemande); }));   // lien du menu : la fenêtre s'ouvre sans quitter la page
   if (retour) ouvrir(document.querySelector(`[data-ouvrir-demande="${typeRetour}"]`) || ouvrants[0], typeRetour);
   dialogue.addEventListener('click', e => { if (e.target === dialogue) dialogue.close(); });   // clic sur le fond
   dialogue.addEventListener('close', () => declencheur?.focus());

@@ -3,6 +3,9 @@
   "slogan": "Le slogan de l'entreprise",
   "secteur": "Secteur d'activité",
   "serveur": "Nom du serveur RP",
+  "telephone": "555-0100",
+  "adresse": "Adresse en ville",
+  "horaires": "Tous les jours, 18 h – 2 h",
   "couleur": "#2563eb",
   "modules": "vitrine avis demandes recrutement boutique",
   "description": "Présentation courte de l'entreprise, reprise par les moteurs de recherche et les aperçus de lien."

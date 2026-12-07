@@ -156,6 +156,15 @@ export function primesHtml(p: PrimesPubliques): string {
   return `<div class="primes" id="primes-vitrine"><h3>Primes de la semaine</h3><p class="primes__intro">Paliers communs à tous les grades${p.quotaArrivee ? ` · à l’arrivée : ${nombre(p.quotaArrivee)} ${u} par semaine, sans prime` : ''}.</p><ul class="primes__paliers">${cartes}</ul>${p.prixMoyen ? `<p class="primes__note">La prime s’ajoute à ce que rapportent les ventes (${dollars(p.prixMoyen)} par ${u.replace(/s$/, '')} en moyenne).</p>` : ''}</div>`;
 }
 
+// Fonds alternés de l'accueil, posés sur les sections réellement affichées (`<section class="section"` sans `hidden`) :
+// une section masquée (module éteint, rien à montrer) ne laisse pas deux fonds identiques se suivre. Appelée en dernier,
+// une fois chaque section montrée ou laissée cachée. Une section écrite avec d'autres classes n'est ni touchée ni comptée.
+export function alternerFonds(html: string): string {
+  let rang = 0;
+  return html.replace(/<section class="section"([^>]*)>/g, (balise, attributs: string) =>
+    /\shidden(?=[\s>=]|$)/.test(attributs) ? balise : `<section class="section${rang++ % 2 ? ' section--alt' : ''}"${attributs}>`);
+}
+
 export function injecterVitrine(html: string, services: ServicePublic[], postes: PostePublic[], primes?: PrimesPubliques | null): string {
   if (services.length) {
     const cartes = services.map((s, i) => `<article class="carte carte--service">${s.urlPhotoMini ? `<img class="carte__photo" src="${esc(s.urlPhotoMini)}" alt="" loading="lazy" width="340" height="191">` : ''}<h3>${esc(s.nom)}</h3>${s.resume ? `<p>${esc(s.resume)}</p>` : ''}${etiquettesHtml(s.etiquettes)}${s.description || s.inclus.length ? `<button type="button" class="btn btn--ligne" data-service="${i}" aria-label="Découvrir : ${esc(s.nom)}">Découvrir</button>` : ''}</article>`).join('');
