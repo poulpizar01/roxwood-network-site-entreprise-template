@@ -15,7 +15,7 @@ services:
   app:
     container_name: ${SITE_ID:-site}-app
     # plafonds de ressources (réglables dans .env) : un site ne peut pas accaparer le VPS
-    mem_limit: ${APP_MEMORY:-640m}
+    mem_limit: ${APP_MEMORY:-512m}
     cpus: ${APP_CPUS:-1}
     pids_limit: 256
     init: true                 # relaie les signaux d'arrêt jusqu'au serveur, quel que soit ce qui le lance
@@ -30,7 +30,7 @@ services:
     environment:
       PORT: 3000               # port interne au conteneur ; celui de la machine est HOST_PORT
       # mémoire JavaScript de Node, sous le plafond du conteneur (le reste sert au traitement des images)
-      NODE_OPTIONS: --max-old-space-size=${APP_NODE_HEAP:-320}
+      NODE_OPTIONS: --max-old-space-size=${APP_NODE_HEAP:-256}
     ports:
       - "127.0.0.1:${HOST_PORT:-3000}:3000"
     # nom par lequel le site joint un service de la machine (validateur SSO FolkOS, docs/folkos.md) : ce service doit
