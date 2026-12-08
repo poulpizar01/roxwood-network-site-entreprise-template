@@ -82,7 +82,7 @@ Le domaine n'est écrit nulle part dans les fichiers : `robots.txt`, `sitemap.xm
 - Site déjà en place qui met à jour depuis une version antérieure aux abonnements webhook par clé chiffrée (ce paragraphe) : créer `secrets/cle-maitresse` **avant** ce `docker compose up` (sans elle, `app` ne démarre plus, voir « Installer le site » ci-dessus) ; `BOT_WEBHOOK_SECRETS` dans `.env` n'est plus lu (avertissement au démarrage tant qu'il reste) — à retirer du `.env`, après avoir reconfiguré chaque abonnement depuis Webhooks → Abonnements dans la gestion (les clés du bot n'ont pas changé, seulement leur enregistrement côté site).
 - Changer la configuration : modifier `.env`, puis `docker compose up -d`.
 - Logs : `docker logs -f <SITE_ID>-app` (limités à 3 × 10 Mo par service, voir `compose.yaml`).
-- Mémoire et processeur : chaque conteneur a un plafond (site 512 Mo et 1 processeur, base 256 Mo et 1 processeur, sauvegardes 128 Mo). `docker stats` montre la consommation réelle ; pour les ajuster, décommenter `APP_MEMORY`, `DB_MEMORY`… dans `.env`, puis `docker compose up -d`.
+- Mémoire et processeur : chaque conteneur a un plafond (site 640 Mo et 1 processeur, base 256 Mo et 1 processeur, sauvegardes 128 Mo). `docker stats` montre la consommation réelle ; pour les ajuster, décommenter `APP_MEMORY`, `DB_MEMORY`… dans `.env`, puis `docker compose up -d`.
 - État : `docker compose ps` — le site y apparaît `healthy` quand il répond et joint la base (contrôle toutes les 30 s sur `/healthz`). S'il reste `unhealthy` : `docker compose restart app` (Docker redémarre seul un conteneur arrêté, pas un conteneur malade).
 
 Le `.env` contient `COMPOSE_FILE=compose.yaml` : les commandes ci-dessus ignorent ainsi les réglages de dev (`compose.override.yaml`).

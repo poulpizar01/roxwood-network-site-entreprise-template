@@ -36,7 +36,14 @@ async function rolesDuMembre(discordId: string): Promise<string[] | null> {
   }
 }
 
-let enCours = false;
+// Comptes triés par id, en commençant après `apres` (dernier compte relu d'une passe interrompue) puis en reprenant au début :
+// une passe coupée (429 persistant…) ne relit pas toujours les mêmes premiers comptes, laissant la fin de liste jamais relue.
+export const ordreDePasse = <T extends { id: number }>(comptes: T[], apres: number): T[] => {
+  const tries = [...comptes].sort((a, b) => a.id - b.id);
+  return [...tries.filter(c => c.id > apres), ...tries.filter(c => c.id <= apres)];
+};
+
+let enCours = false, repriseApres = 0;
 export async function synchroniserComptes(): Promise<{ lus: number; modifies: number; partis: number }> {
   const bilan = { lus: 0, modifies: 0, partis: 0 };
   if (enCours || !botDiscordConfigure()) return bilan;
@@ -46,16 +53,18 @@ export async function synchroniserComptes(): Promise<{ lus: number; modifies: nu
       where: { statut: { in: ['valide', 'attente'] }, proprietaire: false, quitteLe: null },
       select: { id: true, discordId: true, gradeCle: true, statut: true, rolesDiscord: true },
     });
-    for (const c of comptes) {
+    for (const c of ordreDePasse(comptes, repriseApres)) {
       if (!ID_DISCORD.test(c.discordId)) continue;   // compte de dev local
       let roles: string[] | null;
       try { roles = await rolesDuMembre(c.discordId); }
       catch (e) {
         // seul un 403 est propre à ce compte (le « membre inconnu » 404/10007 est déjà traité plus haut) ; 401 (jeton), autre 404
-        // (bot absent du serveur), 429 persistant, réseau ou 5xx touchent tous les comptes : la passe s'interrompt (journalisée une fois)
-        if (e instanceof ErreurDiscord && e.statut === 403) { console.warn(`[synchro discord] compte ${c.id} ignoré : ${e.message}`); continue; }
+        // (bot absent du serveur), 429 persistant, réseau ou 5xx touchent tous les comptes : la passe s'interrompt (journalisée une
+        // fois) et la suivante reprend à ce compte
+        if (e instanceof ErreurDiscord && e.statut === 403) { console.warn(`[synchro discord] compte ${c.id} ignoré : ${e.message}`); repriseApres = c.id; continue; }
         throw e;
       }
+      repriseApres = c.id;
       bilan.lus++;
       // grades et compte relus au moment d'écrire : une connexion ou une modification faite entre-temps l'emporte
       const actuel = await prisma.compte.findUnique({ where: { id: c.id }, select: { gradeCle: true, statut: true, rolesDiscord: true, proprietaire: true, quitteLe: true } });
@@ -83,6 +92,7 @@ export async function synchroniserComptes(): Promise<{ lus: number; modifies: nu
       }
       await attendre(ESPACEMENT_MS);
     }
+    repriseApres = 0;   // passe complète : la suivante repart du premier compte
   } finally { enCours = false; }
   if (bilan.modifies || bilan.partis) console.log(`[synchro discord] ${bilan.lus} compte(s) relu(s) : ${bilan.modifies} grade(s) ou statut(s) mis à jour, ${bilan.partis} membre(s) parti(s) du serveur`);
   return bilan;

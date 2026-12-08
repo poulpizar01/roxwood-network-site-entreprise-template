@@ -43,7 +43,7 @@ services.post('/api/services/terminer', ...valide, traiter(async (req, res) => {
   res.json({ ok: true });
 }));
 
-// anomalies à traiter (RH, onglet Services) : tant qu'une ligne n'est pas corrigée ou ignorée, ses heures ne comptent
+// anomalies à traiter (page Anomalies, services.html) : tant qu'une ligne n'est pas corrigée ou ignorée, ses heures ne comptent
 // pas dans la paie à l'heure de la DOT (services.ts, heuresServiceSemaine).
 services.get('/api/services/anomalies', ...permission('rh-voir'), async (req, res) => {
   res.json({ anomalies: await anomaliesATraiter(), peutCorriger: peut(req.compte, 'rh-modifier') });

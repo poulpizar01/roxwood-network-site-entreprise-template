@@ -2,7 +2,7 @@
    que soit leur provenance, avec le détail d'origine et un aperçu à l'écran, prêt à être capturé. Serveur :
    server/src/entreprise/routes/compta.ts (/api/compta/factures). */
 
-// séparateur de milliers comme formaterPrix (layout.js), sans « HT »
+// montant arrondi au dollar, espace entre les milliers, sans « HT »
 function formaterArgentStats(valeur) {
   const n = Math.round(Number(valeur) || 0);
   return `${n < 0 ? '-' : ''}${Math.abs(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} $`;

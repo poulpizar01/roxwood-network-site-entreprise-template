@@ -24,7 +24,8 @@ export const auth = Router();
 const CHEMIN_SUR = /^\/(?![/\\])[^\s\\]*$/;
 
 // nouvelle session à chaque connexion (évite la fixation de session), puis rattachement du compte
-// connecteLe : heure de la connexion Discord qui a ouvert la session (la connexion IG reprend celle du compte, sans la rafraîchir)
+// connecteLe : heure de la connexion Discord qui a ouvert la session ; 0 pour la connexion IG, qui n'en est pas une :
+// elle ne vaut jamais reconfirmation « récente » (webhooks-abonnements.ts)
 const ouvrirSession = (req: Request, compteId: number, connecteLe = Date.now()) => new Promise<void>((ok, ko) =>
   req.session.regenerate(err => { if (err) ko(err); else { req.session.compteId = compteId; req.session.connecteLe = connecteLe; ok(); } }));
 
@@ -179,7 +180,7 @@ auth.get('/auth/folkos', async (req, res) => {
     if (!c) { echec('inconnu'); return; }
     // parti du serveur Discord depuis (vu par le bot, synchro-discord.ts) : refusé aussi, sans attendre les 30 jours
     if (!c.connecteLe || c.quitteLe || Date.now() - c.connecteLe.getTime() > DISCORD_RECENT_MS) { echec('discord'); return; }
-    await ouvrirSession(req, c.id, c.connecteLe.getTime());
+    await ouvrirSession(req, c.id, 0);
     req.session.cookie.maxAge = Math.min(req.session.cookie.maxAge ?? Infinity, c.connecteLe.getTime() + DISCORD_RECENT_MS - Date.now());
     if (c.statut !== 'valide') { res.redirect(arrivee(PAGE_ATTENTE)); return; }
     res.redirect(arrivee(cheminSur(req.query.next, PAGE_ACCUEIL)));

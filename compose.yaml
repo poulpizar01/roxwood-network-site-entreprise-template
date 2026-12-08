@@ -15,7 +15,7 @@ services:
   app:
     container_name: ${SITE_ID:-site}-app
     # plafonds de ressources (réglables dans .env) : un site ne peut pas accaparer le VPS
-    mem_limit: ${APP_MEMORY:-512m}
+    mem_limit: ${APP_MEMORY:-640m}
     cpus: ${APP_CPUS:-1}
     pids_limit: 256
     init: true                 # relaie les signaux d'arrêt jusqu'au serveur, quel que soit ce qui le lance

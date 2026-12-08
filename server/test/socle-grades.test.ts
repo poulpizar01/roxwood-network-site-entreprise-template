@@ -66,3 +66,11 @@ test('relecture : membre parti du serveur, grades liés retirés, grade manuel g
   assert.deepEqual([relu({ gradeCle: 'agent', statut: 'valide', rolesDiscord: ['1002'] }, null).gradeCle, relu({ gradeCle: 'agent', statut: 'valide', rolesDiscord: ['1002'] }, null).parti], [null, true]);
   assert.equal(relu({ gradeCle: 'stagiaire', statut: 'valide', rolesDiscord: [] }, null).gradeCle, 'stagiaire');
 });
+
+test('synchro : une passe interrompue reprend après le dernier compte relu, puis revient au début', async () => {
+  const { ordreDePasse } = await import('../src/socle/synchro-discord.js');
+  const ids = (apres: number) => ordreDePasse([{ id: 7 }, { id: 2 }, { id: 5 }, { id: 9 }], apres).map(c => c.id);
+  assert.deepEqual(ids(0), [2, 5, 7, 9]);
+  assert.deepEqual(ids(5), [7, 9, 2, 5]);
+  assert.deepEqual(ids(9), [2, 5, 7, 9]);
+});

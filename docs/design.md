@@ -50,6 +50,8 @@ Base de connaissance pour quiconque crée ou modifie une page, un composant ou u
 - **Fenêtre longue : le bandeau (titre et fermeture) et le pied (actions) restent fixes ; seul le contenu défile**, dans une fenêtre à hauteur limitée. Sur téléphone, elle peut prendre tout l’écran, sans déplacer ces repères.
   Vu : dans l’agenda, la croix et les boutons de validation disparaissaient en faisant défiler les champs ; même défaut dans les fenêtres longues d'autres rubriques.
 - **Barres de défilement aux couleurs du site**, fines ; aucune zone qui défile à l'intérieur d'une autre.
+- **Une barre de défilement ne longe jamais un menu.** Un en-tête fixé en haut reste hors de la zone qui défile : seul le contenu dessous défile (un conteneur dédié, ex. `.defile` sous l'en-tête), et la barre commence sous le menu ; sinon le menu défile avec la page. Un menu déroulant qui sort de cette zone (burger) défile lui-même s'il dépasse la hauteur de l'écran.
+  Vu : sur une vitrine à en-tête collant, la barre de la page courait de haut en bas de l'écran, par-dessus le menu ; et un menu burger posé hors de la zone qui défile était coupé sur un écran bas (téléphone en paysage).
 
 ## 4. Tableaux
 
