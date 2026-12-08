@@ -115,6 +115,17 @@ test('prime ou « Payé » d’une fiche sans ID Discord : refusé hors proprié
   } finally { await prisma.employe.delete({ where: { id: e.id } }); }
 });
 
+test('prime ou « Payé » : refusé sur la fiche d’un grade égal ou supérieur, permis sous le sien', async () => {
+  const fiche = (cle: string, n: number) => prisma.employe.create({ data: { idUnique: `zz-test-hier-${n}`, idUniqueNormalise: `zz-test-hier-${n}`, prenom: 'Hier', nom: String(n), gradeCle: cle, discordId: `99000000000000070${n}` } });
+  const [sup, egal, sous] = [await fiche(PROFILS.lecteur.cle, 1), await fiche(PROFILS.gestionnaire.cle, 2), await fiche(PROFILS.aucun.cle, 3)];
+  try {
+    for (const e of [sup, egal]) for (const [chemin, corps] of [[`/api/compta/dot/salaries/${e.id}/prime`, { montant: 5 }], [`/api/compta/dot/salaries/${e.id}/paye`, { paye: true }]])
+      assert.equal((await appeler('gestionnaire', 'PUT', chemin, corps)).status, 403, chemin);
+    // sous le grade : la garde passe, la prime invalide est refusée ensuite (400) sans rien écrire
+    assert.equal((await appeler('gestionnaire', 'PUT', `/api/compta/dot/salaries/${sous.id}/prime`, { montant: -1 })).status, 400);
+  } finally { await prisma.employe.deleteMany({ where: { id: { in: [sup.id, egal.id, sous.id] } } }); }
+});
+
 test('retirerLigneReleve : le nom se compare à la colonne du NOM, pas à la première ; relevé changé : refus', () => {
   const colonnes = ['Rang', 'Nom', 'Total entreprise'], lignes = [['1', 'Anna Roy', '100'], ['2', 'Luc Pin', '50']];
   assert.deepEqual(retirerLigneReleve(colonnes, lignes, 0, 'Anna Roy'), [lignes[1]]);

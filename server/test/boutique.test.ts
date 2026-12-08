@@ -3,7 +3,7 @@
 // pas à l'écran.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calculerCommande, etapesClient, fraisLivraison, lignesModifiees, messageCommande } from '../src/entreprise/boutique.js';
+import { detailsClient, calculerCommande, etapesClient, fraisLivraison, lignesModifiees, messageCommande } from '../src/entreprise/boutique.js';
 
 const CATALOGUE = [
   { id: 1, nom: 'Kit de réparation', prix: 450, enBoutique: true, disponible: true },
@@ -73,4 +73,10 @@ test('messageCommande : jamais plus de 2 000 caractères (limite Discord), menti
   assert.ok(m.startsWith('<@123456789012345678> Commande n° '));
   const long = messageCommande('123456789012345678', 7, lignes, 4500, 'livraison');
   assert.ok(long.length <= 2000 && long.includes('…') && long.endsWith('prend en charge.'));
+});
+
+test('detailsClient : ni discordId ni clé interne dans les détails de facture renvoyés au client', () => {
+  const r = detailsClient({ articles: [{ name: 'a' }], reception: 'retrait', commandeId: 4, discordId: '1', playerDiscord: '2' });
+  assert.deepEqual(Object.keys(r).sort(), ['articles', 'commandeId', 'reception']);
+  assert.deepEqual(detailsClient(null), { articles: undefined, reception: undefined, commandeId: undefined });
 });

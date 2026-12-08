@@ -64,7 +64,10 @@ async function enregistrer(ev: EvenementDuty, fiche: Fiche | null): Promise<void
     }
     // fin : le dernier service commencé avant elle, s'il est encore ouvert, fermé automatiquement, ou fermé
     // provisoirement par une prise plus tardive (la vraie fin l'emporte dans les trois cas)
-    const dernier = await tx.service.findFirst({ where: { ...personne, debut: { lte: ev.instant } }, orderBy: { debut: 'desc' } });
+    // (un service commencé exactement à cet instant n'est repris que s'il n'y en a pas d'autre avant : fin et prise
+    // simultanées reçues dans le désordre ne ferment pas la nouvelle prise à 0 min)
+    const dernier = await tx.service.findFirst({ where: { ...personne, debut: { lt: ev.instant } }, orderBy: { debut: 'desc' } })
+      ?? await tx.service.findFirst({ where: { ...personne, debut: ev.instant } });
     if (dernier && (!dernier.fin || dernier.finSource === 'auto' || (dernier.finSource === 'doublon' && dernier.fin >= ev.instant))) {
       await tx.service.update({ where: { id: dernier.id }, data: { fin: ev.instant, causeFin: 'Fin de service', finSource: 'bot', anomalie: '' } });
       return;
@@ -83,7 +86,7 @@ export async function recevoirDuty(e: EvenementBot): Promise<void> {
   if (!ev) { console.warn('[services] événement monitoring.duty ignoré : forme inattendue', e.payload && typeof e.payload === 'object' ? Object.keys(e.payload) : typeof e.payload); return; }   // clés seulement : les valeurs portent des pseudos et des ID Discord
   // cas courant (le bot connaît l'ID Discord) : une seule ligne lue plutôt que toute la table ; repli par nom
   // seulement si aucune fiche ne porte encore cet identifiant
-  let fiche: Fiche | null = await prisma.employe.findFirst({ where: { discordId: ev.discordId }, select: { id: true, prenom: true, nom: true, discordId: true } });
+  let fiche: Fiche | null = await prisma.employe.findFirst({ where: { discordId: ev.discordId, statut: 'actif' }, select: { id: true, prenom: true, nom: true, discordId: true } });
   if (!fiche) {
     const employes = await prisma.employe.findMany({ where: { statut: 'actif' }, select: { id: true, prenom: true, nom: true, discordId: true, statut: true } });
     fiche = trouverFiche(employes, ev);

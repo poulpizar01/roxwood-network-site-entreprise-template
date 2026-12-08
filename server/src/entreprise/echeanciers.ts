@@ -324,14 +324,14 @@ export async function facturerEcheances(echeancierId: number, ids: number[], com
 export async function facturerEtEnvoyerAutomatique(): Promise<{ facturees: number; envoyees: number; erreurs: number }> {
   const echeanciers = await prisma.echeancier.findMany({
     where: { type: 'facturation', contrat: { facturationAutomatique: true, statut: 'actif', partie: 'client' } },
-    select: { id: true, contratId: true },
+    include: INCLURE_ECHEANCES,
   });
+  // une seule lecture des avoirs pour tous les échéanciers ; facturerEcheances relit ceux qu'il facture
+  const avoirs = await facturesAvecAvoir(echeanciers.flatMap(e => e.echeances.map(x => x.factureId)));
+  const aujourdhui = jourParis();
   let facturees = 0, envoyees = 0, erreurs = 0;
-  for (const { id } of echeanciers) {
-    const dues = await echeancierOu404(id);
-    const avoirs = await facturesAvecAvoir(dues.echeances.map(x => x.factureId));
-    const aujourdhui = jourParis();
-    if (!dues.echeances.some(x => !verrouillee(x, avoirs) && versJour(x.datePrevue) <= aujourdhui)) continue;
+  for (const { id, echeances } of echeanciers) {
+    if (!echeances.some(x => !verrouillee(x, avoirs) && versJour(x.datePrevue) <= aujourdhui)) continue;
     let crees: number[];
     try { crees = await facturerEcheances(id, [], null); }
     catch (err) { erreurs++; console.error(`[echeanciers] facturation automatique (échéancier ${id})`, err); continue; }
@@ -446,13 +446,17 @@ export function planifierEcheanciers(): Promise<void> {
 export async function reprendreContratsExistants(): Promise<{ contrats: number; liees: number; ignorees: number }> {
   const contrats = await prisma.contrat.findMany({ where: { partie: 'client' }, orderBy: { id: 'asc' } });
   let liees = 0, ignorees = 0;
+  // factures de période de tous les contrats en une requête, groupées par contrat
+  const toutes = await prisma.facture.findMany({
+    where: { contratId: { in: contrats.map(c => c.id) }, periodeDebut: { not: null }, periodeFin: { not: null }, statutPaiement: { not: 'ANNULEE' }, avoirDeId: null },
+    orderBy: { id: 'asc' }, select: { id: true, contratId: true, total: true, periodeDebut: true, periodeFin: true },
+  });
+  const parContrat = new Map<number, typeof toutes>();
+  for (const f of toutes) parContrat.set(f.contratId!, [...(parContrat.get(f.contratId!) ?? []), f]);
   for (const c of contrats) {
     // un contrat en échec (donnée ancienne inattendue) ne bloque pas la reprise des suivants ; relancée au démarrage suivant
     try {
-      const factures = await prisma.facture.findMany({
-        where: { contratId: c.id, periodeDebut: { not: null }, periodeFin: { not: null }, statutPaiement: { not: 'ANNULEE' }, avoirDeId: null },
-        orderBy: { id: 'asc' }, select: { id: true, total: true, periodeDebut: true, periodeFin: true },
-      });
+      const factures = parContrat.get(c.id) ?? [];
       if (!factures.length) {
         await prisma.$transaction(tx => synchroniserEcheancierContrat(c, false, tx));
         continue;

@@ -215,10 +215,16 @@ export async function espaceClient(identite: IdentiteVerifiee) {
       id: f.id, numero: f.numeroFacture, date: f.dateFacture, sousTotal: f.sousTotal, livraison: f.livraison, total: f.total, statut: f.statutPaiement,
       avoirDe: f.avoirDeId ? factures.find(o => o.id === f.avoirDeId)?.numeroFacture ?? null : null,
       avoirDeId: f.avoirDeId, avoir: avoirDe.get(f.id)?.numeroFacture ?? null, avoirId: avoirDe.get(f.id)?.id ?? null,
-      details: f.details, majLe: f.majLe, lue: !!f.signatureSigneeLe,
+      details: detailsClient(f.details), majLe: f.majLe, lue: !!f.signatureSigneeLe,
     })),
   };
 }
+
+// ni discordId ni clés internes : seuls articles, réception et l'identifiant de SA commande servent à la page
+export const detailsClient = (d: unknown): { articles: unknown; reception: unknown; commandeId: unknown } => {
+  const o = (d && typeof d === 'object' ? d : {}) as Record<string, unknown>;
+  return { articles: o.articles, reception: o.reception, commandeId: o.commandeId };
+};
 
 // le client annule tant que l'équipe ne l'a pas prise en charge (statut « Reçue »)
 export async function annulerParClient(id: number, identite: IdentiteVerifiee): Promise<void> {
@@ -330,7 +336,9 @@ export async function annulerCommande(id: number, motifBrut: unknown, compteId: 
         },
       });
     }
-    await tx.facture.update({ where: { id: f.id }, data: { statutPaiement: 'ANNULEE' } });
+    // conditionnel : un statut changé entre la lecture et ici (paiement, autre annulation) ferait un avoir faux ou manquant
+    const maj = await tx.facture.updateMany({ where: { id: f.id, statutPaiement: f.statutPaiement }, data: { statutPaiement: 'ANNULEE' } });
+    if (!maj.count) throw new Refus('La facture de cette commande vient d’être modifiée : rechargez la page.', 409);
   });
   await aviser(c, `Votre commande n° ${numeroCommande(id)} est annulée par l’équipe.${motif ? ` Motif : ${brut(motif)}` : ''}`);
 }

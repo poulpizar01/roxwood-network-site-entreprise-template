@@ -61,9 +61,19 @@ function afficherColonnes() {
 // glisserColonnes(), gestion.js, partagé avec les candidatures RH). Les boutons de la carte ne lancent pas de glissé (filtreDepart).
 const TRANSITIONS_GLISSER_AVIS = { attente: ['publie', 'refuse'], publie: ['attente', 'refuse'], refuse: ['attente', 'publie'] };
 const DEPOTS_AVIS = { attente: ['/attente', 'Avis remis en attente ✓'], publie: ['/publier', 'Avis publié ✓'], refuse: ['/refuser', 'Avis refusé ✓'] };
-function installerGlisserAvis() {
+// Sortable (44 Ko) n'est chargé que pour un compte qui peut décider : en lecture seule, rien ne se déplace
+let sortableAvis = null;
+async function installerGlisserAvis() {
+  if (!PEUT_GERER) return;
+  sortableAvis ||= new Promise(resolve => {
+    const s = document.createElement('script');
+    s.src = '/gestion/vendor/Sortable.min.js';
+    s.onload = s.onerror = () => resolve(typeof Sortable !== 'undefined');   // sans la bibliothèque, les boutons suffisent
+    document.head.appendChild(s);
+  });
+  if (!await sortableAvis) return;
   glisserColonnes('#avis-colonnes', {
-    carte: '.avis-fiche', filtreDepart: '.avis-fiche-actions button', transitions: PEUT_GERER ? TRANSITIONS_GLISSER_AVIS : {},
+    carte: '.avis-fiche', filtreDepart: '.avis-fiche-actions button', transitions: TRANSITIONS_GLISSER_AVIS,
     surDepot: (item, _de, vers) => action(Number(item.dataset.id), ...DEPOTS_AVIS[vers]),
   });
 }

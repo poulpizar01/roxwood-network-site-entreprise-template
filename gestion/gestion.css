@@ -549,6 +549,8 @@ label, .eyebrow-label {
 
 /* ---------- interrupteur on/off (Comptabilité -> Paramètres, §Rémunération) ---------- */
 .d8-switch { position: relative; display: inline-block; width: 40px; height: 22px; flex-shrink: 0; vertical-align: middle; }
+/* cible de 24 px sans changer le dessin (label seul, sans texte autour) */
+label.d8-switch::before { content: ""; position: absolute; inset: -1px 0; }
 .d8-switch input {
   position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer;
 }
@@ -668,7 +670,7 @@ label, .eyebrow-label {
 /* ---- badges de statut (point + libellé) ---- */
 .puce { font-size: var(--fs-1); letter-spacing: 0.12em; font-weight: 500; padding: 0 10px; height: 24px; }
 .puce-ok::before, .puce-off::before, .puce-or::before, .puce-masquee::before, .puce-alerte::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-.puce-ok { color: var(--ok); background: var(--ok-soft); }
+.puce-ok { color: #78d4a0; background: var(--ok-soft); }   /* vert éclairci : 5,35:1 sur --bg3 (4,31:1 avec --ok) */
 .puce-masquee { background: var(--bg3); color: var(--text-faint); }
 .puce-alerte { color: var(--alerte); background: var(--alerte-soft); }
 

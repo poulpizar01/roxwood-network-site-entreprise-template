@@ -101,3 +101,25 @@ test('commande du bot : un renvoi qui vise une facture d’une semaine verrouill
     await prisma.facture.deleteMany({ where: { clientNom: 'zz-test fige' } });
   }
 });
+
+test('clé d’une vente et d’un paiement : messageId + embedIndex distinguent deux logs identiques à la seconde, sans eux la clé d’avant', async () => {
+  const { clesRun } = await import('../src/entreprise/run.js');
+  const { clesFacture } = await import('../src/entreprise/facture.js');
+  const log = new Date('2026-12-01T10:00:00Z');
+  const p = (extra: Record<string, unknown> = {}) => ({ jobId: 'j', description: 'd', logTimestamp: log.toISOString(), parsed: { amount: 5, payerName: 'X' }, ...extra });
+  for (const cles of [(x: Record<string, unknown>) => clesRun(x, 's', log, '1'), (x: Record<string, unknown>) => clesFacture(x, 's', log, '1', 5)]) {
+    const v1 = cles(p()), a = cles(p({ messageId: '123456789012345678', embedIndex: 0 })), b = cles(p({ messageId: '123456789012345678', embedIndex: 1 }));
+    assert.notEqual(a.idBot, b.idBot);
+    assert.equal(a.idBot, cles(p({ messageId: '123456789012345678', embedIndex: 0 })).idBot);   // stable au rejeu
+    assert.ok(a.anciens.includes(v1.idBot));                                                   // une ligne d'avant la mise à jour bloque son rejeu
+    assert.ok(!a.anciens.includes(b.idBot));                                                   // deux logs v2 ne se bloquent pas
+    assert.equal(cles(p({ messageId: 'abc', embedIndex: 0 })).idBot, v1.idBot);                // champs invalides : clé d'avant
+    assert.equal(cles(p({ messageId: '123456789012345678', embedIndex: -1 })).idBot, v1.idBot);
+  }
+});
+
+test('deux ventes identiques à la même seconde (bot récent) : deux lignes ; le rejeu de l’une n’en ajoute pas', async () => {
+  const mk = (i: number) => vente({ description: 'zz-test v2', messageId: '123456789012345999', embedIndex: i });
+  await recevoirRun(mk(0)); await recevoirRun(mk(1)); await recevoirRun(mk(1));
+  assert.equal(await prisma.run.count({ where: { jobId: 'zz-test', description: 'zz-test v2' } }), 2);
+});

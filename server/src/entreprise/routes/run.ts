@@ -7,7 +7,7 @@ import { permission } from '../../socle/http.js';
 import { paliersCommuns, uniteRun } from '../paie.js';
 import { classementRuns } from '../run.js';
 import { tempsServiceSemaine } from '../services.js';
-import { jourValide } from '../texte.js';
+import { debutSemaineParis, jourDeSemaineParis, jourValide } from '../texte.js';
 
 export const run = Router();
 
@@ -18,15 +18,19 @@ export const run = Router();
 // deux tableaux de Quota.
 run.get('/api/run', ...permission('rh-voir'), async (req, res) => {
   const semaine = typeof req.query.semaine === 'string' && jourValide(req.query.semaine) ? req.query.semaine : undefined;
-  const [classement, moi] = await Promise.all([
+  // même semaine que classementRuns (une semaine future est ramenée à la semaine en cours) : tout se lit d'un coup
+  const courante = debutSemaineParis(), demandee = semaine ? debutSemaineParis(semaine) : courante;
+  const lundi = jourDeSemaineParis(demandee > courante ? courante : demandee);
+  const [classement, moi, service, paliers] = await Promise.all([
     classementRuns(semaine),
     req.compte.discordId ? prisma.employe.findUnique({ where: { discordId: req.compte.discordId }, select: { id: true } }) : null,
+    tempsServiceSemaine(lundi),
+    paliersCommuns(),
   ]);
-  const service = await tempsServiceSemaine(classement.debutSemaine);
   const employes = classement.employes.map(e => ({
     ...e, minutesService: service.minutes.get(e.id) ?? 0, servicesATraiter: service.aTraiter.get(e.id) ?? 0, enService: service.enService.has(e.id),
   }));
   const minutesServiceEquipe = employes.reduce((s, e) => s + e.minutesService, 0);
-  res.json({ ...classement, employes, minutesServiceEquipe, moiId: moi?.id ?? null, paliers: (await paliersCommuns()).run, unite: uniteRun() });
+  res.json({ ...classement, employes, minutesServiceEquipe, moiId: moi?.id ?? null, paliers: paliers.run, unite: uniteRun() });
 });
 

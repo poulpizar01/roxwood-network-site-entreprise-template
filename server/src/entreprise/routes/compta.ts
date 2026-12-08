@@ -6,7 +6,7 @@ import { Prisma } from '../../generated/prisma/client.js';
 import { Router, type Request as RequeteExpress, type RequestHandler } from 'express';
 import { prisma } from '../../socle/db.js';
 import { body, intParam, permission, valide } from '../../socle/http.js';
-import { peut } from '../../socle/droits.js';
+import { auDessusDe, peut } from '../../socle/droits.js';
 import { definirReglage } from '../../socle/reglages.js';
 import {
   ALIAS_NOM_SALARIES, CLE_SOLDE_BANCAIRE, TYPES_ECRITURE, construireEtVerrouiller, corrigerLigneTotale, dernierReleve, ecrituresBrutes,
@@ -513,14 +513,14 @@ compta.post('/api/compta/factures/:id/statut', ...gererFactures, traiter(async (
   if (f.source === 'boutique' && (statut === 'ANNULEE' || f.statutPaiement === 'ANNULEE')) throw new Refus('Une facture de la boutique s’annule avec sa commande, depuis la page Commandes.', 409);
   if (statut === f.statutPaiement) { res.json({ ok: true }); return; }
   if (statut !== 'ANNULEE' && await planPaiementDeFacture(f.id)) throw new Refus('Cette facture est réglée en plusieurs fois : son statut suit ses échéances (page Échéanciers).', 409);
-  if (f.statutPaiement === 'PAYEE') {
-    const avoir = await prisma.facture.findFirst({ where: { avoirDeId: f.id }, select: { id: true } });
-    if (avoir) throw new Refus('Un avoir a été émis pour cette facture : son statut ne peut plus changer.', 409);
-  }
+  if (await prisma.facture.findFirst({ where: { avoirDeId: f.id }, select: { id: true } })) throw new Refus('Un avoir a été émis pour cette facture : son statut ne peut plus changer.', 409);
   await prisma.$transaction(async tx => {
+    // un avoir émis entre-temps (route avoir, annulation de commande) l'emporte : on le revérifie dans la transaction
+    if (await tx.facture.findFirst({ where: { avoirDeId: f.id }, select: { id: true } })) throw new Refus('Un avoir a été émis pour cette facture : son statut ne peut plus changer.', 409);
     // annuler ou rétablir fait sortir ou rentrer la facture des totaux de sa semaine ; « en attente » / « payée » ne change aucun total
     if (statut === 'ANNULEE' || f.statutPaiement === 'ANNULEE') await exigerSemainesOuvertes(tx, [f.dateFacture], 'La déclaration de cette semaine est verrouillée : cette facture ne peut plus être annulée ni rétablie.');
-    await tx.facture.update({ where: { id: f.id }, data: { statutPaiement: statut } });
+    const { count } = await tx.facture.updateMany({ where: { id: f.id, statutPaiement: f.statutPaiement }, data: { statutPaiement: statut } });
+    if (!count) throw new Refus('Cette facture vient d’être modifiée par quelqu’un d’autre : rechargez la page.', 409);
   });
   res.json({ ok: true });
 }));
@@ -624,9 +624,11 @@ compta.post('/api/compta/dot/publier', ...gerer, traiter(async (req, res) => {
 // de date de facture, qui ne verse rien à la fiche.
 async function pasSaPropreLigne(req: RequeteExpress, employeId: number, exigerLien = true): Promise<void> {
   if (req.compte.proprietaire) return;
-  const e = await prisma.employe.findUnique({ where: { id: employeId }, select: { discordId: true } });
+  const e = await prisma.employe.findUnique({ where: { id: employeId }, select: { discordId: true, gradeCle: true } });
   if (exigerLien && !e?.discordId) throw new Refus('Reliez d’abord la fiche à son compte Discord.', 409);
   if (e?.discordId && e.discordId === req.compte.discordId) throw new Refus('Votre propre ligne de paie est réglée par un autre gestionnaire.', 403);
+  // comme verifierHierarchie (rh.ts) : jamais la ligne d'un grade égal ou supérieur au sien
+  if (exigerLien && e && !auDessusDe(req.compte, e.gradeCle)) throw new Refus('Cette fiche est d’un grade égal ou supérieur au vôtre.', 403);
 }
 
 compta.put('/api/compta/dot/salaries/:employeId/paye', ...gerer, traiter(async (req, res) => {

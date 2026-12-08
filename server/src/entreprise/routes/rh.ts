@@ -1,5 +1,6 @@
 // ENTREPRISE — routes des ressources humaines (/api/rh/…), page gestion/rh.html. Toutes exigent rh-voir ; chaque
 // action vérifie en plus sa propre permission (logique : entreprise/rh.ts).
+import { createHash } from 'node:crypto';
 import { Router, type Request, type Response, type NextFunction } from 'express';
 import type { Employe } from '../../generated/prisma/client.js';
 import { prisma } from '../../socle/db.js';
@@ -13,6 +14,7 @@ import { ajouterSanction, listeTypesSanction, retirerSanction, sanctionsVisibles
 import { terminerServiceDe } from '../services.js';
 import { traiter } from '../refus.js';
 import { jourParis, jourValide, versDate } from '../texte.js';
+import { lireImage } from './apparence.js';
 
 export const rh = Router();
 const voir = permission('rh-voir');
@@ -62,13 +64,26 @@ rh.get('/api/rh/employes/:id', ...voir, async (req, res) => {
   ]);
   res.json({
     ...fichePublique(e, droitsRh(req.compte), true),
-    ...(peutVoirPiece(req.compte, e) && { pieceIdentiteUrl: e.pieceIdentiteUrl, pieceIdentiteUrlMini: e.pieceIdentiteUrlMini }),
+    // adresses du relais (droit relu à chaque lecture), jamais celle du stockage, publique et permanente
+    // ?v= : empreinte courte de l'adresse stockée, pour qu'une pièce remplacée ne reste pas en cache ; clé toujours présente (null sans pièce) pour qui a le droit : le bloc de gestion/rh.js en dépend
+    ...(peutVoirPiece(req.compte, e) && (() => { const v = e.pieceIdentiteUrl ? `?v=${createHash('sha256').update(e.pieceIdentiteUrl).digest('hex').slice(0, 8)}` : ''; return e.pieceIdentiteUrl ? { pieceIdentiteUrl: `/api/rh/employes/${e.id}/piece-identite${v}`, pieceIdentiteUrlMini: `/api/rh/employes/${e.id}/piece-identite-mini${v}` } : { pieceIdentiteUrl: null, pieceIdentiteUrlMini: null }; })()),
     ...(peutLireNotes(req.compte, e) && { notes: e.notes }),
     modifiable: (() => { try { verifierHierarchie(req.compte, e); return true; } catch { return false; } })(),
     compteDuSite: compte ? { nom: compte.nom ?? compte.pseudo, grade: gradeDe(compte.gradeCle)?.libelle ?? null, statut: compte.statut } : null,
     enServiceDepuis: service?.debut ?? null,
   });
 });
+
+// pièce d'identité relayée : le droit est vérifié à chaque lecture (comme la fiche), la réponse n'est jamais gardée
+for (const mini of [false, true]) {
+  rh.get(`/api/rh/employes/:id/piece-identite${mini ? '-mini' : ''}`, ...voir, traiter(async (req, res) => {
+    const e = await prisma.employe.findUnique({ where: { id: intParam(req, 'id') } });
+    const url = mini ? e?.pieceIdentiteUrlMini : e?.pieceIdentiteUrl;
+    if (!e || !url || !peutVoirPiece(req.compte, e)) throw new Refus('Pièce d’identité introuvable.', 404);
+    try { res.set({ 'Content-Type': 'image/webp', 'Cache-Control': 'private, no-store' }).send(await lireImage(url)); }
+    catch (err) { console.error(`[rh] pièce d’identité de la fiche ${e.id} illisible sur le stockage (${(err as Error).message})`); res.status(404).end(); }
+  }));
+}
 
 // historique de la fiche (onglet Activité) : écrit par le serveur, lisible avec rh-voir
 rh.get('/api/rh/employes/:id/historique', ...voir, traiter(async (req, res) => {
@@ -229,6 +244,7 @@ async function changerStatut(req: Request, res: Response, statut: 'actif' | 'ina
     const v = String(body(req).dateDepart ?? '') || jourParis();
     if (!jourValide(v)) throw new Refus('La date de départ doit être une date valide (AAAA-MM-JJ).');
     dateDepart = versDate(v);
+    if (v > jourParis()) throw new Refus('La date de départ ne peut pas être dans le futur : saisissez le jour du départ ou une date passée.');
     if (e.dateArrivee && dateDepart < e.dateArrivee) throw new Refus('La date de départ ne peut pas précéder la date d’arrivée.');
   } else { gradeExistePourReactivation(e.gradeCle); await verifierDroitsDuCompte(req.compte, e.discordId, e.gradeCle); }   // réactiver redonne le grade de la fiche
   await prisma.$transaction(async tx => {

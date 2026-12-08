@@ -41,6 +41,10 @@ test('une date de départ saisie sur une fiche inactive est conservée', () => {
   assert.equal(lireChamps({ ...base, statut: 'inactif', dateDepart: '2026-03-01' }, null).dateDepart?.toISOString().slice(0, 10), '2026-03-01');
 });
 
+test('une date de départ future est refusée (purge de la pièce d’identité)', () => {
+  assert.throws(() => lireChamps({ ...base, statut: 'inactif', dateDepart: '2099-01-01' }, null), /futur/);
+});
+
 test('definirMaFiche : un appel qui ne porte que le téléphone garde le RIB (et inversement)', async () => {
   await definirMaFiche(DISCORD, { telephone: '555-0199' });
   let f = await prisma.employe.findUniqueOrThrow({ where: { discordId: DISCORD } });

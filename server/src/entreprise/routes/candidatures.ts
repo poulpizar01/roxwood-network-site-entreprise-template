@@ -11,7 +11,9 @@ import {
   listerCandidatures, listerPiecesDemandees, listerQuestions, PIECE_MAX_MO, PIECES_MAX, modifierNotesCandidature, modifierQuestion, modifierSalonCandidature, monVote, ordonnerQuestions, refuserCandidature, reglagesRecrutement,
   supprimerCandidature, supprimerQuestion, voter,
 } from '../candidatures.js';
-import { traiter } from '../refus.js';
+import { prisma } from '../../socle/db.js';
+import { Refus, traiter } from '../refus.js';
+import { lireImage } from './apparence.js';
 
 export const candidatures = Router();
 const voir = permission('rh-voir');
@@ -57,6 +59,15 @@ candidatures.put('/api/candidatures/questions/:id', ...voir, parametrer, traiter
 candidatures.delete('/api/candidatures/questions/:id', ...voir, parametrer, traiter(async (req, res) => { await supprimerQuestion(intParam(req, 'id')); res.json({ questions: await listerQuestions() }); }));
 
 candidatures.get('/api/candidatures', ...voir, traiter(async (req, res) => { const d = await droits(req); res.json({ candidatures: await listerCandidatures(d.has('piece-voir'), d.has('sensible-voir')) }); }));
+// pièce jointe relayée : rh-voir + rh-piece-voir relus à chaque lecture, jamais gardée en cache
+for (const mini of [false, true]) {
+  candidatures.get(`/api/candidatures/:id/pieces/:pid${mini ? '/mini' : ''}`, ...voir, traiter(async (req, res) => {
+    const piece = (await droits(req)).has('piece-voir') ? await prisma.pieceCandidature.findFirst({ where: { id: intParam(req, 'pid'), candidatureId: intParam(req, 'id') } }) : null;
+    if (!piece) throw new Refus('Pièce introuvable.', 404);
+    try { res.set({ 'Content-Type': 'image/webp', 'Cache-Control': 'private, no-store' }).send(await lireImage(mini ? piece.urlMini : piece.url)); }
+    catch (err) { console.error(`[recrutement] pièce ${piece.id} illisible sur le stockage (${(err as Error).message})`); res.status(404).end(); }
+  }));
+}
 candidatures.get('/api/candidatures/:id/mon-vote', ...voir, traiter(async (req, res) => { res.json({ vote: await monVote(intParam(req, 'id'), req.compte.id) }); }));
 candidatures.put('/api/candidatures/:id/vote', ...voir, traiter(async (req, res) => { await voter(intParam(req, 'id'), req.compte.id, body(req).valeur); res.json({ ok: true }); }));
 

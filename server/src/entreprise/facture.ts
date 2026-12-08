@@ -405,6 +405,21 @@ export async function recevoirFactureCommande(e: EvenementBot): Promise<void> {
   });
 }
 
+// Clé d'idempotence d'un paiement constaté en jeu : même logique que clesRun (run.ts) — clé « v2 » fondée sur messageId +
+// embedIndex quand le bot les joint, sinon clé d'avant ; `anciens` : clés d'une ligne enregistrée avant la mise à jour.
+export function clesFacture(p: Record<string, unknown>, sentAt: unknown, log: Date, discordId: string, montant: number): { idBot: string; anciens: string[] } {
+  const parsed = (p.parsed ?? {}) as Record<string, unknown>;
+  const h = (v: string) => 'inv-' + crypto.createHash('sha256').update(v).digest('hex').slice(0, 40);
+  const v1 = h(JSON.stringify([log.toISOString(), discordId, p.jobId, parsed.payerName, montant]));
+  // factures enregistrées avant l'abandon du repli sur sentAt : leur identifiant se calculait avec l'heure d'envoi
+  const sentAncien = h([sentAt, discordId, parsed.amount, parsed.payerName, p.jobId, p.logTimestamp, p.description].map(v => String(v ?? '')).join('|'));
+  const msg = String(p.messageId ?? ''), rang = p.embedIndex;
+  if (/^\d{15,22}$/.test(msg) && typeof rang === 'number' && Number.isInteger(rang) && rang >= 0 && rang <= 100) {
+    return { idBot: h(JSON.stringify(['v2', msg, rang])), anciens: [v1, sentAncien] };
+  }
+  return { idBot: v1, anciens: [sentAncien] };
+}
+
 // Traitement de l'événement monitoring.invoice (entreprise.webhooks) : paiement d'une facture constaté en jeu, lu par
 // le bot dans un salon de monitoring FiveM (docs/webhooks.md). Pas d'identifiant du bot propre à l'événement : le
 // dédoublonnage des renvois est déjà assuré par le socle (empreinte du corps, socle/routes/webhooks.ts).
@@ -436,13 +451,8 @@ export async function recevoirFactureMonitoring(e: EvenementBot): Promise<void> 
   // identifie le log. Absent ou illisible : ignoré sans erreur (le bot ne réessaie pas) plutôt que de risquer un doublon.
   const log = typeof p.logTimestamp === 'string' ? new Date(p.logTimestamp) : null;
   if (!log || Number.isNaN(log.getTime())) { console.warn('[facture] événement monitoring.invoice ignoré : logTimestamp absent ou illisible'); return; }
-  const idBot = 'inv-' + crypto.createHash('sha256')
-    .update(JSON.stringify([log.toISOString(), discordId, p.jobId, parsed.payerName, montant])).digest('hex').slice(0, 40);
-  // factures enregistrées avant l'abandon du repli sur sentAt : leur identifiant se calculait avec l'heure d'envoi
-  const ancienId = 'inv-' + crypto.createHash('sha256')
-    .update([e.sentAt, discordId, parsed.amount, parsed.payerName, p.jobId, p.logTimestamp, p.description].map(v => String(v ?? '')).join('|'))
-    .digest('hex').slice(0, 40);
-  if (await prisma.facture.findUnique({ where: { idBot: ancienId }, select: { id: true } })) return;
+  const { idBot, anciens } = clesFacture(p, e.sentAt, log, discordId, montant);
+  for (const ancien of anciens) if (await prisma.facture.findUnique({ where: { idBot: ancien }, select: { id: true } })) return;
   const dateFacture = instantLogBot(p, e.sentAt);
   // semaine verrouillée par la DOT : paiement abandonné, ni ajouté à cette semaine ni déplacé dans une autre ; contrôle
   // refait sous le verrou de la semaine, dans la transaction de l'écriture (verrou-semaine.ts)

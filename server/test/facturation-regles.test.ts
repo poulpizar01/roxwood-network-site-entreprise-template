@@ -105,6 +105,10 @@ test('statut : une facture de la boutique ne s’annule pas ici, une facture pay
   const statut = (id: number, s: string) => appeler('gest', 'POST', `/api/compta/factures/${id}/statut`, { statut: s }).then(r => r.status);
   assert.deepEqual([await statut(boutique.id, 'ANNULEE'), await statut(payee.id, 'EN_ATTENTE'), await statut(devis.id, 'PAYEE'), await statut(bot.id, 'ANNULEE')], [409, 409, 409, 403]);
   assert.equal(await statut(boutique.id, 'PAYEE'), 200, 'payée / en attente restent possibles pour la boutique');
+  // facture manuelle annulée par un avoir : elle ne redevient ni « en attente » ni « payée »
+  const compensee = await doc({ statutPaiement: 'ANNULEE' });
+  await doc({ clientNom: `${CLIENT} avoir`, avoirDeId: compensee.id, sousTotal: -1000, total: -1000, statutPaiement: 'PAYEE' });
+  assert.deepEqual([await statut(compensee.id, 'EN_ATTENTE'), await statut(compensee.id, 'PAYEE')], [409, 409]);
 });
 
 // ENTREPRISE.md, Verrou de semaine : une semaine verrouillée est verrouillée — aucune facture n'y entre, n'en sort, ne s'y annule

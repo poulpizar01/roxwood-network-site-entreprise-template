@@ -511,7 +511,7 @@ function rendreDocumentFacture(f) {
   const note = detailSourceFacture(f);
   return `<div class="facture-doc">
     <header class="facture-doc-entete">
-      <div class="facture-doc-marque"><img src="/assets/logo.png" alt="" class="facture-doc-logo"><strong>${echapper(socle.nomSite)}</strong></div>
+      <div class="facture-doc-marque"><img src="/assets/logo-mini.png" alt="" class="facture-doc-logo"><strong>${echapper(socle.nomSite)}</strong></div>
       <div class="facture-doc-ref">
         <span class="facture-doc-ref-libelle">${estDevis(f) ? "Devis" : "Facture"}</span>
         <strong>${echapper(f.numeroFacture) || `N° ${f.id}`}</strong>

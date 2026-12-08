@@ -26,6 +26,21 @@ async function ficheParNom(nom: string) {
   return fiches.length === 1 ? fiches[0]! : null;
 }
 
+// Clé d'idempotence d'une vente. Le bot récent joint messageId + embedIndex (identité stable du log) : clé « v2 », qui distingue
+// deux ventes identiques à la même seconde. Sans eux (ancien bot), clé d'avant (heure du log, vendeur, métier, description).
+// `anciens` : clés d'une ligne déjà enregistrée avant la mise à jour, pour qu'un rejeu de celle-ci ne soit pas compté deux fois ;
+// une ligne v2 n'écrit jamais de clé v1, donc deux ventes identiques reçues par le bot récent ne se bloquent pas entre elles.
+export function clesRun(p: Record<string, unknown>, sentAt: unknown, log: Date, discordId: string): { idBot: string; anciens: string[] } {
+  const h = (v: string) => 'run-' + crypto.createHash('sha256').update(v).digest('hex').slice(0, 40);
+  const v1 = h(JSON.stringify([log.toISOString(), discordId, p.jobId, p.description]));
+  const sentAncien = h([sentAt, discordId, (p.parsed as Record<string, unknown>)?.quantity, (p.parsed as Record<string, unknown>)?.totalPrice, p.jobId, p.logTimestamp, p.description].map(v => String(v ?? '')).join('|'));
+  const msg = String(p.messageId ?? ''), rang = p.embedIndex;
+  if (/^\d{15,22}$/.test(msg) && typeof rang === 'number' && Number.isInteger(rang) && rang >= 0 && rang <= 100) {
+    return { idBot: h(JSON.stringify(['v2', msg, rang])), anciens: [v1, sentAncien] };
+  }
+  return { idBot: v1, anciens: sentAncien !== v1 ? [sentAncien] : [] };
+}
+
 export async function recevoirRun(e: EvenementBot): Promise<void> {
   const p = e.payload as Record<string, unknown> | null;
   const parsed = p?.parsed as Record<string, unknown> | null | undefined;
@@ -55,11 +70,8 @@ export async function recevoirRun(e: EvenementBot): Promise<void> {
   // rejeu : ignorée et journalisée, sans erreur (le bot ne doit pas réessayer).
   const log = typeof p.logTimestamp === 'string' ? new Date(p.logTimestamp) : null;
   if (!log || Number.isNaN(log.getTime())) { console.warn('[run] événement monitoring.sale ignoré : logTimestamp absent ou illisible'); return; }
-  const ancienId = 'run-' + crypto.createHash('sha256')
-    .update([e.sentAt, discordId, parsed.quantity, parsed.totalPrice, p.jobId, p.logTimestamp, p.description].map(v => String(v ?? '')).join('|'))
-    .digest('hex').slice(0, 40);
-  const idBot = 'run-' + crypto.createHash('sha256').update(JSON.stringify([log.toISOString(), discordId, p.jobId, p.description])).digest('hex').slice(0, 40);
-  if (ancienId !== idBot && await prisma.run.findUnique({ where: { idBot: ancienId }, select: { id: true } })) return;
+  const { idBot, anciens } = clesRun(p, e.sentAt, log, discordId);
+  for (const ancien of anciens) if (await prisma.run.findUnique({ where: { idBot: ancien }, select: { id: true } })) return;
   const creeLe = instantLogBot(p, e.sentAt);
   // semaine verrouillée par la DOT : la vente est abandonnée, ni ajoutée à cette semaine ni déplacée dans une autre
   // (un 500 ferait réessayer le bot pour rien) ; contrôle refait sous le verrou de la semaine (verrou-semaine.ts)

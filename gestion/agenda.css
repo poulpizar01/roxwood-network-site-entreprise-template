@@ -158,6 +158,7 @@
   font-size: var(--fs-1); color: var(--text); cursor: pointer;
 }
 .agenda-mois-evenement:hover, .agenda-mois-evenement:focus-visible { background: var(--vis-fond-fort); outline: none; }
+.agenda-mois-evenement:focus-visible { box-shadow: 0 0 0 2px var(--vis); }
 .agenda-mois-heure { color: var(--vis); font-variant-numeric: tabular-nums; }
 .agenda-mois-plus { align-self: flex-start; padding: 0 4px; border: 0; background: none; font: inherit; font-size: var(--fs-1); color: var(--accent-clair); cursor: pointer; }
 .agenda-mois-ajouter {

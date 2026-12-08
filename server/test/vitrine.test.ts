@@ -79,6 +79,11 @@ test('injecterVitrine : sections remplies et montrées, saisies échappées, don
   assert.equal(JSON.parse(json)[0].description, 'd </script><script>x');
 });
 
+test('injecterVitrine : une carte sans photo porte carte--sans-photo', () => {
+  assert.ok(injecterVitrine(PAGE, [service], []).indexOf('carte--sans-photo') < 0);
+  assert.ok(injecterVitrine(PAGE, [{ ...service, urlPhotoMini: undefined }], []).includes('carte--sans-photo'));
+});
+
 test('injecterVitrine : rien à montrer, sections laissées cachées', () => {
   assert.equal(injecterVitrine(PAGE, [], []), PAGE);
 });

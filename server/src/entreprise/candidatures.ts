@@ -234,7 +234,7 @@ export async function listerCandidatures(voitPieces: boolean, voitSensible: bool
     return {
       ...c,
       reponses: (Array.isArray(reponses) ? reponses as unknown as Reponse[] : []).filter(r => voitSensible || (r.champFiche !== 'telephone' && r.champFiche !== 'rib')).map(({ libelle, valeur }) => ({ libelle, valeur })),
-      pieces: voitPieces ? pieces.map(p => ({ id: p.id, libelle: p.libelle, url: p.url, urlMini: p.urlMini })) : [],
+      pieces: voitPieces ? pieces.map(p => ({ id: p.id, libelle: p.libelle, url: `/api/candidatures/${c.id}/pieces/${p.id}`, urlMini: `/api/candidatures/${c.id}/pieces/${p.id}/mini` })) : [],   // relais : jamais l'adresse du stockage
       nombrePieces: pieces.length,
       votes: { pour: de('pour').length, contre: de('contre').length, abstention: de('abstention').length },
       votants: { pour: de('pour').map(votant), contre: de('contre').map(votant), abstention: de('abstention').map(votant) },

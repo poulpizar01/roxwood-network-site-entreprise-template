@@ -244,6 +244,7 @@ export function lireChamps(b: Record<string, unknown>, existante: Employe | null
     if (pris(cle)) {
       const v = texte(b[cle], 10);
       if (v && !jourValide(v)) throw new Refus(`${libelle} doit être une date valide (AAAA-MM-JJ).`);
+      if (cle === 'dateDepart' && v > jourParis()) throw new Refus('La date de départ ne peut pas être dans le futur : saisissez le jour du départ ou une date passée.');
       c[colonne] = v ? versDate(v) : null;
     }
   }
@@ -466,6 +467,22 @@ export async function recevoirCandidature(e: EvenementBot): Promise<void> {
   if (!p || typeof p !== 'object') { console.warn('[rh] candidature ignorée : contenu absent'); return; }
   const ticketId = texte(p.ticketId, 100);
   if (!ticketId) { console.warn('[rh] candidature ignorée : pas de ticketId'); return; }
+  await aLaFile(ticketId, () => traiterCandidature(e, p, ticketId));
+}
+
+// Les traitements d'un même ticket (livraisons simultanées du bot, retraitement depuis RH) passent un par un : file en
+// mémoire, comme salonClient (salon-dossier.ts), sans connexion à la base tenue ni délai qui la relâcherait.
+// shortcut: valable pour une seule instance du serveur (compose.yaml) ; passer à un verrou en base si le site en lance plusieurs.
+const filesTicket = new Map<string, Promise<unknown>>();
+function aLaFile<T>(ticketId: string, travail: () => Promise<T>): Promise<T> {
+  const suite = (filesTicket.get(ticketId) ?? Promise.resolve()).catch(() => {}).then(travail);
+  const fin = suite.catch(() => {});
+  filesTicket.set(ticketId, fin);
+  void fin.then(() => { if (filesTicket.get(ticketId) === fin) filesTicket.delete(ticketId); });
+  return suite;
+}
+
+async function traiterCandidature(e: EvenementBot, p: Record<string, unknown>, ticketId: string): Promise<void> {
   const quand = dateEvenement(e.sentAt);
   const deja = await prisma.arriveeBot.findUnique({ where: { ticketId } });
   if (deja?.evenementLe && quand && quand <= deja.evenementLe) return;   // plus ancien que ce qui est déjà appliqué
@@ -473,7 +490,8 @@ export async function recevoirCandidature(e: EvenementBot): Promise<void> {
   if (p.status === 'REJECTED') {
     // ticket inconnu : consigné écarté, pour qu'une acceptation plus ancienne arrivée en retard ne crée pas de fiche
     if (!deja) await prisma.arriveeBot.create({ data: { ticketId, discordId, resultat: 'ecartee', motif: 'Candidature refusée dans Discord.', evenementLe: quand } }).catch(e => { if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002')) throw e; });
-    else if (EN_SUSPENS.includes(deja.resultat)) await prisma.arriveeBot.update({ where: { id: deja.id }, data: { resultat: 'ecartee', motif: 'Candidature refusée dans Discord.', reponses: Prisma.DbNull, evenementLe: quand } });
+    // `ecartee` (en attente/entretien) aussi : sinon une acceptation en échec rejouée ensuite passerait le contrôle d'ordre
+    else if (EN_SUSPENS.includes(deja.resultat) || deja.resultat === 'ecartee') await prisma.arriveeBot.update({ where: { id: deja.id }, data: { resultat: 'ecartee', motif: 'Candidature refusée dans Discord.', reponses: Prisma.DbNull, evenementLe: quand } });
     // fiche déjà créée : rien n'est défait, RH est prévenue
     else if (deja.resultat === 'creee') await prisma.arriveeBot.update({ where: { id: deja.id }, data: { motif: 'Refusée dans Discord après la création de la fiche : à vérifier.', evenementLe: quand } });
     return;
@@ -505,6 +523,11 @@ export async function recevoirCandidature(e: EvenementBot): Promise<void> {
 
 // retraiter un ticket « à traiter », avec les réglages actuels
 export async function traiterEnSuspens(id: number): Promise<Resultat> {
+  const t = await prisma.arriveeBot.findUnique({ where: { id }, select: { ticketId: true } });
+  if (!t) throw new Refus('Candidature introuvable.', 404);
+  return aLaFile(t.ticketId, () => retraiter(id));
+}
+async function retraiter(id: number): Promise<Resultat> {
   const a = await prisma.arriveeBot.findUnique({ where: { id } });
   if (!a) throw new Refus('Candidature introuvable.', 404);
   if (!EN_SUSPENS.includes(a.resultat)) throw new Refus('Cette candidature a déjà été traitée.', 409);

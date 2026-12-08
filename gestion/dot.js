@@ -142,7 +142,10 @@ function majEtatVerrouillage(r) {
     const qui = r.verrouilleeAuto ? "automatiquement (personne ne l’avait validée)" : "manuellement";
     bandeau.innerHTML = `${gestion.ico("lock")} Déclaration verrouillée ${qui} le ${formaterDateHeureCompta(r.verrouilleeLe)} : elle ne change plus, même si le relevé Tablettes ou le barème changent ensuite.`;
   } else if (r.enAttenteVerrouillage) {
-    bandeau.innerHTML = `${gestion.ico("sync")} Semaine passée non validée : elle sera verrouillée automatiquement d’ici peu, telle qu’elle est maintenant.`;
+    // règle de decisionVerrouAuto : au plus tard le mercredi 23 h 59 (heure de Paris) de la semaine SUIVANTE (lundi + 9 jours)
+    const lundi = new Date(`${r.semaine}T12:00:00Z`), mercredi = new Date(lundi.getTime() + 9 * 86400000);
+    const jour = (d, opt) => d.toLocaleDateString("fr-FR", { ...opt, timeZone: "UTC" }).replace(/\b1 /, "1er "); // \b : « mercredi 1 déc. » aussi
+    bandeau.innerHTML = `${gestion.ico("sync")} Semaine du ${jour(lundi, { day: "numeric", month: "short" })} non validée : elle sera verrouillée automatiquement au plus tard le ${jour(mercredi, { weekday: "long", day: "numeric", month: "short" })} à 23 h 59, telle qu’elle sera à ce moment-là.`;
   }
   bandeau.classList.toggle("cache", !verrouillee && !r.enAttenteVerrouillage);
   document.getElementById("formulaire-solde-bancaire").classList.toggle("cache", verrouillee);

@@ -116,7 +116,7 @@ export async function salariesDot(iso: string) {
 
   const idsEmployes = employes.map(e => e.id);
   const { debut, fin } = plageSemaine(iso);
-  const comptees = await facturesComptees();
+  const comptees = await facturesComptees(debut, fin);
   const [sommeRuns, sommeFactures] = idsEmployes.length ? await Promise.all([
     prisma.run.groupBy({ by: ['employeId'], where: { employeId: { in: idsEmployes }, creeLe: { gte: debut, lt: fin } }, _sum: { quantite: true } }),
     prisma.facture.groupBy({ by: ['employeId'], where: { employeId: { in: idsEmployes }, dateFacture: { gte: debut, lt: fin }, ...comptees }, _sum: { total: true } }),
@@ -150,10 +150,11 @@ export async function salariesDot(iso: string) {
 // salariesPrecalcules : pour que construireEtVerrouiller ne relance pas salariesDot() une seconde fois en
 // parallèle du tableau figé dans la même déclaration (les deux pourraient sinon diverger sur une écriture concurrente)
 export async function resumeDot(iso: string, salariesPrecalcules?: Awaited<ReturnType<typeof salariesDot>>) {
-  const [releve, ecritures, bareme, baremeRichesse, salaries, nombreEmployes] = await Promise.all([
+  const [releve, ecritures, bareme, baremeRichesse, salaries] = await Promise.all([
     dernierReleve(iso), prisma.ecritureDot.findMany({ where: { semaine: semaineDate(iso) } }), prisma.baremeImposition.findMany({ orderBy: { seuilMin: 'asc' } }),
-    prisma.baremeRichesse.findMany({ orderBy: { seuilMin: 'asc' } }), salariesPrecalcules ?? salariesDot(iso), prisma.employe.count({ where: { statut: 'actif' } }),
+    prisma.baremeRichesse.findMany({ orderBy: { seuilMin: 'asc' } }), salariesPrecalcules ?? salariesDot(iso),
   ]);
+  const nombreEmployes = salaries.agents.length;   // les salariés de la semaine, pas l'effectif du jour du calcul
   const caTablette = releve ? caBrutReleve(releve.colonnes, releve.lignes) : null;
   const recettes = ecritures.filter(e => e.type === 'recette').reduce((s, e) => s + e.montant, 0);
   const ca = caTablette === null && !recettes ? null : (caTablette ?? 0) + recettes;
@@ -201,8 +202,12 @@ export async function empreinteSemaine(iso: string): Promise<string> {
     (await prisma.importCompta.findFirst({ where: { type: 'tablettes', semaine: semaineDate(iso) }, orderBy: [{ importeLe: 'desc' }, { id: 'desc' }], select: { id: true } }))?.id ?? null,
     await prisma.primeEmployeSemaine.findMany({ where: { semaine: semaineDate(iso) }, orderBy: { employeId: 'asc' }, select: { employeId: true, montant: true } }),
     await prisma.run.aggregate({ where: { creeLe: { gte: debut, lt: fin } }, _count: { _all: true }, _max: { id: true } }),
-    await prisma.facture.aggregate({ where: { dateFacture: { gte: debut, lt: fin }, ...await facturesComptees() }, _count: { _all: true }, _max: { id: true }, _sum: { total: true } }),
+    await prisma.facture.aggregate({ where: { dateFacture: { gte: debut, lt: fin }, ...await facturesComptees(debut, fin) }, _count: { _all: true }, _max: { id: true }, _sum: { total: true } }),
     await prisma.service.aggregate({ where: { debut: { gte: debut, lt: fin } }, _count: { _all: true }, _max: { majLe: true } }),
+    // fiches (grade, statut, dates) et barèmes de paie (rémunérations, paliers communs, quotas) : une promotion ou un
+    // changement de barème pendant le calcul changerait la paie figée
+    await prisma.employe.findMany({ orderBy: { id: 'asc' }, select: { id: true, gradeCle: true, statut: true, dateArrivee: true, dateDepart: true } }),
+    await paieGrades(),
   ]);
 }
 
@@ -292,7 +297,11 @@ export async function graphiqueDot(iso: string) {
   for (let i = 0; i < semaines.length; i += 3) {
     points.push(...await Promise.all(semaines.slice(i, i + 3).map(async s => {
       const fige = resumeFige.get(s);
-      return pointGraphique(s, fige ?? await resumeDot(s), !fige);
+      if (fige) return pointGraphique(s, fige, false);
+      // sans relevé exploitable ni recette, le point est un trou quel que soit le reste : pas de calcul complet pour rien
+      const [releve, recettes] = await Promise.all([dernierReleve(s), prisma.ecritureDot.aggregate({ where: { semaine: semaineDate(s), type: 'recette' }, _sum: { montant: true } })]);
+      const sansCa = !recettes._sum.montant && !(releve && caBrutReleve(releve.colonnes, releve.lignes) !== null);
+      return pointGraphique(s, sansCa ? { caBrut: null } as ResumeSemaine : await resumeDot(s), true);
     })));
   }
   return { semaines: points, reperes: reperesGraphique(points) };
