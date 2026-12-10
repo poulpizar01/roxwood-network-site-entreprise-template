@@ -12,7 +12,7 @@ import { LienRefuse, telecharger } from '../telechargement.js';
 
 export const imageLien = Router();
 
-const OCTETS_MAX = 15 * 1024 * 1024;
+const OCTETS_MAX = 10 * 1024 * 1024;
 const PIXELS_MAX = 25_000_000;   // comme à la réception d'un fichier (images.ts)
 const FORMATS = ['jpeg', 'png', 'webp'];
 // chaque image reste en mémoire le temps d'être renvoyée : peu à la fois

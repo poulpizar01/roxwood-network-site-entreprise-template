@@ -10,7 +10,7 @@ L'onglet **Images** regroupe les images de la marque. Elles s'affichent sur les 
 ::: etapes
 **Ouvrez l'onglet** **Images** de la page Paramètres.
 **Repérez l'image.** Chaque carte donne son nom, son usage et ses proportions d'origine.
-**Cliquez sur** [Remplacer] et choisissez un fichier PNG, JPEG ou WebP de 15 Mo au plus.
+**Cliquez sur** [Remplacer] et choisissez un fichier PNG, JPEG ou WebP de 10 Mo au plus.
 **Attendez la confirmation.** Le message « Image remplacée ✓ Elle s'affiche partout. » apparaît. Il n'y a pas de bouton Enregistrer : le changement est immédiat.
 :::
 

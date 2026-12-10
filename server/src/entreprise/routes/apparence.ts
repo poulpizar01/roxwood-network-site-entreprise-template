@@ -29,7 +29,7 @@ const PAR_CLE = new Map<string, (typeof IMAGES_MARQUE)[number]>(IMAGES_MARQUE.ma
 // octets déjà relus, par adresse (un remplacement crée une nouvelle adresse) ; LRU borné en octets (une Map garde l'ordre
 // d'insertion : relire une entrée la remet en dernier, la plus ancienne est la première à sortir)
 const octetsParUrl = new Map<string, Buffer>();
-const OCTETS_MAX = 15 * 1024 * 1024;
+const OCTETS_MAX = 10 * 1024 * 1024;
 const CACHE_OCTETS_MAX = 40 * 1024 * 1024;
 let cacheOctets = 0;
 // Stockage lent ou coupé : ces images sont demandées à chaque page, par chaque visiteur. Une lecture en cours est

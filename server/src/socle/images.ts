@@ -6,7 +6,7 @@
 //   });
 // Seul un fichier envoyé au site entre sur le stockage. Dans l'ordinateur en jeu, une image donnée par son adresse est
 // d'abord rendue au navigateur (routes/image-lien.ts), puis envoyée comme un fichier : ces routes ne changent pas.
-// Contrôles : 15 Mo par défaut, 25 mégapixels, contenu réellement jpg / png / webp (pas seulement l'extension), une image par
+// Contrôles : 10 Mo par défaut, 25 mégapixels, contenu réellement jpg / png / webp (pas seulement l'extension), une image par
 // envoi ; réencodage WebP (1 800 px + miniature 600 px), orientation appliquée, métadonnées (GPS…) retirées.
 import crypto from 'node:crypto';
 import type { Request, RequestHandler, Response } from 'express';
@@ -30,7 +30,7 @@ const stockagePret: RequestHandler = (_req, res, next) => {
   if (storage.accepte) next();
   else res.status(503).json({ error: 'L’envoi d’images n’est pas encore configuré sur ce site.' });
 };
-// Chaque envoi reçu garde son fichier en mémoire (15 Mo au plus) jusqu'à la fin de son traitement : au-delà de quelques
+// Chaque envoi reçu garde son fichier en mémoire (10 Mo au plus) jusqu'à la fin de son traitement : au-delà de quelques
 // envois en même temps, tous comptes confondus, le plafond mémoire du conteneur serait dépassé. Les suivants repassent.
 // La place n'est rendue qu'à la fin du traitement, pas quand le navigateur abandonne : sinon un envoi abandonné
 // libérerait sa place tout en gardant son fichier en mémoire, et le plafond ne protégerait plus rien.
@@ -68,7 +68,7 @@ export function recevoirImageLimitee(maxMo: number): RequestHandler[] {
   });
   return [stockagePret, limits.upload, envoisBornes, lire];
 }
-export const recevoirImage = recevoirImageLimitee(15);
+export const recevoirImage = recevoirImageLimitee(10);
 
 // La route appelle avecImagesRecues pour garder le créneau jusqu'à sa fin, même si la connexion est interrompue.
 export function recevoirImagesLimitees(maxMo: number, maxFichiers: number, champs?: string[]): RequestHandler[] {

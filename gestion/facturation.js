@@ -1047,7 +1047,7 @@ function photoPrestation() {
   $c("prestation-vignette").innerHTML = photo ? `<img src="${echapper(photo)}" alt="">` : "Pas de photo";
   $c("prestation-photo-etat").textContent = !CATALOGUE_INFO.stockage ? "Le stockage des images n’est pas configuré : demandez-le à la personne qui s’occupe du site."
     : PHOTO_EN_ATTENTE ? `« ${PHOTO_EN_ATTENTE.name} » sera enregistrée avec la prestation.`
-    : p?.photo ? "Photo envoyée, réencodée en WebP." : "PNG, JPEG ou WebP, 15 Mo au plus. Sans photo, la carte garde un fond uni.";
+    : p?.photo ? "Photo envoyée, réencodée en WebP." : "PNG, JPEG ou WebP, 10 Mo au plus. Sans photo, la carte garde un fond uni.";
   $c("prestation-photo-choisir").disabled = !CATALOGUE_INFO.stockage;
   $c("prestation-photo-choisir").textContent = photo ? "Remplacer la photo" : "Choisir une photo";
   $c("prestation-photo-retirer").classList.toggle("cache", !photo);

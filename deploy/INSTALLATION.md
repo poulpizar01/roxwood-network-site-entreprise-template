@@ -66,7 +66,7 @@ Ordre commun (super-admin, grades, employés) : [`server/README.md`](../server/R
        proxy_read_timeout 180s;
    }
    ```
-   `client_max_body_size 16m` du bloc HTTPS s'applique aussi ici (15 Mo par image ; 10 Mo en tout pour les pièces d'une candidature). Une route d'envoi ajoutée plus tard par le site s'ajoute au motif.
+   `client_max_body_size 11m` du bloc HTTPS s'applique aussi ici (10 Mo par image ; 5 Mo en tout pour les pièces d'une candidature). Une route d'envoi ajoutée plus tard par le site s'ajoute au motif.
 
 ## 6. Vérifications
 

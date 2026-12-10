@@ -32,7 +32,7 @@ Prérequis de certbot : le domaine pointe déjà sur le VPS (`dig +short <domain
 | `location ~* ^/auth/folkos/?$` | Transmet le cookie comme la route générale et désactive le journal d’erreur nginx brut pour cette route. Le statut HTTP reste dans le journal d’accès et le diagnostic FolkOS dans celui de l’application. |
 | `server_tokens off` | nginx ne révèle plus sa version dans ses réponses et ses pages d'erreur. |
 | `location = /healthz { return 404; }` | Le contrôle de santé (une lecture en base par appel) n'est pas joignable d'Internet : Docker interroge le conteneur directement. |
-| `client_max_body_size 16m` | Taille maximale d'une requête. Le site accepte des images jusqu'à 15 Mo ; sans cette ligne, nginx refuse tout au-delà de 1 Mo (erreur 413). |
+| `client_max_body_size 11m` | Taille maximale d'une requête. Le site accepte des images jusqu'à 10 Mo ; sans cette ligne, nginx refuse tout au-delà de 1 Mo (erreur 413). |
 | `proxy_pass http://127.0.0.1:__PORT__` | Transmet la requête au conteneur du site. |
 | `Host`, `X-Real-IP`, `X-Forwarded-For` | Donnent au site le vrai domaine et la vraie adresse IP du visiteur (le site fait confiance à un seul proxy : `trust proxy 1`). Sans eux, les limites de requêtes compteraient tous les visiteurs comme un seul. |
 | `X-Forwarded-Proto` | Indique au site que le visiteur est en HTTPS. Indispensable : le cookie de session est marqué `Secure` et ne serait jamais envoyé sans cette information. |

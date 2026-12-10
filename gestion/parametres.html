@@ -241,7 +241,7 @@
       const fichier = e.target.files?.[0];
       e.target.value = '';
       if (!fichier || !imageVisee) return;
-      if (fichier.size > 15 * 1024 * 1024) { gestion.notifier('Image trop lourde (15 Mo au plus).', 'erreur'); return; }
+      if (fichier.size > 10 * 1024 * 1024) { gestion.notifier('Image trop lourde (10 Mo au plus).', 'erreur'); return; }
       const corps = new FormData();
       corps.append('image', fichier);
       gestion.notifier('Envoi de l’image…');

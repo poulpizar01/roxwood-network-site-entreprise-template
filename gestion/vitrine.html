@@ -425,7 +425,7 @@
       const fichierPhoto = e.target.files?.[0];
       e.target.value = '';
       if (!fichierPhoto) return;
-      if (fichierPhoto.size > 15 * 1024 * 1024) { gestion.message('zone-message-service', 'Image trop lourde : 15 Mo au plus.'); return; }
+      if (fichierPhoto.size > 10 * 1024 * 1024) { gestion.message('zone-message-service', 'Image trop lourde : 10 Mo au plus.'); return; }
       if (!fiche) { definirPhotoEnAttente(fichierPhoto); remplirPhoto(null); modifierFiche(); return; }   // création : envoyée avec le service
       gestion.notifier('Envoi de la photo…');
       try {

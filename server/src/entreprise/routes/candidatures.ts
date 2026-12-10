@@ -31,7 +31,7 @@ const exigerIdentite = (req: Request, res: Response, next: NextFunction) => {
   if (identiteVerifiee(req)) next();
   else res.status(401).json({ error: 'Connectez-vous avec Discord pour envoyer votre candidature.' });
 };
-// une image par pièce demandée (champ « piece-<id> »), 10 Mo pour l'ensemble, 2 au plus : le créneau mémoire du socle est partagé par tout l'envoi
+// une image par pièce demandée (champ « piece-<id> »), 5 Mo pour l'ensemble, 2 au plus : le créneau mémoire du socle est partagé par tout l'envoi
 const recevoirPieces = recevoirImagesLimitees(PIECE_MAX_MO, PIECES_MAX);
 candidatures.post('/api/candidatures', limiteCandidatures, exigerIdentite, ...recevoirPieces, traiter(avecImagesRecues(async (req, res) => {
   const c = await creerCandidature(body(req), identiteVerifiee(req), (req.files as Express.Multer.File[] | undefined) ?? []);

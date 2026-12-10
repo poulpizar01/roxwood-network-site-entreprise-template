@@ -30,7 +30,7 @@ export const CHAMPS_FICHE = ['telephone', 'rib', 'idUnique'] as const;
 export type ChampFiche = typeof CHAMPS_FICHE[number];
 export const LIBELLES_FICHE: Record<ChampFiche, string> = { telephone: 'Téléphone', rib: 'RIB', idUnique: 'ID Unique' };
 export type ModeChamp = 'aucun' | 'facultatif' | 'obligatoire';
-export const QUESTIONS_MAX = 15, PIECES_MAX = 2, PIECE_MAX_MO = 10;   // 10 Mo pour l'ensemble des pièces d'un dépôt (contrôlé dans fichiersParPiece)
+export const QUESTIONS_MAX = 15, PIECES_MAX = 2, PIECE_MAX_MO = 5;   // 5 Mo pour l'ensemble des pièces d'un dépôt (contrôlé dans fichiersParPiece)
 
 const texte = (v: unknown, max: number): string => String(v ?? '').trim().slice(0, max);
 

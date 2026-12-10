@@ -305,8 +305,8 @@ $rh('employe-piece').addEventListener('change', e => {
   const fichier = e.target.id === 'piece-fichier' && e.target.files[0];
   if (!fichier) return;
   gestion.message('zone-message-modale-employe', '');
-  if (!/^image\/(png|jpeg|webp)$/.test(fichier.type) || fichier.size > 15 * 1024 * 1024) {
-    gestion.message('zone-message-modale-employe', 'Choisissez une image PNG, JPG ou WebP de 15 Mo au plus.');
+  if (!/^image\/(png|jpeg|webp)$/.test(fichier.type) || fichier.size > 10 * 1024 * 1024) {
+    gestion.message('zone-message-modale-employe', 'Choisissez une image PNG, JPG ou WebP de 10 Mo au plus.');
     return;
   }
   oublierPiece();
