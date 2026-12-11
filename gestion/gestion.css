@@ -1815,8 +1815,9 @@ small { font-size: max(var(--fs-1), 0.85em); }   /* jamais sous 12 px (le <small
 .podium-marche-montant { margin-top: 2px; font-family: var(--display); font-size: var(--fs-6); color: var(--accent-dark); font-variant-numeric: tabular-nums; }
 .podium-marche--1 .podium-marche-montant { font-size: var(--fs-7); }
 
-/* 4e et 5e place : une liste compacte sous le podium, même langage que les lignes de tableau (avatar + nom) */
-.run-podium { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; max-width: 640px; }
+/* 4e et 5e place : une liste compacte centrée sous le podium (à peu près sa largeur : 112 + 132 + 112 + écarts), même
+   langage que les lignes de tableau (avatar + nom) */
+.run-podium { list-style: none; margin: 0 auto; padding: 0; display: flex; flex-direction: column; gap: 8px; max-width: 400px; }
 .run-podium li {
   display: flex; align-items: center; gap: 14px; padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg2);
 }
