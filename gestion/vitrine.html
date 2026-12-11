@@ -34,6 +34,7 @@
     <div class="compta-sous-onglets" role="tablist" aria-label="Rubriques de la vitrine">
       <button type="button" class="compta-sous-onglet actif" role="tab" aria-selected="true" aria-controls="panneau-vitrine-services" data-vitrine-onglet="services"><svg class="ico" aria-hidden="true"><use href="#ico-list"></use></svg> Services</button>
       <button type="button" class="compta-sous-onglet" role="tab" aria-selected="false" aria-controls="panneau-vitrine-recrutement" data-vitrine-onglet="recrutement"><svg class="ico" aria-hidden="true"><use href="#ico-briefcase"></use></svg> Recrutement</button>
+      <button type="button" class="compta-sous-onglet" role="tab" aria-selected="false" aria-controls="panneau-vitrine-presentation" data-vitrine-onglet="presentation"><svg class="ico" aria-hidden="true"><use href="#ico-list"></use></svg> Présentation</button>
     </div>
 
     <section id="panneau-vitrine-services">
@@ -75,6 +76,28 @@
           <button type="submit" class="btn btn-or">Ajouter</button>
         </form>
       </div>
+    </section>
+
+    <section id="panneau-vitrine-presentation" class="cache">
+      <div id="zone-message-presentation" role="status"></div>
+      <form id="form-presentation" class="presentation-form" novalidate>
+        <div class="champ">
+          <label for="presentation-titre">Titre de la section</label>
+          <input type="text" id="presentation-titre" maxlength="80" autocomplete="off">
+        </div>
+        <div class="champ">
+          <label for="presentation-texte">Texte</label>
+          <textarea id="presentation-texte" rows="6" maxlength="1500" aria-describedby="aide-presentation-texte"></textarea>
+          <p class="champ-aide" id="aide-presentation-texte">Affiché à côté des informations, sur la page d’accueil. Un retour à la ligne commence un nouveau paragraphe.</p>
+        </div>
+        <div class="champ" role="group" aria-labelledby="titre-presentation-infos">
+          <div class="service-champ-tete"><h3 id="titre-presentation-infos">Informations affichées</h3><span class="service-compteur" id="presentation-infos-compteur"></span></div>
+          <ol class="service-inclus" id="presentation-infos"></ol>
+          <button type="button" class="btn btn-fantome btn-petit" id="presentation-info-ajouter">Ajouter une information</button>
+          <p class="champ-aide">Dans l’ordre d’affichage : glisser par la poignée, ou flèches haut et bas.</p>
+        </div>
+        <div class="presentation-pied"><button type="submit" class="btn btn-or" id="presentation-enregistrer">Enregistrer</button></div>
+      </form>
     </section>
   </main>
 
@@ -623,16 +646,83 @@
       if (ok) $('poste-nom').focus();
     });
 
-    // ---- onglets Services / Recrutement ----
+    // ---- onglet « Présentation » : titre, texte et informations de la section « Qui sommes-nous » ----
+    const INFOS_MAX = 8, LIBELLE_MAX = 40, VALEUR_MAX = 120;
+    const listeInfos = $('presentation-infos');
+    function ligneInfo(i) {
+      const li = document.createElement('li');
+      li.className = 'service-point presentation-info ligne-triable champ';
+      li.innerHTML = `
+        <button type="button" class="service-point-poignee${PEUT_GERER_SERVICES ? '' : ' cache'}" aria-label="Déplacer cette information (flèches haut et bas)">⠿</button>
+        <input type="text" value="${echapper(i.libelle)}" maxlength="${LIBELLE_MAX}" aria-label="Libellé" data-champ="libelle" autocomplete="off">
+        <input type="text" value="${echapper(i.valeur)}" maxlength="${VALEUR_MAX}" aria-label="Valeur" data-champ="valeur" autocomplete="off">
+        <button type="button" class="actions-icone actions-icone--erreur${PEUT_GERER_SERVICES ? '' : ' cache'}" data-info-retirer aria-label="Retirer cette information">${gestion.ico('trash')}</button>`;
+      li.querySelectorAll('input').forEach(c => { c.readOnly = !PEUT_GERER_SERVICES; });
+      return li;
+    }
+    function majCompteurInfos() {
+      const n = listeInfos.children.length;
+      $('presentation-infos-compteur').textContent = `${n} / ${INFOS_MAX}`;
+      $('presentation-info-ajouter').disabled = n >= INFOS_MAX;
+    }
+    async function chargerPresentation() {
+      try {
+        const { presentation } = await socle.api('/api/vitrine/presentation');
+        $('presentation-titre').value = presentation.titre;
+        $('presentation-texte').value = presentation.texte;
+        listeInfos.innerHTML = '';
+        presentation.infos.forEach(i => listeInfos.appendChild(ligneInfo(i)));
+        majCompteurInfos();
+        ['presentation-titre', 'presentation-texte'].forEach(id => { $(id).readOnly = !PEUT_GERER_SERVICES; });
+        $('presentation-enregistrer').classList.toggle('cache', !PEUT_GERER_SERVICES);
+        $('presentation-info-ajouter').classList.toggle('cache', !PEUT_GERER_SERVICES);
+      } catch (e) { gestion.message('zone-message-presentation', e.message); }
+    }
+    triable(listeInfos, { ligne: '.presentation-info', poignee: '.service-point-poignee' });
+    listeInfos.addEventListener('click', e => {
+      const b = e.target.closest('[data-info-retirer]');
+      if (!b) return;
+      const ligne = b.closest('.presentation-info'), voisine = ligne.nextElementSibling || ligne.previousElementSibling;
+      ligne.remove();
+      majCompteurInfos();
+      (voisine?.querySelector('input') || $('presentation-info-ajouter')).focus();
+    });
+    $('presentation-info-ajouter').addEventListener('click', () => {
+      const ligne = ligneInfo({ libelle: '', valeur: '' });
+      listeInfos.appendChild(ligne);
+      majCompteurInfos();
+      ligne.querySelector('input').focus();
+    });
+    // Entrée dans une information : ajoute la suivante (saisie d'une liste au clavier) au lieu d'envoyer le formulaire
+    listeInfos.addEventListener('keydown', e => {
+      if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return;
+      e.preventDefault();
+      if (!$('presentation-info-ajouter').disabled) $('presentation-info-ajouter').click();
+    });
+    $('form-presentation').addEventListener('submit', async e => {
+      e.preventDefault();
+      if (!PEUT_GERER_SERVICES) return;
+      const infos = [...listeInfos.children].map(li => ({ libelle: li.querySelector('[data-champ="libelle"]').value, valeur: li.querySelector('[data-champ="valeur"]').value }));
+      const bouton = $('presentation-enregistrer');
+      bouton.disabled = true;
+      try {
+        await socle.api('/api/vitrine/presentation', { method: 'PUT', body: { titre: $('presentation-titre').value, texte: $('presentation-texte').value, infos } });
+        gestion.message('zone-message-presentation', '');
+        gestion.notifier('Présentation enregistrée ✓');
+        chargerPresentation();   // relit ce que le serveur a gardé (lignes vides retirées, espaces ôtés)
+      } catch (err) { gestion.message('zone-message-presentation', err.message); $('zone-message-presentation').scrollIntoView({ block: 'nearest' }); }
+      finally { bouton.disabled = false; }
+    });
+
+    // ---- onglets Services / Recrutement / Présentation ----
     function ouvrirOngletVitrine(nom) {
       const surServices = nom === 'services';
       document.querySelectorAll('[data-vitrine-onglet]').forEach(b => { const actif = b.dataset.vitrineOnglet === nom; b.classList.toggle('actif', actif); b.setAttribute('aria-selected', String(actif)); });
       $('panneau-vitrine-services').classList.toggle('cache', !surServices);
-      $('panneau-vitrine-recrutement').classList.toggle('cache', surServices);
+      $('panneau-vitrine-recrutement').classList.toggle('cache', nom !== 'recrutement');
+      $('panneau-vitrine-presentation').classList.toggle('cache', nom !== 'presentation');
       $('vitrine-actions-services').classList.toggle('cache', !surServices || !PEUT_GERER_SERVICES);
-      $('vitrine-sous-titre').textContent = surServices
-        ? 'Les services affichés sur la page d’accueil.'
-        : 'Les postes affichés dans la section Recrutement de la page d’accueil.';
+      $('vitrine-sous-titre').textContent = { services: 'Les services affichés sur la page d’accueil.', recrutement: 'Les postes affichés dans la section Recrutement de la page d’accueil.', presentation: 'La section « Qui sommes-nous » de la page d’accueil.' }[nom];
     }
     document.querySelectorAll('[data-vitrine-onglet]').forEach(btn => btn.addEventListener('click', () => ouvrirOngletVitrine(btn.dataset.vitrineOnglet)));
 
@@ -645,6 +735,7 @@
       PEUT_GERER_POSTES = socle.peut(moi, 'postes');
       document.querySelector('[data-vitrine-onglet="services"]').classList.toggle('cache', !PEUT_VOIR_SERVICES);
       document.querySelector('[data-vitrine-onglet="recrutement"]').classList.toggle('cache', !PEUT_VOIR_POSTES);
+      document.querySelector('[data-vitrine-onglet="presentation"]').classList.toggle('cache', !PEUT_VOIR_SERVICES);   // mêmes droits que les services
       if (!PEUT_VOIR_SERVICES && !PEUT_VOIR_POSTES) {
         document.querySelector('.compta-sous-onglets').classList.add('cache');
         $('panneau-vitrine-services').innerHTML = '<p class="etat-vide">Aucun des deux onglets de cette page ne vous est ouvert.</p>';
@@ -653,6 +744,7 @@
       ouvrirOngletVitrine(PEUT_VOIR_SERVICES ? 'services' : 'recrutement');
       if (PEUT_VOIR_SERVICES) chargerVitrine(); else { $('vitrine-services').innerHTML = ''; $('vitrine-services').removeAttribute('aria-busy'); }
       if (PEUT_VOIR_POSTES) chargerPostes();
+      if (PEUT_VOIR_SERVICES) chargerPresentation();
     }).catch(e => gestion.message('zone-message', e.message));
   </script>
 </body>

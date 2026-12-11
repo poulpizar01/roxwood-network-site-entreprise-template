@@ -3301,6 +3301,11 @@ ol.vitrine-grille { margin: 0; padding: 0; list-style: none; }
 }
 .service-point-poignee:hover { color: var(--accent-clair); background: rgba({{couleur_rvb}}, 0.12); }
 .service-point-poignee:focus-visible { outline: 2px solid var(--accent-clair); outline-offset: -2px; }
+/* Vitrine → Présentation : une information = poignée, libellé, valeur, corbeille ; sous 560 px la valeur passe sous le libellé */
+.presentation-form { max-width: 760px; margin-top: 20px; }
+.presentation-info { grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.3fr) auto; }
+.presentation-pied { display: flex; justify-content: flex-end; margin-top: 8px; }
+@media (max-width: 560px) { .presentation-info { grid-template-columns: auto minmax(0, 1fr) auto; } .presentation-info [data-champ="valeur"] { grid-column: 2; grid-row: 2; } }
 /* aperçu : reprend la fenêtre « Découvrir » de la vitrine (photo, titre, texte, liste cochée, bouton d'action) */
 .service-apercu { position: sticky; top: 0; }
 .service-apercu-fenetre { border: 1px solid var(--border-light); border-radius: var(--radius); overflow: hidden; background: var(--bg); }

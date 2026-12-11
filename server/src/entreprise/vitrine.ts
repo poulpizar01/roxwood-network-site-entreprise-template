@@ -3,6 +3,7 @@
 // définitivement (aucune table ne référence un service par id). Photo : routes/vitrine.ts (clé d'apparence service-<id>).
 import { prisma } from '../socle/db.js';
 import { couleur as validerCouleur } from '../socle/http.js';
+import { definirReglage, reglage } from '../socle/reglages.js';
 import { Refus } from './refus.js';
 
 const texte = (v: unknown, max: number) => String(v ?? '').trim().slice(0, max);
@@ -186,4 +187,66 @@ export function urlPhoto(s: { id: number; masque?: boolean }, photo: { majLe: Da
   if (!photo) return null;
   const base = s.masque ? `/api/vitrine/services/${s.id}/apercu${mini ? '-mini' : ''}` : `/assets/img/service-${s.id}${mini ? '-mini' : ''}.webp`;
   return `${base}?v=${photo.majLe.getTime()}`;
+}
+
+// ---- section « Qui sommes-nous » : titre, texte et informations réglés depuis Vitrine → Présentation ----
+// Un seul réglage JSON (`vitrine.presentation`), sans table. Tant qu'il est vide, index.html garde son texte d'origine ; la gestion
+// le lit alors dans la page servie (extrairePresentation) pour pré-remplir le formulaire. Fonctions pures testées.
+export const CLE_PRESENTATION = 'vitrine.presentation';
+export const TITRE_MAX = 80, TEXTE_MAX = 1500, INFOS_MAX = 8, LIBELLE_MAX = 40, VALEUR_MAX = 120;
+export type Presentation = { titre: string; texte: string; infos: { libelle: string; valeur: string }[] };
+
+export function lirePresentation(b: Record<string, unknown>): Presentation {
+  const titre = texte(b.titre, TITRE_MAX + 1);
+  if (!titre) throw new Refus('Donnez un titre à la section.');
+  if (titre.length > TITRE_MAX) throw new Refus(`Le titre tient en ${TITRE_MAX} caractères au plus.`);
+  const corps = String(b.texte ?? '').trim();
+  if (corps.length > TEXTE_MAX) throw new Refus(`Le texte tient en ${TEXTE_MAX} caractères au plus.`);
+  const lignes = (Array.isArray(b.infos) ? b.infos : []).map(i => ({ libelle: String((i as Record<string, unknown>)?.libelle ?? '').trim(), valeur: String((i as Record<string, unknown>)?.valeur ?? '').trim() }))
+    .filter(i => i.libelle || i.valeur);   // une ligne laissée vide est simplement ignorée
+  if (lignes.length > INFOS_MAX) throw new Refus(`${INFOS_MAX} informations au plus.`);
+  if (lignes.some(i => !i.libelle || !i.valeur)) throw new Refus('Chaque information a un libellé et une valeur.');
+  if (lignes.some(i => i.libelle.length > LIBELLE_MAX)) throw new Refus(`Un libellé tient en ${LIBELLE_MAX} caractères au plus.`);
+  if (lignes.some(i => i.valeur.length > VALEUR_MAX)) throw new Refus(`Une valeur tient en ${VALEUR_MAX} caractères au plus.`);
+  return { titre, texte: corps, infos: lignes };
+}
+export function presentationEnregistree(): Presentation | null {
+  const brut = reglage(CLE_PRESENTATION);
+  if (!brut) return null;
+  try { return lirePresentation(JSON.parse(brut)); } catch { return null; }   // réglage abîmé : on retombe sur la page d'origine
+}
+export async function enregistrerPresentation(b: Record<string, unknown>): Promise<void> {
+  await definirReglage(CLE_PRESENTATION, JSON.stringify(lirePresentation(b)));
+}
+
+const SECTION = /(<section class="section"[^>]* id="entreprise"[^>]*>)([\s\S]*?)(<\/section>)/;
+const TITRE = /(<h2 class="section__titre">)([\s\S]*?)(<\/h2>)/;
+// de la fin du titre à la fin de la colonne de texte (juste avant la liste des informations) : <p> nus ou <div class="texte">
+const CORPS = /(<\/h2>)([\s\S]*?)(<\/div>\s*(?:<!--[\s\S]*?-->\s*)?<dl class="faits">)/;
+const INFOS = /<dl class="faits">[\s\S]*?<\/dl>/;
+const defaire = (v: string) => v.replace(/&#(x?)([0-9a-f]+);/gi, (_m, h: string, n: string) => String.fromCodePoint(parseInt(n, h ? 16 : 10)))
+  .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+
+// remplace titre, texte et informations en gardant la structure de la page (surtitre, enveloppe « texte » éventuelle) ; sans la
+// section attendue, la page est renvoyée telle quelle
+export function injecterPresentation(html: string, p: Presentation): string {
+  const m = SECTION.exec(html);
+  if (!m || !TITRE.test(m[2]) || !CORPS.test(m[2]) || !INFOS.test(m[2])) return html;
+  const paragraphes = p.texte.split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => `<p>${esc(l)}</p>`).join('\n          ');
+  const dl = `<dl class="faits">\n${p.infos.map(i => `          <div><dt>${esc(i.libelle)}</dt><dd>${esc(i.valeur)}</dd></div>`).join('\n')}\n        </dl>`;
+  const interieur = m[2]
+    .replace(TITRE, (_t, a: string, _x, c: string) => `${a}${esc(p.titre)}${c}`)
+    .replace(CORPS, (_t, a: string, milieu: string, fin: string) => `${a}\n          ${/class="texte"/.test(milieu) ? `<div class="texte">\n          ${paragraphes}\n          </div>` : paragraphes}\n        ${fin}`)
+    .replace(INFOS, () => dl);
+  return html.replace(SECTION, () => `${m[1]}${interieur}${m[3]}`);
+}
+
+// l'inverse, sur la page déjà rendue : ce que la section affiche aujourd'hui, pour pré-remplir la gestion tant que rien n'est réglé
+export function extrairePresentation(html: string): Presentation {
+  const m = SECTION.exec(html), interieur = m?.[2] ?? '';
+  const titre = TITRE.exec(interieur)?.[2] ?? '';
+  const corps = CORPS.exec(interieur)?.[2] ?? '';
+  const texteBrut = [...corps.matchAll(/<p>([\s\S]*?)<\/p>/g)].map(x => defaire(x[1]!.trim())).join('\n');
+  const infos = [...(INFOS.exec(interieur)?.[0] ?? '').matchAll(/<dt>([\s\S]*?)<\/dt>\s*<dd>([\s\S]*?)<\/dd>/g)].map(x => ({ libelle: defaire(x[1]!.trim()), valeur: defaire(x[2]!.trim()) }));
+  return { titre: defaire(titre.trim()), texte: texteBrut, infos };
 }

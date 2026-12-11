@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import '../src/entreprise/index.js';   // d'abord : charge les routes dans l'ordre voulu (sinon dépendance circulaire)
 import { prisma } from '../src/socle/db.js';
 import {
-  alternerFonds, creerEtiquette, creerPoste, injecterVitrine, creerService, lireService, listerEtiquettes, listerServices, ordonnerServices, postesPublics, supprimerEtiquette, supprimerService,
+  alternerFonds, creerEtiquette, extrairePresentation, injecterPresentation, lirePresentation, creerPoste, injecterVitrine, creerService, lireService, listerEtiquettes, listerServices, ordonnerServices, postesPublics, supprimerEtiquette, supprimerService,
 } from '../src/entreprise/vitrine.js';
 
 after(async () => {
@@ -95,4 +95,40 @@ test('fonds alternés : comptés sur les sections affichées seulement', () => {
   assert.match(html, /<section class="section section--alt" id="c">/);
   assert.match(html, /<section class="section" id="d">/);
   assert.match(html, /<section class="hero">/);
+});
+
+// ---- présentation (« Qui sommes-nous ») ----
+test('lirePresentation : titre obligatoire, limites, lignes vides ignorées, libellé et valeur ensemble', () => {
+  assert.throws(() => lirePresentation({ titre: ' ' }), /titre/);
+  assert.throws(() => lirePresentation({ titre: 'a'.repeat(81) }), /80/);
+  assert.throws(() => lirePresentation({ titre: 'x', texte: 'a'.repeat(1501) }), /1500/);
+  assert.throws(() => lirePresentation({ titre: 'x', infos: Array.from({ length: 9 }, () => ({ libelle: 'a', valeur: 'b' })) }), /8 informations/);
+  assert.throws(() => lirePresentation({ titre: 'x', infos: [{ libelle: 'Téléphone', valeur: '' }] }), /libellé et une valeur/);
+  assert.throws(() => lirePresentation({ titre: 'x', infos: [{ libelle: 'a'.repeat(41), valeur: 'b' }] }), /40/);
+  assert.deepEqual(lirePresentation({ titre: ' T ', texte: ' un ', infos: [{ libelle: '', valeur: '' }, { libelle: ' A ', valeur: ' b ' }] }), { titre: 'T', texte: 'un', infos: [{ libelle: 'A', valeur: 'b' }] });
+});
+
+const NOUVELLE = { titre: 'Qui <sommes> nous', texte: 'Un.\n\nDeux & demi', infos: [{ libelle: 'Siège', valeur: "face à l'aéroport" }] };
+const AVEC_ENVELOPPE = `<section class="section" id="entreprise"><div class="wrap qui"><div><p class="surtitre">L'entreprise</p><h2 class="section__titre">Qui sommes-nous</h2>
+  <div class="texte"><p>Ancien.</p></div></div>
+  <!-- repères -->
+  <dl class="faits"><div><dt>Téléphone</dt><dd>1983</dd></div></dl></div></section><section class="section" id="contact">suite</section>`;
+const SANS_ENVELOPPE = `<section class="section" id="entreprise"><div class="wrap qui"><div><h2 class="section__titre">Qui sommes-nous</h2><p>Ancien.</p></div><dl class="faits"><div><dt>Téléphone</dt><dd>1983</dd></div></dl></div></section>`;
+
+test('injecterPresentation : garde la structure de la page, échappe la saisie, ne touche pas aux autres sections', () => {
+  const a = injecterPresentation(AVEC_ENVELOPPE, NOUVELLE);
+  assert.match(a, /<p class="surtitre">L'entreprise<\/p>/);
+  assert.match(a, /<h2 class="section__titre">Qui &lt;sommes&gt; nous<\/h2>/);
+  assert.match(a, /<div class="texte">\s*<p>Un\.<\/p>\s*<p>Deux &amp; demi<\/p>\s*<\/div>/);
+  assert.match(a, /<dt>Siège<\/dt><dd>face à l&#39;aéroport<\/dd>/);
+  assert.ok(!a.includes('Ancien') && !a.includes('1983'));
+  assert.ok(a.endsWith('<section class="section" id="contact">suite</section>'));
+  const b = injecterPresentation(SANS_ENVELOPPE, NOUVELLE);
+  assert.ok(!b.includes('class="texte"') && b.includes('<p>Un.</p>'));
+  assert.equal(injecterPresentation('<p>rien</p>', NOUVELLE), '<p>rien</p>');
+});
+
+test('extrairePresentation : relit titre, paragraphes et informations (entités défaites)', () => {
+  assert.deepEqual(extrairePresentation(injecterPresentation(AVEC_ENVELOPPE, NOUVELLE)), { titre: 'Qui <sommes> nous', texte: 'Un.\nDeux & demi', infos: NOUVELLE.infos });
+  assert.deepEqual(extrairePresentation(SANS_ENVELOPPE), { titre: 'Qui sommes-nous', texte: 'Ancien.', infos: [{ libelle: 'Téléphone', valeur: '1983' }] });
 });

@@ -11,7 +11,7 @@ import { cacheAccueil, DUREE_CACHE_ACCUEIL_MS } from '../cache-accueil.js';
 import { MODULES, moduleActif, pagesPubliquesInactives } from '../modules.js';
 import { recrutementSiteActif } from '../recrutement-mode.js';
 import { primesPourVitrine } from '../paie.js';
-import { alternerFonds, injecterVitrine, postesPublics, servicesPublics, urlPhoto } from '../vitrine.js';
+import { alternerFonds, injecterPresentation, injecterVitrine, postesPublics, presentationEnregistree, servicesPublics, urlPhoto } from '../vitrine.js';
 
 export const accueilPublic = Router();
 
@@ -102,6 +102,7 @@ accueilPublic.get(['/', '/index.html'], async (_req, res, next) => {
       // les photos se résolvent sur la liste déjà lue : une seule lecture des services pour la page et son menu
       html = injecterVitrine(html, services.map(s => ({ ...s, urlPhoto: urlPhoto(s, parCle.get(`service-${s.id}`)), urlPhotoMini: urlPhoto(s, parCle.get(`service-${s.id}`), true) })), postes, primes);
     }
+    if (moduleActif('vitrine')) { const p = presentationEnregistree(); if (p) html = injecterPresentation(html, p); }   // réglage en mémoire : rien à mettre en cache
     if (moduleActif('avis')) html = injecterAvis(html, avis);
     if (recrutementSiteActif()) {
       // la section Recrutement s'affiche même sans poste ouvert (candidature spontanée), et ses boutons « Postuler » se montrent

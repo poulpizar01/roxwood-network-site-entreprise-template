@@ -1,14 +1,17 @@
 // ENTREPRISE — routes du module « vitrine » (montées seulement s'il est allumé dans site.json) : services de la page
 // d'accueil, étiquettes, postes ouverts. Public : les services et les postes à pourvoir, et la photo d'un service
 // non masqué ; tout le reste exige vitrine-voir / vitrine (services, étiquettes) ou postes-voir / postes (postes).
+import { join } from 'node:path';
 import { Router, type Request } from 'express';
+import { config } from '../../socle/config.js';
 import { prisma } from '../../socle/db.js';
 import { body, intParam, permission } from '../../socle/http.js';
 import { enregistrerImage, recevoirImage } from '../../socle/images.js';
+import { renderFile } from '../../socle/site.js';
 import { storage } from '../../socle/storage.js';
 import { Refus, traiter } from '../refus.js';
 import {
-  creerEtiquette, creerPoste, creerService, listerEtiquettes, listerPostes, listerServices, modifierEtiquette, modifierPoste, modifierService,
+  creerEtiquette, creerPoste, enregistrerPresentation, extrairePresentation, presentationEnregistree, creerService, listerEtiquettes, listerPostes, listerServices, modifierEtiquette, modifierPoste, modifierService,
   ordonnerServices, postesPublics, urlPhoto, serviceDe, servicesPublics, supprimerEtiquette, supprimerPoste, supprimerService,
 } from '../vitrine.js';
 import { viderCacheAccueil } from '../cache-accueil.js';
@@ -82,6 +85,14 @@ vitrine.post('/api/vitrine/services/:id/photo', ...gererServices, ...recevoirIma
   res.json({ ok: true });
 }));
 vitrine.delete('/api/vitrine/services/:id/photo', ...gererServices, traiter(async (req, res) => { await changerImage(`service-${(await serviceOu404(req)).id}`, null); res.json({ ok: true }); }));
+
+// ---- gestion : section « Qui sommes-nous » (onglet Présentation, mêmes droits que les services) ----
+// rien d'enregistré : le formulaire reprend ce que la page d'accueil affiche aujourd'hui (texte d'origine d'index.html)
+vitrine.get('/api/vitrine/presentation', ...voirServices, traiter(async (_req, res) => {
+  const enregistree = presentationEnregistree();
+  res.json({ presentation: enregistree ?? extrairePresentation(renderFile(join(config.root, 'index.html'))), personnalisee: !!enregistree });
+}));
+vitrine.put('/api/vitrine/presentation', ...gererServices, traiter(async (req, res) => { await enregistrerPresentation(body(req)); res.json({ ok: true }); }));
 
 // ---- gestion : étiquettes ----
 vitrine.post('/api/vitrine/etiquettes', ...gererServices, traiter(async (req, res) => { await creerEtiquette(body(req)); res.status(201).json({ etiquettes: await listerEtiquettes() }); }));
