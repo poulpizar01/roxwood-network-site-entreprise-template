@@ -1782,8 +1782,11 @@ small { font-size: max(var(--fs-1), 0.85em); }   /* jamais sous 12 px (le <small
 
 /* Podium des trois premiers : hauteur des marches selon le rang (la vraie forme d'un podium), le 1er posé en avant
    au centre — même geste qu'un podium physique, pas un simple numéro devant une liste. Ordre visuel 2/1/3 par
-   `order` (flexbox) ; l'ordre du DOM reste 1, 2, 3 pour un lecteur d'écran. */
-.podium-marches { display: flex; align-items: flex-end; justify-content: center; gap: 10px; margin: 0 0 18px; }
+   `order` (flexbox) ; l'ordre du DOM reste 1, 2, 3 pour un lecteur d'écran. Les marches s'étirent à la hauteur de la plus
+   haute, puis descendent d'un cran fixe par rang (margin-top) : la forme 1 > 2 > 3 ne dépend plus du contenu (un nom sur
+   deux lignes, le badge « vous » rendaient sinon la 2e plus haute que la 3e, et les deux podiums différents). */
+/* min-height : les podiums Run et Factures, côte à côte, gardent la même hauteur quel que soit leur contenu */
+.podium-marches { display: flex; align-items: stretch; justify-content: center; gap: 10px; min-height: 244px; margin: 0 0 18px; }
 .podium-marche {
   position: relative; display: flex; flex-direction: column; align-items: center; gap: 5px; width: 112px;
   padding: 20px 10px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg2);
@@ -1794,8 +1797,8 @@ small { font-size: max(var(--fs-1), 0.85em); }   /* jamais sous 12 px (le <small
   border-color: rgba({{couleur_rvb}}, 0.45); background: linear-gradient(160deg, rgba({{couleur_rvb}}, 0.16), var(--bg2) 65%);
   box-shadow: var(--shadow), 0 0 0 1px rgba({{couleur_rvb}}, 0.25);
 }
-.podium-marche--2 { order: 1; animation-delay: 60ms; }
-.podium-marche--3 { order: 3; animation-delay: 260ms; }
+.podium-marche--2 { order: 1; margin-top: 24px; animation-delay: 60ms; }
+.podium-marche--3 { order: 3; margin-top: 40px; animation-delay: 260ms; }
 @keyframes podium-marche-entree { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .podium-marche { animation: none; } }
 .podium-marche-rang {
@@ -1812,7 +1815,7 @@ small { font-size: max(var(--fs-1), 0.85em); }   /* jamais sous 12 px (le <small
 .podium-marche-nom { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 6px; font-weight: 500; color: var(--text); font-size: var(--fs-3); max-width: 100%; overflow-wrap: anywhere; }
 .podium-marche-nom .admin-service-vous { margin-left: 0; }
 .podium-marche-grade { font-size: var(--fs-1); color: var(--text-faint); }
-.podium-marche-montant { margin-top: 2px; font-family: var(--display); font-size: var(--fs-6); color: var(--accent-dark); font-variant-numeric: tabular-nums; }
+.podium-marche-montant { margin-top: auto; padding-top: 2px; font-family: var(--display); font-size: var(--fs-6); color: var(--accent-dark); font-variant-numeric: tabular-nums; }
 .podium-marche--1 .podium-marche-montant { font-size: var(--fs-7); }
 
 /* 4e et 5e place : une liste compacte centrée sous le podium (à peu près sa largeur : 112 + 132 + 112 + écarts), même
