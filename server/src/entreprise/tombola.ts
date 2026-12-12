@@ -238,7 +238,7 @@ const rang = (i: number) => (i ? `${i + 1}e lot` : '1er lot');
 
 // « Un ticket par palier de 1 500 unités vendues en run, du 14 au 20 décembre. »
 function regle(t: VueTombola, unite: string): string {
-  const parts = [t.palierRun ? `par palier de ${nombre(t.palierRun)} ${unite} vendues en run` : '', t.palierFacture ? `par palier de ${nombre(t.palierFacture)} $ facturés` : ''].filter(Boolean);
+  const parts = [t.palierRun ? `par palier de ${nombre(t.palierRun)} ${unite} ${unite === 'unités' ? 'vendues' : 'vendus'} en run` : '', t.palierFacture ? `par palier de ${nombre(t.palierFacture)} $ facturés` : ''].filter(Boolean);
   const debut = versDate(t.semaine!), fin = new Date(debut.getTime() + 6 * JOUR);
   const du = debut.getUTCMonth() === fin.getUTCMonth() ? String(debut.getUTCDate()) : jourMois(debut);
   return `Un ticket ${parts.join(' et ')}, du ${du} au ${jourMois(fin)}.`;
