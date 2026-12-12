@@ -1,14 +1,18 @@
 // ENTREPRISE — relevé Tablettes par semaine (routes/compta.ts, dot.ts), de bout en bout (base réelle, serveur Express
 // éphémère) : un relevé n'appartient qu'à sa semaine, un tableau ambigu est refusé, une semaine verrouillée est figée.
 // Semaines de 2020 et lignes préfixées « zz-test » : sans effet sur les données de démonstration, retirées à la fin.
-import test, { after, before } from 'node:test';
+import nodeTest, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import express from 'express';
+import { moduleActif } from '../src/socle/site.js';
 import '../src/entreprise/index.js';   // d'abord : charge les routes dans l'ordre voulu (sinon dépendance circulaire)
 import { prisma } from '../src/socle/db.js';
 import { chargerGrades } from '../src/socle/droits.js';
 import { compta } from '../src/entreprise/routes/compta.js';
+
+// sans le module « dot » (site.json) : tests sautés
+const test = moduleActif('dot') ? nodeTest : nodeTest.skip;
 
 const S1 = '2020-01-06', S2 = '2020-01-13', S_VERROUILLEE = '2020-01-20';   // trois lundis
 let srv: ReturnType<ReturnType<typeof express>['listen']>, url = '';

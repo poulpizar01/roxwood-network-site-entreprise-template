@@ -3,10 +3,11 @@
 // verrouillée, statut, avoir unique, ligne de paie de l'acteur, paliers réservés à l'administrateur, hiérarchie des grades,
 // commandes du bot simultanées, exclusions bornées à une période. Données « zz-test-fr », semaines de septembre 2024
 // (2024-09-02 verrouillée par ce test). Tout est retiré à la fin.
-import test, { after, before } from 'node:test';
+import nodeTest, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import express from 'express';
+import { moduleActif } from '../src/socle/site.js';
 import '../src/entreprise/index.js';   // d'abord : charge les routes dans l'ordre voulu (sinon dépendance circulaire)
 import { prisma } from '../src/socle/db.js';
 import { chargerGrades } from '../src/socle/droits.js';
@@ -16,6 +17,9 @@ import { facturesComptees, recevoirFactureCommande, transformerDevis } from '../
 import { debutSemaineParis, finSemaineParis, jourDeSemaineParis, versDate } from '../src/entreprise/texte.js';
 import { compta } from '../src/entreprise/routes/compta.js';
 import { paie } from '../src/entreprise/routes/paie.js';
+
+// sans la facturation ou la DOT (site.json) : tests sautés
+const test = moduleActif('facturation') && moduleActif('dot') ? nodeTest : nodeTest.skip;
 
 const CLIENT = 'zz-test-fr', VERROU = '2024-09-02', OUVERTE = '2024-09-09';
 const PROFILS = {

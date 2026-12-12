@@ -7,6 +7,7 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import express from 'express';
+import { moduleActif } from '../src/socle/site.js';
 import '../src/entreprise/index.js';   // d'abord : charge les routes dans l'ordre voulu (sinon dépendance circulaire)
 import { prisma } from '../src/socle/db.js';
 import { chargerGrades } from '../src/socle/droits.js';
@@ -26,7 +27,7 @@ const refus = (statut: number) => (e: unknown) => e instanceof Refus && e.status
 const id = (discordId: string) => ({ id: discordId, pseudo: NOM });
 let kit = 0, huile = 0, srv: ReturnType<ReturnType<typeof express>['listen']>, url = '';
 const comptes: Record<string, number> = {};
-let modeAvant: string | null = null;
+let modeAvant: string | null = null, ouverteAvant: string | null = null;
 
 async function nettoyer() {
   const discords = Object.values(D);
@@ -44,6 +45,8 @@ before(async () => {
   declarerParametres(entreprise.parametres);
   await chargerReglages();
   modeAvant = reglage(CLES.mode);
+  ouverteAvant = reglage(CLES.ouverte);
+  if (ouverteAvant === '0') await definirReglage(CLES.ouverte, '1');   // boutique fermée sur la base du site : rouverte le temps du test
   if (modeAvant === 'bot') await definirReglage(CLES.mode, 'site');
   await nettoyer();
   kit = (await prisma.catalogueFacture.create({ data: { nom: `${NOM} kit`, prix: 100, enBoutique: true, disponible: true } })).id;
@@ -62,6 +65,7 @@ after(async () => {
   srv?.close();
   await nettoyer();
   await definirReglage(CLES.mode, modeAvant);
+  await definirReglage(CLES.ouverte, ouverteAvant);
   await chargerGrades();
   await prisma.$disconnect();
 });
@@ -214,7 +218,7 @@ test('des commandes envoyées en même temps n’en laissent jamais plus de 3 «
 });
 
 // ---------- mode bot ou site ----------
-test('mode bot : la boutique du site refuse les commandes ; mode site : order.updated du bot est ignoré', async () => {
+test('mode bot : la boutique du site refuse les commandes ; mode site : order.updated du bot est ignoré', { skip: !moduleActif('facturation') }, async () => {
   const commandeBot = { guildId: '', eventType: 'order.updated', sentAt: new Date().toISOString(), payload: { orderId: `${NOM}-bot`, paymentStatus: 'PAID', total: 10, subtotal: 10, customerId: NOM, items: [] } };
   await entreprise.webhooks['order.updated']!.traiter(commandeBot);
   assert.equal(await prisma.facture.count({ where: { idBot: `${NOM}-bot` } }), 0, 'mode site : ignoré');

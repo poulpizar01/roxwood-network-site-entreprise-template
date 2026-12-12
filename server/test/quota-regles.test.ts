@@ -2,8 +2,9 @@
 // Paris aux changements d'heure, date du log, semaine verrouillée, ventes reçues deux fois, rattachement par le nom,
 // mêmes exclusions (facturesComptees) partout, total d'équipe, semaine future. Base réelle : fiches « zz-test-q-* »,
 // ventes du métier « zz-test-quota », factures « zz-test-quota … », semaines de 2024 qu'aucun autre test n'utilise.
-import test, { after, before } from 'node:test';
+import nodeTest, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
+import { moduleActif } from '../src/socle/site.js';
 import '../src/entreprise/index.js';   // d'abord : charge les modules dans l'ordre voulu (sinon dépendance circulaire)
 import { prisma } from '../src/socle/db.js';
 import { declarerParametres } from '../src/socle/parametres.js';
@@ -14,6 +15,9 @@ import { statsEmployeSemaine } from '../src/entreprise/paie.js';
 import { classementRuns, recevoirRun } from '../src/entreprise/run.js';
 import { debutSemaineParis, finSemaineParis, instantLogBot, jourDeSemaineParis } from '../src/entreprise/texte.js';
 import { semaineDe } from '../src/entreprise/verrou-semaine.js';
+
+// les paiements constatés en jeu demandent le module « facturation » (site.json)
+const test = moduleActif('facturation') ? nodeTest : nodeTest.skip;
 
 const DISCORD = '990000000000001101', JOB = 'zz-test-quota', VERROU = new Date('2024-07-01T00:00:00Z');
 let fiche = 0;

@@ -1,10 +1,11 @@
 // ENTREPRISE — lecture et écriture séparées en comptabilité (factures, contrats, DOT, paie), avec les vraies clés du site,
 // de bout en bout (base réelle, serveur Express éphémère) : un compte qui n'a que « consulter » lit mais ne modifie rien ;
 // sans aucune des deux, rien ; chaque « agir » entraîne son « voir ». Lignes préfixées « zz-test », retirées à la fin.
-import test, { after, before } from 'node:test';
+import nodeTest, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import express from 'express';
+import { moduleActif } from '../src/socle/site.js';
 import '../src/entreprise/index.js';   // d'abord : charge les routes dans l'ordre voulu (sinon dépendance circulaire)
 import { prisma } from '../src/socle/db.js';
 import { chargerGrades, completerPermissions } from '../src/socle/droits.js';
@@ -14,6 +15,9 @@ import { debutSemaineParis, jourDeSemaineParis, versDate } from '../src/entrepri
 import { compta, retirerLigneReleve } from '../src/entreprise/routes/compta.js';
 import { contrats } from '../src/entreprise/routes/contrats.js';
 import { paie } from '../src/entreprise/routes/paie.js';
+
+// un site qui éteint un de ces modules (site.json) n’a pas ces routes : tests sautés
+const test = moduleActif('facturation') && moduleActif('contrats') && moduleActif('dot') ? nodeTest : nodeTest.skip;
 
 const LECTEUR = ['factures-voir', 'contrats-voir', 'compta-voir', 'paie-voir'];
 const PROFILS = {
