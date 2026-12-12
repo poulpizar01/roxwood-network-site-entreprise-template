@@ -63,7 +63,7 @@
   let moiP = null;
   const moi = (recharger = false) => (moiP && !recharger ? moiP : (moiP = api('/api/moi')));
   // le compte a-t-il cette permission ? (le serveur vérifie de son côté : ceci ne sert qu'à l'affichage)
-  const peut = (compte, permission) => !!compte && (compte.proprietaire || compte.permissions?.includes(permission));
+  const peut = (compte, permission) => !!compte?.permissions?.includes(permission);
 
   async function deconnexion() {
     try { await api('/auth/logout', { method: 'POST' }); } finally { location.href = '/gestion/'; }

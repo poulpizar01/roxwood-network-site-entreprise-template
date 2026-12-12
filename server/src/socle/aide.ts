@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import type { Compte } from '../generated/prisma/client.js';
 import type { NiveauPage } from './contrat.js';
 import { config } from './config.js';
+import { moduleActif } from './site.js';
 import { peut, permissions as toutesLesPermissions } from './droits.js';
 
 type Chunk = { permission: string | null; html: string; texte: string; schema?: string; etapes?: string[] };
@@ -32,10 +33,12 @@ export type ArticleFiltre = {
 };
 
 let niveauPage: Record<string, NiveauPage> = {};
+let pagesEteintes = new Set<string>();   // pages des modules désactivés : leurs articles disparaissent avec elles
 // transmis par index.ts une fois NIVEAU_PAGE construit (mêmes règles que l'accès aux pages de gestion/)
-export function declarerNiveauPage(carte: Record<string, NiveauPage>): void {
+export function declarerNiveauPage(carte: Record<string, NiveauPage>, inactives: readonly string[] = []): void {
   niveauPage = carte;
-  for (const a of articles.values()) if (!(a.rubrique in carte)) console.warn(`aide : « ${a.slug} » cite une rubrique inconnue « ${a.rubrique} » (compte validé exigé par défaut)`);
+  pagesEteintes = new Set(inactives);
+  for (const a of articles.values()) if (!(a.rubrique in carte) && !pagesEteintes.has(a.rubrique)) console.warn(`aide : « ${a.slug} » cite une rubrique inconnue « ${a.rubrique} » (compte validé exigé par défaut)`);
 }
 
 // synonymes du métier pour la recherche (« rib » → « rib virement »…), déclarés par l'entreprise ; facultatif
@@ -160,7 +163,12 @@ function rendreCorps(corps: string): { chunks: Chunk[]; intertitres: Intertitre[
         permissionCourante = arg.trim();
         i++;
         const sousLignes: string[] = [];
-        while (i < lignes.length && lignes[i].trim() !== ':::') { sousLignes.push(lignes[i]); i++; }
+        // un « si » peut contenir des blocs (etapes, attention…) : leur « ::: » de fermeture n'est pas le sien
+        for (let profondeur = 0; i < lignes.length && (lignes[i].trim() !== ':::' || profondeur); i++) {
+          const t = lignes[i].trim();
+          profondeur += t.startsWith('::: ') ? 1 : t === ':::' ? -1 : 0;
+          sousLignes.push(lignes[i]);
+        }
         // shortcut: un « si » imbriqué dans un « si » perdrait sa propre permission (remplacée par celle du bloc englobant) ;
         // aucun article n'en a besoin pour l'instant — l'interdire proprement si ça arrive.
         const { chunks: sousChunks, intertitres: sousIntertitres } = rendreCorps(sousLignes.join('\n'));
@@ -264,11 +272,18 @@ function accesNiveau(compte: Compte | null, niveau: NiveauPage | undefined): boo
   if (!compte || compte.statut !== 'valide') return false;
   return niveau.split('|').some(cle => peut(compte, cle));
 }
-const accesArticle = (compte: Compte | null, a: Article): boolean => accesNiveau(compte, a.permission ?? niveauPage[a.rubrique]);
+const accesArticle = (compte: Compte | null, a: Article): boolean => !pagesEteintes.has(a.rubrique) && accesNiveau(compte, a.permission ?? niveauPage[a.rubrique]);
+
+// « si module:x » / « si sans-module:x » : le passage suit les modules de site.json, pas les droits du lecteur
+const condition = /^(sans-)?module:([a-z-]+)$/;
 
 function filtrerChunks(compte: Compte | null, chunks: Chunk[]): Chunk[] {
   // un compte en attente ou refusé qui garde un grade (rôle Discord, fiche RH) ne lit pas les passages réservés à ses permissions
-  const visibles = chunks.filter(c => c.permission === null || (compte?.statut === 'valide' && peut(compte, c.permission)));
+  const visibles = chunks.flatMap(c => {
+    const m = c.permission === null ? null : condition.exec(c.permission);
+    if (m) return moduleActif(m[2]) !== !!m[1] ? [{ ...c, permission: null }] : [];
+    return c.permission === null || (compte?.statut === 'valide' && peut(compte, c.permission)) ? [c] : [];
+  });
   // un seul bandeau par passage réservé : chaque paragraphe, liste ou intertitre d'un « si » est un chunk, et un bandeau
   // par chunk répétait « Visible parce que… » cinq fois dans une même section
   return visibles.map((c, i) => {
@@ -315,7 +330,7 @@ export function articleAide(compte: Compte | null, slug: string): ArticleFiltre 
   const voirAussi = a.voirAussi.map(s => articles.get(s)).filter((v): v is Article => !!v && accesArticle(compte, v))
     .map(v => ({ slug: v.slug, titre: v.titre, rubrique: v.rubrique, schema: metaVisible(filtrerChunks(compte, v.chunks)).schema }));
   return {
-    slug: a.slug, titre: a.titre, rubrique: a.rubrique, html: visibles.map(c => c.html).join(''), intertitres: a.intertitres,
+    slug: a.slug, titre: a.titre, rubrique: a.rubrique, html: visibles.map(c => c.html).join(''), intertitres: a.intertitres.filter(t => visibles.some(c => c.html.startsWith(`<h3 id="${t.id}">`))),
     type: a.type, reperes: a.reperes, minutes: Math.max(1, Math.ceil(mots / 180)), pastilles: pastillesDe(compte, a), voirAussi,
   };
 }

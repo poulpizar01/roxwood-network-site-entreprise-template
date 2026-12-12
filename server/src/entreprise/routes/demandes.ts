@@ -10,11 +10,12 @@ import {
   reprendreSuiviDemande, supprimerDemande,
 } from '../demandes.js';
 import { traiter } from '../refus.js';
+import { permissionSi } from '../garde.js';
 
 export const demandes = Router();
 const voir = permission('demandes-voir');
 const gerer = permission('demandes-gerer');
-const versContrat = [...gerer, ...permission('contrats')];
+const versContrat = [...gerer, ...permissionSi('contrats')];
 
 // ---- formulaire public ----
 const limiteDemandes = limiter(60, 10, 'Trop de demandes envoyées, réessayez plus tard.');

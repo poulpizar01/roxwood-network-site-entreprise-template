@@ -1,12 +1,14 @@
 // ENTREPRISE — ce que ce site branche sur le socle (contrat : src/socle/contrat.ts).
 // Tout src/entreprise/ est libre : ajouter des routes (routes/), des modules métier, des tâches planifiées.
+import { Router } from 'express';
 import type { Entreprise } from '../socle/contrat.js';
 import { prisma } from '../socle/db.js';
 import { actualiserGrades } from '../socle/grades-imposes.js';
 import { chargerReglages, reglage } from '../socle/reglages.js';
 import { simulerBotsDiscord } from './discord-simulation.js';
 import { planifierNettoyageImages } from './images-retirees.js';
-import { moduleActif, pagesDesModules, pagesInactives, pagesPubliquesInactives } from './modules.js';
+import { apiInactives, moduleActif, pagesDesModules, pagesInactives, pagesPubliquesInactives } from './modules.js';
+import { absente } from './garde.js';
 import { PARAMETRES } from './parametres.js';
 import { planifierPurge } from './purge.js';
 import { planifierFinContrats } from './contrats.js';
@@ -31,6 +33,10 @@ import { services } from './routes/services.js';
 import { accueilPublic } from './routes/accueil-public.js';
 
 // routes d'un module : importées seulement s'il est allumé (permission() refuse, au chargement, la clé d'un module éteint)
+// adresses des modules éteints (modules.ts) : 404, avant les routes
+const fermees = Router();
+if (apiInactives.length) fermees.use(apiInactives, absente);
+
 const routesVitrine = moduleActif('vitrine') ? [(await import('./routes/vitrine.js')).vitrine] : [];
 const routesAvis = moduleActif('avis') ? [(await import('./routes/avis.js')).avis] : [];
 const routesDemandes = moduleActif('demandes') ? [(await import('./routes/demandes.js')).demandes] : [];
@@ -49,14 +55,6 @@ export const entreprise: Entreprise = {
     rh: 'rh-voir',
     sanctions: 'rh-sanctions-voir',
     services: 'rh-voir',
-    quota: 'rh-voir',
-    dot: 'compta-voir',
-    contrats: 'contrats-voir',
-    beneficiaires: 'contrats-beneficiaires',
-    'contrat-client': 'public',   // espace du client lui-même, par lien à jeton (sans compte) — routes/contrats.ts
-    facturation: 'factures-voir|devis-voir|catalogue',   // onglets Factures, Devis, Catalogue : chacun sa permission, l'une suffit pour la page
-    'facture-signature': 'public',   // lecture confirmée par le client, par lien à jeton + connexion Discord — routes/compta.ts
-    echeanciers: 'factures-voir',
     paie: 'paie-voir',
     parametres: 'parametres',
     ...(pagesDesModules as Entreprise['pages']),   // pages des modules allumés (modules.ts)
@@ -67,7 +65,7 @@ export const entreprise: Entreprise = {
   pagesPubliquesInactives,
 
   // apparence en premier : elle répond sur les adresses des images de la marque, avant le fichier livré
-  routes: [apparence, accueilPublic, agenda, rh, run, compta, contrats, echeanciers, paie, services, accueil, compte, ...routesVitrine, ...routesAvis, ...routesDemandes, ...routesRecrutement, ...routesBoutique],
+  routes: [fermees, apparence, accueilPublic, agenda, rh, run, compta, contrats, echeanciers, paie, services, accueil, compte, ...routesVitrine, ...routesAvis, ...routesDemandes, ...routesRecrutement, ...routesBoutique],
 
   // page Paramètres (socle) : liens et réglages de ce site, déclarés dans parametres.ts
   parametres: PARAMETRES,
@@ -79,11 +77,14 @@ export const entreprise: Entreprise = {
     'monitoring.duty': { libelle: 'Prises de service', description: 'Prise et fin de service (journaux FiveM lus par le bot) : indicateur « En service » et Accueil', traiter: recevoirDuty },
     'monitoring.sale': { libelle: 'Ventes', description: 'Vente d’objet en jeu annoncée dans le salon de monitoring', traiter: recevoirRun },
     // boutique du site (module « boutique ») réglée sur « Le site » : les commandes du bot sont mises de côté, jamais les deux
-    'order.updated': { libelle: 'Commandes', description: 'Commande boutique validée côté client, puis chaque (re)génération de facture', traiter: async e => {
-      if (modeBoutique() === 'site' && moduleActif('boutique')) { console.log('[boutique] order.updated ignoré : les commandes arrivent par le site'); return; }
-      await recevoirFactureCommande(e);
-    } },
-    'monitoring.invoice': { libelle: 'Paiements', description: 'Paiement constaté en jeu par le monitoring FiveM', traiter: recevoirFactureMonitoring },
+    // factures venues du bot : seulement avec le module « facturation »
+    ...(moduleActif('facturation') ? {
+      'order.updated': { libelle: 'Commandes', description: 'Commande boutique validée côté client, puis chaque (re)génération de facture', traiter: async e => {
+        if (modeBoutique() === 'site' && moduleActif('boutique')) { console.log('[boutique] order.updated ignoré : les commandes arrivent par le site'); return; }
+        await recevoirFactureCommande(e);
+      } },
+      'monitoring.invoice': { libelle: 'Paiements', description: 'Paiement constaté en jeu par le monitoring FiveM', traiter: recevoirFactureMonitoring },
+    } : {}),
   },
 
   // Factures et comptabilité restent (historique de la paie), détachées du compte. Son agenda personnel et ses
@@ -154,9 +155,11 @@ export const entreprise: Entreprise = {
     planifierNettoyageImages();
     planifierPurge();
     planifierServices();
-    planifierVerrouillageDot();
-    planifierFinContrats();
-    planifierFacturationAutomatique(planifierEcheanciers());
+    if (moduleActif('dot')) planifierVerrouillageDot();
+    if (moduleActif('contrats')) {
+      planifierFinContrats();
+      planifierFacturationAutomatique(planifierEcheanciers());
+    }
     simulerBotsDiscord();   // développement seulement (DISCORD_BOT_TOKEN=simulation)
   },
 };

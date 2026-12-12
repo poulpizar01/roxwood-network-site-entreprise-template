@@ -24,6 +24,8 @@ Cliquez sur une ligne pour ouvrir sa fiche :
 - **le détail** : entreprise, service, date souhaitée et budget (pour un devis), pseudo Discord vérifié, date de réception et personne qui la suit ;
 - **le message** du demandeur ;
 - **Salon Discord** : le salon où lui répondre ;
+::: si module:facturation
 - **Devis et factures** : ce qui a été établi pour cette demande, s'il y en a ;
+:::
 - **Notes internes** : visibles de l'équipe seulement ;
 - **Suite donnée** : le contrat né de la demande, avec [-Voir le contrat avec…].

@@ -45,6 +45,7 @@ let MOI, GRADES_ORDRE = [], PAIE_GRADES = [], EMPLOYES_SIM = [], EDITION = null,
 // prix moyen constaté, affichage vitrine, grade d'arrivée : tout vient de GET /api/paie/grades
 let PALIERS = { run: [], facture: [] }, UTILISES = { run: {}, facture: {} }, UNITE = 'unités', PRIX_MOYEN = null, PRIMES_VITRINE = true, GRADE_ARRIVEE = null, PEUT_PALIERS = false;
 const unites = n => `${formaterNombre(n)} ${UNITE}`;
+const avecModule = nom => !MOI.modules || MOI.modules.includes(nom);
 // rang d'un grade (0 = sommet) ; même règle que le serveur (socle/droits.ts) et que la page Grades
 const rang = cle => { const i = GRADES_ORDRE.findIndex(g => g.cle === cle); return i < 0 ? GRADES_ORDRE.length : i; };
 const gerable = cle => MOI.proprietaire || (!!MOI.grade && rang(cle) > rang(MOI.grade.cle));
@@ -190,9 +191,9 @@ function afficherGrades() {
     const tagSalaire = g.salaireActif
       ? `<span class="grades-tag accent">${formaterArgent(g.salaireFixe)} / semaine</span>`
       : `<span class="grades-tag">Pas de salaire de base</span>`;
-    const tagHoraire = g.tauxHoraire > 0 ? `<span class="grades-tag accent">${formaterArgent(g.tauxHoraire)} / heure</span>` : '';
+    const tagHoraire = g.tauxHoraire > 0 ? `<span class="grades-tag accent" data-module="dot">${formaterArgent(g.tauxHoraire)} / heure</span>` : '';
     const tagRun = g.quotaRun ? `<span class="grades-tag accent">Quota : ${echapper(unites(g.quotaRun))}</span>` : `<span class="grades-tag">Pas de quota de run</span>`;
-    const tagFacture = g.quotaFacture ? `<span class="grades-tag accent">Quota : ${formaterArgent(g.quotaFacture)} facturés</span>` : '';
+    const tagFacture = g.quotaFacture ? `<span class="grades-tag accent" data-module="facturation">Quota : ${formaterArgent(g.quotaFacture)} facturés</span>` : '';
     return `<li class="grades-ligne${peut ? '' : ' verrouille'}" data-cle="${echapper(g.cle)}">
       <button type="button" class="grades-principal" data-ouvrir-paie>
         <span class="grades-info">
@@ -340,13 +341,13 @@ $('formulaire-simulateur').addEventListener('submit', async ev => {
       carteChiffre('Salaire de base', formaterArgent(r.salaireBase)),
       carteChiffre('Primes', formaterArgent(r.primeRun + r.primeFacture)),
       // données réelles : la paie à l'heure de la semaine s'ajoute, comme dans la déclaration DOT (le total égale la fiche de paie)
-      ...(r.source === 'reel' ? [carteChiffre(`Paie à l’heure (${Math.floor(r.minutesService / 60)} h ${String(r.minutesService % 60).padStart(2, '0')})`, formaterArgent(r.paieHoraire))] : []),
+      ...(r.source === 'reel' && avecModule('dot') ? [carteChiffre(`Paie à l’heure (${Math.floor(r.minutesService / 60)} h ${String(r.minutesService % 60).padStart(2, '0')})`, formaterArgent(r.paieHoraire))] : []),
       carteChiffre('Total', formaterArgent(r.total), true),
     ].join('');
     $('simulateur-echelles').innerHTML = echelle('Run', r.runs, 'u', r.paliers.run) + echelle('Factures', r.factures, '$', r.paliers.facture);
-    const base = `${r.gradeLibelle} — ${unites(r.runs)} de run, ${formaterArgent(r.factures)} facturés`;
+    const base = `${r.gradeLibelle} — ${unites(r.runs)} de run${avecModule('facturation') ? `, ${formaterArgent(r.factures)} facturés` : ''}`;
     $('simulateur-detail').textContent = r.source === 'reel'
-      ? `${base}, semaine du ${formaterJourFr(r.debutSemaine)} (données réelles, heures de service comprises).`
+      ? `${base}, semaine du ${formaterJourFr(r.debutSemaine)} (données réelles${avecModule('dot') ? ', heures de service comprises' : ''}).`
       : `${base} (données fictives).`;
   } catch (e) { gestion.message('zone-message-simulateur', e.message); }
 });

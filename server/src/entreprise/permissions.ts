@@ -5,7 +5,7 @@
 // Libellé : lu sous le titre de son domaine dans la page Grades (« Ressources humaines », « Comptabilité »…) : il ne
 // répète pas le domaine, mais se comprend seul (« Ajouter un employé », pas « Ajouter »).
 import type { Permission } from '../socle/contrat.js';
-import { permissionsInactives } from './modules.js';
+import { moduleActif, permissionsInactives } from './modules.js';
 
 const RH = 'Ressources humaines';
 
@@ -32,7 +32,7 @@ const declarees: Permission[] = [
   { cle: 'factures', domaine: 'Facturation', libelle: 'Gérer les factures', description: 'Saisir, modifier, supprimer une facture, la marquer payée ou annulée, créer un avoir, l’envoyer sur Discord, la régler en plusieurs fois', requiert: ['factures-voir'] },
   { cle: 'devis-voir', domaine: 'Facturation', libelle: 'Consulter les devis', description: 'Voir les devis et l’accord ou le refus du client' },
   { cle: 'devis', domaine: 'Facturation', libelle: 'Gérer les devis', description: 'Établir, modifier, supprimer un devis, l’envoyer et demander l’accord du client ; le transformer en facture exige aussi la gestion des factures', requiert: ['devis-voir'] },
-  { cle: 'catalogue', domaine: 'Facturation', libelle: 'Gérer le catalogue', description: 'Créer, modifier, ordonner ou retirer les prestations et leurs catégories ; avec la boutique, ses articles en vente, leur photo et leur disponibilité' },
+  { cle: 'catalogue', domaine: moduleActif('facturation') ? 'Facturation' : 'Boutique', libelle: 'Gérer le catalogue', description: 'Créer, modifier, ordonner ou retirer les prestations et leurs catégories ; avec la boutique, ses articles en vente, leur photo et leur disponibilité' },
   // Contrats
   { cle: 'contrats-voir', domaine: 'Contrats', libelle: 'Consulter les contrats', description: 'Voir les contrats passés avec d’autres entreprises, leurs échéances et leurs bénéficiaires' },
   { cle: 'contrats', domaine: 'Contrats', libelle: 'Gérer les contrats', description: 'Créer, modifier et terminer les contrats, donner l’accès au client ; les facturer exige aussi la gestion des factures', requiert: ['contrats-voir'] },

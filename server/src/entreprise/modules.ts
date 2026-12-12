@@ -7,7 +7,11 @@ import { modulesActifs, moduleActif } from '../socle/site.js';
 // pages : pages de gestion/ du module (sans .html) → niveau d'accès, déclaré seulement si le module est allumé (un niveau qui nomme une
 // permission absente ferait refuser le démarrage) ; permissions : clés déclarées dans permissions.ts, retirées si le module est éteint
 // publiques : pages de la racine du site (sans .html) qui n'existent que si le module est allumé
-export const MODULES: Record<string, { pages: Record<string, string>; permissions: string[]; publiques?: string[] }> = {
+// api : débuts d'adresses de l'API fermés (404) quand le module est éteint, pour les fichiers de routes partagés ou toujours montés
+// requiert : modules sans lesquels celui-ci ne peut pas fonctionner (démarrage refusé)
+// Une page, une permission ou une adresse citée par plusieurs modules existe dès que l'un d'eux est allumé (catalogue : boutique
+// ou facturation). L'ordre compte : pour une même page, le dernier module allumé donne son niveau d'accès.
+export const MODULES: Record<string, { pages: Record<string, string>; permissions: string[]; publiques?: string[]; api?: string[]; requiert?: string[] }> = {
   // deux onglets, chacun avec sa permission (vitrine-voir, postes-voir) : la page est ouverte à tout compte validé
   vitrine: { pages: { vitrine: 'vitrine-voir|postes-voir' }, permissions: ['vitrine-voir', 'vitrine', 'postes-voir', 'postes'] },
   avis: { pages: { avis: 'avis-voir' }, permissions: ['avis-voir', 'avis'], publiques: ['avis'] },
@@ -16,16 +20,43 @@ export const MODULES: Record<string, { pages: Record<string, string>; permission
   // aucune page à part : le recrutement est fait des onglets « Candidatures » et « Réglages du recrutement » de la page Employés (rh.html)
   recrutement: { pages: {}, permissions: [] },
   // boutique du site : articles du catalogue de facturation, commandes suivies dans gestion/commandes.html (boutique.ts)
-  boutique: { pages: { commandes: 'commandes-voir' }, permissions: ['commandes-voir', 'commandes', 'commandes-parametrer'], publiques: ['boutique', 'mes-commandes'] },
+  boutique: { pages: { commandes: 'commandes-voir', facturation: 'catalogue' }, permissions: ['commandes-voir', 'commandes', 'commandes-parametrer', 'catalogue'], publiques: ['boutique', 'mes-commandes'], api: ['/api/compta/catalogue'] },
+  // page Quota : run, et factures avec le module « facturation »
+  quota: { pages: { quota: 'rh-voir' }, permissions: [], api: ['/api/run', '/api/compta/factures/classement'] },
+  // factures, devis, échéanciers ; le catalogue (onglet de la même page) sert aussi à la boutique
+  facturation: {
+    pages: { facturation: 'factures-voir|devis-voir|catalogue', 'facture-signature': 'public', echeanciers: 'factures-voir' },
+    permissions: ['factures-voir', 'factures', 'devis-voir', 'devis', 'catalogue'],
+    api: ['/api/compta/catalogue', '/api/compta/factures', '/api/echeanciers', '/api/echeances', '/api/commandes/:id/facturer'],
+  },
+  contrats: {
+    requiert: ['facturation'],
+    pages: { contrats: 'contrats-voir', beneficiaires: 'contrats-beneficiaires', 'contrat-client': 'public' },
+    permissions: ['contrats-voir', 'contrats', 'contrats-beneficiaires'],
+    api: ['/api/contrats', '/api/beneficiaires', '/api/demandes/:id/contrat'],
+  },
+  // relevé, déclaration, fiches de paie, paie à l'heure, verrouillage des semaines
+  dot: { pages: { dot: 'compta-voir' }, permissions: ['compta-voir', 'compta'], api: ['/api/compta/tablettes', '/api/compta/dot'] },
 };
 
 // une faute de frappe dans site.json se voit au démarrage, pas par un module qui ne s'allume jamais
 const inconnus = [...modulesActifs].filter(m => !(m in MODULES));
 if (inconnus.length) { console.error(`site.json : module inconnu « ${inconnus.join(', ')} » (connus : ${Object.keys(MODULES).join(', ')})`); process.exit(1); }
 
+for (const [m, d] of Object.entries(MODULES)) {
+  const manquants = moduleActif(m) ? (d.requiert ?? []).filter(r => !moduleActif(r)) : [];
+  if (manquants.length) { console.error(`site.json : le module « ${m} » a besoin du module « ${manquants.join(', ')} » : ajoutez-le dans « modules » ou retirez « ${m} »`); process.exit(1); }
+}
+
 export { moduleActif };
-export const pagesInactives = Object.entries(MODULES).filter(([m]) => !moduleActif(m)).flatMap(([, d]) => Object.keys(d.pages));
+// ce que citent les modules éteints et qu'aucun module allumé ne cite
+const eteints = (cites: (d: typeof MODULES[string]) => string[]): string[] => {
+  const allumes = new Set(Object.entries(MODULES).filter(([m]) => moduleActif(m)).flatMap(([, d]) => cites(d)));
+  return [...new Set(Object.entries(MODULES).filter(([m]) => !moduleActif(m)).flatMap(([, d]) => cites(d)))].filter(x => !allumes.has(x));
+};
+export const pagesInactives = eteints(d => Object.keys(d.pages));
+export const apiInactives = eteints(d => d.api ?? []);
 // niveaux d'accès des pages des modules allumés (entreprise.pages)
 export const pagesDesModules: Record<string, string> = Object.assign({}, ...Object.entries(MODULES).filter(([m]) => moduleActif(m)).map(([, d]) => d.pages));
-export const pagesPubliquesInactives = Object.entries(MODULES).filter(([m]) => !moduleActif(m)).flatMap(([, d]) => d.publiques ?? []);
-export const permissionsInactives = new Set(Object.entries(MODULES).filter(([m]) => !moduleActif(m)).flatMap(([, d]) => d.permissions));
+export const pagesPubliquesInactives = eteints(d => d.publiques ?? []);
+export const permissionsInactives = new Set(eteints(d => d.permissions));

@@ -20,10 +20,13 @@
   const quand = iso => (paris(iso, { dateStyle: 'short' }) === paris(Date.now(), { dateStyle: 'short' }) ? 'Aujourd’hui' : paris(iso, { day: '2-digit', month: '2-digit' })) + `, ${heure(iso)}`;
   const peut = cle => !!MOI && socle.peut(MOI, cle);
   const enCours = c => ['recue', 'preparation', 'prete'].includes(c.statut) || (c.statut === 'terminee' && Date.now() - new Date(c.termineeLe || c.creeLe) < UN_JOUR);
-  const etatFacture = c => !c.facture ? null : c.facture.statutPaiement === 'ANNULEE' ? 'Annulée' : PAYEES.includes(c.facture.statutPaiement) ? 'Payée' : 'À régler';
-  const etatAvoir = c => !c.avoir ? null : c.avoir.statutPaiement === 'A_REMBOURSER' ? 'À rembourser' : 'Remboursé';
+  // sans la facturation (ou commande payée sur sa fiche), le paiement et le remboursement sont portés par la commande
+  const etatFacture = c => !c.facture ? (c.payeeLe ? 'Payée' : null) : c.facture.statutPaiement === 'ANNULEE' ? 'Annulée' : PAYEES.includes(c.facture.statutPaiement) ? 'Payée' : 'À régler';
+  const etatAvoir = c => c.avoir ? (c.avoir.statutPaiement === 'A_REMBOURSER' ? 'À rembourser' : 'Remboursé')
+    : c.statut === 'annulee' && c.payeeLe ? (c.rembourseeLe ? 'Remboursé' : 'À rembourser') : null;
   const puce = s => `<span class="puce ${PUCE[s]}">${LIBELLE[s]}</span>`;
-  const puceFacture = f => f ? `<span class="puce ${{ 'Payée': 'puce-ok', 'Annulée': 'puce-off' }[f] || 'puce-alerte'}">Facture ${f.toLowerCase()}</span>` : '<span class="puce puce-alerte">Non facturée</span>';
+  const puceFacture = f => !R.facturation ? (f === 'Annulée' ? '' : `<span class="puce ${f === 'Payée' ? 'puce-ok' : 'puce-alerte'}">${f === 'Payée' ? 'Payée' : 'À régler'}</span>`)
+    : f ? `<span class="puce ${{ 'Payée': 'puce-ok', 'Annulée': 'puce-off' }[f] || 'puce-alerte'}">Facture ${f.toLowerCase()}</span>` : '<span class="puce puce-alerte">Non facturée</span>';
   const annuleePar = c => (c.annuleePar === 'client' ? 'par le client' : `par ${c.annuleePar || 'l’équipe'}`);
   const resume = c => { const l = c.lignes.map(x => `${x.quantite} × ${x.nom}`); return l.slice(0, 2).join(', ') + (l.length > 2 ? `, +${l.length - 2}` : ''); };
   const nFac = c => `<span class="nowrap">${echapper(c.facture?.numeroFacture || '')}</span>`;
@@ -52,7 +55,7 @@
       <span class="cm-carte-haut"><b>n° ${c.numero}</b><span>${quand(c.creeLe)}</span></span>
       <span class="cm-carte-nom">${echapper(c.nom)}</span>
       <span class="cm-carte-articles">${echapper(resume(c))}</span>
-      <span class="cm-carte-bas"><span class="cm-total">${dollars(c.total)}</span>${c.facture || ['prete', 'terminee'].includes(c.statut) ? puceFacture(etatFacture(c)) : ''}</span>
+      <span class="cm-carte-bas"><span class="cm-total">${dollars(c.total)}</span>${c.facture || c.payeeLe || ['prete', 'terminee'].includes(c.statut) ? puceFacture(etatFacture(c)) : ''}</span>
     </button>`;
   function colonnes() {
     const q = $('#recherche').value.trim().toLowerCase();
@@ -76,7 +79,7 @@
       : `<li class="comptes-vide">${C.some(c => !enCours(c)) ? 'Aucune commande ne correspond à cette recherche.' : 'Aucune commande terminée ou annulée pour le moment.'}</li>`;
     // rappel en tête des onglets : un remboursement en attente ne doit pas se perdre dans l'historique
     const dus = C.filter(c => etatAvoir(c) === 'À rembourser');
-    $('#rappel-remboursements').innerHTML = dus.length ? `<p><b>${dus.length === 1 ? 'Un remboursement à faire' : `${dus.length} remboursements à faire`}</b> : commandes annulées dont la facture était payée.</p>
+    $('#rappel-remboursements').innerHTML = dus.length ? `<p><b>${dus.length === 1 ? 'Un remboursement à faire' : `${dus.length} remboursements à faire`}</b> : commandes annulées qui étaient payées.</p>
       <span class="cm-rappel-liens">${dus.map(c => `<button type="button" class="btn btn-fantome" data-ouvrir="${c.id}">n° ${c.numero} · ${echapper(c.nom)} · ${dollars(c.total)}</button>`).join('')}</span>` : '';
     $('#rappel-remboursements').classList.toggle('cache', !dus.length);
   }
@@ -93,17 +96,19 @@
          ${agir ? '<div class="cm-statut-aide"><span>Cliquez une étape pour y mettre la commande, en avant comme en arrière.</span><button type="button" class="cm-lien-rouge" data-annuler>Annuler la commande</button></div>' : ''}`;
     const modifiable = agir && ['recue', 'preparation', 'prete'].includes(c.statut) && etatFacture(c) !== 'Payée';
     const figee = agir && ['recue', 'preparation', 'prete'].includes(c.statut) && etatFacture(c) === 'Payée'
-      ? '<p class="champ-aide" style="margin:8px 0 0">Facture payée : la commande ne se modifie plus. Pour changer un article, annulez-la (un avoir rembourse le client) : le client pourra en passer une nouvelle.</p>' : '';
+      ? `<p class="champ-aide" style="margin:8px 0 0">${c.facture ? 'Facture payée : la commande ne se modifie plus. Pour changer un article, annulez-la (un avoir rembourse le client)' : 'Commande payée : elle ne se modifie plus. Pour changer un article, annulez-la puis remboursez le client'} : le client pourra en passer une nouvelle.</p>` : '';
     const lignes = c.lignes.map(l => `<tr><td class="q">${l.quantite} ×</td><td>${echapper(l.nom)}</td><td class="n">${dollars(l.prix * l.quantite)}</td></tr>`).join('');
     const facturer = agir;   // « Traiter les commandes » suffit : la facture reprend ce que la commande a figé
-    const refaire = c.statut === 'annulee' || !facturer || etatAvoir(c) === 'À rembourser' ? '' : '<button type="button" class="btn btn-or" data-facturer>Facturer de nouveau</button>';
+    const refaire = !R.facturation || c.statut === 'annulee' || !facturer || etatAvoir(c) === 'À rembourser' ? '' : '<button type="button" class="btn btn-or" data-facturer>Facturer de nouveau</button>';
     const voir = (id, texte) => peut('factures-voir') ? `<a class="btn btn-fantome" href="/gestion/facturation.html?facture=${id}">${texte}</a>` : '';
     const f = etatFacture(c), av = etatAvoir(c), nAv = `<span class="nowrap">${echapper(c.avoir?.numeroFacture || '')}</span>`;
     const facture = av === 'À rembourser'
-      ? `<div class="cm-encadre cm-encadre--alerte"><p><b>À rembourser : ${dollars(c.total)}</b>La facture ${nFac(c)} était payée ; l’avoir ${nAv} l’annule. Rendez la somme au client en jeu, puis confirmez : il le verra dans « Mes commandes ».</p>
-          <span class="cm-encadre-actions">${voir(c.avoir.id, 'Voir l’avoir')}${agir ? '<button type="button" class="btn btn-or" data-rembourser>Marquer remboursée</button>' : ''}</span></div>${refaire}`
+      ? `<div class="cm-encadre cm-encadre--alerte"><p><b>À rembourser : ${dollars(c.total)}</b>${c.avoir ? `La facture ${nFac(c)} était payée ; l’avoir ${nAv} l’annule.` : 'La commande était payée.'} Rendez la somme au client en jeu, puis confirmez : il le verra dans « Mes commandes ».</p>
+          <span class="cm-encadre-actions">${c.avoir ? voir(c.avoir.id, 'Voir l’avoir') : ''}${agir ? '<button type="button" class="btn btn-or" data-rembourser>Marquer remboursée</button>' : ''}</span></div>${refaire}`
       : av === 'Remboursé'
-      ? `<div class="cm-encadre"><p><b>Remboursée · ${dollars(c.total)}</b>Le ${quand(c.avoir.rembourseLe).replace('Aujourd’hui', 'aujourd’hui')}${rembourseur(c)}. La facture ${nFac(c)} est annulée par l’avoir ${nAv}.</p>${voir(c.avoir.id, 'Voir l’avoir')}</div>${refaire}`
+      ? `<div class="cm-encadre"><p><b>Remboursée · ${dollars(c.total)}</b>Le ${quand(c.avoir?.rembourseLe ?? c.rembourseeLe).replace('Aujourd’hui', 'aujourd’hui')}${rembourseur(c)}.${c.avoir ? ` La facture ${nFac(c)} est annulée par l’avoir ${nAv}.</p>${voir(c.avoir.id, 'Voir l’avoir')}` : '</p>'}</div>${refaire}`
+      : !R.facturation
+      ? `<div class="cm-encadre"><p><b>${f === 'Payée' ? 'Payée' : c.statut === 'annulee' ? 'Non payée' : 'À régler'} · ${dollars(c.total)}</b>${c.statut === 'annulee' ? 'Rien à rembourser.' : f === 'Payée' ? 'Le client l’a réglée.' : 'À encaisser à la réception.'}</p>${!agir || c.statut === 'annulee' ? '' : `<button type="button" class="btn ${f === 'Payée' ? 'btn-fantome' : 'btn-or'}" data-paiement="${f !== 'Payée'}">${f === 'Payée' ? 'Marquer non payée' : 'Marquer payée'}</button>`}</div>`
       : f === 'Annulée'
       ? `<div class="cm-encadre"><p><b>${nFac(c)} · annulée</b>Elle n’était pas réglée : rien à rembourser.</p>${refaire}</div>`
       : f
@@ -121,7 +126,7 @@
     $('#t-corps').innerHTML = `
       <section class="cm-bloc"><h3>Statut</h3>${statut}</section>
       <section class="cm-bloc${enEdition ? ' cm-bloc--edition' : ''}" aria-label="Articles">${articles}</section>
-      <section class="cm-bloc"><h3>Facture</h3>${facture}</section>
+      <section class="cm-bloc"><h3>${R.facturation ? 'Facture' : 'Paiement'}</h3>${facture}</section>
       <section class="cm-bloc"><h3>Réception</h3><dl class="cm-def">${c.idUnique ? `<dt>ID Unique</dt><dd>${echapper(c.idUnique)}</dd>` : ''}<dt>Mode</dt><dd>${c.reception === 'livraison' ? 'Livraison' : 'Retrait sur place'}</dd>
         ${c.precision ? `<dt>Précision</dt><dd>${echapper(c.precision)}</dd>` : ''}<dt>Salon</dt><dd>${salon}</dd></dl>${sansSalon}${saisieSalon}</section>
       <section class="cm-bloc"><h3>Notes internes</h3><div class="cm-note"><textarea id="t-note" rows="1" aria-label="Notes internes" placeholder="Visibles de l’équipe seulement" maxlength="2000"${agir ? '' : ' readonly'}>${echapper(c.notes || '')}</textarea>${agir ? '<button type="button" class="btn btn-fantome" disabled id="t-note-ok">Enregistrer</button>' : ''}</div></section>
@@ -204,12 +209,16 @@
   });
   const annuler = c => {
     const f = etatFacture(c);
-    confirmer(`Annuler la commande n° ${c.numero} ?`, `${f === 'Payée' ? `<p style="margin:0 0 12px">La facture ${nFac(c)} est <b>payée</b> : un avoir de ${dollars(c.total)} l’annule, et la commande reste « à rembourser » jusqu’à ce que vous confirmiez avoir rendu la somme au client.</p>` : f === 'À régler' ? `<p style="margin:0 0 12px">La facture ${nFac(c)}, pas encore réglée, est annulée : rien à rembourser.</p>` : ''}<div class="champ" style="margin:0"><label for="motif">Motif, montré au client <small>facultatif</small></label><input id="motif" maxlength="200" placeholder="Ex. article plus disponible"></div>`,
+    confirmer(`Annuler la commande n° ${c.numero} ?`, `${f === 'Payée' && !c.facture ? `<p style="margin:0 0 12px">La commande est <b>payée</b> : elle reste « à rembourser » jusqu’à ce que vous confirmiez avoir rendu ${dollars(c.total)} au client.</p>` : f === 'Payée' ? `<p style="margin:0 0 12px">La facture ${nFac(c)} est <b>payée</b> : un avoir de ${dollars(c.total)} l’annule, et la commande reste « à rembourser » jusqu’à ce que vous confirmiez avoir rendu la somme au client.</p>` : f === 'À régler' ? `<p style="margin:0 0 12px">La facture ${nFac(c)}, pas encore réglée, est annulée : rien à rembourser.</p>` : ''}<div class="champ" style="margin:0"><label for="motif">Motif, montré au client <small>facultatif</small></label><input id="motif" maxlength="200" placeholder="Ex. article plus disponible"></div>`,
       'Annuler la commande', true, motif => agir(() => socle.api(`/api/commandes/${c.id}/annuler`, { method: 'POST', body: { motif } }), `Commande ${c.numero} annulée.`));
   };
-  const rembourser = c => confirmer(`Marquer la commande n° ${c.numero} remboursée ?`, `<p style="margin:0">Confirmez que ${dollars(c.total)} ont été rendus à ${echapper(c.nom)} en jeu. Le client voit « Remboursée » dans « Mes commandes » et sur l’avoir.</p>`, 'Marquer remboursée', false,
+  const rembourser = c => confirmer(`Marquer la commande n° ${c.numero} remboursée ?`, `<p style="margin:0">Confirmez que ${dollars(c.total)} ont été rendus à ${echapper(c.nom)} en jeu. Le client voit « Remboursée » dans « Mes commandes »${c.avoir ? ' et sur l’avoir' : ''}.</p>`, 'Marquer remboursée', false,
     () => agir(() => socle.api(`/api/commandes/${c.id}/rembourser`, { method: 'POST' }), `Commande ${c.numero} : remboursement confirmé.`,
       () => agir(() => socle.api(`/api/commandes/${c.id}/rembourser`, { method: 'DELETE' }), `Commande ${c.numero} : de nouveau à rembourser.`)));
+  const payer = (c, payee) => {
+    const envoyer = p => agir(() => socle.api(`/api/commandes/${c.id}/paiement`, { method: 'PUT', body: { payee: p } }), `Commande ${c.numero} : ${p ? 'marquée payée' : 'marquée non payée'}.`, p === payee ? () => envoyer(!p) : undefined);
+    envoyer(payee);
+  };
   const noter = c => agir(() => socle.api(`/api/commandes/${c.id}`, { method: 'PATCH', body: { notes: $('#t-note').value } }), 'Notes enregistrées.');
   const creerSalon = c => agir(() => socle.api(`/api/commandes/${c.id}/salon`, { method: 'POST' }), 'Salon créé.');
   const definirSalon = c => agir(() => socle.api(`/api/commandes/${c.id}/salon`, { method: 'PUT', body: { salonId: $('#t-salon').value.trim() } }), 'Salon du client enregistré.');
@@ -321,6 +330,7 @@
   function appliquerMode() {
     if (!R) return;
     ouverture();
+    $('#cm-origine').classList.toggle('cache', !R.facturation);   // les commandes du bot arrivent en factures : sans facturation, rien à choisir
     $('#aide-colonnes').textContent = peut('commandes') ? 'Glissez une carte pour changer sa colonne, ou ouvrez-la.' : 'Ouvrez une carte pour voir la commande.';
     afficherMode();
   }
@@ -354,7 +364,7 @@
   });
 
   document.addEventListener('click', e => {
-    const t = e.target.closest('[data-mode],[data-enregistrer-reglages],#t-corps [data-statut],[data-ouvrir],[data-fermer],[data-facturer],[data-annuler],[data-onglet],[data-rouvrir],[data-rembourser],[data-salon],[data-modifier],[data-retirer],[data-reception],[data-ed-enregistrer],[data-ed-abandon],#t-note-ok,#t-salon-ok');
+    const t = e.target.closest('[data-mode],[data-enregistrer-reglages],#t-corps [data-statut],[data-ouvrir],[data-fermer],[data-facturer],[data-annuler],[data-onglet],[data-rouvrir],[data-rembourser],[data-paiement],[data-salon],[data-modifier],[data-retirer],[data-reception],[data-ed-enregistrer],[data-ed-abandon],#t-note-ok,#t-salon-ok');
     if (!t) { if (e.target.id === 'tiroir') fermer(); return; }
     const d = t.dataset;
     if (d.mode) { MODE_CHOISI = d.mode; afficherMode(); }
@@ -366,6 +376,7 @@
     else if ('facturer' in d) facturer(courante);
     else if ('annuler' in d) annuler(courante);
     else if ('rembourser' in d) rembourser(courante);
+    else if (d.paiement) payer(courante, d.paiement === 'true');
     else if ('salon' in d) creerSalon(courante);
     else if ('modifier' in d) commencerEdition(courante);
     else if (d.retirer && brouillon) { brouillon.lignes.splice(Number(d.retirer), 1); redessiner('[data-quantite]'); }

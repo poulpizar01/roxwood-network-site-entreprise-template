@@ -40,6 +40,7 @@ Texte ordinaire, avec :
 | Type | Contenu | Rendu |
 |---|---|---|
 | `si <permission>` | texte ou autres blocs | retiré côté serveur pour qui n'a pas la permission (jamais envoyé, pas seulement masqué) ; un bandeau « Visible parce que vous avez « … » » l'entoure pour qui le voit |
+| `si module:<nom>`, `si sans-module:<nom>` | idem | suit les modules de `site.json`, pas les droits du lecteur ; pas de bandeau. Un « si » ne s’imbrique pas dans un autre |
 | `etapes` | lignes `**Titre** description` | liste numérotée reliée aux repères d'un schéma |
 | `cycle` | une ligne `État A > État B > État C` | les états d'un statut, dans l'ordre |
 | `attention <titre>` | texte | encadré d'avertissement (ce qui ne se rattrape pas) |

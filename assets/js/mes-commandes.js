@@ -23,17 +23,20 @@
   const FACT = {
     payee: ['payee', 'Facture payée'], aregler: ['aregler', 'Facture à régler'], annulee: ['fin', 'Facture annulée'],
     'annulee-avoir': ['fin', 'Annulée par un avoir'], arembourser: ['aregler', 'Remboursement à venir'], rembourse: ['payee', 'Remboursée'],
+    paye: ['payee', 'Payée'], du: ['aregler', 'À régler'],
   };
   const pastilleFacture = f => (f ? `<span class="pastille pastille--${FACT[f][0]}">${FACT[f][1]}</span>` : '');
   // état de l'argent d'une commande : facture et, s'il y en a un, avoir
   const etatCommande = c => (c.avoir ? (PAYEES.includes(c.avoir.statut) ? 'rembourse' : 'arembourser')
-    : !c.facture ? null : c.facture.statut === 'ANNULEE' ? 'annulee' : PAYEES.includes(c.facture.statut) ? 'payee' : 'aregler');
+    // sans la facturation (ou commande payée sur sa fiche), l'état de l'argent est porté par la commande
+    : c.statut === 'annulee' && c.payeeLe ? (c.rembourseeLe ? 'rembourse' : 'arembourser')
+    : c.payeeLe ? 'paye' : !c.facture ? (D.facturation || c.statut === 'annulee' ? null : 'du') : c.facture.statut === 'ANNULEE' ? 'annulee' : PAYEES.includes(c.facture.statut) ? 'payee' : 'aregler');
   const etatFacture = f => (f.avoirDeId ? (PAYEES.includes(f.statut) ? 'rembourse' : 'arembourser')
     : f.statut === 'ANNULEE' ? (f.avoirId ? 'annulee-avoir' : 'annulee') : PAYEES.includes(f.statut) ? 'payee' : 'aregler');
   const suiteArgent = c => ({
     annulee: ' La facture, pas encore réglée, est annulée : rien à payer.',
     arembourser: ` Vous aviez payé ${dollars(c.total)} : l’équipe vous les rend en jeu.`,
-    rembourse: ` ${dollars(c.total)} vous ont été remboursés le ${c.avoir?.rembourseLe ? jour(c.avoir.rembourseLe) : '—'}.`,
+    rembourse: ` ${dollars(c.total)} vous ont été remboursés le ${jour(c.avoir?.rembourseLe ?? c.rembourseeLe)}.`,
   })[etatCommande(c)] || '';
   const nbArticles = c => c.lignes.reduce((a, l) => a + l.quantite, 0);
   const articlesTexte = n => `${n} article${n > 1 ? 's' : ''}`;
@@ -49,14 +52,14 @@
     const messages = [];
     if (r) messages.push(`<div class="message-equipe"><small>Message de l’équipe · ${heure(r)}</small><p>Votre commande est rétablie : l’équipe la reprend. Rien à refaire de votre côté.</p></div>`);
     return `<article class="commande-encours" aria-labelledby="c${c.id}">
-      <div class="commande-encours__tete"><h3 id="c${c.id}">Commande n° ${esc(c.numero)}</h3>${pastilleStatut(c.statut)}${c.facture ? pastilleFacture(etat) : ''}
+      <div class="commande-encours__tete"><h3 id="c${c.id}">Commande n° ${esc(c.numero)}</h3>${pastilleStatut(c.statut)}${pastilleFacture(etat)}
         <p style="flex-basis:100%">Passée ${aujourdhui(c.creeLe) ? 'aujourd’hui' : `le ${jour(c.creeLe)}`} à ${heure(c.creeLe)}${r ? ` · rétablie à ${heure(r)}` : ''} · ${articlesTexte(nbArticles(c))} · ${dollars(c.total)}</p></div>
       <ol class="frise" aria-label="Avancement de la commande">${ETAPES.map((s, k) => { const q = k <= i ? quandEtape(c, s) : null; return `<li class="${k < i ? 'fait' : k === i ? 'encours' : ''}"${k === i ? ' aria-current="step"' : ''}><span class="frise__point">${k < i ? coche : ''}</span>${LIBELLE[s]}${q ? `<time>${heure(q)}</time>` : ''}</li>`; }).join('')}</ol>
       ${messages.join('')}
       <div class="commande-encours__corps">
         <div><h4>Articles</h4><ul class="recap" style="margin:0">${c.lignes.map(l => `<li><span>${l.quantite} × ${esc(l.nom)}</span><span class="prix">${dollars(l.prix * l.quantite)}</span></li>`).join('')}${c.reception === 'livraison' ? `<li><span>Livraison</span><span class="prix">${c.livraison ? dollars(c.livraison) : 'offerte'}</span></li>` : ''}<li><span>Total</span><span class="prix">${dollars(c.total)}</span></li></ul></div>
         <div><h4>Réception</h4><dl><dt>Mode</dt><dd>${reception(c)}</dd><dt>Personnage</dt><dd>${esc(c.nom)}</dd></dl>
-          <h4 style="margin-top:18px">Facture</h4><p style="margin:0;font-size:15px">${c.facture ? `n° ${num(c.facture.numero)}, ${etat === 'payee' ? 'payée' : 'à régler à la réception'}. Aussi déposée dans votre salon Discord.` : 'Elle arrive dans votre salon quand l’équipe valide la commande.'}</p></div>
+          <h4 style="margin-top:18px">${D.facturation || c.facture ? 'Facture' : 'Paiement'}</h4><p style="margin:0;font-size:15px">${c.facture ? `n° ${num(c.facture.numero)}, ${etat === 'payee' ? 'payée' : 'à régler à la réception'}. Aussi déposée dans votre salon Discord.` : D.facturation ? 'Elle arrive dans votre salon quand l’équipe valide la commande.' : etat === 'paye' ? 'Payée.' : 'À régler à la réception, en jeu.'}</p></div>
       </div>
       <div class="commande-encours__actions">
         ${c.facture ? `<button type="button" class="btn btn--accent" data-facture="${c.facture.id}">Voir la facture</button>` : ''}

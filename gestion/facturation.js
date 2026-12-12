@@ -908,6 +908,16 @@ function noteContratFacture(p) {
 
 // un seul appel de la coque pour toute la page (un second dessinerait le menu deux fois)
 const COQUE = gestion.coque('facturation');
+// sans le module « facturation », la page n'est que le catalogue de la boutique
+let SANS_FACTURES = false;
+COQUE.then(moi => {
+  SANS_FACTURES = !!moi.modules && !moi.modules.includes("facturation");
+  if (!SANS_FACTURES) return;
+  document.querySelector("h1").textContent = "Catalogue";
+  document.title = document.title.replace("Facturation", "Catalogue");
+  SOUS_TITRES.catalogue = "Les articles de la boutique.";
+  document.getElementById("facturation-sous-titre").textContent = SOUS_TITRES.catalogue;
+});
 COQUE.then(async moi => {
   MOI = moi;
   // page ouverte par l'un de ses trois onglets : on arrive sur le premier que le compte peut consulter
@@ -972,7 +982,7 @@ function remplirSelectCatalogue() {
   const select = $c("facture-catalogue-choix");
   select.innerHTML = `<option value="">Depuis le catalogue…</option>${CATALOGUE.map(a => `<option value="${a.id}">${echapper(a.nom)} — ${formaterArgentStats(a.prix)}</option>`).join("")}`;
 }
-const pucePrestation = a => !CATALOGUE_INFO.boutique ? "" : !a.enBoutique ? '<span class="puce puce-masquee">Factures seulement</span>' : a.disponible ? '<span class="puce puce-ok">En vente</span>' : '<span class="puce puce-alerte">Indisponible</span>';
+const pucePrestation = a => !CATALOGUE_INFO.boutique ? "" : !a.enBoutique ? `<span class="puce puce-masquee">${SANS_FACTURES ? "Pas en vente" : "Factures seulement"}</span>` : a.disponible ? '<span class="puce puce-ok">En vente</span>' : '<span class="puce puce-alerte">Indisponible</span>';
 // une carte par prestation, dans l'ordre de la boutique (même balisage que les services de la Vitrine)
 function dessinerCatalogue(focusId) {
   const grille = $c("catalogue-liste");
@@ -984,7 +994,7 @@ function dessinerCatalogue(focusId) {
       <span class="vitrine-carte-corps">
         <button type="button" class="vitrine-carte-ouvrir" data-prestation="${a.id}">${echapper(a.nom)}</button>
         <span class="ca-carte-prix">${formaterArgentStats(a.prix)}</span>
-        ${b ? `<span class="vitrine-carte-extrait">${a.enBoutique ? echapper(a.description) || "Pas encore de description." : "Sert seulement aux factures."}</span>` : ""}
+        ${b ? `<span class="vitrine-carte-extrait">${a.enBoutique ? echapper(a.description) || "Pas encore de description." : (SANS_FACTURES ? "Pas en vente sur la boutique." : "Sert seulement aux factures.")}</span>` : ""}
         <span class="vitrine-carte-meta">
           <span class="catalogue-puces">${pucePrestation(a)}</span>
           <button type="button" class="vitrine-carte-poignee" aria-label="Déplacer « ${echapper(a.nom)} » (flèches haut et bas)">⠿</button>
@@ -1020,6 +1030,7 @@ async function chargerCatalogue() {
     CATALOGUE = r.catalogue || []; CATEGORIES = r.categories || []; CATALOGUE_INFO = { boutique: r.boutique, stockage: r.stockage };
     $c("catalogue-aide").textContent = r.boutique ? "L’ordre est celui de la boutique et de la liste « Depuis le catalogue… » des factures. Une prestation qui ne se vend pas en ligne reste ici pour les factures."
       : "L’ordre est celui de la liste « Depuis le catalogue… » des factures. Chaque prestation remplit le nom et le prix d’un article ; l’article reste modifiable ensuite.";
+    if (SANS_FACTURES) $c("catalogue-aide").textContent = "L’ordre est celui de la boutique. Un article qui n’est pas en vente reste ici.";
     dessinerCatalogue(); remplirSelectCatalogue();
     if (PRESTATION) { PRESTATION = CATALOGUE.find(a => a.id === PRESTATION.id) || null; photoPrestation(); }
   } catch (e) { gestion.message("zone-message-catalogue", `Impossible de charger le catalogue : ${String(e.message).replace(/[.]+$/, "")}. Rechargez la page.`); }
@@ -1038,7 +1049,7 @@ function apercuPrestation() {
   $c("prestation-ligne-dispo").classList.toggle("cache", !boutique);
   $c("prestation-compteur").textContent = `${desc.length} / 160`;
   const photo = PHOTO_EN_ATTENTE ? URL.createObjectURL(PHOTO_EN_ATTENTE) : PRESTATION?.photo;
-  $c("prestation-apercu").innerHTML = !boutique ? '<div class="ca-hors">Pas sur la boutique : cette prestation ne sert qu’aux factures.</div>'
+  $c("prestation-apercu").innerHTML = !boutique ? `<div class="ca-hors">${SANS_FACTURES ? "Pas sur la boutique : les clients ne voient pas cet article." : "Pas sur la boutique : cette prestation ne sert qu’aux factures."}</div>`
     : `<div class="apercu-carte${dispo ? "" : " apercu-carte--indispo"}"><div class="apercu-carte__visuel">${photo ? `<img src="${echapper(photo)}" alt="">` : ""}${cat ? `<span class="apercu-carte__cat">${echapper(cat)}</span>` : ""}</div>
       <div class="apercu-carte__corps"><b>${echapper(nom)}</b><p>${echapper(desc) || "&nbsp;"}</p><div class="apercu-carte__pied"><span>${formaterArgentStats(Number($c("prestation-prix").value) || 0)}</span><i>${dispo ? "Ajouter" : "Indisponible"}</i></div></div></div>`;
 }
@@ -1056,14 +1067,14 @@ function photoPrestation() {
 function ouvrirPrestation(id) {
   PRESTATION = CATALOGUE.find(a => a.id === id) || null;
   PHOTO_EN_ATTENTE = null;
-  const p = PRESTATION || { nom: "", prix: 0, enBoutique: false, disponible: true, categorieId: null, description: "" };
+  const p = PRESTATION || { nom: "", prix: 0, enBoutique: SANS_FACTURES, disponible: true, categorieId: null, description: "" };
   $c("prestation-titre").textContent = PRESTATION ? p.nom : "Nouvelle prestation";
   $c("prestation-nom").value = p.nom; $c("prestation-prix").value = p.prix;
   $c("prestation-boutique").checked = p.enBoutique; $c("prestation-disponible").checked = p.disponible;
   $c("prestation-description").value = p.description;
   remplirCategoriesPrestation(p.categorieId);
   document.querySelectorAll("#modale-prestation [data-boutique]").forEach(el => el.classList.toggle("cache", !CATALOGUE_INFO.boutique));
-  $c("prestation-aide-prix").textContent = CATALOGUE_INFO.boutique ? "Repris tels quels dans un article de facture, et sur la boutique." : "Repris tels quels dans un article de facture, toujours modifiable ensuite.";
+  $c("prestation-aide-prix").textContent = SANS_FACTURES ? "Repris tels quels sur la boutique et dans les commandes." : CATALOGUE_INFO.boutique ? "Repris tels quels dans un article de facture, et sur la boutique." : "Repris tels quels dans un article de facture, toujours modifiable ensuite.";
   $c("prestation-supprimer").classList.toggle("cache", !PRESTATION);
   $c("prestation-enregistrer").textContent = PRESTATION ? "Enregistrer" : "Ajouter";
   $c("prestation-modifie").hidden = true;

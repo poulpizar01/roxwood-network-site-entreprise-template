@@ -1,5 +1,5 @@
 ---
-titre: Faire avancer, facturer ou annuler une commande
+titre: Faire avancer, encaisser ou annuler une commande
 rubrique: commandes
 mots-cles: commande, statut, étape, préparation, prête, terminée, facturer, annuler, rétablir, motif, notes
 permission: commandes
@@ -13,6 +13,7 @@ Tout se fait depuis {chemin:Commandes›En cours}. Le client est prévenu sur Di
 - On peut avancer comme reculer : une commande glissée par erreur se remet à sa place de la même façon.
 - La notification qui confirme le changement propose [-Annuler] pendant quelques secondes pour revenir en arrière.
 
+::: si module:facturation
 ## Facturer la commande
 
 ::: etapes
@@ -22,6 +23,13 @@ Tout se fait depuis {chemin:Commandes›En cours}. Le client est prévenu sur Di
 :::
 
 Si la facture n'a pas pu partir sur Discord, la notification le dit : envoyez-la depuis Facturation. Quand le client a payé en jeu, marquez la facture payée dans {chemin:Comptabilité›Facturation} : la carte affiche alors « Facture payée ».
+:::
+
+::: si sans-module:facturation
+## Marquer la commande payée
+
+Sans facture, le paiement se note sur la commande : quand le client a réglé en jeu, ouvrez-la et cliquez sur [Marquer payée] dans le bloc **Paiement**. [-Marquer non payée] corrige une erreur. Une commande payée ne se modifie plus.
+:::
 
 ## Annuler une commande
 
@@ -31,16 +39,29 @@ Si la facture n'a pas pu partir sur Discord, la notification le dit : envoyez-la
 **Confirmez** avec [Annuler la commande].
 :::
 
+::: si module:facturation
 - Facture pas encore réglée : elle est annulée, rien à rembourser.
-- Facture payée : un avoir l'annule et la commande devient « à rembourser » (voir « Rembourser un client »).
+- Facture payée : un avoir l'annule et la commande devient « à rembourser » (voir « Rembourser un client »).
+:::
 
+::: si sans-module:facturation
+- Commande pas encore payée : rien à rembourser.
+- Commande payée : elle devient « à rembourser » (voir « Rembourser un client »).
+:::
+
+::: si module:facturation
 ::: attention Une facture de la boutique s'annule avec sa commande
 Dans Facturation, elle ne se passe ni en « annulée » ni en avoir : annulez la commande ici, le site crée l'avoir lui-même.
+:::
 :::
 
 ## Rétablir une commande annulée
 
-Ouvrez-la depuis l'onglet **Historique**, puis cliquez sur [-Rétablir la commande] : elle repart en « Reçue ». Pour la facturer de nouveau, [Facturer de nouveau] apparaît dans le bloc **Facture**, une fois l'éventuel remboursement confirmé.
+Ouvrez-la depuis l'onglet **Historique**, puis cliquez sur [-Rétablir la commande] : elle repart en « Reçue ». 
+
+::: si module:facturation
+Pour la facturer de nouveau, [Facturer de nouveau] apparaît dans le bloc **Facture**, une fois l'éventuel remboursement confirmé.
+:::
 
 ## Laisser une note
 

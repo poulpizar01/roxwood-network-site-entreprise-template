@@ -4,6 +4,7 @@ rubrique: facturation
 mots-cles: catalogue, prestation, prix, article, boutique, photo, disponible
 permission: catalogue
 ---
+::: si module:facturation
 Le catalogue est une liste de prestations avec un nom et un prix. Il sert de raccourci : à la création d'une facture, choisir une prestation remplit le nom et le prix d'un article, que vous pouvez ensuite modifier. Avec la boutique en ligne, c'est aussi la liste des articles en vente.
 
 ## Ajouter une prestation
@@ -31,3 +32,20 @@ La catégorie se choisit dans une liste. Le bouton **Catégories**, à côté de
 ## L'utiliser dans une facture
 
 Dans la fenêtre [Nouvelle facture], ouvrez la liste « Depuis le catalogue… » et choisissez la prestation : un article se remplit tout seul.
+:::
+
+::: si sans-module:facturation
+Le catalogue est la liste des articles de la boutique : un nom, un prix, et ce que les clients en voient. Il s'ouvre depuis {chemin:Commandes}, bouton [Articles en vente].
+
+## Ajouter un article
+
+Cliquez sur [Nouvelle prestation], saisissez le **Nom** et le **Prix**, puis [Ajouter].
+
+## Modifier, ranger ou retirer un article
+
+Cliquez sur le nom d'une carte pour ouvrir sa fiche, changez ce qu'il faut, puis [Enregistrer]. Pour changer l'ordre, faites glisser la poignée d'une carte, ou placez-vous dessus et utilisez les flèches haut et bas : la boutique suit le même ordre. [Supprimer], dans la fiche, retire l'article après confirmation ; les commandes déjà passées le gardent.
+
+## Ce que voient les clients
+
+La fiche propose une photo, une catégorie et une description, et deux interrupteurs en bas : **Vendu sur la boutique** (l'article apparaît sur la boutique) et **Disponible** (éteint, il reste affiché, grisé, sans bouton « Ajouter »). Le bouton **Catégories** crée, renomme ou supprime les catégories.
+:::

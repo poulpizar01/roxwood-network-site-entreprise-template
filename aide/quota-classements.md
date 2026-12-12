@@ -13,8 +13,8 @@ L'onglet **Classements** de la page Quota met en avant les meilleurs de la semai
 **Cliquez sur l'onglet** **Classements**.
 :::
 
-Deux blocs apparaissent côte à côte : **Run** et **Factures**. Chacun montre le classement de la semaine.
+Le bloc **Run** montre le classement de la semaine ; avec la facturation, un bloc **Factures** l'accompagne.
 
 ::: info
-Le classement suit la semaine affichée en haut de la page. Pour voir les chiffres de chacun par rapport à son objectif, revenez dans l'onglet **Quota run** ou **Quota facture**.
+Le classement suit la semaine affichée en haut de la page. Pour voir les chiffres de chacun par rapport à son objectif, revenez dans les onglets de quota.
 :::

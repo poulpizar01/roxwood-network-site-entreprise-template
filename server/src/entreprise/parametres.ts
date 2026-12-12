@@ -34,16 +34,16 @@ export const PARAMETRES: GroupeParametres[] = [
   { onglet: 'Quota', titre: 'Run', reglages: [
     { cle: 'unite_run', type: 'texte', max: 30, libelle: 'Nom de l’unité vendue',
       aide: 'Au pluriel (« cartons », « bidons »…), repris dans Quota, Paie et sur la vitrine. Vide : « unités ».' },
-    { cle: 'run_objectif_hebdo', type: 'entier', min: 0, max: 1000000, defaut: 0, libelle: 'Objectif hebdomadaire (unités vendues)',
-      aide: 'Total d’unités que toute l’équipe vise à vendre chaque semaine. 0 = pas d’objectif affiché.' },
+    ...(moduleActif('quota') ? [{ cle: 'run_objectif_hebdo', type: 'entier' as const, min: 0, max: 1000000, defaut: 0, libelle: 'Objectif hebdomadaire (unités vendues)',
+      aide: 'Total d’unités que toute l’équipe vise à vendre chaque semaine. 0 = pas d’objectif affiché.' }] : []),
   ] },
-  { onglet: 'Quota', titre: 'Factures', reglages: [
+  ...(moduleActif('quota') && moduleActif('facturation') ? [{ onglet: 'Quota', titre: 'Factures', reglages: [
     { cle: 'facture_objectif_hebdo', type: 'entier', min: 0, max: 1000000, defaut: 0, libelle: 'Objectif hebdomadaire ($)',
       aide: 'Montant que toute l’équipe vise à facturer chaque semaine. 0 = pas d’objectif affiché.' },
-  ] },
+  ] as GroupeParametres['reglages'] }] : []),
   // accès client aux contrats (lien à jeton, gestion/contrat-client.html) : jours où le client peut modifier sa
   // liste de bénéficiaires (entreprise/contrats.ts, joursAccesContrats)
-  { onglet: 'Contrats', titre: 'Accès client', intro: 'Jours où un client peut modifier la liste des bénéficiaires de son contrat, depuis son lien d’accès.', reglages: [
+  ...(moduleActif('contrats') ? [{ onglet: 'Contrats', titre: 'Accès client', intro: 'Jours où un client peut modifier la liste des bénéficiaires de son contrat, depuis son lien d’accès.', reglages: [
     { cle: 'contrats_jours_acces', type: 'texte', libelle: 'Jours autorisés', aide: 'Aucun jour coché : la liste n’est jamais modifiable par le client.',
       lire: (v) => {
         const jours = v.split(/[,;]+/).map(j => j.trim().toLowerCase()).filter(Boolean);
@@ -51,9 +51,9 @@ export const PARAMETRES: GroupeParametres[] = [
         if (invalide) return { erreur: `« ${invalide} » n’est pas un jour de la semaine.` };
         return [...new Set(jours)].sort((a, b) => JOURS_SEMAINE.indexOf(a as typeof JOURS_SEMAINE[number]) - JOURS_SEMAINE.indexOf(b as typeof JOURS_SEMAINE[number])).join(',');
       },
-      afficher: (v) => v.split(',').filter(Boolean).map(j => j[0].toUpperCase() + j.slice(1)).join(', '),
+      afficher: (v: string) => v.split(',').filter(Boolean).map(j => j[0].toUpperCase() + j.slice(1)).join(', '),
     },
-  ] },
+  ] as GroupeParametres['reglages'] }] : []),
 ];
 
 // jours (minuscules) où un client peut modifier sa liste de bénéficiaires ; vide = jamais

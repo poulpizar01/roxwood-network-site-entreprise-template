@@ -46,7 +46,7 @@
             <div class="palier-vide cache" id="paie-vide-run"><p>Aucun palier de run : personne ne touche de prime de run, et aucun grade ne peut avoir de quota de run.</p></div>
             <button type="button" class="btn btn-fantome" data-ajouter-palier="run" data-exige="paie"><svg class="ico" aria-hidden="true"><use href="#ico-plus"></use></svg> Ajouter un palier</button>
           </section>
-          <section class="accueil-panneau" aria-labelledby="titre-paliers-facture">
+          <section class="accueil-panneau" aria-labelledby="titre-paliers-facture" data-module="facturation">
             <h2 id="titre-paliers-facture" class="paie-paliers-titre">Paliers de factures</h2>
             <p class="champ-aide">Montant facturé dans la semaine (paiements constatés en jeu).</p>
             <div class="palier-lignes-entete palier-lignes--quota" aria-hidden="true"><span>Seuil ($)</span><span>Prime ($)</span><span>Utilisé comme</span><span></span></div>
@@ -55,7 +55,7 @@
             <button type="button" class="btn btn-fantome" data-ajouter-palier="facture" data-exige="paie"><svg class="ico" aria-hidden="true"><use href="#ico-plus"></use></svg> Ajouter un palier</button>
           </section>
         </div>
-        <p class="champ-aide" style="margin-top:12px;">Seul le palier le plus haut atteint compte, jamais cumulé. Une prime de run et une prime de factures s’additionnent. Les paliers sont les mêmes pour tous les grades ; chaque grade choisit son quota parmi eux (onglet Grades).</p>
+        <p class="champ-aide" style="margin-top:12px;">Seul le palier le plus haut atteint compte, jamais cumulé. <span data-module="facturation">Une prime de run et une prime de factures s’additionnent.</span> Les paliers sont les mêmes pour tous les grades ; chaque grade choisit son quota parmi eux (onglet Grades).</p>
 
         <section class="accueil-panneau paie-vitrine" aria-labelledby="titre-paie-vitrine" id="paie-vitrine">
           <div class="paie-vitrine-tete">
@@ -106,7 +106,7 @@
                     <label for="simulateur-runs">Runs <small><span class="unite-run">unités</span> / semaine</small></label>
                     <input type="number" id="simulateur-runs" min="0" step="1" value="0">
                   </div>
-                  <div class="champ" id="simulateur-champ-factures">
+                  <div class="champ" id="simulateur-champ-factures" data-module="facturation">
                     <label for="simulateur-factures">Factures <small>$ / semaine</small></label>
                     <div class="champ-dollar"><input type="number" id="simulateur-factures" min="0" step="1" value="0"></div>
                   </div>
@@ -174,7 +174,7 @@
             <span class="paie-salaire-unite" aria-hidden="true">/ semaine</span>
           </div>
 
-          <div class="paie-salaire-carte" style="margin-top:12px;">
+          <div class="paie-salaire-carte" style="margin-top:12px;" data-module="dot">
             <div class="paie-salaire-texte">
               <label class="paie-salaire-titre" for="paie-taux-horaire">Taux horaire</label>
               <p class="champ-aide">Versé pour chaque heure de service du compte (prises et fins de service reçues du bot). 0 : pas de paie à l’heure.</p>
@@ -188,7 +188,7 @@
             <select id="paie-quota-run"></select>
             <p class="champ-aide" id="aide-quota-run">Le palier que ce grade doit atteindre chaque semaine, choisi dans l’onglet Paliers.</p>
           </div>
-          <div class="champ paie-quota">
+          <div class="champ paie-quota" data-module="facturation">
             <label for="paie-quota-facture">Quota de factures</label>
             <select id="paie-quota-facture"></select>
             <p class="champ-aide" id="aide-quota-facture">Le palier de factures à atteindre chaque semaine. Seules les factures constatées en jeu comptent, créditées à qui les a enregistrées.</p>

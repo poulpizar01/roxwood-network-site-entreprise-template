@@ -16,13 +16,14 @@
 </head>
 <body class="page-agents">
   <!-- GESTION — module « boutique » (site.json), permissions « commandes-voir » (lecture) < « commandes » (traiter) ;
-       « commandes-parametrer » : onglet Réglages ; facturer exige aussi « factures ». Colonnes du même composant que les
+       « commandes-parametrer » : onglet Réglages ; avec le module « facturation », une commande se facture ;
+       sans lui, son paiement se coche sur la fiche. Colonnes du même composant que les
        Candidatures (glisserColonnes). Serveur : entreprise/routes/boutique.ts, entreprise/boutique.ts. -->
   <main class="admin-contenu" id="contenu">
     <div class="entete-admin">
       <div>
         <h1 style="margin-bottom:2px;">Commandes</h1>
-        <p style="margin:0;font-size:var(--fs-3);">Les commandes de la boutique du site. Le client est prévenu dans son salon Discord à chaque étape.</p>
+        <p style="margin:0;font-size:var(--fs-3);">Les commandes de la boutique. Le client est prévenu dans son salon Discord à chaque étape.</p>
       </div>
       <div class="cm-entete-actions">
         <label class="interrupteur reserve-cachee" id="interrupteur-ouverte" data-exige="commandes"><input type="checkbox" id="ouverte"> Commandes ouvertes</label>
@@ -59,7 +60,7 @@
 
     <!-- même structure que « Réglages du recrutement » (rh.html) : l'origine en tête, puis les réglages du mode choisi ; rien n'est pris en compte avant « Enregistrer » -->
     <section data-panneau="reglages" role="tabpanel" class="cache" id="cm-panneau-reglages">
-      <section class="rh-section" aria-labelledby="titre-origine">
+      <section class="rh-section" aria-labelledby="titre-origine" id="cm-origine">
         <div class="recrutement-origine">
           <h2 id="titre-origine" class="rh-titre" style="margin:0;">Les commandes arrivent par</h2>
           <div class="segment-mode" role="radiogroup" aria-label="Origine des commandes">

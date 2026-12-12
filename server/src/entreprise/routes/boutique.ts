@@ -9,7 +9,7 @@ import { limiter } from '../../socle/limites.js';
 import { identiteVerifiee } from '../../socle/routes/discord-leger.js';
 import {
   annulerCommande, annulerParClient, annulerRemboursement, articlesBoutique, changerStatut, confirmerLecture, creerCommande, creerSalonCommande, definirSalonCommande,
-  definirOuverture, definirReglagesBoutique, espaceClient, facturerCommande, listerCommandes, marquerRembourse, modifierCommande, modifierNotes, reglagesBoutique,
+  definirOuverture, definirReglagesBoutique, espaceClient, facturerCommande, listerCommandes, marquerPayee, marquerRembourse, modifierCommande, modifierNotes, reglagesBoutique,
 } from '../boutique.js';
 import { Refus, traiter } from '../refus.js';
 import { CACHE_COURT, lireImage } from './apparence.js';
@@ -29,7 +29,7 @@ const identite = (req: Parameters<typeof identiteVerifiee>[0]) => {
 boutique.get('/api/boutique', traiter(async (_req, res) => {
   const r = reglagesBoutique();
   // mode bot : la boutique du site est fermée, les commandes se passent sur Discord
-  res.json({ ouverte: r.mode === 'site' && r.ouverte, message: r.mode === 'bot' ? 'Les commandes se passent sur notre Discord.' : r.message, fraisLivraison: r.fraisLivraison, livraisonOfferteDes: r.livraisonOfferteDes, articles: await articlesBoutique() });
+  res.json({ ouverte: r.mode === 'site' && r.ouverte, message: r.mode === 'bot' ? 'Les commandes se passent sur notre Discord.' : r.message, fraisLivraison: r.fraisLivraison, livraisonOfferteDes: r.livraisonOfferteDes, facturation: r.facturation, articles: await articlesBoutique() });
 }));
 
 // photo d'un article en vente : image d'apparence « article-<id> » (même traitement qu'un service de la vitrine) ; la
@@ -69,6 +69,7 @@ boutique.post('/api/commandes/:id/statut', ...gerer, traiter(async (req, res) =>
 boutique.post('/api/commandes/:id/annuler', ...gerer, traiter(async (req, res) => { await annulerCommande(intParam(req, 'id'), body(req).motif, req.compte.id); res.json({ ok: true }); }));
 // la facture d'une commande reprend ce que la commande a figé (aucune saisie libre) : « Traiter les commandes » suffit
 boutique.post('/api/commandes/:id/facturer', ...gerer, traiter(async (req, res) => { res.status(201).json(await facturerCommande(intParam(req, 'id'), req.compte.id)); }));
+boutique.put('/api/commandes/:id/paiement', ...gerer, traiter(async (req, res) => { await marquerPayee(intParam(req, 'id'), body(req).payee === true, req.compte.id); res.json({ ok: true }); }));
 boutique.post('/api/commandes/:id/rembourser', ...gerer, traiter(async (req, res) => { await marquerRembourse(intParam(req, 'id'), req.compte.id); res.json({ ok: true }); }));
 boutique.delete('/api/commandes/:id/rembourser', ...gerer, traiter(async (req, res) => { await annulerRemboursement(intParam(req, 'id')); res.json({ ok: true }); }));
 boutique.put('/api/commandes/:id/contenu', ...gerer, traiter(async (req, res) => { await modifierCommande(intParam(req, 'id'), body(req), req.compte.id); res.json({ ok: true }); }));

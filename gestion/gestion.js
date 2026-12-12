@@ -15,18 +15,18 @@ const GESTION_NAV = [
   { cle: 'aide', href: 'aide.html', label: 'Aide', icone: 'aide' },
   { cle: 'agenda', href: 'agenda.html', label: 'Agenda', icone: 'calendar' },
   { groupe: 'Équipe' },
-  { cle: 'quota', href: 'quota.html', label: 'Quota', icone: 'chart', permission: 'rh-voir' },
-  { cle: 'beneficiaires', href: 'beneficiaires.html', label: 'Bénéficiaires', icone: 'carte', permission: 'contrats-beneficiaires' },
+  { cle: 'quota', href: 'quota.html', label: 'Quota', icone: 'chart', permission: 'rh-voir', module: 'quota' },
+  { cle: 'beneficiaires', href: 'beneficiaires.html', label: 'Bénéficiaires', icone: 'carte', permission: 'contrats-beneficiaires', module: 'contrats' },
   { groupe: 'Ressources humaines' },
   { cle: 'rh', href: 'rh.html', label: 'Employés', icone: 'users', permission: 'rh-voir' },
   { cle: 'sanctions', href: 'sanctions.html', label: 'Sanctions', icone: 'alerte', permission: 'rh-sanctions-voir' },
   { cle: 'services', href: 'services.html', label: 'Anomalies', icone: 'clock', permission: 'rh-voir' },
   { groupe: 'Comptabilité' },
-  { cle: 'facturation', href: 'facturation.html', label: 'Facturation', icone: 'receipt', permission: 'factures-voir', ou: ['devis-voir', 'catalogue'] },
-  { cle: 'echeanciers', href: 'echeanciers.html', label: 'Échéanciers', icone: 'list', permission: 'factures-voir' },
-  { cle: 'contrats', href: 'contrats.html', label: 'Contrats', icone: 'archive', permission: 'contrats-voir' },
+  { cle: 'facturation', href: 'facturation.html', label: 'Facturation', icone: 'receipt', permission: 'factures-voir', ou: ['devis-voir', 'catalogue'], module: 'facturation' },
+  { cle: 'echeanciers', href: 'echeanciers.html', label: 'Échéanciers', icone: 'list', permission: 'factures-voir', module: 'facturation' },
+  { cle: 'contrats', href: 'contrats.html', label: 'Contrats', icone: 'archive', permission: 'contrats-voir', module: 'contrats' },
   { cle: 'paie', href: 'paie.html', label: 'Paie', icone: 'coins', permission: 'paie-voir' },
-  { cle: 'dot', href: 'dot.html', label: 'DOT', icone: 'calc', permission: 'compta-voir' },
+  { cle: 'dot', href: 'dot.html', label: 'DOT', icone: 'calc', permission: 'compta-voir', module: 'dot' },
   // réglages, en dernier : on y vient rarement, ils ne passent pas avant le travail de tous les jours
   { groupe: 'Administration' },
   { cle: 'grades', href: 'grades.html', label: 'Grades', icone: 'grade', permission: 'grades' },
@@ -120,7 +120,7 @@ const memoCoque = {
   // mémo d'une autre forme (laissé par une version précédente de la coque) : ignoré, sinon le menu plantait avant d'être posé
   lire() { try { const m = JSON.parse(sessionStorage.getItem(this.cle)); return m?.moi ? m : null; } catch { return null; } },
   ecrire(moi) {
-    const m = { moi: { id: moi.id, nom: moi.nom, pseudo: moi.pseudo, avatar: moi.avatar, proprietaire: moi.proprietaire, grade: moi.grade ? { libelle: moi.grade.libelle } : null, permissions: moi.permissions } };
+    const m = { moi: { id: moi.id, nom: moi.nom, pseudo: moi.pseudo, avatar: moi.avatar, proprietaire: moi.proprietaire, grade: moi.grade ? { libelle: moi.grade.libelle } : null, permissions: moi.permissions, modules: moi.modules } };
     try { sessionStorage.setItem(this.cle, JSON.stringify(m)); } catch { /* stockage refusé : menu dessiné à la réponse */ }
     return m;
   },
@@ -770,9 +770,13 @@ window.gestion = {
     let cleGroupes = null, groupesParDefaut = [];
     const ignores = new Set();
     const dessiner = (moi) => {
+      // sans le module « facturation », la page Facturation n'est plus que le catalogue de la boutique : rangée sous Commandes
+      if (rubrique === 'facturation' && moi.modules && !moi.modules.includes('facturation')) rubrique = 'commandes';
       // une page est ouverte par la permission « voir » ; ses commandes d'écriture (data-exige="clé") se masquent pour qui
       // n'a pas la permission « agir » (gestion.css, body.sans-<clé>) : le serveur refuse l'écriture de toute façon
       for (const cle of DROITS_ECRITURE) document.body.classList.toggle(`sans-${cle}`, !socle.peut(moi, cle));
+      // blocs d'une page propres à un module (data-module="dot") : retirés quand il est éteint dans site.json
+      for (const nom of ['quota', 'facturation', 'contrats', 'dot']) document.body.classList.toggle(`sans-module-${nom}`, !!moi.modules && !moi.modules.includes(nom));
       cleGroupes = `gestion.groupesMenu.${moi.id}`;
       const lien = l => `<a class="lien-onglet${l.cle === rubrique ? ' actif' : ''}" href="${socle.esc(l.href)}"${l.cle === rubrique ? ' aria-current="page"' : ''}${l.externe ? ' data-nouvel-onglet rel="noopener"' : ''}>${ico(l.icone)}<span>${socle.esc(l.label)}</span></a>`;
       // un groupe sans aucune rubrique visible n'est pas affiché (gestion.rubriques)

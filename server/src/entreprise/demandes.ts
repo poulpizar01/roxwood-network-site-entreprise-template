@@ -5,6 +5,7 @@ import { prisma } from '../socle/db.js';
 import { ID_DISCORD } from '../socle/discord.js';
 import type { IdentiteVerifiee } from '../socle/routes/discord-leger.js';
 import { devisExpire } from './devis.js';
+import { moduleActif } from '../socle/site.js';
 import { Refus } from './refus.js';
 import { enArrierePlan, salonClient } from './salon-dossier.js';
 
@@ -89,8 +90,8 @@ export async function listerDemandes() {
   const partenaire = new Map(contrats.map(c => [c.id, c.partenaire]));
   return demandes.map(({ discordId: _id, ...d }) => ({
     ...d, prisEnChargeParNom: d.prisEnChargeParId === null ? null : nomCompte.get(d.prisEnChargeParId) ?? null,
-    contratPartenaire: d.contratId === null ? null : partenaire.get(d.contratId) ?? null,
-    documents: documentsDe.get(d.id) ?? [],
+    contratPartenaire: d.contratId === null || !moduleActif('contrats') ? null : partenaire.get(d.contratId) ?? null,
+    documents: moduleActif('facturation') ? documentsDe.get(d.id) ?? [] : [],
   }));
 }
 

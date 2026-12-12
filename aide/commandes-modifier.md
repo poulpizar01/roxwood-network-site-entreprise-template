@@ -5,7 +5,7 @@ mots-cles: modifier, quantité, article, ajouter, retirer, livraison, retrait, f
 permission: commandes
 voir-aussi: commandes-avancer
 ---
-Une commande « Reçue », « En préparation » ou « Prête » se modifie dans sa fiche, tant que sa facture n'est pas payée.
+Une commande « Reçue », « En préparation » ou « Prête » se modifie dans sa fiche, tant qu'elle n'est pas payée.
 
 ::: etapes
 **Ouvrez la commande** depuis l'onglet **En cours**.
@@ -19,10 +19,18 @@ Une commande « Reçue », « En préparation » ou « Prête » se modif
 - Une commande garde au moins un article : pour tout retirer, annulez-la.
 - Le client est prévenu sur Discord.
 
+::: si module:facturation
 ## Et la facture ?
 
 Une facture pas encore réglée suit la commande : articles et montant sont mis à jour. Si le client avait confirmé sa lecture, il devra la confirmer de nouveau.
 
 ::: attention Facture payée : la commande ne se modifie plus
 [-Modifier] disparaît. Pour changer un article, annulez la commande (un avoir rembourse le client) : il pourra en passer une nouvelle.
+:::
+:::
+
+::: si sans-module:facturation
+::: attention Commande payée : elle ne se modifie plus
+[-Modifier] disparaît. Pour changer un article, annulez la commande puis remboursez le client : il pourra en passer une nouvelle.
+:::
 :::

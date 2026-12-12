@@ -34,11 +34,13 @@ const brut = (s: string) => s.replace(/[\\*_~`|>@#[\]()-]/g, c => `\\${c}`);
 export const CLES = { mode: 'boutique.mode', ouverte: 'boutique.ouverte', message: 'boutique.message_fermee', frais: 'boutique.frais_livraison', offerte: 'boutique.livraison_offerte_des' };
 export type ModeBoutique = 'bot' | 'site';
 // « site » tant que rien n'est choisi : allumer le module, c'est vouloir la boutique du site
-export const modeBoutique = (): ModeBoutique => (moduleActif('boutique') && reglage(CLES.mode) === 'bot' ? 'bot' : 'site');
+// sans le module « facturation », toujours le site : les commandes du bot arrivent en factures
+export const modeBoutique = (): ModeBoutique => (moduleActif('boutique') && moduleActif('facturation') && reglage(CLES.mode) === 'bot' ? 'bot' : 'site');
 const entierOu = (v: string | null, defaut: number | null) => (v === null || v === '' || !Number.isFinite(Number(v)) ? defaut : Number(v));
 export function reglagesBoutique() {
   return {
     mode: modeBoutique(),
+    facturation: moduleActif('facturation'),
     ouverte: reglage(CLES.ouverte) !== '0',
     message: reglage(CLES.message) ?? '',
     fraisLivraison: entierOu(reglage(CLES.frais), 0) as number,
@@ -52,6 +54,7 @@ const montant = (v: unknown, nom: string): number => {
 };
 export async function definirReglagesBoutique(b: Record<string, unknown>): Promise<void> {
   if (b.mode !== 'bot' && b.mode !== 'site') throw new Refus('Choisissez d’où arrivent les commandes.');
+  if (b.mode === 'bot' && !moduleActif('facturation')) throw new Refus('Les commandes du bot demandent la facturation, désactivée sur ce site.', 409);
   const frais = montant(b.fraisLivraison ?? 0, 'Frais de livraison');
   const offerte = b.livraisonOfferteDes === null || b.livraisonOfferteDes === '' || b.livraisonOfferteDes === undefined ? null : montant(b.livraisonOfferteDes, 'Livraison offerte à partir de');
   await definirReglage(CLES.mode, b.mode);
@@ -198,10 +201,12 @@ export async function espaceClient(identite: IdentiteVerifiee) {
   const avoirDe = new Map(factures.filter(f => f.avoirDeId).map(a => [a.avoirDeId, a]));
   const salon = (await prisma.salonClient.findUnique({ where: { discordId: identite.id } }))?.salonId ?? null;
   return {
+    facturation: moduleActif('facturation'),
     // « Ouvrir mon salon Discord » : l'adresse complète, le client ne connaît pas l'identifiant du serveur
     salon: salon ? `https://discord.com/channels/${config.discord.guildId}/${salon}` : null,
     commandes: commandes.map(({ discordId: _d, notes: _n, journal, annuleePar, ...c }) => {
-      const facture = factures.find(f => f.id === c.factureId) ?? null;
+      // payée sur la commande (sans facturation) : son ancienne facture annulée ne dit plus rien de l'argent
+      const facture = c.payeeLe ? null : factures.find(f => f.id === c.factureId) ?? null;
       const avoir = facture ? avoirDe.get(facture.id) ?? null : null;
       return {
         ...c, numero: numeroCommande(c.id),
@@ -233,10 +238,10 @@ export async function annulerParClient(id: number, identite: IdentiteVerifiee): 
   if (c.statut !== 'recue') throw new Refus('L’équipe a déjà pris votre commande en charge : écrivez-lui dans votre salon Discord pour l’annuler.', 409);
   await prisma.$transaction(async tx => {
     const facture = c.factureId ? await tx.facture.findUnique({ where: { id: c.factureId } }) : null;
-    if (facture && PAYEES.includes(facture.statutPaiement)) throw new Refus('Cette commande est déjà payée : écrivez à l’équipe dans votre salon Discord pour l’annuler.', 409);
+    if (c.payeeLe || (facture && PAYEES.includes(facture.statutPaiement))) throw new Refus('Cette commande est déjà payée : écrivez à l’équipe dans votre salon Discord pour l’annuler.', 409);
     // facture d'une semaine déjà déclarée (verrouillée par la DOT) : elle ne sort plus des totaux de cette semaine
     if (facture && facture.statutPaiement !== 'ANNULEE') await exigerSemainesOuvertes(tx, [facture.dateFacture], 'Cette commande ne peut plus être annulée en ligne : écrivez à l’équipe dans votre salon Discord.');
-    const { count } = await tx.commande.updateMany({ where: { id, statut: 'recue' }, data: { statut: 'annulee', annuleePar: 'client', annuleeLe: new Date(), motif: null, journal: avecJournal(c, 'Annulée par le client') } });
+    const { count } = await tx.commande.updateMany({ where: { id, statut: 'recue', payeeLe: null }, data: { statut: 'annulee', annuleePar: 'client', annuleeLe: new Date(), motif: null, journal: avecJournal(c, 'Annulée par le client') } });
     if (!count) throw new Refus('Votre commande vient d’être prise en charge : écrivez à l’équipe dans votre salon Discord.', 409);
     if (facture) await tx.facture.update({ where: { id: facture.id }, data: { statutPaiement: 'ANNULEE' } });
   });
@@ -266,10 +271,10 @@ export async function listerCommandes() {
   ]);
   const salonDe = new Map(salons.map(s => [s.discordId, s.salonId]));
   return commandes.map(({ discordId, ...c }) => {
-    const avoir = avoirs.find(a => a.avoirDeId === c.factureId);
+    const avoir = c.payeeLe ? undefined : avoirs.find(a => a.avoirDeId === c.factureId);
     return {
       ...c, numero: numeroCommande(c.id), salon: salonDe.get(discordId) ?? null,
-      facture: factures.find(f => f.id === c.factureId) ?? null,
+      facture: c.payeeLe ? null : factures.find(f => f.id === c.factureId) ?? null,
       avoir: avoir ? { id: avoir.id, numeroFacture: avoir.numeroFacture, statutPaiement: avoir.statutPaiement, rembourseLe: PAYEES.includes(avoir.statutPaiement) ? avoir.majLe : null } : null,
     };
   });
@@ -302,7 +307,7 @@ export async function changerStatut(id: number, statut: unknown, compteId: numbe
     where: { id, statut: c.statut },
     data: {
       statut: nouveau, termineeLe: nouveau === 'terminee' ? new Date() : null,
-      ...(retablie ? { annuleePar: null, annuleeLe: null, motif: null } : {}),
+      ...(retablie ? { annuleePar: null, annuleeLe: null, motif: null, ...(c.rembourseeLe ? { payeeLe: null, rembourseeLe: null } : {}) } : {}),
       journal: avecJournal(c, retablie ? `Rétablie par ${qui}` : c.statut === 'recue' && nouveau === 'preparation' ? `Prise en charge par ${qui}` : `${LIBELLES_STATUT[nouveau]} · ${qui}`),
     },
   });
@@ -360,12 +365,12 @@ export async function facturerCommande(id: number, compteId: number) {
     const f = await tx.facture.create({
       data: {
         source: 'boutique', commandeId: c.id, clientNom: c.nom, sousTotal: c.sousTotal, livraison: c.livraison, reduction: 0, total: c.total,
-        statutPaiement: 'EN_ATTENTE', compteId,
+        statutPaiement: c.payeeLe ? 'PAYEE' : 'EN_ATTENTE', compteId,
         details: { commandeId: c.id, discordId: c.discordId, reception: c.reception, articles: lignes.map(l => ({ name: l.nom, quantity: l.quantite, unitPrice: l.prix })) },
       },
     });
     const numero = `F-${f.dateFacture.getFullYear()}-${String(f.id).padStart(3, '0')}`;
-    const { count } = await tx.commande.updateMany({ where: { id, factureId: c.factureId }, data: { factureId: f.id, journal: avecJournal(c, `Facturée (${numero}) par ${await nomCompte(compteId)}`) } });
+    const { count } = await tx.commande.updateMany({ where: { id, factureId: c.factureId }, data: { factureId: f.id, payeeLe: null, journal: avecJournal(c, `Facturée (${numero}) par ${await nomCompte(compteId)}`) } });
     if (!count) throw new Refus('Cette commande vient d’être facturée par quelqu’un d’autre : rechargez la page.', 409);
     return tx.facture.update({ where: { id: f.id }, data: { numeroFacture: numero } });
   });
@@ -374,7 +379,7 @@ export async function facturerCommande(id: number, compteId: number) {
   const { contenuMessageFacture } = await moduleFacture();
   let envoyee = false;
   if (salon) {
-    try { await posterMessage(salon, { content: `<@${c.discordId}> Facture de la commande n° ${numeroCommande(id)}, à régler à la réception :\n${contenuMessageFacture(facture)}` }, [c.discordId]); envoyee = true; }
+    try { await posterMessage(salon, { content: `<@${c.discordId}> Facture de la commande n° ${numeroCommande(id)}, ${c.payeeLe ? 'déjà réglée' : 'à régler à la réception'} :\n${contenuMessageFacture(facture)}` }, [c.discordId]); envoyee = true; }
     catch (e) { console.error('[boutique] envoi de la facture', e); }
   }
   return { id: facture.id, numero: facture.numeroFacture, envoyee };
@@ -383,6 +388,12 @@ export async function facturerCommande(id: number, compteId: number) {
 // l'équipe a rendu la somme en jeu : l'avoir « à rembourser » passe à payé (le client voit « Remboursée »)
 export async function marquerRembourse(id: number, compteId: number): Promise<void> {
   const c = await commandeOu404(id);
+  if (c.payeeLe) {   // payée sur la commande, sans facture ni avoir
+    const { count } = await prisma.commande.updateMany({ where: { id, statut: 'annulee', rembourseeLe: null }, data: { rembourseeLe: new Date(), journal: avecJournal(c, `Remboursement confirmé par ${await nomCompte(compteId)}`) } });
+    if (!count) throw new Refus('Rien à rembourser sur cette commande : rechargez la page.', 409);
+    await aviser(c, `Le remboursement de la commande n° ${numeroCommande(id)} (${c.total.toLocaleString('fr-FR')} $) est confirmé.`);
+    return;
+  }
   const avoir = c.factureId ? await prisma.facture.findFirst({ where: { avoirDeId: c.factureId } }) : null;
   if (!avoir || avoir.statutPaiement !== 'A_REMBOURSER') throw new Refus('Rien à rembourser sur cette commande : rechargez la page.', 409);
   await prisma.$transaction(async tx => {
@@ -396,9 +407,30 @@ export async function marquerRembourse(id: number, compteId: number): Promise<vo
 // retour en arrière sur un remboursement confirmé par erreur (« Annuler » de la notification)
 export async function annulerRemboursement(id: number): Promise<void> {
   const c = await commandeOu404(id);
+  if (c.payeeLe) {
+    const { count } = await prisma.commande.updateMany({ where: { id, rembourseeLe: { not: null } }, data: { rembourseeLe: null } });
+    if (!count) throw new Refus('Rien à annuler : rechargez la page.', 409);
+    return;
+  }
   const avoir = c.factureId ? await prisma.facture.findFirst({ where: { avoirDeId: c.factureId, source: 'boutique' } }) : null;
   if (!avoir || !PAYEES.includes(avoir.statutPaiement)) throw new Refus('Rien à annuler : rechargez la page.', 409);
   await prisma.facture.update({ where: { id: avoir.id }, data: { statutPaiement: 'A_REMBOURSER' } });
+}
+
+// sans le module « facturation » : « Payée » se coche sur la commande. Une facture encore vivante (créée avant l'arrêt du
+// module) reste la seule trace de l'argent : c'est son statut qui change.
+export async function marquerPayee(id: number, payee: boolean, compteId: number): Promise<void> {
+  if (moduleActif('facturation')) throw new Refus('Le paiement se suit sur la facture, dans Facturation.', 409);
+  const c = await commandeOu404(id);
+  if (c.statut === 'annulee') throw new Refus('Une commande annulée ne change plus de paiement : rétablissez-la d’abord.', 409);
+  const f = c.factureId ? await prisma.facture.findUnique({ where: { id: c.factureId } }) : null;
+  const journal = avecJournal(c, `${payee ? 'Marquée payée' : 'Marquée non payée'} par ${await nomCompte(compteId)}`);
+  await prisma.$transaction(async tx => {
+    const surFacture = !c.payeeLe && f && f.statutPaiement !== 'ANNULEE';
+    const { count } = await tx.commande.updateMany({ where: { id, statut: c.statut, payeeLe: c.payeeLe }, data: { journal, ...(surFacture ? {} : { payeeLe: payee ? new Date() : null }) } });
+    if (!count) throw new Refus('Cette commande vient d’être modifiée par quelqu’un d’autre : rechargez la page.', 409);
+    if (surFacture) await tx.facture.update({ where: { id: f.id }, data: { statutPaiement: payee ? 'PAYEE' : 'EN_ATTENTE' } });
+  });
 }
 
 export async function modifierNotes(id: number, notes: unknown): Promise<void> {
@@ -420,10 +452,11 @@ export async function modifierCommande(id: number, b: Record<string, unknown>, c
   const qui = await nomCompte(compteId);
   await prisma.$transaction(async tx => {
     const f = c.factureId ? await tx.facture.findUnique({ where: { id: c.factureId } }) : null;
+    if (c.payeeLe) throw new Refus('La commande est déjà payée : ses articles ne changent plus. Annulez-la, puis remboursez le client : il pourra en passer une nouvelle.', 409);
     if (f && PAYEES.includes(f.statutPaiement)) throw new Refus('La facture est déjà payée : elle ne se réécrit pas. Annulez la commande (un avoir rembourse le client) : le client pourra en passer une nouvelle.', 409);
     if (f && f.statutPaiement !== 'ANNULEE') await exigerSemainesOuvertes(tx, [f.dateFacture], 'La facture de cette commande est dans une semaine déjà déclarée (verrouillée) : la commande ne peut plus être modifiée.');
     const { count } = await tx.commande.updateMany({
-      where: { id, statut: c.statut, factureId: c.factureId },
+      where: { id, statut: c.statut, factureId: c.factureId, payeeLe: c.payeeLe },
       data: { lignes, reception, sousTotal, livraison, total, journal: avecJournal(c, `Modifiée par ${qui} (total ${total.toLocaleString('fr-FR')} $)`) },
     });
     if (!count) throw new Refus('Cette commande vient d’être modifiée par quelqu’un d’autre : rechargez la page.', 409);
@@ -457,4 +490,5 @@ export async function definirSalonCommande(id: number, v: unknown, compteId: num
 
 // tuiles de l'Accueil
 export const nombreCommandesRecues = () => prisma.commande.count({ where: { statut: 'recue' } });
-export const nombreRemboursements = () => prisma.facture.count({ where: { source: 'boutique', statutPaiement: 'A_REMBOURSER' } });
+export const nombreRemboursements = async () => (await prisma.facture.count({ where: { source: 'boutique', statutPaiement: 'A_REMBOURSER' } }))
+  + await prisma.commande.count({ where: { statut: 'annulee', payeeLe: { not: null }, rembourseeLe: null } });

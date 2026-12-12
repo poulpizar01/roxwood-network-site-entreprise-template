@@ -24,19 +24,20 @@ import { moduleActif } from '../../socle/site.js';
 import { paliersCommuns } from '../paie.js';
 import { ajouterArticleCatalogue, ajouterCategorieCatalogue, listeCategoriesCatalogue, renommerCategorieCatalogue, supprimerCategorieCatalogue, ordonnerCatalogue, classementFactures, contratsAvecSalon, devisExpire, envoyerFactureManuel, envoyerLienSignature, factureSignable, infoLienSignature, listerCatalogue, refuserDevis, refuserDevisEnLigne, remettreDevisEnAttente, resumeSignature, signerFacture, transformerDevis, modifierArticleCatalogue, supprimerArticleCatalogue } from '../facture.js';
 import { Refus, traiter } from '../refus.js';
+import { permissionSi } from '../garde.js';
 import { servicesEnSuspensSemaine } from '../services.js';
 import { caBrutReleve, estLigneTotal, indexColonne, minuscules, normaliserNom } from '../stats/releve.js';
 import { debutSemaineParis, finSemaineParis, jourDeSemaineParis, jourParis, jourValide, versDate } from '../texte.js';
 import { exigerSemainesOuvertes, semaineDe, verrouSemaine } from '../verrou-semaine.js';
 
 export const compta = Router();
-const gerer = permission('compta');
-const gererFactures = permission('factures');
-const gererCatalogue = permission('catalogue');
+const gerer = permissionSi('compta');
+const gererFactures = permissionSi('factures');
+const gererCatalogue = permissionSi('catalogue');
 // l'une des permissions suffit : la page Facturation réunit factures, devis et catalogue, chacun avec ses propres droits ;
 // chaque route resserre ensuite selon le document visé (droitSur)
 function lUneDe(...cles: string[]): RequestHandler[] {
-  for (const c of cles) permission(c);   // même contrôle au démarrage qu'une garde simple : une clé inconnue fait échouer
+  for (const c of cles) permissionSi(c);   // même contrôle au démarrage qu'une garde simple : une clé inconnue fait échouer
   return [...valide, (req, res, next) => { if (cles.some(c => peut(req.compte, c))) next(); else res.status(403).json({ error: 'interdit', permission: cles[0] }); }];
 }
 const voirDocuments = lUneDe('factures-voir', 'devis-voir');
@@ -52,7 +53,7 @@ async function documentOu404(req: RequeteExpress) {
   if (!f) throw new Refus('Facture introuvable.', 404);
   return f;
 }
-const voirDot = permission('compta-voir');
+const voirDot = permissionSi('compta-voir');
 
 // ---------- relevé Tablettes ----------
 // Le navigateur découpe le tableau collé en colonnes et en lignes ; le serveur revalide ce résultat (jamais de
@@ -527,9 +528,9 @@ compta.post('/api/compta/factures/:id/statut', ...gererFactures, traiter(async (
 
 // gestes de l'équipe sur un devis (facture.ts) : transformer (accord donné hors du site : crée une facture, d'où les deux
 // permissions), refuser, remettre en attente d'accord
-compta.post('/api/compta/factures/:id/transformer', ...permission('devis'), ...gererFactures, traiter(async (req, res) => { await transformerDevis(intParam(req, 'id')); res.json({ ok: true }); }));
-compta.post('/api/compta/factures/:id/refuser', ...permission('devis'), traiter(async (req, res) => { await refuserDevis(intParam(req, 'id')); res.json({ ok: true }); }));
-compta.post('/api/compta/factures/:id/remettre', ...permission('devis'), traiter(async (req, res) => { await remettreDevisEnAttente(intParam(req, 'id')); res.json({ ok: true }); }));
+compta.post('/api/compta/factures/:id/transformer', ...permissionSi('devis'), ...gererFactures, traiter(async (req, res) => { await transformerDevis(intParam(req, 'id')); res.json({ ok: true }); }));
+compta.post('/api/compta/factures/:id/refuser', ...permissionSi('devis'), traiter(async (req, res) => { await refuserDevis(intParam(req, 'id')); res.json({ ok: true }); }));
+compta.post('/api/compta/factures/:id/remettre', ...permissionSi('devis'), traiter(async (req, res) => { await remettreDevisEnAttente(intParam(req, 'id')); res.json({ ok: true }); }));
 
 // avoir : facture séparée à montants négatifs, liée à l'originale (avoirDeId) — une facture payée seulement, jamais
 // un second avoir sur le même avoir ni deux avoirs sur la même facture. Une originale saisie à la main passe à

@@ -16,6 +16,7 @@ import { Refus, traiter } from '../refus.js';
 import { viderCacheAccueil } from '../cache-accueil.js';
 import { heuresServiceSemaine } from '../services.js';
 import { jourValide } from '../texte.js';
+import { moduleActif } from '../../socle/site.js';
 
 export const paie = Router();
 const gerer = permission('paie');
@@ -106,9 +107,12 @@ paie.get('/api/paie/simuler', ...voir, traiter(async (req, res) => {
   }
   const config = grades.find(g => g.cle === gradeCle);
   if (!config) throw new Refus('Grade introuvable.', 404);
+  // module éteint : ni prime de factures (sans « facturation »), ni paie à l'heure (sans « dot »), même avec d'anciennes données
+  if (!moduleActif('facturation')) { factures = 0; paliers.facture = []; }
+  if (!moduleActif('dot')) minutesService = 0;
   const resultat = calculerPaie({
     salaireFixe: config.salaireFixe, salaireActif: config.salaireActif,
-    paliersRun: config.paliersRun, runs, paliersFacture: config.paliersFacture, factures,
+    paliersRun: config.paliersRun, runs, paliersFacture: paliers.facture, factures,
   });
   const paieHoraire = montantHoraire(minutesService, config.tauxHoraire);
   res.json({ grade: gradeCle, gradeLibelle: config.libelle, runs, factures, source, debutSemaine, paliers, unite: uniteRun(), ...resultat, minutesService, paieHoraire, total: resultat.total + paieHoraire });

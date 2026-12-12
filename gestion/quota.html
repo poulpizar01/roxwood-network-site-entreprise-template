@@ -43,7 +43,7 @@
           <p class="run-stat-chiffre"><span id="run-stat-total">—</span><span id="run-stat-libelle">unités vendues cette semaine</span></p>
           <div class="run-barre" id="run-barre-equipe"><div class="run-barre-remplie"></div></div>
         </div>
-        <div class="run-stat">
+        <div class="run-stat" data-module="facturation">
           <span class="run-stat-titre">Facturation</span>
           <p class="run-stat-chiffre"><span id="facture-stat-total">—</span><span id="facture-stat-libelle">facturés cette semaine</span></p>
           <div class="run-barre" id="facture-barre-equipe"><div class="run-barre-remplie"></div></div>
@@ -56,7 +56,7 @@
 
       <div class="run-onglets" role="tablist" aria-label="Rubriques du suivi de quota">
         <button type="button" class="run-onglet actif" role="tab" aria-selected="true" aria-controls="run-panneau-quota" data-run-onglet="quota-run"><svg class="ico" aria-hidden="true"><use href="#ico-chart"></use></svg> Quota run</button>
-        <button type="button" class="run-onglet" role="tab" aria-selected="false" aria-controls="facture-panneau-quota" data-run-onglet="quota-facture"><svg class="ico" aria-hidden="true"><use href="#ico-chart"></use></svg> Quota facture</button>
+        <button type="button" class="run-onglet" role="tab" aria-selected="false" aria-controls="facture-panneau-quota" data-run-onglet="quota-facture" data-module="facturation"><svg class="ico" aria-hidden="true"><use href="#ico-chart"></use></svg> Quota facture</button>
         <button type="button" class="run-onglet" role="tab" aria-selected="false" aria-controls="run-panneau-classement" data-run-onglet="classement"><svg class="ico" aria-hidden="true"><use href="#ico-star"></use></svg> Classements</button>
       </div>
 
@@ -103,7 +103,7 @@
             <div class="podium-marches" id="run-marches"></div>
             <ol class="run-podium" id="run-podium"></ol>
           </section>
-          <section aria-labelledby="titre-classement-facture">
+          <section aria-labelledby="titre-classement-facture" data-module="facturation">
             <h2 id="titre-classement-facture" class="run-classement-titre"><svg class="ico" aria-hidden="true"><use href="#ico-calc"></use></svg> Factures</h2>
             <div class="podium-marches" id="facture-marches"></div>
             <ol class="run-podium" id="facture-podium"></ol>

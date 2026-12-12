@@ -2,18 +2,19 @@
 // client (gestion/contrats.js). Permissions « factures-voir » (lecture) et « factures » (gestion, même domaine que
 // la facturation). Le plan d'un contrat suit le contrat : ni suppression, ni échéance ajoutée à la main.
 import { Router } from 'express';
-import { body, intParam, permission } from '../../socle/http.js';
+import { body, intParam } from '../../socle/http.js';
 import {
   ajouterEcheance, ajusterMontantAPartirDe, creerEcheancierLibre, creerEcheancierPaiement, demarquerEcheancePayee,
   etendre, facturerEcheances, listerEcheanciers, marquerEcheancePayee, modifierEcheance,
   supprimerEcheance, supprimerEcheancier,
 } from '../echeanciers.js';
 import { Refus, traiter } from '../refus.js';
+import { permissionSi } from '../garde.js';
 
 export const echeanciers = Router();
-const gerer = permission('factures');
+const gerer = permissionSi('factures');
 
-echeanciers.get('/api/echeanciers', ...permission('factures-voir'), async (_req, res) => { res.json({ echeanciers: await listerEcheanciers() }); });
+echeanciers.get('/api/echeanciers', ...permissionSi('factures-voir'), async (_req, res) => { res.json({ echeanciers: await listerEcheanciers() }); });
 
 // libre (sans contrat) : partenaire saisi, avec ou sans générateur (dates/montants, voir lireGenerateur)
 echeanciers.post('/api/echeanciers', ...gerer, traiter(async (req, res) => {

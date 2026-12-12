@@ -9,6 +9,7 @@
 const $run = id => document.getElementById(id);
 const formaterMontant = n => `${Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} $`;
 let EMPLOYES_RUN = [], EMPLOYES_FACTURE = [], MOI_ID_RUN = null;
+let AVEC_FACTURES = true;   // module « facturation » (site.json) : sans lui, le run seul
 
 // ---- tri des deux tableaux (Personne, Grade, Progression = part du quota déjà atteinte) ----
 const comparerNomRun = (a, b) => a.nomComplet.localeCompare(b.nomComplet, 'fr', { sensitivity: 'base' });
@@ -64,7 +65,7 @@ function majNavSemaine() {
   bouton.setAttribute('aria-label', courante ? 'Cette semaine' : `${bouton.textContent} : revenir à cette semaine`);
   bouton.title = courante ? 'Raccourci : touche T' : 'Revenir à cette semaine (touche T)';
   $run('run-semaine-suivante').disabled = courante;
-  $run('run-periode').textContent = `Run et facturation du ${debut.toLocaleDateString('fr-FR', options)} au ${fin.toLocaleDateString('fr-FR', options)}`;   // pas de point : « oct. » en porte déjà un
+  $run('run-periode').textContent = `${AVEC_FACTURES ? 'Run et facturation' : 'Run'} du ${debut.toLocaleDateString('fr-FR', options)} au ${fin.toLocaleDateString('fr-FR', options)}`;   // pas de point : « oct. » en porte déjà un
 }
 
 // gris : pas d'objectif pour ce grade (quelle que soit l'évolution) ; rouge : pas commencé ; orange : en cours ; vert : atteint
@@ -211,7 +212,7 @@ async function chargerRun() {
   try {
     const [run, factures] = await Promise.all([
       socle.api(`/api/run?semaine=${RUN_SEMAINE}`),
-      socle.api(`/api/compta/factures/classement?semaine=${RUN_SEMAINE}`),
+      AVEC_FACTURES ? socle.api(`/api/compta/factures/classement?semaine=${RUN_SEMAINE}`) : { montantSemaine: 0, objectifEquipe: 0, employes: [], classement: [] },
     ]);
     UNITE_RUN = run.unite; PALIERS_RUN = run.paliers || []; PALIERS_FACTURE = factures.paliers || [];
     RUN_SEMAINE = run.debutSemaine; // le serveur ramène une semaine future demandée à la semaine en cours
@@ -277,4 +278,7 @@ document.querySelectorAll('.run-onglet').forEach(btn => {
 });
 
 majNavSemaine();
-gestion.coque('quota').then(chargerRun);
+gestion.coque('quota').then(moi => {
+  AVEC_FACTURES = !moi.modules || moi.modules.includes('facturation');
+  chargerRun();
+});

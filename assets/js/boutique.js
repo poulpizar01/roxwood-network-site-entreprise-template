@@ -60,7 +60,7 @@
     }).join('');
     return `${tete}<ul class="panier__lignes">${lignes}</ul>
       <div class="panier__pied"><div class="panier__total"><span>Sous-total</span><span class="prix">${dollars(sousTotal())}</span></div>
-      <p class="panier__note">${noteLivraison()} À régler à la réception, sur facture : rien n’est débité maintenant.</p>
+      <p class="panier__note">${noteLivraison()} À régler à la réception${B.facturation ? ', sur facture' : ''} : rien n’est débité maintenant.</p>
       <button type="button" class="btn btn--accent btn--grand" data-commander${B.ouverte ? '' : ' disabled'}>${B.ouverte ? 'Commander' : 'Boutique fermée'}</button></div>`;
   }
 
@@ -107,7 +107,7 @@
           <div class="champ"><label for="c-note">Précisions pour l’équipe <small>facultatif</small></label><textarea id="c-note" rows="3" maxlength="500" placeholder="Ex. véhicule : Sultan bleu"></textarea></div>
           <p class="avis-etat" role="alert" id="commande-erreur" hidden></p>
         </form>
-        <div class="encart"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/></svg><p>Rien à payer maintenant. L’équipe confirme la commande dans votre salon Discord et y dépose la facture, à régler à la réception.</p></div>`;
+        <div class="encart"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/></svg><p>Rien à payer maintenant. L’équipe confirme la commande dans votre salon Discord${B.facturation ? ' et y dépose la facture, à régler à la réception' : '. Le règlement se fait à la réception'}.</p></div>`;
       pied.innerHTML = `<button type="button" class="btn btn--ligne" data-retour>${fleche('gauche')}Modifier le panier</button><button type="button" class="btn btn--accent" data-envoyer>Envoyer la commande</button>`;
     } else {
       const heure = new Date().toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' });

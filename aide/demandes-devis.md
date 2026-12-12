@@ -2,7 +2,7 @@
 titre: Répondre à une demande par un devis ou une facture
 rubrique: demandes
 mots-cles: devis, facture, établir un devis, facturer directement, accord, demande
-permission: demandes-gerer
+permission: devis
 voir-aussi: devis, facture-creer
 ---
 Une demande « En cours » se chiffre depuis sa fiche. **Établir un devis** demande aussi le droit de gérer les devis, **Facturer directement** celui de gérer les factures.

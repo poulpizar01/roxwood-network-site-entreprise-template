@@ -112,13 +112,14 @@
 
       // chaque bloc se charge seul : une erreur dans l'un n'empêche pas d'afficher les autres
       const equipe = socle.peut(moi, 'rh-voir'), avant = lundi(aujourdhui, -1);
+      const avec = nom => !moi.modules || moi.modules.includes(nom), suivi = avec('quota');   // modules de site.json
       const [taches, agenda, service, fiche, run, runAvant, fact, factAvant] = await Promise.allSettled([
         socle.api('/api/accueil/a-traiter'),
         socle.api(`/api/agenda?debut=${aujourdhui}&fin=${dansUneSemaine}`),
         gestion.servicesEnCours(),
         socle.api('/api/moi/fiche'),
-        ...(equipe ? [`/api/run?semaine=${lundi(aujourdhui)}`, `/api/run?semaine=${avant}`,
-          `/api/compta/factures/classement?semaine=${lundi(aujourdhui)}`, `/api/compta/factures/classement?semaine=${avant}`].map(u => socle.api(u)) : []),
+        ...(equipe && suivi ? [`/api/run?semaine=${lundi(aujourdhui)}`, `/api/run?semaine=${avant}`,
+          ...(avec('facturation') ? [`/api/compta/factures/classement?semaine=${lundi(aujourdhui)}`, `/api/compta/factures/classement?semaine=${avant}`] : [])].map(u => socle.api(u)) : []),
       ]);
 
       // cette semaine : chaque ligne n'apparaît que si sa donnée est arrivée ; panneau masqué s'il n'y en a aucune
@@ -131,7 +132,7 @@
       if (fact?.value) lignes.push(ligneChiffre('Facturé par l’équipe', fact.value.montantSemaine, fact.value.objectifEquipe, montant, factAvant.value?.montantSemaine, avant, socle.peut(moi, 'factures') ? 'facturation.html' : 'quota.html'));
       document.getElementById('semaine').innerHTML = lignes.join('');
       document.getElementById('panneau-semaine').classList.toggle('cache', !lignes.length);
-      document.getElementById('lien-quota').classList.toggle('cache', !equipe);
+      document.getElementById('lien-quota').classList.toggle('cache', !equipe || !suivi);
 
       // à traiter : une ligne par action, vers la page qui la traite ; bloc masqué s'il n'y a rien
       const liste = taches.value?.taches || [];

@@ -3201,6 +3201,10 @@ body.sans-commandes [data-exige="commandes"] { display: none !important; }
 body.sans-commandes-parametrer [data-exige="commandes-parametrer"] { display: none !important; }
 body.sans-compta [data-exige="compta"] { display: none !important; }
 body.sans-paie [data-exige="paie"] { display: none !important; }
+body.sans-module-quota [data-module~="quota"],
+body.sans-module-facturation [data-module~="facturation"],
+body.sans-module-contrats [data-module~="contrats"],
+body.sans-module-dot [data-module~="dot"] { display: none !important; }
 .facture-articles-boutons { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 2px; }
 .facture-articles-boutons .facture-article-ajouter { margin-top: 0; }
 

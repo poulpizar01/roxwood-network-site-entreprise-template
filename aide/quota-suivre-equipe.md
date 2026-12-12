@@ -7,13 +7,13 @@ La page Quota compare, pour chaque employé, ce qui a été fait depuis lundi à
 
 ## Lire la page
 
-En haut, trois blocs résument la semaine de toute l'équipe : **Run** (unités vendues), **Facturation** (montant facturé) et **Temps en service**. Une barre montre la progression vers l'objectif de l'équipe, quand il existe.
+En haut, des blocs résument la semaine de toute l'équipe : **Run** (unités vendues), la facturation quand le site la tient, et **Temps en service**. Une barre montre la progression vers l'objectif de l'équipe, quand il existe.
 
 ## Consulter un tableau
 
 ::: etapes
 **Choisissez la semaine.** Utilisez les flèches, ou cliquez sur [Cette semaine]. Le raccourci {T} y revient aussi.
-**Ouvrez un onglet.** **Quota run** ou **Quota facture** affichent un tableau avec **Personne**, **Grade**, **En service** et **Progression**.
+**Ouvrez un onglet.** Chaque onglet de quota affiche un tableau avec **Personne**, **Grade**, **En service** et **Progression**.
 **Cherchez une personne.** Tapez un nom ou un prénom dans le champ de recherche.
 **Filtrez.** Cliquez sur **Quota non atteint** pour ne garder que ceux qui n'ont pas atteint leur objectif. **Tous** rétablit la liste.
 :::

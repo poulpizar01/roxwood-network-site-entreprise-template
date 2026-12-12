@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { _chargerArticlesDepuis, articleAide, chercherAide, declarerNiveauPage, indexAide } from '../src/socle/aide.js';
 import type { Compte } from '../src/generated/prisma/client.js';
 
-declarerNiveauPage({ accueil: 'valide', facturation: 'factures', vitrine: 'connecte', index: 'public', multi: 'factures|zz-inconnue' });
+declarerNiveauPage({ accueil: 'valide', facturation: 'parametres', vitrine: 'connecte', index: 'public', multi: 'parametres|zz-inconnue' });
 
 // Un compte sans grade a un jeu de permissions vide tant qu'aucun grade n'est chargé en base (droits.ts, module non
 // sollicité ici) : il sert à tester « sans la permission ». proprietaire: true contourne tout (super-admin).
@@ -29,13 +29,13 @@ test('article sur une page « connecte » (D9) : lisible avant validation', () =
 
 test('article sur une page à permission : hérite du niveau de la page (D3)', () => {
   _chargerArticlesDepuis({ facturer: '---\ntitre: Facturer\nrubrique: facturation\n---\nTexte.' });
-  assert.equal(articleAide(VALIDE, 'facturer'), null);       // compte validé mais sans la permission « factures »
+  assert.equal(articleAide(VALIDE, 'facturer'), null);       // compte validé mais sans la permission « parametres »
   assert.ok(articleAide(PROPRIETAIRE, 'facturer'));          // le super-admin a tout
 });
 
 test('permission en en-tête surcharge celle de la page (D3)', () => {
-  _chargerArticlesDepuis({ reserve: '---\ntitre: Réglages avancés\nrubrique: accueil\npermission: factures\n---\nTexte.' });
-  assert.equal(articleAide(VALIDE, 'reserve'), null);        // accueil est « valide », mais l'article exige « factures »
+  _chargerArticlesDepuis({ reserve: '---\ntitre: Réglages avancés\nrubrique: accueil\npermission: parametres\n---\nTexte.' });
+  assert.equal(articleAide(VALIDE, 'reserve'), null);        // accueil est « valide », mais l'article exige « parametres »
   assert.ok(articleAide(PROPRIETAIRE, 'reserve'));
 });
 
@@ -43,7 +43,7 @@ test('passage réservé (::: si) retiré du HTML, jamais seulement masqué (D2, 
   _chargerArticlesDepuis({
     mixte: ['---', 'titre: Mixte', 'rubrique: accueil', '---',
       'Visible de tous.', '',
-      '::: si factures', 'Visible seulement avec « Gérer les factures ».', ':::', ''].join('\n'),
+      '::: si parametres', 'Visible seulement avec « Gérer les factures ».', ':::', ''].join('\n'),
   });
   const pourValide = articleAide(VALIDE, 'mixte')!;
   assert.match(pourValide.html, /Visible de tous/);
@@ -57,7 +57,7 @@ test('passage réservé (::: si) retiré du HTML, jamais seulement masqué (D2, 
 test('passage réservé de plusieurs paragraphes : un seul bandeau, un seul cadre', () => {
   _chargerArticlesDepuis({
     long: ['---', 'titre: Long', 'rubrique: accueil', '---',
-      '::: si factures', '## Un', 'Premier.', '', '- liste', '', '## Deux', 'Second.', ':::', '', 'Après.'].join('\n'),
+      '::: si parametres', '## Un', 'Premier.', '', '- liste', '', '## Deux', 'Second.', ':::', '', 'Après.'].join('\n'),
   });
   const html = articleAide(PROPRIETAIRE, 'long')!.html;
   assert.equal(html.match(/Visible parce que/g)?.length, 1);
@@ -84,7 +84,7 @@ test('index : seuls les articles accessibles au compte apparaissent', () => {
 test('recherche : ignore les accents, ne porte jamais sur un passage réservé', () => {
   _chargerArticlesDepuis({
     echeance: ['---', 'titre: Facturer une échéance', 'rubrique: accueil', 'mots-cles: échéancier, contrat', '---',
-      'Texte ordinaire.', '', '::: si factures', 'Cliquez sur Facturer la sélection.', ':::', ''].join('\n'),
+      'Texte ordinaire.', '', '::: si parametres', 'Cliquez sur Facturer la sélection.', ':::', ''].join('\n'),
   });
   assert.equal(chercherAide(VALIDE, 'echeance').length, 1);                 // « echeance » trouve « échéance » (titre)
   assert.equal(chercherAide(VALIDE, 'facturer la selection').length, 0);    // passage réservé : absent pour ce compte
@@ -124,7 +124,7 @@ test('schéma et étapes d’aperçu : lus dans les passages visibles seulement,
     apercu: ['---', 'titre: Aperçu', 'rubrique: accueil', 'type: faq', 'suggestion: oui', '---',
       '::: schema liste', '1 Liste : les lignes', ':::', '',
       '::: etapes', '**Ouvrez** la ligne', '**Cliquez** ici', ':::', '',
-      '::: si factures', '::: schema secret', '1 Secret : réservé', ':::', ':::'].join('\n'),
+      '::: si parametres', '::: schema secret', '1 Secret : réservé', ':::', ':::'].join('\n'),
   });
   const visible = indexAide(VALIDE).find(a => a.slug === 'apercu');
   assert.deepEqual(visible?.etapes, ['Ouvrez la ligne', 'Cliquez ici']);
@@ -136,10 +136,10 @@ test('schéma et étapes d’aperçu : lus dans les passages visibles seulement,
 
 test('pastilles « Vous pouvez… » : calculées d’après les droits du lecteur, jamais écrites', () => {
   _chargerArticlesDepuis({
-    facturer: ['---', 'titre: Facturer', 'rubrique: facturation', '---', 'Texte.', '::: si factures', 'Réservé.', ':::'].join('\n'),
+    facturer: ['---', 'titre: Facturer', 'rubrique: facturation', '---', 'Texte.', '::: si parametres', 'Réservé.', ':::'].join('\n'),
     simple: '---\ntitre: Simple\nrubrique: accueil\n---\nTexte.',
   });
-  assert.equal(articleAide(PROPRIETAIRE, 'facturer')?.pastilles.length, 1);   // « factures » cité deux fois, une seule pastille
+  assert.equal(articleAide(PROPRIETAIRE, 'facturer')?.pastilles.length, 1);   // « parametres » cité deux fois, une seule pastille
   assert.match(articleAide(PROPRIETAIRE, 'facturer')?.pastilles[0] ?? '', /^Vous pouvez /);
   assert.deepEqual(articleAide(VALIDE, 'simple')?.pastilles, []);              // niveau « valide » : pas une permission
 });
@@ -151,7 +151,7 @@ test('« Voir aussi » : seuls les articles que le lecteur peut ouvrir, durée d
     c: '---\ntitre: C\nrubrique: facturation\n---\nTexte.',
   });
   const art = articleAide(VALIDE, 'a');
-  assert.deepEqual(art?.voirAussi.map(v => v.slug), ['b']);   // c exige « factures », absent n'existe pas
+  assert.deepEqual(art?.voirAussi.map(v => v.slug), ['b']);   // c exige « parametres », absent n'existe pas
   assert.equal(art?.minutes, 1);
 });
 
@@ -178,4 +178,15 @@ test('étape dont la suite commence par une virgule : une seule phrase en gras, 
   assert.match(html, /<b>Dans « Créer un poste », saisissez le nom<\/b>/);
   assert.doesNotMatch(html, /class="d">,/);
   assert.match(html, /<span class="d"><span class="ui-btn">Ajouter<\/span><\/span>/);
+});
+
+test('« si module: » suit site.json : module éteint, passage et intertitre retirés ; un bloc imbriqué reste dedans', () => {
+  _chargerArticlesDepuis({
+    modules: ['---', 'titre: Modules', 'rubrique: accueil', '---', '::: si module:zz-absent', '## Caché', '::: info', 'Dans le bloc.', ':::', 'Après le bloc.', ':::',
+      '::: si sans-module:zz-absent', 'Variante.', ':::'].join('\n'),
+  });
+  const a = articleAide(PROPRIETAIRE, 'modules')!;
+  assert.doesNotMatch(a.html, /Caché|Dans le bloc|Après le bloc/);
+  assert.match(a.html, /Variante/);
+  assert.deepEqual(a.intertitres, []);
 });

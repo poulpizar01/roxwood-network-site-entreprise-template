@@ -1,7 +1,7 @@
 // ENTREPRISE — routes des contrats (/api/contrats/…), page gestion/contrats.html. Permission « contrats ». Page
 // Bénéficiaires (/api/beneficiaires) : permission « contrats-beneficiaires », lecture seule.
 import { Router } from 'express';
-import { body, couleur, intParam, permission, text } from '../../socle/http.js';
+import { body, couleur, intParam, text } from '../../socle/http.js';
 import { prisma } from '../../socle/db.js';
 import { config } from '../../socle/config.js';
 import { limiter } from '../../socle/limites.js';
@@ -12,10 +12,11 @@ import {
 } from '../contrats.js';
 import { joursAccesContrats } from '../parametres.js';
 import { Refus, traiter } from '../refus.js';
+import { permissionSi } from '../garde.js';
 
 export const contrats = Router();
-const gerer = permission('contrats');
-const voir = permission('contrats-voir');
+const gerer = permissionSi('contrats');
+const voir = permissionSi('contrats-voir');
 
 contrats.get('/api/contrats', ...voir, async (_req, res) => {
   res.json({ contrats: await listerContrats(), types: await listeTypesContrat(), joursAcces: joursAccesContrats() });
@@ -80,7 +81,7 @@ contrats.post('/api/contrats/:id/reprendre', ...gerer, traiter(async (req, res) 
 }));
 
 // page Bénéficiaires : qui est couvert par un contrat client en cours (rien d'autre du contrat)
-contrats.get('/api/beneficiaires', ...permission('contrats-beneficiaires'), async (_req, res) => {
+contrats.get('/api/beneficiaires', ...permissionSi('contrats-beneficiaires'), async (_req, res) => {
   res.json({ contrats: await beneficiairesEnCours() });
 });
 

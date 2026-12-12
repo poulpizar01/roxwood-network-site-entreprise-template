@@ -4,7 +4,7 @@ rubrique: paie
 mots-cles: paie, palier, prime, run, facture, quota, vitrine, candidats
 permission: paie
 ---
-Dans {chemin:Comptabilité›Paie}, l'onglet **Paliers** règle les primes de toute l'équipe : une liste pour le run et une pour les factures. Ces paliers sont les mêmes pour tous les grades.
+Dans {chemin:Comptabilité›Paie}, l'onglet **Paliers** règle les primes de toute l'équipe : une liste pour le run et, avec la facturation, une pour les factures. Ces paliers sont les mêmes pour tous les grades.
 
 ## Régler les paliers
 

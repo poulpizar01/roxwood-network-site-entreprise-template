@@ -830,6 +830,9 @@ model Commande {
   notes             String    @default("") @db.VarChar(2000) // notes internes
   journal           Json      @default("[]")
   factureId         Int?      @unique @map("facture_id")
+  // paiement et remboursement suivis sur la commande quand le module « facturation » est éteint ; vides sinon
+  payeeLe           DateTime? @map("payee_le") @db.Timestamptz(6)
+  rembourseeLe      DateTime? @map("remboursee_le") @db.Timestamptz(6)
   annuleePar        String?   @map("annulee_par") @db.VarChar(100) // « client » ou le nom de qui l'a annulée
   annuleeLe         DateTime? @map("annulee_le") @db.Timestamptz(6)
   motif             String?   @db.VarChar(200)

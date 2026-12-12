@@ -26,5 +26,5 @@ Les boutons d'une demande se trouvent en bas de sa fiche. Quand ils sont nombreu
 [-Refuser] écarte une demande nouvelle ou en cours, après confirmation (« Refuser la demande »). Elle reste visible dans **Refusées** ; [-Rouvrir] la remet « En cours ».
 
 ::: attention Supprimer une demande
-[Supprimer] l'efface définitivement, après confirmation. Le salon Discord et l'éventuel contrat ne sont pas touchés ; ses devis et factures restent dans Facturation, détachés de la demande.
+[Supprimer] l'efface définitivement, après confirmation. Le salon Discord et l'éventuel contrat ne sont pas touchés ; ses devis et factures, s'il y en a, restent dans Facturation, détachés de la demande.
 :::

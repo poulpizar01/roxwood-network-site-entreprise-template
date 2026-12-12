@@ -77,7 +77,8 @@ export function permissionsDe(c: Porteur): Set<string> {
   if (c.proprietaire) return new Set(CLES_PERMISSIONS);
   return effectivesSelon(gradeDe(c.gradeCle)?.permissions ?? [], CLES_PERMISSIONS);
 }
-export const peut = (c: Porteur, permission: string): boolean => c.proprietaire || permissionsDe(c).has(permission);
+// le super-admin a toutes les permissions DÉCLARÉES : la clé d'un module éteint n'est détenue par personne
+export const peut = (c: Porteur, permission: string): boolean => permissionsDe(c).has(permission);
 // Super-admin ou Administrateur : à employer là où un droit se règle hors des permissions (ex. le tableau de l'agenda).
 // Jamais pour passer outre la hiérarchie : seul le super-admin (proprietaire) le fait.
 export const estAdmin = (c: Porteur): boolean => peut(c, 'admin');

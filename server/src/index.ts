@@ -136,7 +136,7 @@ const NIVEAU_PAGE: Record<string, NiveauPage> = { parametres: 'parametres', webh
 for (const [page, niveau] of Object.entries(NIVEAU_PAGE)) {
   if (!['public', 'connecte', 'valide'].includes(niveau) && !niveau.split('|').every(c => CLES_PERMISSIONS.has(c))) throw new Error(`entreprise.pages : niveau inconnu « ${niveau} » pour la page ${page}`);
 }
-declarerNiveauPage(NIVEAU_PAGE);   // l'aide en ligne hérite du même niveau que la page qu'un article décrit (D3)
+declarerNiveauPage(NIVEAU_PAGE, entreprise.pagesInactives);   // l'aide en ligne hérite du même niveau que la page qu'un article décrit (D3)
 // La page est déduite du chemin tel que le serveur de fichiers le lira : décodé, normalisé, sans casse (compt%65s.html,
 // //comptes.html, Comptes.html sur un disque Windows désignent tous comptes.html).
 const pageDemandee = (chemin: string): string | null => {
