@@ -67,6 +67,11 @@ test('saisie refusée : date passée, sans lot, sans ticket au tirage', async ()
   await assert.rejects(creerTombola({ ...base, dateTirage: '2020-01-01' }), /passée/);
   await assert.rejects(creerTombola({ ...base, lots: ['  '] }), /lots/);
   await assert.rejects(creerTombola({ ...base, nbTickets: 0 }), /Nombre de tickets/);
+  // saisie d'avant l'ID Unique : retrouvée par le nom, pas de seconde ligne
+  const ancien = await creerTombola({ ...base, nbTickets: '' });
+  await prisma.participantTombola.create({ data: { tombolaId: ancien, cle: 'ancien joueur', nom: 'Ancien Joueur', tickets: 2 } });
+  await ajouterParticipant(ancien, { nom: 'ancien JOUEUR', idUnique: '900005', telephone: '555-0105', tickets: 1 }, AUTEUR);
+  assert.deepEqual((await detailTombola(ancien)).saisis.map(p => [p.idUnique, p.tickets]), [['900005', 3]]);
   // vide : pas de limite
   const libre = await creerTombola({ ...base, nbTickets: '' });
   await ajouterParticipant(libre, { nom: 'Gros Acheteur', idUnique: '900004', telephone: '555-0104', tickets: 5000 }, AUTEUR);

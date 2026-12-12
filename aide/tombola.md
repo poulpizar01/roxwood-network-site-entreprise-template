@@ -15,7 +15,7 @@ Cliquez sur [Nouvelle tombola], donnez un nom, choisissez pour qui, puis la date
 
 ## Ajouter un participant
 
-Ouvrez la tombola tout public et cliquez sur [Ajouter un participant] : nom, ID Unique, téléphone et nombre de tickets. L'ID Unique reconnaît la personne d'un achat à l'autre. Si le nom ou l'ID Unique correspond à un employé, le site demande une confirmation : les employés ne participent pas à une tombola tout public.
+Ouvrez la tombola tout public et cliquez sur [Ajouter un participant] : nom, ID Unique, téléphone et nombre de tickets. Pour quelqu'un qui en a déjà, le bouton [Tickets] de sa ligne en ajoute, jusqu'au maximum par personne. L'ID Unique reconnaît la personne d'un achat à l'autre. Si le nom ou l'ID Unique correspond à un employé, le site demande une confirmation : les employés ne participent pas à une tombola tout public.
 
 ## Tirer au sort
 

@@ -64,9 +64,12 @@ function dessinerDetail(t) {
   const gagnants = t.tireeLe ? `<div class="tombola-gagnants"><strong>Tirée le ${jour(t.tireeLe)}</strong><ol>${t.lots.map((l, i) => `<li><span>${i ? `${i + 1}e` : '1er'} lot : ${echapper(l)}</span><b>${echapper(t.gagnants[i] ?? 'personne')}</b></li>`).join('')}</ol></div>` : '';
   let table, note = '';
   if (t.publique) {
-    table = tableau([['Participant'], ['ID Unique'], ['Téléphone'], ['Saisi par'], ['Tickets', 1], ['Montant', 1]],
-      t.saisis.map(p => [echapper(p.nom), echapper(p.idUnique || '—'), echapper(p.telephone || '—'), echapper(p.saisiPar || '—'), nb(p.tickets), `${nb(p.tickets * t.prix)} $`]),
-      [pl(t.participants, 'participant'), '', '', '', nb(t.tickets), `${nb(t.tickets * t.prix)} $`], 'Aucun participant pour le moment.');
+    const vente = PEUT_ORGANISER && !t.tireeLe && (!t.nbTickets || t.tickets < t.nbTickets);
+    const encore = (p, i) => (t.maxParPersonne && p.tickets >= t.maxParPersonne ? '<span class="champ-aide">Maximum atteint</span>'
+      : `<button type="button" class="btn btn-petit btn-fantome" data-encore="${i}" aria-label="Ajouter des tickets à ${echapper(p.nom)}">${gestion.ico('plus')} Tickets</button>`);
+    table = tableau([['Participant'], ['ID Unique'], ['Téléphone'], ['Saisi par'], ['Tickets', 1], ['Montant', 1], ...(vente ? [['', 1]] : [])],
+      t.saisis.map((p, i) => [echapper(p.nom), echapper(p.idUnique || '—'), echapper(p.telephone || '—'), echapper(p.saisiPar || '—'), nb(p.tickets), `${nb(p.tickets * t.prix)} $`, ...(vente ? [encore(p, i)] : [])]),
+      [pl(t.participants, 'participant'), '', '', '', nb(t.tickets), `${nb(t.tickets * t.prix)} $`, ...(vente ? [''] : [])], 'Aucun participant pour le moment.');
     if (!t.tireeLe) note = 'Un employé ne peut pas participer à une tombola tout public : le site compare le nom saisi aux fiches des employés et demande une confirmation en cas de ressemblance.';
   } else if (t.tireeLe) {
     table = tableau([['Employé'], ['Tickets', 1]], t.employes.map(e => [echapper(e.nom), nb(e.tickets)]),
@@ -207,11 +210,23 @@ function ressemblance(nom) {
   $t('p-pied').classList.toggle('cache', !!nom);
   if (nom) $t('p-ressemblance-texte').textContent = `« ${nom} » correspond à une fiche d’employé active. Les employés ne peuvent pas participer à une tombola tout public.`;
 }
-$t('bouton-participant').addEventListener('click', () => {
+// nouveau participant, ou (avec sa ligne) des tickets de plus pour quelqu'un qui en a déjà
+function ouvrirParticipant(p) {
   gestion.message('zone-message-participant', '');
   $t('form-participant').reset(); ressemblance(null);
+  $t('titre-participant').textContent = p ? 'Ajouter des tickets' : 'Ajouter un participant';
+  $t('p-nom').value = p?.nom ?? ''; $t('p-id').value = p?.idUnique ?? ''; $t('p-tel').value = p?.telephone ?? '';
+  $t('p-nom').readOnly = !!p; $t('p-id').readOnly = !!p?.idUnique;
+  const max = TOMBOLA?.maxParPersonne;
+  $t('p-deja').classList.toggle('cache', !p);
+  if (p) $t('p-deja').textContent = `Déjà ${pl(p.tickets, 'ticket')}${max ? ` : ${max - p.tickets} de plus au maximum` : ''}.`;
   $t('tiroir-participant').classList.remove('cache');
-  $t('p-nom').focus();
+  $t(!p ? 'p-nom' : !p.idUnique ? 'p-id' : 'p-tickets').focus();
+}
+$t('bouton-participant').addEventListener('click', () => ouvrirParticipant());
+$t('tombola-contenu').addEventListener('click', e => {
+  const b = e.target.closest('[data-encore]');
+  if (b) ouvrirParticipant(TOMBOLA.saisis[Number(b.dataset.encore)]);
 });
 for (const id of ['p-nom', 'p-id']) $t(id).addEventListener('input', () => ressemblance(null));
 $t('p-modifier').addEventListener('click', () => { ressemblance(null); $t('p-nom').focus(); $t('p-nom').select(); });
@@ -221,7 +236,7 @@ async function ajouter(confirmer) {
     const r = await socle.api(`/api/tombolas/${ID_TOMBOLA}/participants`, { method: 'POST', body: { nom: $t('p-nom').value, idUnique: $t('p-id').value, telephone: $t('p-tel').value, tickets: $t('p-tickets').value, confirmer } });
     if (r.ressemblance) { ressemblance(r.ressemblance); $t('p-modifier').focus(); return; }
     fermer($t('tiroir-participant'));
-    gestion.notifier('Participant ajouté');
+    gestion.notifier($t('p-nom').readOnly ? 'Tickets ajoutés' : 'Participant ajouté');
     await charger();
   } catch (e) { gestion.message('zone-message-participant', e.message); }
 }

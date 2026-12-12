@@ -133,16 +133,17 @@ export async function ajouterParticipant(id: number, b: Record<string, unknown>,
     const t = await ouverte(tx, id);
     if (!t.publique) throw new Refus('Les tickets d’une tombola d’employés viennent du quota.', 409);
     const cle = `#${idUnique}`;
-    const connu = t.participants.find(p => p.cle === cle);
+    // par l'ID Unique ; une saisie d'avant l'ID Unique se retrouve par le nom, et le prend
+    const connu = t.participants.find(p => p.cle === cle) ?? t.participants.find(p => !p.idUnique && clePersonne(p.nom) === clePersonne(nom));
     if (connu && clePersonne(connu.nom) !== clePersonne(nom)) throw new Refus(`L’ID Unique ${idUnique} est déjà enregistré au nom de ${connu.nom}.`, 409);
     const deja = connu?.tickets ?? 0;
     const restants = t.nbTickets === null ? Infinity : t.nbTickets - t.participants.reduce((s, p) => s + p.tickets, 0);
     if (tickets > restants) throw new Refus(restants ? `Il ne reste que ${restants} ticket${restants > 1 ? 's' : ''}.` : 'Tous les tickets sont vendus.', 409);
     if (t.maxParPersonne && deja + tickets > t.maxParPersonne) throw new Refus(`Pas plus de ${t.maxParPersonne} tickets par personne (cette personne en a ${deja}).`, 409);
     await tx.participantTombola.upsert({
-      where: { tombolaId_cle: { tombolaId: id, cle } },
+      where: { tombolaId_cle: { tombolaId: id, cle: connu?.cle ?? cle } },
       create: { tombolaId: id, cle, nom, idUnique, telephone, tickets, compteId: auteur.compteId, saisiPar: auteur.nom },
-      update: { telephone, tickets: deja + tickets, compteId: auteur.compteId, saisiPar: auteur.nom },
+      update: { cle, idUnique, telephone, tickets: deja + tickets, compteId: auteur.compteId, saisiPar: auteur.nom },
     });
   });
   viderCacheAccueil();
