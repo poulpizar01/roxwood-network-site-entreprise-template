@@ -880,8 +880,10 @@ model ParticipantTombola {
   id        Int      @id @default(autoincrement())
   tombolaId Int      @map("tombola_id")
   tombola   Tombola  @relation(fields: [tombolaId], references: [id], onDelete: Cascade)
-  cle       String   @db.VarChar(80) // nom sans casse ni accents : une personne, une ligne
+  cle       String   @db.VarChar(80) // « #ID Unique » : une personne, une ligne
   nom       String   @db.VarChar(80)
+  idUnique  String   @default("") @map("id_unique") @db.VarChar(20)
+  telephone String   @default("") @db.VarChar(20)
   tickets   Int
   compteId  Int?     @map("compte_id")
   saisiPar  String   @default("") @map("saisi_par") @db.VarChar(130)

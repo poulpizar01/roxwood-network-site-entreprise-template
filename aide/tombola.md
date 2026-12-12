@@ -10,12 +10,12 @@ Une tombola est soit **tout public** (les tickets se vendent en jeu et un employ
 
 Cliquez sur [Nouvelle tombola], donnez un nom, choisissez pour qui, puis la date de tirage et les lots. L'ordre des lots est celui du tirage.
 
-- **Tout public** : prix du ticket, nombre de tickets et, si vous voulez, un maximum par personne.
+- **Tout public** : prix du ticket et, si vous voulez, un nombre de tickets et un maximum par personne (vides : pas de limite).
 - **Employés** : la semaine, le quota pris en compte et le palier de référence. Un employé reçoit un ticket par palier atteint : rien à saisir.
 
 ## Ajouter un participant
 
-Ouvrez la tombola tout public et cliquez sur [Ajouter un participant]. Si le nom ressemble à celui d'un employé, le site demande une confirmation : les employés ne participent pas à une tombola tout public.
+Ouvrez la tombola tout public et cliquez sur [Ajouter un participant] : nom, ID Unique, téléphone et nombre de tickets. L'ID Unique reconnaît la personne d'un achat à l'autre. Si le nom ou l'ID Unique correspond à un employé, le site demande une confirmation : les employés ne participent pas à une tombola tout public.
 
 ## Tirer au sort
 

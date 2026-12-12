@@ -77,9 +77,9 @@ export async function creerTombola(b: Record<string, unknown>): Promise<number> 
 
   if (b.publique) {
     const prix = entierEntre(b.prix, 0, 1_000_000, 'Prix du ticket');
-    const nbTickets = entierEntre(b.nbTickets, 1, 100_000, 'Nombre de tickets');
+    const nbTickets = b.nbTickets === '' || b.nbTickets === null || b.nbTickets === undefined ? null : entierEntre(b.nbTickets, 1, 100_000, 'Nombre de tickets');
     const max = b.maxParPersonne;
-    const maxParPersonne = max === '' || max === null || max === undefined ? null : entierEntre(max, 1, nbTickets, 'Tickets max par personne');
+    const maxParPersonne = max === '' || max === null || max === undefined ? null : entierEntre(max, 1, nbTickets ?? 100_000, 'Tickets max par personne');
     const t = await prisma.tombola.create({ data: { ...commun, prix, nbTickets, maxParPersonne } });
     viderCacheAccueil();
     return t.id;
@@ -119,22 +119,30 @@ export async function ajouterParticipant(id: number, b: Record<string, unknown>,
   const nom = String(b.nom ?? '').trim().replace(/\s+/g, ' ');
   if (!nom || nom.length > PARTICIPANT_MAX) throw new Refus(`Indiquez le nom du participant (${PARTICIPANT_MAX} caractères au plus).`);
   const tickets = entierEntre(b.tickets, 1, 100_000, 'Nombre de tickets');
+  const idUnique = String(b.idUnique ?? '').trim();
+  if (!/^\d{1,12}$/.test(idUnique)) throw new Refus('Indiquez l’ID Unique du participant : des chiffres, par exemple 42.');
+  const telephone = String(b.telephone ?? '').trim();
+  if (!/^[\d ().+-]{3,20}$/.test(telephone)) throw new Refus('Indiquez le numéro de téléphone du participant (20 caractères au plus).');
   if (b.confirmer !== true) {
-    const proche = ressemblance(nom, await prisma.employe.findMany({ where: { statut: 'actif' }, select: { prenom: true, nom: true } }));
+    const fiches = await prisma.employe.findMany({ where: { statut: 'actif' }, select: { prenom: true, nom: true, idUnique: true } });
+    const parId = fiches.find(f => f.idUnique === idUnique);
+    const proche = parId ? `${parId.prenom} ${parId.nom}` : ressemblance(nom, fiches);
     if (proche) return { ressemblance: proche };
   }
   await prisma.$transaction(async tx => {
     const t = await ouverte(tx, id);
     if (!t.publique) throw new Refus('Les tickets d’une tombola d’employés viennent du quota.', 409);
-    const cle = clePersonne(nom);
-    const deja = t.participants.find(p => p.cle === cle)?.tickets ?? 0;
-    const restants = t.nbTickets! - t.participants.reduce((s, p) => s + p.tickets, 0);
+    const cle = `#${idUnique}`;
+    const connu = t.participants.find(p => p.cle === cle);
+    if (connu && clePersonne(connu.nom) !== clePersonne(nom)) throw new Refus(`L’ID Unique ${idUnique} est déjà enregistré au nom de ${connu.nom}.`, 409);
+    const deja = connu?.tickets ?? 0;
+    const restants = t.nbTickets === null ? Infinity : t.nbTickets - t.participants.reduce((s, p) => s + p.tickets, 0);
     if (tickets > restants) throw new Refus(restants ? `Il ne reste que ${restants} ticket${restants > 1 ? 's' : ''}.` : 'Tous les tickets sont vendus.', 409);
     if (t.maxParPersonne && deja + tickets > t.maxParPersonne) throw new Refus(`Pas plus de ${t.maxParPersonne} tickets par personne (cette personne en a ${deja}).`, 409);
     await tx.participantTombola.upsert({
       where: { tombolaId_cle: { tombolaId: id, cle } },
-      create: { tombolaId: id, cle, nom, tickets, compteId: auteur.compteId, saisiPar: auteur.nom },
-      update: { tickets: deja + tickets, compteId: auteur.compteId, saisiPar: auteur.nom },
+      create: { tombolaId: id, cle, nom, idUnique, telephone, tickets, compteId: auteur.compteId, saisiPar: auteur.nom },
+      update: { telephone, tickets: deja + tickets, compteId: auteur.compteId, saisiPar: auteur.nom },
     });
   });
   viderCacheAccueil();
@@ -195,7 +203,7 @@ export async function detailTombola(id: number) {
   return {
     ...v,
     employes: t.publique ? [] : resultat ? resultat.participants : v.employes,
-    saisis: t.publique ? t.participants.map(p => ({ nom: p.nom, saisiPar: p.saisiPar, tickets: p.tickets })) : [],
+    saisis: t.publique ? t.participants.map(p => ({ nom: p.nom, idUnique: p.idUnique, telephone: p.telephone, saisiPar: p.saisiPar, tickets: p.tickets })) : [],
   };
 }
 
@@ -264,7 +272,7 @@ export function ticketHtml(t: VueTombola, { grand = false, unite = 'unités', ve
     : !t.publique ? `<div class="tk-pied"><p>${esc(regle(t, unite))}</p></div>`
     : grand ? `<div class="tk-pied">${vente ? `<p>${esc(vente)}</p>` : ''}<a class="vt-btn" href="#entreprise">Nous trouver <svg aria-hidden="true" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6 6 6-6 6"/></svg></a></div>` : '';
   const souche = tiree ? `<div class="tk-prix">${nombre(t.participants)}<span>participant${s(t.participants)}</span></div><div class="cp-t">Merci à tous</div>`
-    : t.publique ? `<div class="tk-prix">${nombre(t.prix!)} $<span>le ticket</span></div>${compteurHtml(t, grand)}`
+    : t.publique ? `<div class="tk-prix">${nombre(t.prix!)} $<span>le ticket</span></div>${t.nbTickets ? compteurHtml(t, grand) : ''}`
     : `<div class="tk-prix">${nombre(t.tickets)}<span>ticket${s(t.tickets)}</span></div><div class="cp-t">${nombre(t.participants)} participant${s(t.participants)}</div>`;
   return `<article class="tk${grand ? '' : ' tk--petit'}${tiree ? ' tk--tiree' : ''}"><div class="tk-corps">${tiree ? '<span class="tk-tampon">Tirée</span>' : ''}<h3 class="tk-nom">${esc(t.nom)}</h3><p class="tk-date">${date}</p>${lotsHtml(t)}${pied}</div><div class="tk-souche">${souche}</div></article>`;
 }

@@ -17,7 +17,7 @@ const pastille = publique => (publique ? 'Tout public' : 'Employés');
 // ---- liste ----
 function resume(t) {
   if (t.tireeLe) return `Tirée le ${jour(t.tireeLe)} · ${t.publique ? pl(t.participants, 'participant') : `1er lot : ${t.gagnants?.[0] ?? 'personne'}`}`;
-  if (t.publique) return `${nb(t.tickets)} ticket${t.tickets > 1 ? 's' : ''} vendu${t.tickets > 1 ? 's' : ''} sur ${nb(t.nbTickets)} · ${nb(t.prix)} $ le ticket · tirage le ${jour(t.dateTirage)}`;
+  if (t.publique) return `${nb(t.tickets)} ticket${t.tickets > 1 ? 's' : ''} vendu${t.tickets > 1 ? 's' : ''}${t.nbTickets ? ` sur ${nb(t.nbTickets)}` : ''} · ${nb(t.prix)} $ le ticket · tirage le ${jour(t.dateTirage)}`;
   return `${quoi(t)} · ${pl(t.participants, 'participant')} · ${pl(t.tickets, 'ticket')} · tirage le ${jour(t.dateTirage)}`;
 }
 function dessinerListe() {
@@ -64,9 +64,9 @@ function dessinerDetail(t) {
   const gagnants = t.tireeLe ? `<div class="tombola-gagnants"><strong>Tirée le ${jour(t.tireeLe)}</strong><ol>${t.lots.map((l, i) => `<li><span>${i ? `${i + 1}e` : '1er'} lot : ${echapper(l)}</span><b>${echapper(t.gagnants[i] ?? 'personne')}</b></li>`).join('')}</ol></div>` : '';
   let table, note = '';
   if (t.publique) {
-    table = tableau([['Participant'], ['Saisi par'], ['Tickets', 1], ['Montant', 1]],
-      t.saisis.map(p => [echapper(p.nom), echapper(p.saisiPar || '—'), nb(p.tickets), `${nb(p.tickets * t.prix)} $`]),
-      [pl(t.participants, 'participant'), '', nb(t.tickets), `${nb(t.tickets * t.prix)} $`], 'Aucun participant pour le moment.');
+    table = tableau([['Participant'], ['ID Unique'], ['Téléphone'], ['Saisi par'], ['Tickets', 1], ['Montant', 1]],
+      t.saisis.map(p => [echapper(p.nom), echapper(p.idUnique || '—'), echapper(p.telephone || '—'), echapper(p.saisiPar || '—'), nb(p.tickets), `${nb(p.tickets * t.prix)} $`]),
+      [pl(t.participants, 'participant'), '', '', '', nb(t.tickets), `${nb(t.tickets * t.prix)} $`], 'Aucun participant pour le moment.');
     if (!t.tireeLe) note = 'Un employé ne peut pas participer à une tombola tout public : le site compare le nom saisi aux fiches des employés et demande une confirmation en cas de ressemblance.';
   } else if (t.tireeLe) {
     table = tableau([['Employé'], ['Tickets', 1]], t.employes.map(e => [echapper(e.nom), nb(e.tickets)]),
@@ -213,12 +213,12 @@ $t('bouton-participant').addEventListener('click', () => {
   $t('tiroir-participant').classList.remove('cache');
   $t('p-nom').focus();
 });
-$t('p-nom').addEventListener('input', () => ressemblance(null));
+for (const id of ['p-nom', 'p-id']) $t(id).addEventListener('input', () => ressemblance(null));
 $t('p-modifier').addEventListener('click', () => { ressemblance(null); $t('p-nom').focus(); $t('p-nom').select(); });
 async function ajouter(confirmer) {
   gestion.message('zone-message-participant', '');
   try {
-    const r = await socle.api(`/api/tombolas/${ID_TOMBOLA}/participants`, { method: 'POST', body: { nom: $t('p-nom').value, tickets: $t('p-tickets').value, confirmer } });
+    const r = await socle.api(`/api/tombolas/${ID_TOMBOLA}/participants`, { method: 'POST', body: { nom: $t('p-nom').value, idUnique: $t('p-id').value, telephone: $t('p-tel').value, tickets: $t('p-tickets').value, confirmer } });
     if (r.ressemblance) { ressemblance(r.ressemblance); $t('p-modifier').focus(); return; }
     fermer($t('tiroir-participant'));
     gestion.notifier('Participant ajouté');

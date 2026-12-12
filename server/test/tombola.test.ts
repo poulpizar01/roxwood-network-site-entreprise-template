@@ -15,6 +15,8 @@ after(async () => {
   await prisma.$disconnect();
 });
 
+const NORA = { idUnique: '900001', telephone: '555-0101' };
+
 test('tickets : un par palier atteint, run et factures additionnés', () => {
   assert.equal(ticketsGagnes(4620, 0, 1500, null), 3);
   assert.equal(ticketsGagnes(1499, 0, 1500, null), 0);
@@ -40,10 +42,12 @@ const AUTEUR = { compteId: 1, nom: 'zz-test' };
 
 test('tout public : limites, même personne sur une ligne, tirage définitif, accueil échappé', async () => {
   const id = await creerTombola({ nom: 'zz-test <b>', publique: true, lots: ['<i>lot</i>'], dateTirage: demain(), prix: 50, nbTickets: 10, maxParPersonne: 6 });
-  await ajouterParticipant(id, { nom: 'Nora Vidal', tickets: 4 }, AUTEUR);
-  await ajouterParticipant(id, { nom: 'nora VIDAL', tickets: 2 }, AUTEUR);
-  await assert.rejects(ajouterParticipant(id, { nom: 'Nora Vidal', tickets: 1 }, AUTEUR), /6 tickets par personne/);
-  await assert.rejects(ajouterParticipant(id, { nom: 'Autre', tickets: 5 }, AUTEUR), /reste que 4/);
+  await ajouterParticipant(id, { nom: 'Nora Vidal', ...NORA, tickets: 4 }, AUTEUR);
+  await ajouterParticipant(id, { nom: 'nora VIDAL', ...NORA, tickets: 2 }, AUTEUR);
+  await assert.rejects(ajouterParticipant(id, { nom: 'Nora Vidal', ...NORA, tickets: 1 }, AUTEUR), /6 tickets par personne/);
+  await assert.rejects(ajouterParticipant(id, { nom: 'Autre', ...NORA, tickets: 1 }, AUTEUR), /déjà enregistré/);
+  await assert.rejects(ajouterParticipant(id, { nom: 'Sans ID', tickets: 1 }, AUTEUR), /ID Unique/);
+  await assert.rejects(ajouterParticipant(id, { nom: 'Autre', idUnique: '900002', telephone: '555-0102', tickets: 5 }, AUTEUR), /reste que 4/);
   const d = await detailTombola(id);
   assert.deepEqual([d.participants, d.tickets, d.saisis.length], [1, 6, 1]);
 
@@ -54,7 +58,7 @@ test('tout public : limites, même personne sur une ligne, tirage définitif, ac
 
   await tirerTombola(id);
   await assert.rejects(tirerTombola(id), /déjà tirée/);
-  await assert.rejects(ajouterParticipant(id, { nom: 'Trop tard', tickets: 1 }, AUTEUR), /déjà tirée/);
+  await assert.rejects(ajouterParticipant(id, { nom: 'Trop tard', idUnique: '900003', telephone: '555-0103', tickets: 1 }, AUTEUR), /déjà tirée/);
   assert.deepEqual((await detailTombola(id)).gagnants, ['Nora Vidal']);
 });
 
@@ -63,5 +67,8 @@ test('saisie refusée : date passée, sans lot, sans ticket au tirage', async ()
   await assert.rejects(creerTombola({ ...base, dateTirage: '2020-01-01' }), /passée/);
   await assert.rejects(creerTombola({ ...base, lots: ['  '] }), /lots/);
   await assert.rejects(creerTombola({ ...base, nbTickets: 0 }), /Nombre de tickets/);
+  // vide : pas de limite
+  const libre = await creerTombola({ ...base, nbTickets: '' });
+  await ajouterParticipant(libre, { nom: 'Gros Acheteur', idUnique: '900004', telephone: '555-0104', tickets: 5000 }, AUTEUR);
   await assert.rejects(tirerTombola(await creerTombola(base)), /Aucun ticket/);
 });
