@@ -3,7 +3,8 @@
 const $t = id => document.getElementById(id);
 const ID_TOMBOLA = Number(new URLSearchParams(location.search).get('id')) || null;
 const LOTS_MAX = 10;
-let PEUT_ORGANISER = false, TOMBOLA = null, PUBLIQUE = true;
+let PEUT_ORGANISER = false, TOMBOLA = null, PUBLIQUE = true, LISTE = [], FILTRE = '';
+$t('tombola-filtres').classList.toggle('cache', !!ID_TOMBOLA);
 
 const nb = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 const pl = (n, mot) => `${nb(n)} ${mot}${n > 1 ? 's' : ''}`;
@@ -19,13 +20,20 @@ function resume(t) {
   if (t.publique) return `${nb(t.tickets)} ticket${t.tickets > 1 ? 's' : ''} vendu${t.tickets > 1 ? 's' : ''} sur ${nb(t.nbTickets)} · ${nb(t.prix)} $ le ticket · tirage le ${jour(t.dateTirage)}`;
   return `${quoi(t)} · ${pl(t.participants, 'participant')} · ${pl(t.tickets, 'ticket')} · tirage le ${jour(t.dateTirage)}`;
 }
-function dessinerListe(liste) {
+function dessinerListe() {
+  const liste = LISTE.filter(t => !FILTRE || !!t.tireeLe === (FILTRE === 'tirees'));
   $t('tombola-contenu').innerHTML = liste.length
     ? `<ul class="tombola-liste">${liste.map(t => `<li><a class="tombola-carte${t.tireeLe ? ' tombola-carte--tiree' : ''}" href="tombola.html?id=${t.id}">
         <span class="tombola-carte-tete"><strong>${echapper(t.nom)}</strong><span class="tombola-pastille tombola-pastille--${t.publique ? 'public' : 'employes'}">${pastille(t.publique)}</span><span class="tombola-etat ${t.tireeLe ? 'tombola-etat--tiree' : 'tombola-etat--cours'}">${t.tireeLe ? 'Tirée' : 'En cours'}</span></span>
         <span class="tombola-carte-resume">${echapper(resume(t))}</span></a></li>`).join('')}</ul>`
+    : LISTE.length ? `<div class="etat-vide"><p>Aucune tombola ${FILTRE === 'tirees' ? 'tirée' : 'en cours'}.</p></div>`
     : `<div class="etat-vide"><p>Aucune tombola pour le moment.${PEUT_ORGANISER ? ' Créez la première avec « Nouvelle tombola ».' : ''}</p></div>`;
 }
+document.querySelectorAll('[data-etat]').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('[data-etat]').forEach(x => { x.classList.toggle('actif', x === b); x.setAttribute('aria-pressed', String(x === b)); });
+  FILTRE = b.dataset.etat;
+  dessinerListe();
+}));
 
 // ---- page d'une tombola ----
 // colonnes : [titre, alignée à droite]
@@ -76,7 +84,7 @@ function dessinerDetail(t) {
 async function charger() {
   try {
     if (ID_TOMBOLA) dessinerDetail(await socle.api(`/api/tombolas/${ID_TOMBOLA}`));
-    else dessinerListe((await socle.api('/api/tombolas')).tombolas);
+    else { LISTE = (await socle.api('/api/tombolas')).tombolas; dessinerListe(); }
   } catch (e) {
     gestion.message('zone-message', `Impossible de charger ${ID_TOMBOLA ? 'cette tombola' : 'les tombolas'} : ${String(e.message).replace(/[.]+$/, '')}. Rechargez la page.`);
   }
