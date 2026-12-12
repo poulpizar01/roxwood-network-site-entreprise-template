@@ -8,7 +8,7 @@ import '../src/entreprise/index.js';   // d'abord : charge les routes dans l'ord
 import { prisma } from '../src/socle/db.js';
 import { definirReglage } from '../src/socle/reglages.js';
 import {
-  champsDepuisReponses, convoquerEntretien, creerCandidature, creerQuestion, definirChampsFiche, definirPieces, fichiersParPiece, formulairePublic, lireIdentiteCandidat, lirePieces, lireQuestion,
+  champsDepuisReponses, composerMessage, lireModele, MESSAGES_ORIGINE, convoquerEntretien, creerCandidature, creerQuestion, definirChampsFiche, definirPieces, fichiersParPiece, formulairePublic, lireIdentiteCandidat, lirePieces, lireQuestion,
   lireReponses, listerCandidatures, listerPiecesDemandees, listerQuestions, monVote, ordonnerQuestions, purgerCandidatures, refuserCandidature, supprimerCandidature, supprimerQuestion, voter, type Question,
 } from '../src/entreprise/candidatures.js';
 import { CLE_MODE, modeRecrutement } from '../src/entreprise/recrutement-mode.js';
@@ -144,11 +144,22 @@ test('réponses liées au téléphone ou au RIB : visibles seulement avec le dro
   assert.deepEqual(await libelles(false), ['Motivation']);
 });
 
+test('messages au candidat : variable inconnue refusée, texte d’origine non enregistré, complément ajouté dessous', () => {
+  assert.throws(() => lireModele('refus', 'Le {date}'), /n’existe pas/);   // pas de date sur un refus
+  assert.throws(() => lireModele('convocation', '{Prenom}'), /n’existe pas/);
+  assert.equal(lireModele('refus', `  ${MESSAGES_ORIGINE.refus} `), null);
+  assert.equal(lireModele('refus', ''), null);
+  assert.equal(lireModele('convocation', 'Le {date}, {recruteur}'), 'Le {date}, {recruteur}');
+  assert.equal(composerMessage('Bonjour {prenom} {prenom} — {recruteur}', { prenom: 'Lina', recruteur: 'Rhys' }, ' Au siège. '), 'Bonjour Lina Lina — Rhys\n\nAu siège.');
+  assert.equal(composerMessage('x'.repeat(1900), {}, 'y'.repeat(600)).length, 2000);
+});
+
 test('entretien : statut, heure exacte, événement d’agenda ; refus', async () => {
   const c = await nouvelle({ prenom: 'Chloé' });
   await assert.rejects(convoquerEntretien(c.id, '2026-02-31', '10:00', { id: 1, nom: 'RH' }), /date/);
   await assert.rejects(convoquerEntretien(c.id, '2026-12-12', '25:00', { id: 1, nom: 'RH' }), /heure/);
-  await convoquerEntretien(c.id, '2026-12-12', '10:00', { id: 1, nom: 'RH' });
+  const envoi = await convoquerEntretien(c.id, '2026-12-12', '10:00', { id: 1, nom: 'RH' });
+  assert.equal(envoi.envoye === false && envoi.salon, false);   // pas de salon : le recruteur est prévenu
   const apres = await prisma.candidature.findUnique({ where: { id: c.id } });
   assert.deepEqual([apres!.statut, apres!.entretienLe!.toISOString()], ['entretien', '2026-12-12T09:00:00.000Z']);
   const evt = await prisma.evenementAgenda.findFirst({ where: { titre: 'Entretien — Chloé zz-test' } });

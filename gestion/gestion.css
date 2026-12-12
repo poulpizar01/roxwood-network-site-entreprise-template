@@ -3427,6 +3427,22 @@ p.service-apercu-titre { margin-bottom: 8px; font-size: var(--fs-6); font-weight
 .question-texte small { color: var(--text-faint); font-size: var(--fs-2); }
 .question-regle { flex: 0 0 auto; color: var(--text-faint); font-size: var(--fs-2); }
 @media (max-width: 760px) { .piece-ligne { grid-template-columns: 1fr 1fr; } .piece-ligne--entete { display: none; } .piece-ligne input[type="text"] { grid-column: 1 / -1; } }
+/* messages au candidat : un bloc par décision ; fenêtre de décision : aperçu et échec d'envoi */
+.messages-candidat { display: grid; gap: 10px; }
+.message-bloc, .message-apercu { border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-card); padding: 12px 14px; }
+.message-tete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.message-titre { flex: 1; min-height: 32px; text-align: left; background: none; border: 0; padding: 0; color: var(--text); font-family: inherit; font-size: var(--fs-4); font-weight: 600; cursor: pointer; }
+.message-corps textarea { width: 100%; margin-top: 10px; padding: 11px 14px; border-radius: var(--radius-sm); border: 1px solid var(--contour-champ); background: var(--bg2); color: var(--text); font: inherit; resize: vertical; }
+.message-variables { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0 0; font-size: var(--fs-2); color: var(--text-muted); }
+.message-variables .puce { border: 0; min-height: 26px; cursor: pointer; text-transform: none; letter-spacing: 0; }
+.message-apercu-libelle { display: block; margin-bottom: 6px; font-size: var(--fs-2); color: var(--text-muted); }
+.message-apercu p { margin: 0; }
+.message-apercu p.message-apercu-tete { margin-bottom: 4px; }
+.message-apercu-texte { white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--fs-3); }
+.message-echec { border: 1px solid var(--alerte); border-radius: var(--radius); background: var(--alerte-soft); padding: 14px; }
+.message-echec p { margin: 6px 0 12px; color: var(--text-muted); }
+#modale-entretien .modale-boutons { justify-content: flex-start; }
+#modale-entretien .modale-boutons .btn { flex: 0 1 auto; }
 .pieces-apercus { display: flex; flex-wrap: wrap; gap: 14px; }
 .piece-apercu { margin: 0; display: flex; flex-direction: column; gap: 6px; width: 150px; }
 .piece-apercu figcaption { font-size: var(--fs-2); color: var(--text-muted); overflow-wrap: anywhere; }

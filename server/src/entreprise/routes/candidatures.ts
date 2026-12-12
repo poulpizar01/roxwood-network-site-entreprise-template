@@ -9,7 +9,7 @@ import { identiteVerifiee } from '../../socle/routes/discord-leger.js';
 import {
   accepterCandidature, convoquerEntretien, creerCandidature, creerQuestion, creerSalonPourCandidature, definirReglagesRecrutement, etatChampsFiche, formulairePublic,
   listerCandidatures, listerPiecesDemandees, listerQuestions, PIECE_MAX_MO, PIECES_MAX, modifierNotesCandidature, modifierQuestion, modifierSalonCandidature, monVote, ordonnerQuestions, refuserCandidature, reglagesRecrutement,
-  supprimerCandidature, supprimerQuestion, voter,
+  renvoyerMessage, supprimerCandidature, supprimerQuestion, voter,
 } from '../candidatures.js';
 import { prisma } from '../../socle/db.js';
 import { Refus, traiter } from '../refus.js';
@@ -71,6 +71,8 @@ for (const mini of [false, true]) {
 candidatures.get('/api/candidatures/:id/mon-vote', ...voir, traiter(async (req, res) => { res.json({ vote: await monVote(intParam(req, 'id'), req.compte.id) }); }));
 candidatures.put('/api/candidatures/:id/vote', ...voir, traiter(async (req, res) => { await voter(intParam(req, 'id'), req.compte.id, body(req).valeur); res.json({ ok: true }); }));
 
+const recruteur = (req: Request) => req.compte.nom || req.compte.pseudo;
+
 candidatures.patch('/api/candidatures/:id', ...voir, gerer, traiter(async (req, res) => {
   const b = body(req);
   // le salon d'abord : un identifiant invalide refuse l'enregistrement avant que les notes ne soient écrites
@@ -81,13 +83,12 @@ candidatures.patch('/api/candidatures/:id', ...voir, gerer, traiter(async (req, 
 candidatures.post('/api/candidatures/:id/salon', ...voir, gerer, traiter(async (req, res) => { res.status(201).json({ salonDiscordId: await creerSalonPourCandidature(intParam(req, 'id')) }); }));
 candidatures.post('/api/candidatures/:id/entretien', ...voir, gerer, traiter(async (req, res) => {
   const b = body(req);
-  await convoquerEntretien(intParam(req, 'id'), b.jour, b.heure, { id: req.compte.id, nom: req.compte.nom || req.compte.pseudo });
-  res.json({ ok: true });
+  res.json({ ok: true, message: await convoquerEntretien(intParam(req, 'id'), b.jour, b.heure, { id: req.compte.id, nom: recruteur(req) }, b.complement) });
 }));
 candidatures.post('/api/candidatures/:id/accepter', ...voir, gerer, traiter(async (req, res) => {
-  const r = await accepterCandidature(intParam(req, 'id'), req.compte);
-  res.json({ ok: true, employeId: r.employeId });
+  res.json({ ok: true, ...await accepterCandidature(intParam(req, 'id'), req.compte, body(req).complement) });
 }));
-candidatures.post('/api/candidatures/:id/refuser', ...voir, gerer, traiter(async (req, res) => { await refuserCandidature(intParam(req, 'id')); res.json({ ok: true }); }));
+candidatures.post('/api/candidatures/:id/refuser', ...voir, gerer, traiter(async (req, res) => { res.json({ ok: true, message: await refuserCandidature(intParam(req, 'id'), recruteur(req), body(req).complement) }); }));
+candidatures.post('/api/candidatures/:id/message', ...voir, gerer, traiter(async (req, res) => { res.json({ ok: true, message: await renvoyerMessage(intParam(req, 'id'), recruteur(req), body(req).complement) }); }));
 candidatures.delete('/api/candidatures/:id', ...voir, gerer, traiter(async (req, res) => { await supprimerCandidature(intParam(req, 'id')); res.json({ ok: true }); }));
 

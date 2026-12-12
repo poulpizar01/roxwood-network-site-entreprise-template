@@ -8,9 +8,10 @@ import { Prisma } from '../generated/prisma/client.js';
 import type { Compte } from '../generated/prisma/client.js';
 import { prisma } from '../socle/db.js';
 import { auDessusDe, gradeDe, peutAccorder, permissionsDe } from '../socle/droits.js';
-import { ID_DISCORD, posterMessage } from '../socle/discord.js';
+import { botDiscordConfigure, ErreurDiscord, ID_DISCORD, posterMessage } from '../socle/discord.js';
 import { enregistrerImage, type ImageEnregistree } from '../socle/images.js';
 import { definirReglage, reglage } from '../socle/reglages.js';
+import { site } from '../socle/site.js';
 import type { IdentiteVerifiee } from '../socle/routes/discord-leger.js';
 import { Refus } from './refus.js';
 import { CLE_GRADE_ARRIVEE, CLE_MODE, modeRecrutement, recrutementSiteActif } from './recrutement-mode.js';
@@ -34,10 +35,46 @@ export const QUESTIONS_MAX = 15, PIECES_MAX = 2, PIECE_MAX_MO = 5;   // 5 Mo pou
 
 const texte = (v: unknown, max: number): string => String(v ?? '').trim().slice(0, max);
 
+// ---- messages au candidat : un texte modèle par décision, réglé une fois ; un complément libre s'ajoute à chaque envoi ----
+export const TYPES_MESSAGE = ['convocation', 'refus', 'acceptation'] as const;
+export type TypeMessage = typeof TYPES_MESSAGE[number];
+const VARIABLES_COMMUNES = ['prenom', 'nom', 'recruteur', 'entreprise'];
+export const VARIABLES_MESSAGE: Record<TypeMessage, string[]> = {
+  convocation: ['prenom', 'nom', 'date', 'heure', 'recruteur', 'entreprise'], refus: VARIABLES_COMMUNES, acceptation: VARIABLES_COMMUNES,
+};
+export const MESSAGES_ORIGINE: Record<TypeMessage, string> = {
+  convocation: 'Bonjour {prenom}, votre candidature a retenu notre attention : nous vous invitons à un entretien le {date} à {heure} (heure de Paris).',
+  refus: 'Bonjour {prenom}, après étude, nous ne donnons pas suite à votre candidature. Merci pour votre intérêt.',
+  acceptation: 'Bonjour {prenom}, bienvenue ! Votre candidature est acceptée, votre fiche ({prenom} {nom}) vient d’être créée.',
+};
+const MODELE_MAX = 1200, COMPLEMENT_MAX = 600;
+const cleMessage = (t: TypeMessage) => `rh.message_${t}`;
+export const modeleMessage = (t: TypeMessage): string => reglage(cleMessage(t)) ?? MESSAGES_ORIGINE[t];
+
+// fonction pure, testée : null = retour au texte d'origine
+export function lireModele(type: TypeMessage, brut: unknown): string | null {
+  const m = String(brut ?? '').trim();
+  if (m.length > MODELE_MAX) throw new Refus(`Un message fait ${MODELE_MAX} caractères au plus.`);
+  const inconnue = [...m.matchAll(/\{([^{}]*)\}/g)].find(v => !VARIABLES_MESSAGE[type].includes(v[1]));
+  if (inconnue) throw new Refus(`Message de ${type} : la variable ${inconnue[0]} n’existe pas. Variables possibles : ${VARIABLES_MESSAGE[type].map(v => `{${v}}`).join(' ')}.`);
+  return !m || m === MESSAGES_ORIGINE[type] ? null : m;
+}
+// fonction pure, testée ; 2 000 : limite d'un message Discord
+export function composerMessage(modele: string, valeurs: Record<string, string>, complement: unknown): string {
+  const c = texte(complement, COMPLEMENT_MAX);
+  return (modele.replace(/\{(\w+)\}/g, (entier, v) => valeurs[v] ?? entier) + (c ? `\n\n${c}` : '')).slice(0, 2000);
+}
+
 // ---- réglages du recrutement (Employés → Réglages du recrutement, rh-parametrer) ----
-export const reglagesRecrutement = () => ({ mode: modeRecrutement(), gradeArrivee: reglage(CLE_GRADE_ARRIVEE) ?? '' });
+export const reglagesRecrutement = () => ({
+  mode: modeRecrutement(), gradeArrivee: reglage(CLE_GRADE_ARRIVEE) ?? '',
+  messages: Object.fromEntries(TYPES_MESSAGE.map(t => [t, { texte: modeleMessage(t), origine: MESSAGES_ORIGINE[t], variables: VARIABLES_MESSAGE[t] }])),
+});
 
 export async function definirReglagesRecrutement(b: Record<string, unknown>, acteur: Compte): Promise<void> {
+  // les trois textes sont contrôlés avant la moindre écriture : une variable inconnue n'enregistre rien
+  const recus = (b.messages && typeof b.messages === 'object' ? b.messages : {}) as Record<string, unknown>;
+  const messages = TYPES_MESSAGE.filter(t => recus[t] !== undefined).map(t => [t, lireModele(t, recus[t])] as const);
   if (b.gradeArrivee !== undefined) {
     const g = texte(b.gradeArrivee, 40);
     if (g && !gradeDe(g)) throw new Refus('Grade d’arrivée invalide.');
@@ -47,6 +84,7 @@ export async function definirReglagesRecrutement(b: Record<string, unknown>, act
     if (g && !peutAccorder(acteur, [...permissionsDe({ gradeCle: g, proprietaire: false })])) throw new Refus('Ce grade porte des permissions que vous ne détenez pas.', 403);
     await definirReglage(CLE_GRADE_ARRIVEE, g || null);
   }
+  for (const [t, m] of messages) await definirReglage(cleMessage(t), m);
   if (b.champsFiche !== undefined) await definirChampsFiche(b.champsFiche);
   if (b.pieces !== undefined) await definirPieces(b.pieces);
   if (b.mode !== undefined) {
@@ -206,11 +244,36 @@ export async function creerCandidature(b: Record<string, unknown>, identite: Ide
   return candidature;
 }
 
-// message au candidat dans son salon : un échec (bot absent, salon supprimé) ne fait jamais échouer la décision
-async function ecrireAuCandidat(c: { salonDiscordId: string | null }, contenu: string): Promise<void> {
-  if (!c.salonDiscordId) return;
-  try { await posterMessage(c.salonDiscordId, { content: contenu }); }
-  catch (e) { console.error('[candidatures] message Discord', e); }
+// message au candidat dans son salon : un échec (bot absent, salon supprimé) ne fait jamais échouer la décision, mais le recruteur
+// le voit (raison) et peut renvoyer ; salon : la candidature en a-t-elle un (sinon l'écran propose de le créer)
+export type Envoi = { envoye: true } | { envoye: false; raison: string; salon: boolean };
+type Destinataire = { id: number; prenom: string; nom: string; salonDiscordId: string | null };
+async function ecrireAuCandidat(c: Destinataire, type: TypeMessage, recruteur: string, complement: unknown, entretienLe: Date | null = null): Promise<Envoi> {
+  if (!c.salonDiscordId) return { envoye: false, salon: false, raison: 'Cette candidature n’a pas de salon Discord. Créez le salon, puis renvoyez le message.' };
+  if (!botDiscordConfigure()) return { envoye: false, salon: true, raison: 'Le bot Discord n’est pas relié au site : demandez-le à la personne qui s’occupe du site, puis renvoyez le message.' };
+  const [date, heure] = entretienLe
+    ? [jourParis(entretienLe).split('-').reverse().join('/'), entretienLe.toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' })]
+    : ['', ''];
+  try {
+    await posterMessage(c.salonDiscordId, { content: composerMessage(modeleMessage(type), { prenom: c.prenom, nom: c.nom, date, heure, recruteur, entreprise: site.nom }, complement) });
+    return { envoye: true };
+  } catch (e) {
+    console.error('[candidatures] message Discord', e);
+    // 10003 : salon inconnu (supprimé) ; son identifiant ne sert plus, on le retire pour permettre d'en créer un
+    if (e instanceof ErreurDiscord && e.code === 10003) {
+      await prisma.candidature.updateMany({ where: { id: c.id }, data: { salonDiscordId: null } });
+      return { envoye: false, salon: false, raison: 'Le salon de cette candidature n’existe plus sur Discord. Créez le salon, puis renvoyez le message.' };
+    }
+    const cause = e instanceof ErreurDiscord && e.statut !== 401 ? e.message : 'Discord a refusé le message.';
+    return { envoye: false, salon: true, raison: `${cause} Vérifiez le salon, puis renvoyez le message.` };
+  }
+}
+// « Renvoyer le message » : le texte suit la décision enregistrée, jamais un choix de l'appelant
+export async function renvoyerMessage(id: number, recruteur: string, complement: unknown): Promise<Envoi> {
+  const c = await candidatureOu404(id);
+  const type = ({ entretien: 'convocation', refusee: 'refus', acceptee: 'acceptation' } as Partial<Record<string, TypeMessage>>)[c.statut];
+  if (!type) throw new Refus('Aucune décision à annoncer pour cette candidature.', 409);
+  return ecrireAuCandidat(c, type, recruteur, complement, type === 'convocation' ? c.entretienLe : null);
 }
 
 // ---- consultation (colonnes, votes) ----
@@ -284,20 +347,20 @@ export async function creerSalonPourCandidature(id: number): Promise<string> {
 // ---- entretien : statut, créneau posé dans l'agenda de l'équipe, message type dans le salon du candidat ----
 // fin = début + 1 h (ou le début, passé minuit : l'agenda d'un jour n'a pas d'horaire qui déborde sur le suivant)
 const heureFin = (heure: string) => { const h = Number(heure.slice(0, 2)) + 1; return h > 23 ? heure : `${String(h).padStart(2, '0')}${heure.slice(2)}`; };
-export async function convoquerEntretien(id: number, jour: unknown, heure: unknown, auteur: { id: number; nom: string }): Promise<void> {
+export async function convoquerEntretien(id: number, jour: unknown, heure: unknown, auteur: { id: number; nom: string }, complement?: unknown): Promise<Envoi> {
   const c = await candidatureOu404(id);
   if (c.statut === 'acceptee') throw new Refus('Cette candidature a déjà été acceptée.', 409);
   if (!jourValide(jour)) throw new Refus('La date est invalide (jj/mm/aaaa).');
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(heure))) throw new Refus('L’heure est invalide (HH:MM).');
-  const h = String(heure);
+  const h = String(heure), entretienLe = instantParis(jour, h);
   await prisma.$transaction([
-    prisma.candidature.update({ where: { id }, data: { statut: 'entretien', entretienLe: instantParis(jour, h) } }),
+    prisma.candidature.update({ where: { id }, data: { statut: 'entretien', entretienLe } }),
     prisma.evenementAgenda.create({ data: {
       titre: `Entretien — ${c.prenom} ${c.nom}`.slice(0, 80), jour: versDate(jour), jourFin: versDate(jour), heureDebut: h, heureFin: heureFin(h),
       destination: 'tous', compteId: auteur.id, auteurNom: auteur.nom.slice(0, 64),
     } }),
   ]);
-  await ecrireAuCandidat(c, `Bonjour ${c.prenom}, votre candidature a retenu notre attention : nous vous invitons à un entretien le ${jour.split('-').reverse().join('/')} à ${h} (heure de Paris).`);
+  return ecrireAuCandidat(c, 'convocation', auteur.nom, complement, entretienLe);
 }
 
 // l'événement d'agenda « Entretien — Prénom Nom » n'est pas rattaché à la candidature : quand elle disparaît (suppression, purge de
@@ -310,11 +373,11 @@ export async function anonymiserEntretien(tx: Prisma.TransactionClient, c: { pre
   });
 }
 
-export async function refuserCandidature(id: number): Promise<void> {
+export async function refuserCandidature(id: number, recruteur = '', complement?: unknown): Promise<Envoi> {
   const c = await candidatureOu404(id);
   if (c.statut === 'acceptee') throw new Refus('Cette candidature a déjà été acceptée.', 409);
   await prisma.candidature.update({ where: { id }, data: { statut: 'refusee' } });
-  await ecrireAuCandidat(c, `Bonjour ${c.prenom}, après étude, nous ne donnons pas suite à votre candidature. Merci pour votre intérêt.`);
+  return ecrireAuCandidat(c, 'refus', recruteur, complement);
 }
 
 // ---- accepter : la fiche se crée comme pour une candidature du bot (lireChamps, verifierUnicite, grade d'arrivée réglé) ; les réponses
@@ -325,11 +388,11 @@ export function champsDepuisReponses(reponses: readonly Reponse[]): Partial<Reco
   for (const r of reponses) if (r.champFiche && (CHAMPS_FICHE as readonly string[]).includes(r.champFiche)) champs[r.champFiche] = r.valeur;
   return champs;
 }
-export async function accepterCandidature(id: number, acteur: Compte): Promise<{ employeId: number }> {
+export async function accepterCandidature(id: number, acteur: Compte, complement?: unknown): Promise<{ employeId: number; message: Envoi }> {
   const auteur = acteur.nom || acteur.pseudo;
   // imports tardifs : rh.ts et grades-imposes.ts remontent jusqu'à index.ts, que les routes de ce module (importées par un await
   // au chargement de index.ts) ne peuvent pas attendre — le serveur ne démarrerait pas
-  const { consignerHistorique, lireChamps, nomComplet, pasSaPropreFiche, REGLAGES_BOT, verifierDroitsDuCompte, verifierHierarchie, verifierUnicite } = await import('./rh.js');
+  const { consignerHistorique, lireChamps, pasSaPropreFiche, REGLAGES_BOT, verifierDroitsDuCompte, verifierHierarchie, verifierUnicite } = await import('./rh.js');
   const { actualiserGrades } = await import('../socle/grades-imposes.js');
   const c = await candidatureOu404(id);
   if (c.statut === 'acceptee') throw new Refus('Cette candidature a déjà été acceptée.', 409);
@@ -368,8 +431,7 @@ export async function accepterCandidature(id: number, acteur: Compte): Promise<{
     return avecId;
   });
   await actualiserGrades([fiche.discordId]);   // le compte du site (s'il existe) prend le grade d'arrivée
-  await ecrireAuCandidat(c, `Bonjour ${c.prenom}, bienvenue ! Votre candidature est acceptée, votre fiche (${nomComplet(fiche)}) vient d’être créée.`);
-  return { employeId: fiche.id };
+  return { employeId: fiche.id, message: await ecrireAuCandidat(c, 'acceptation', auteur, complement) };
 }
 
 // toutes les pièces d'une candidature partent au nettoyage du stockage (jamais effacées à la main) ; à appeler dans la transaction qui la supprime

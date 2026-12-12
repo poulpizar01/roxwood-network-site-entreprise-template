@@ -201,6 +201,11 @@
             <div class="questions-liste" id="recrutement-questions-bas"></div>
           </section>
 
+          <section class="rh-section" aria-labelledby="titre-reglage-messages">
+            <h2 id="titre-reglage-messages" class="rh-titre">Messages envoyés au candidat</h2>
+            <div id="recrutement-messages" class="messages-candidat"></div>
+          </section>
+
           <div class="rh-reglages-pied"><button type="submit" class="btn btn-or">Enregistrer</button></div>
         </form>
       </div>
@@ -291,25 +296,39 @@
   </div>
 </div>
 
-<!-- Convoquer à l'entretien : jour et heure, posés dans l'agenda de l'équipe -->
+<!-- Décision sur une candidature (convoquer, refuser, accepter) : complément facultatif, aperçu du message ; si le message ne part pas,
+     la fenêtre le dit et permet de réparer puis renvoyer -->
 <div class="modale-fond cache" id="modale-entretien" data-echap>
   <div class="modale" role="dialog" aria-modal="true" aria-labelledby="modale-entretien-titre">
     <div class="modale-entete">
-      <h2 id="modale-entretien-titre" class="modale-titre">Convoquer à l’entretien</h2>
+      <h2 id="modale-entretien-titre" class="modale-titre"></h2>
       <button type="button" id="fermer-modale-entretien" aria-label="Fermer"><svg class="ico" aria-hidden="true"><use href="#ico-fermer"></use></svg></button>
     </div>
-    <div id="zone-message-modale-entretien"></div>
+    <div id="zone-message-modale-entretien" role="status"></div>
     <form id="formulaire-entretien" autocomplete="off" novalidate>
-      <p class="champ-aide" style="margin-top:0;">L’entretien est inscrit dans l’agenda de l’équipe et un message est envoyé au candidat dans son salon Discord.</p>
-      <div class="champ-deux">
-        <div class="champ"><label for="entretien-jour">Jour</label><input type="date" id="entretien-jour" required></div>
-        <div class="champ"><label for="entretien-heure">Heure</label><input type="time" id="entretien-heure" step="300" required></div>
+      <p class="champ-aide cache" id="entretien-aide" style="margin-top:0;"></p>
+      <div class="champ-deux" id="entretien-creneau">
+        <div class="champ"><label for="entretien-jour">Date</label><input type="date" id="entretien-jour" required></div>
+        <div class="champ"><label for="entretien-heure">Heure (Paris)</label><input type="time" id="entretien-heure" step="300" required></div>
       </div>
-      <div class="modale-boutons">
-        <button type="submit" class="btn btn-or">Enregistrer</button>
-        <button type="button" class="btn btn-danger" id="annuler-modale-entretien">Annuler</button>
+      <div class="champ"><label for="entretien-complement">Message complémentaire (facultatif)</label><textarea id="entretien-complement" rows="3" maxlength="600"></textarea></div>
+      <div class="champ">
+        <span class="message-apercu-libelle">Aperçu dans le salon du candidat</span>
+        <div class="message-apercu">
+          <p class="message-apercu-tete"><strong>{{nom}}</strong> <span class="puce">BOT</span> <small>aujourd’hui</small></p>
+          <p id="entretien-apercu" class="message-apercu-texte"></p>
+        </div>
       </div>
+      <div class="modale-boutons"><button type="submit" class="btn btn-or" id="entretien-envoyer"></button></div>
     </form>
+    <div class="message-echec cache" id="entretien-echec">
+      <strong id="entretien-echec-titre"></strong>
+      <p id="entretien-echec-raison"></p>
+      <div class="modale-boutons">
+        <button type="button" class="btn btn-fantome" id="entretien-creer-salon">Créer le salon</button>
+        <button type="button" class="btn btn-or" id="entretien-renvoyer">Renvoyer le message</button>
+      </div>
+    </div>
   </div>
 </div>
 

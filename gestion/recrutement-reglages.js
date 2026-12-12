@@ -1,7 +1,7 @@
 /* GESTION — Réglages du recrutement (Employés → Réglages du recrutement), permission « rh-parametrer » : d'où viennent les candidatures
    (le bot Discord OU le site, jamais les deux) ; en mode bot, la fiche créée à l'acceptation (tableau du bot, rh.js) ; en mode site : 1. la
    fiche (grade, champs demandés au candidat), 2. les pièces jointes demandées, 3. le formulaire dans l'ordre — toutes les questions, celles de la
-   fiche comprises, réordonnées au glisser-déposer. Un seul « Enregistrer » pour 1 et 2 ; l'ordre et les autres questions s'enregistrent d'eux-mêmes.
+   fiche comprises, réordonnées au glisser-déposer. Puis les messages envoyés au candidat. Un seul « Enregistrer » pour 1, 2 et les messages ; l'ordre et les autres questions s'enregistrent d'eux-mêmes.
    Serveur : entreprise/routes/candidatures.ts. rh.js l'appelle : window.recrutementReglages.init(grades, reglages). */
 (() => {
   const $q = id => document.getElementById(id);
@@ -147,6 +147,44 @@
     catch (err) { gestion.message('zone-message-modale-question', err.message); }
   });
 
+  // ---- messages envoyés au candidat : un bloc par décision, la convocation ouverte ----
+  const TITRES_MESSAGE = [['convocation', 'Convocation à l’entretien'], ['refus', 'Refus'], ['acceptation', 'Acceptation']];
+  function etatMessage(bloc) {
+    const modifie = bloc.querySelector('textarea').value.trim() !== R.messages[bloc.dataset.message].origine;
+    const ouvert = bloc.querySelector('[data-message-plier]').getAttribute('aria-expanded') === 'true';
+    bloc.querySelector('.message-corps').classList.toggle('cache', !ouvert);
+    bloc.querySelector('[data-message-retablir]').classList.toggle('cache', !ouvert);
+    const etat = bloc.querySelector('[data-message-etat]');
+    etat.className = `${modifie ? 'puce puce-or' : 'champ-aide'}${ouvert ? ' cache' : ''}`;
+    etat.textContent = modifie ? 'Modifié' : 'Texte d’origine';
+  }
+  function dessinerMessages() {
+    const blocs = [...$q('recrutement-messages').children];
+    const ouverts = blocs.length ? blocs.filter(b => b.querySelector('[aria-expanded="true"]')).map(b => b.dataset.message) : ['convocation'];
+    $q('recrutement-messages').innerHTML = TITRES_MESSAGE.map(([t, titre]) => `<div class="message-bloc" data-message="${t}">
+        <div class="message-tete">
+          <button type="button" class="message-titre" data-message-plier aria-expanded="${ouverts.includes(t)}" aria-controls="message-corps-${t}">${titre}</button>
+          <span data-message-etat></span>
+          <button type="button" class="btn btn-fantome btn-petit" data-message-retablir>Rétablir le texte d’origine</button>
+        </div>
+        <div class="message-corps" id="message-corps-${t}">
+          <textarea maxlength="1200" rows="3" aria-label="Message : ${titre}">${echapper(R.messages[t].texte)}</textarea>
+          <p class="message-variables">Insérer : ${R.messages[t].variables.map(v => `<button type="button" class="puce" data-variable="{${v}}">{${v}}</button>`).join('')}</p>
+        </div>
+      </div>`).join('');
+    [...$q('recrutement-messages').children].forEach(etatMessage);
+  }
+  $q('recrutement-messages').addEventListener('click', e => {
+    const bloc = e.target.closest('[data-message]'); if (!bloc) return;
+    const zone = bloc.querySelector('textarea');
+    const plier = e.target.closest('[data-message-plier]');
+    if (plier) plier.setAttribute('aria-expanded', String(plier.getAttribute('aria-expanded') !== 'true'));
+    if (e.target.closest('[data-message-retablir]')) zone.value = R.messages[bloc.dataset.message].origine;
+    const variable = e.target.closest('[data-variable]');
+    if (variable) { zone.setRangeText(variable.dataset.variable, zone.selectionStart, zone.selectionEnd, 'end'); zone.focus(); }
+    etatMessage(bloc);
+  });
+
   // ---- enregistrer : le mode, puis (mode site) le grade, les champs de la fiche et les pièces ----
   $q('formulaire-recrutement-reglages').addEventListener('submit', async e => {
     e.preventDefault();
@@ -155,7 +193,8 @@
       MODE_CHOISI === 'site' ? 'Le formulaire du site s’ouvre, et les candidatures acceptées sur Discord ne créent plus de fiche.' : 'Le formulaire du site se ferme, et les candidatures acceptées sur Discord créent de nouveau une fiche. Les candidatures déjà reçues du site restent consultables jusqu’à leur effacement.',
       MODE_CHOISI === 'site' ? 'Passer le recrutement sur le site ?' : 'Repasser le recrutement sur le bot Discord ?', MODE_CHOISI === 'site' ? 'Passer sur le site' : 'Repasser sur le bot', { danger: false })) return;
     const champsFiche = Object.fromEntries([...document.querySelectorAll('[data-champ-fiche]')].map(s => [s.dataset.champFiche, s.value]));
-    const corps = { gradeArrivee: $q('recrutement-grade').value, champsFiche, pieces: PIECES, mode: MODE_CHOISI };
+    const messages = Object.fromEntries([...document.querySelectorAll('[data-message]')].map(b => [b.dataset.message, b.querySelector('textarea').value]));
+    const corps = { gradeArrivee: $q('recrutement-grade').value, champsFiche, pieces: PIECES, messages, mode: MODE_CHOISI };
     try {
       await socle.api('/api/candidatures/reglages', { method: 'PUT', body: corps });
       if (MODE_CHOISI !== MODE) { location.hash = 'reglages'; location.reload(); return; }
@@ -168,7 +207,7 @@
     R = reglages; MODE = reglages.mode; PIECES = reglages.pieces.map(p => ({ ...p })); QUESTIONS = reglages.questions;
     $q('recrutement-grade').value = reglages.gradeArrivee || '';
     document.querySelectorAll('[data-champ-fiche]').forEach(s => { s.value = reglages.champsFiche[s.dataset.champFiche]; s.dispatchEvent(new Event('change')); });
-    dessinerPieces(); dessinerQuestions();
+    dessinerPieces(); dessinerQuestions(); dessinerMessages();
   }
   async function recharger() { appliquer(await socle.api('/api/candidatures/reglages')); }
 

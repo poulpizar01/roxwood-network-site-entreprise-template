@@ -62,9 +62,7 @@ function afficherColonnes() {
 async function deposer(item, vers) {
   const c = CACHE_CANDIDATURES.find(x => x.id === Number(item.dataset.ouvrirCandidature));
   if (c) {
-    if (vers === 'entretien') { CANDIDATURE_OUVERTE = c.id; ouvrirModaleEntretien(); }
-    else if (vers === 'acceptee') await accepter(c);
-    else if (vers === 'refusee') await refuser(c);
+    await decider(c, vers);
   }
   // la carte a déjà bougé (Sortable) : un rechargement la remet dans sa vraie colonne si l'action est annulée ou attend sa saisie
   await chargerCandidatures();
@@ -171,9 +169,7 @@ $r('tiroir-candidature').addEventListener('click', async e => {
   const c = candidatureOuverte();
   if (!c) return;
   const vers = e.target.closest('[data-vers]')?.dataset.vers;
-  if (vers === 'entretien') { ouvrirModaleEntretien(); return; }
-  if (vers === 'acceptee') { await accepter(c); await chargerCandidatures(); return; }
-  if (vers === 'refusee') { await refuser(c); await chargerCandidatures(); return; }
+  if (vers) { await decider(c, vers); return; }
   if (e.target.closest('[data-enregistrer]')) { await agir(() => socle.api(`/api/candidatures/${c.id}`, { method: 'PATCH', body: { notes: $r('candidature-notes').value, salonDiscordId: $r('candidature-salon').value.trim() || null } }), 'Candidature enregistrée ✓'); return; }
   if (e.target.closest('[data-creer-salon]')) { await agir(() => socle.api(`/api/candidatures/${c.id}/salon`, { method: 'POST', body: {} }), 'Salon créé ✓'); return; }
   if (e.target.closest('[data-supprimer]')) { await supprimer(c); return; }
@@ -192,16 +188,6 @@ async function agir(requete, succes) {
   await chargerCandidatures();   // aussi après un refus du serveur : la fiche montre l'état réel
 }
 
-async function accepter(c) {
-  if (!await gestion.confirmer(`${c.prenom} ${c.nom} rejoint l’effectif : une fiche est créée dans Employés (avec sa pièce d’identité) et un message lui est envoyé dans son salon.`, `Accepter la candidature de ${c.prenom} ${c.nom} ?`, 'Accepter la candidature', { danger: false })) return;
-  try { await socle.api(`/api/candidatures/${c.id}/accepter`, { method: 'POST', body: {} }); gestion.notifier('Candidature acceptée, fiche créée ✓'); }
-  catch (e) { gestion.message('zone-message-candidatures', e.message); }
-}
-async function refuser(c) {
-  if (!await gestion.confirmer('Un message est envoyé au candidat dans son salon. La candidature reste visible dans « Refusées » et peut être rouverte.', `Refuser la candidature de ${c.prenom} ${c.nom} ?`, 'Refuser la candidature', { danger: true })) return;
-  try { await socle.api(`/api/candidatures/${c.id}/refuser`, { method: 'POST', body: {} }); gestion.notifier('Candidature refusée ✓'); }
-  catch (e) { gestion.message('zone-message-candidatures', e.message); }
-}
 async function supprimer(c) {
   if (!await gestion.confirmer('La candidature et sa pièce d’identité disparaissent définitivement. Le salon Discord n’est pas touché.', `Supprimer la candidature de ${c.prenom} ${c.nom} ?`, 'Supprimer la candidature', { danger: true })) return;
   try { await socle.api(`/api/candidatures/${c.id}`, { method: 'DELETE' }); fermerTiroir(); gestion.notifier('Candidature supprimée ✓'); }
@@ -223,36 +209,101 @@ const fermerImage = () => { $r('modale-image-candidature').classList.add('cache'
 $r('fermer-modale-image-candidature').addEventListener('click', fermerImage);
 $r('modale-image-candidature').addEventListener('click', e => { if (e.target.id === 'modale-image-candidature') fermerImage(); });
 
-// ---- convoquer à l'entretien ----
+// ---- décision : convoquer, refuser, accepter (une seule fenêtre : complément facultatif et aperçu de ce que le candidat lira) ----
+const DECISIONS = {
+  entretien: { type: 'convocation', route: 'entretien', titre: 'Convoquer', bouton: 'Convoquer et envoyer', classe: 'btn-or', aide: '', succes: 'Entretien programmé ✓', echec: 'Entretien enregistré' },
+  refusee: { type: 'refus', route: 'refuser', titre: 'Refuser', bouton: 'Refuser et envoyer', classe: 'btn-danger', aide: 'La candidature reste visible dans « Refusées » et peut être rouverte.', succes: 'Candidature refusée ✓', echec: 'Refus enregistré' },
+  acceptee: { type: 'acceptation', route: 'accepter', titre: 'Accepter', bouton: 'Accepter et envoyer', classe: 'btn-or', aide: 'Une fiche est créée dans Employés, avec sa pièce d’identité.', succes: 'Candidature acceptée, fiche créée ✓', echec: 'Acceptation enregistrée' },
+};
 champDateFr($r('entretien-jour'));
 champHeureFr($r('entretien-heure'));
-let OUVREUR_ENTRETIEN = null;
-function ouvrirModaleEntretien() {
-  gestion.message('zone-message-modale-entretien', '');
-  $r('entretien-jour').value = '';
-  $r('entretien-heure').value = '';
-  OUVREUR_ENTRETIEN = document.activeElement;
-  $r('modale-entretien').classList.remove('cache');
-  $r('entretien-jour').focus();
+let OUVREUR_ENTRETIEN = null, DECISION = null;   // { c, d, modele }
+function apercu() {
+  if (!DECISION) return;
+  const { c, modele } = DECISION;
+  const jour = $r('entretien-jour').value;
+  const valeurs = { prenom: c.prenom, nom: c.nom, recruteur: MOI.nom || MOI.pseudo, entreprise: socle.nomSite,
+    date: jour ? jour.split('-').reverse().join('/') : 'jj/mm/aaaa', heure: $r('entretien-heure').value || 'hh:mm' };
+  const complement = $r('entretien-complement').value.trim();
+  $r('entretien-apercu').textContent = modele.replace(/\{(\w+)\}/g, (entier, v) => valeurs[v] ?? entier) + (complement ? `\n\n${complement}` : '');
 }
-const fermerModaleEntretien = () => { $r('modale-entretien').classList.add('cache'); if (OUVREUR_ENTRETIEN?.isConnected) OUVREUR_ENTRETIEN.focus(); };
+$r('formulaire-entretien').addEventListener('input', apercu);
+$r('formulaire-entretien').addEventListener('change', apercu);
+async function decider(c, vers) {
+  const d = DECISIONS[vers];
+  OUVREUR_ENTRETIEN = document.activeElement;
+  let modele;
+  try { modele = (await socle.api('/api/candidatures/reglages')).messages[d.type].texte; }   // relu à chaque fois : le texte a pu changer
+  catch (e) { gestion.message('zone-message-candidatures', e.message); return; }
+  DECISION = { c, d, modele };
+  gestion.message('zone-message-modale-entretien', '');
+  $r('modale-entretien-titre').textContent = `${d.titre} ${c.prenom} ${c.nom}`;
+  $r('entretien-aide').textContent = d.aide;
+  $r('entretien-aide').classList.toggle('cache', !d.aide);
+  $r('entretien-creneau').classList.toggle('cache', vers !== 'entretien');
+  for (const id of ['entretien-jour', 'entretien-heure', 'entretien-complement']) $r(id).value = '';
+  $r('entretien-envoyer').textContent = d.bouton;
+  $r('entretien-envoyer').className = `btn ${d.classe}`;
+  $r('entretien-envoyer').disabled = false;
+  $r('formulaire-entretien').classList.remove('cache');
+  $r('entretien-echec').classList.add('cache');
+  apercu();
+  $r('modale-entretien').classList.remove('cache');
+  $r(vers === 'entretien' ? 'entretien-jour' : 'entretien-complement').focus();
+}
+// message parti : on ferme ; sinon la fenêtre dit pourquoi et permet de réparer
+function apresEnvoi(envoi, succes) {
+  if (envoi.envoye) { fermerModaleEntretien(); gestion.notifier(succes); return; }
+  gestion.message('zone-message-modale-entretien', '');
+  $r('formulaire-entretien').classList.add('cache');
+  $r('entretien-echec-titre').textContent = `${DECISION.d.echec}, mais le message n’a pas été envoyé`;
+  $r('entretien-echec-raison').textContent = envoi.raison;
+  $r('entretien-creer-salon').classList.toggle('cache', envoi.salon);
+  $r('entretien-echec').classList.remove('cache');
+  $r(envoi.salon ? 'entretien-renvoyer' : 'entretien-creer-salon').focus();
+}
+function fermerModaleEntretien() {
+  DECISION = null;
+  $r('modale-entretien').classList.add('cache');
+  if (OUVREUR_ENTRETIEN?.isConnected) OUVREUR_ENTRETIEN.focus();
+}
 $r('fermer-modale-entretien').addEventListener('click', fermerModaleEntretien);
-$r('annuler-modale-entretien').addEventListener('click', fermerModaleEntretien);
 $r('modale-entretien').addEventListener('click', e => { if (e.target.id === 'modale-entretien') fermerModaleEntretien(); });
 $r('formulaire-entretien').addEventListener('submit', async e => {
   e.preventDefault();
-  const c = candidatureOuverte();
-  if (!c) return;
-  const jour = $r('entretien-jour').value, heure = $r('entretien-heure').value;
-  if (!jour) { gestion.message('zone-message-modale-entretien', 'Indiquez le jour (jj/mm/aaaa).'); $r('entretien-jour').focus(); return; }
-  if (!heure) { gestion.message('zone-message-modale-entretien', 'Indiquez l’heure (hh:mm).'); $r('entretien-heure').focus(); return; }
+  if (!DECISION) return;
+  const { c, d } = DECISION;
+  const corps = { complement: $r('entretien-complement').value };
+  if (d.type === 'convocation') {
+    corps.jour = $r('entretien-jour').value; corps.heure = $r('entretien-heure').value;
+    if (!corps.jour) { gestion.message('zone-message-modale-entretien', 'Indiquez la date (jj/mm/aaaa).'); $r('entretien-jour').focus(); return; }
+    if (!corps.heure) { gestion.message('zone-message-modale-entretien', 'Indiquez l’heure (hh:mm).'); $r('entretien-heure').focus(); return; }
+  }
+  $r('entretien-envoyer').disabled = true;   // un double clic ne décide pas deux fois
   try {
-    await socle.api(`/api/candidatures/${c.id}/entretien`, { method: 'POST', body: { jour, heure } });
-    fermerModaleEntretien();
-    gestion.notifier('Entretien programmé ✓');
+    const { message } = await socle.api(`/api/candidatures/${c.id}/${d.route}`, { method: 'POST', body: corps });
+    apresEnvoi(message, d.succes);
     await chargerCandidatures();
-  } catch (err) { gestion.message('zone-message-modale-entretien', err.message); }
+  } catch (err) { gestion.message('zone-message-modale-entretien', err.message); $r('entretien-envoyer').disabled = false; }
 });
+async function reparer(chemin, corps, suite) {
+  if (!DECISION) return;
+  const boutons = [$r('entretien-creer-salon'), $r('entretien-renvoyer')];
+  boutons.forEach(b => { b.disabled = true; });
+  try {
+    const r = await socle.api(`/api/candidatures/${DECISION.c.id}/${chemin}`, { method: 'POST', body: corps });
+    boutons.forEach(b => { b.disabled = false; });
+    suite(r);
+    await chargerCandidatures();
+  } catch (err) { gestion.message('zone-message-modale-entretien', err.message); boutons.forEach(b => { b.disabled = false; }); }
+}
+$r('entretien-creer-salon').addEventListener('click', () => reparer('salon', {}, () => {
+  $r('entretien-creer-salon').classList.add('cache');
+  gestion.message('zone-message-modale-entretien', '');
+  gestion.notifier('Salon créé ✓');
+  $r('entretien-renvoyer').focus();
+}));
+$r('entretien-renvoyer').addEventListener('click', () => reparer('message', { complement: $r('entretien-complement').value }, r => apresEnvoi(r.message, 'Message envoyé ✓')));
 
 // rh.js appelle init une fois la coque dessinée : le glisser-déposer lit les droits du compte (MOI), connus au premier affichage
 window.recrutementSite = { init: async moi => { MOI = moi; await chargerCandidatures(); }, recharger: chargerCandidatures };
