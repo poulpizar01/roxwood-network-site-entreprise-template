@@ -1,0 +1,63 @@
+/* ENTREPRISE — ticket de tombola imprimé, le même sur l'accueil et sur la page Quota (tickets écrits par
+   server/src/entreprise/tombola.ts). Couleurs et polices du thème ; --ticket-fond, --ticket-tiree et --ticket-tiree-texte
+   (theme.css) permettent de les ajuster. Fichier à la racine : les {{cle}} y sont remplacés. */
+.tk{--cut:220px;position:relative;display:grid;grid-template-columns:minmax(0,1fr) var(--cut);border-radius:10px;overflow:hidden;font-family:var(--body);text-align:left;
+ -webkit-mask:radial-gradient(circle at calc(100% - var(--cut)) 0,transparent 14px,#000 14.5px) top/100% 51% no-repeat,radial-gradient(circle at calc(100% - var(--cut)) 100%,transparent 14px,#000 14.5px) bottom/100% 51% no-repeat;
+ mask:radial-gradient(circle at calc(100% - var(--cut)) 0,transparent 14px,#000 14.5px) top/100% 51% no-repeat,radial-gradient(circle at calc(100% - var(--cut)) 100%,transparent 14px,#000 14.5px) bottom/100% 51% no-repeat}
+.tk *{min-width:0}
+.tk-corps{position:relative;padding:30px 34px 28px;overflow-wrap:anywhere;background:repeating-linear-gradient(45deg,rgba({{couleur_rvb}},.055) 0 1px,transparent 1px 11px),repeating-linear-gradient(-45deg,rgba({{couleur_rvb}},.055) 0 1px,transparent 1px 11px),var(--ticket-fond,var(--bg2))}
+.tk-corps::before{content:'';position:absolute;top:9px;right:0;bottom:9px;left:9px;border:1px solid rgba({{couleur_rvb}},.32);border-right:0;border-radius:5px 0 0 5px;pointer-events:none}
+.tk .tk-nom{font:400 clamp(40px,5vw,62px)/.92 var(--display);color:var(--accent-dark);margin:0 0 8px}
+.tk-date{font-size:16px;color:var(--ink);margin:0 0 22px}
+.tk-pied{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;color:var(--ink2);font-size:15px;max-width:620px}
+.tk-pied p{margin:0;flex:1 1 260px}
+.vt-btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border:1px solid var(--accent);border-radius:6px;color:var(--accent-dark);font:600 15px var(--body);white-space:nowrap;text-decoration:none}
+.vt-btn:hover{background:var(--accent-soft)}
+.vt-btn svg{width:18px;height:18px}
+.tk-souche{position:relative;background:var(--accent);color:var(--on-accent);padding:28px 22px;display:flex;flex-direction:column;justify-content:space-between;gap:18px;text-align:center;border-left:2px dashed rgba(0,0,0,.45)}
+.tk-prix{font:400 76px/.85 var(--display);overflow-wrap:anywhere}
+.tk-prix span{display:block;font:600 14px/1.3 var(--body);margin-top:6px}
+.tk-tampon{position:absolute;top:24px;right:28px;font:400 28px/1 var(--display);color:var(--accent-dark);border:3px double var(--accent-dark);border-radius:6px;padding:6px 12px 4px;transform:rotate(-7deg)}
+.tk--tiree .tk-nom{padding-right:110px}
+.tk--tiree .tk-souche{background:var(--ticket-tiree,var(--accent-dark));color:var(--ticket-tiree-texte,var(--on-accent));border-left-color:rgba(127,127,127,.5)}
+.tk-autres{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:16px;margin-top:16px}
+.tk--petit{--cut:150px}
+.tk--petit .tk-corps{padding:22px 24px}
+.tk--petit .tk-nom{font-size:34px}
+.tk--petit .tk-date{margin-bottom:10px;font-size:15px}
+.tk--petit .tk-souche{padding:20px 14px}
+.tk--petit .tk-prix{font-size:52px}
+/* lots imprimés sur le ticket ; compteur imprimé sur la souche, jauge en trous de poinçon */
+.gl{margin:0 0 14px}
+.gl:last-child{margin-bottom:0}
+.gl-k,.lt-k{font:600 14px/1.2 var(--body);color:var(--accent)}
+.gl-v{display:block;font:400 clamp(30px,3.4vw,42px)/1 var(--display);color:var(--ink);margin-top:4px}
+.gl-g,.lt-g{display:block;font-size:15px;font-weight:600;color:var(--accent-dark);margin-top:4px}
+.tk .lt{list-style:none;margin:0 0 22px;padding:0;max-width:520px}
+.tk .lt:last-child{margin-bottom:0}
+.lt li{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;padding:6px 0;font-size:16px;color:var(--ink)}
+.lt-k{min-width:52px}
+.lt-p{flex:1;min-width:24px;border-bottom:2px dotted rgba({{couleur_rvb}},.4);transform:translateY(-4px)}
+.lt-v{font-weight:600}
+.lt .lt-g{flex-basis:100%;text-align:right;margin-top:0;font-size:14px}
+.cp{text-align:center}
+.cp-k,.cp-t{display:block;font:600 14px/1.25 var(--body)}
+.cp-n{display:block;font:400 54px/.9 var(--display);margin:4px 0 2px}
+.trous{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px 4px;justify-items:center;margin:12px auto 0;max-width:170px}
+.trous i{width:10px;height:10px;border-radius:50%;border:1.5px solid rgba(0,0,0,.45)}
+.trous i.p{background:var(--bg);border-color:var(--bg)}
+.tk--petit .gl-v{font-size:28px}
+.tk--petit .cp-n{font-size:40px}
+.tk--petit .trous{max-width:130px;gap:5px 3px}
+.tk--petit .trous i{width:8px;height:8px}
+@media (max-width:700px){
+ .tk,.tk--petit{grid-template-columns:minmax(0,1fr);-webkit-mask:none;mask:none}
+ .tk-corps::before{right:9px;bottom:0;border-right:1px solid rgba({{couleur_rvb}},.32);border-bottom:0;border-radius:5px 5px 0 0}
+ .tk-souche{border-left:0;border-top:2px dashed rgba(0,0,0,.45);flex-direction:row;align-items:center;justify-content:space-between;text-align:left;padding:20px 24px}
+ .tk-souche>div:last-child{flex:1;max-width:200px}
+ .tk-prix{font-size:56px}
+ .tk--tiree .tk-nom{padding-right:0}
+ .tk-tampon{position:static;display:inline-block;margin:0 0 12px;font-size:22px;transform:rotate(-4deg)}
+ .cp{text-align:right}
+ .trous{margin-right:0}
+}

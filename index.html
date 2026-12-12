@@ -21,6 +21,7 @@
   <link rel="stylesheet" href="/assets/css/styles.css">
   <link rel="stylesheet" href="/assets/css/champs-date.css">
   <link rel="stylesheet" href="/assets/css/liste-deroulante.css">
+  <link rel="stylesheet" href="/tombola.css">
   <link rel="stylesheet" href="/socle/signature.css">
 </head>
 <body>
@@ -67,6 +68,15 @@
         <p class="surtitre">Services</p>
         <h2 class="section__titre">Ce que nous proposons</h2>
         <div class="cartes cartes--services" id="services-liste"></div>
+      </div>
+    </section>
+
+    <!-- Tombolas tout public (module « tombola ») : écrites par le serveur ; section absente sans tombola à montrer.
+         data-vente : où se vendent les tickets, imprimé sur le grand ticket. -->
+    <section class="section" id="tombolas" data-si-tombolas hidden data-vente="Tickets en vente en jeu, auprès de nos employés.">
+      <div class="wrap">
+        <h2 class="section__titre">Tombolas</h2>
+        <div id="tombolas-liste"></div>
       </div>
     </section>
 

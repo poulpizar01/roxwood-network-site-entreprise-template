@@ -853,3 +853,40 @@ model SalonClient {
 
   @@map("salons_clients")
 }
+
+// Tombolas (module « tombola », entreprise/tombola.ts) : « publique » (tickets vendus en jeu, saisis par un employé) ou des
+// employés (tickets gagnés au quota d'une semaine : un par palier atteint). `resultat` est la preuve du tirage, figée.
+model Tombola {
+  id             Int       @id @default(autoincrement())
+  nom            String    @db.VarChar(60)
+  publique       Boolean
+  dateTirage     DateTime  @map("date_tirage") @db.Date
+  lots           Json // libellés, dans l'ordre du tirage
+  prix           Int?
+  nbTickets      Int?      @map("nb_tickets")
+  maxParPersonne Int?      @map("max_par_personne")
+  semaine        DateTime? @db.Date // lundi de la semaine qui compte (employés)
+  palierRun      Int?      @map("palier_run") // seuil choisi à la création, gardé même si les paliers communs changent
+  palierFacture  Int?      @map("palier_facture")
+  tireeLe        DateTime? @map("tiree_le") @db.Timestamptz(6)
+  resultat       Json? // { participants: [{ nom, tickets, employeId? }], gagnants: [{ nom, employeId? } | null] }
+  creeLe         DateTime  @default(now()) @map("cree_le") @db.Timestamptz(6)
+  participants   ParticipantTombola[]
+
+  @@map("tombolas")
+}
+
+model ParticipantTombola {
+  id        Int      @id @default(autoincrement())
+  tombolaId Int      @map("tombola_id")
+  tombola   Tombola  @relation(fields: [tombolaId], references: [id], onDelete: Cascade)
+  cle       String   @db.VarChar(80) // nom sans casse ni accents : une personne, une ligne
+  nom       String   @db.VarChar(80)
+  tickets   Int
+  compteId  Int?     @map("compte_id")
+  saisiPar  String   @default("") @map("saisi_par") @db.VarChar(130)
+  creeLe    DateTime @default(now()) @map("cree_le") @db.Timestamptz(6)
+
+  @@unique([tombolaId, cle])
+  @@map("participants_tombola")
+}

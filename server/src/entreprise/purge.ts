@@ -4,6 +4,7 @@
 import { prisma } from '../socle/db.js';
 import { purgerCandidatures } from './candidatures.js';
 import { purgerPiecesIdentite, purgerReponses } from './rh.js';
+import { purgerTombolas } from './tombola.js';
 
 const JOUR = 24 * 3600e3;
 const ABSENCES_REFUSEES_JOURS = 30, DEVIS_CLOS_JOURS = 30;
@@ -39,6 +40,7 @@ async function purger(): Promise<void> {
   const pieces = await etape('pièces d’identité', 0, purgerPiecesIdentite);
   const devis = await etape('devis', 0, purgerDevis);
   const recrutement = await etape('candidatures', { pieces: 0, candidatures: 0 }, purgerCandidatures);   // candidatures du site : 90 jours, pièces comprises
+  const tombolas = await etape('tombolas', 0, purgerTombolas);   // tirées depuis un an
   const avant = (jours: number) => new Date(Date.now() - jours * JOUR);
   const [agenda, absencesRefusees, candidatures, services, demandes, commandes, avisRefuses, salons] = await Promise.all([
     prisma.evenementAgenda.deleteMany({ where: { jour: { lt: avant(AGENDA_JOURS) } } }),
@@ -67,7 +69,7 @@ async function purger(): Promise<void> {
   const gardes = await prisma.importCompta.findMany({ where: { type: 'tablettes' }, orderBy: [{ importeLe: 'desc' }, { id: 'desc' }], take: RELEVES_GARDES, select: { id: true } });
   const verrouillees = (await prisma.declarationDot.findMany({ select: { semaine: true } })).map(d => d.semaine);
   const releves = gardes.length < RELEVES_GARDES ? { count: 0 } : await prisma.importCompta.deleteMany({ where: { type: 'tablettes', id: { notIn: gardes.map(g => g.id) }, semaine: { in: verrouillees } } });
-  const effaces = { devis, pieces, piecesCandidatures: recrutement.pieces, candidaturesSite: recrutement.candidatures, agenda: agenda.count, absencesRefusees: absencesRefusees.count, candidatures: candidatures.count, services: services.count, demandes: demandes.count, commandes: commandes.count, avisRefuses: avisRefuses.count, salons, releves: releves.count };
+  const effaces = { tombolas, devis, pieces, piecesCandidatures: recrutement.pieces, candidaturesSite: recrutement.candidatures, agenda: agenda.count, absencesRefusees: absencesRefusees.count, candidatures: candidatures.count, services: services.count, demandes: demandes.count, commandes: commandes.count, avisRefuses: avisRefuses.count, salons, releves: releves.count };
   if (Object.values(effaces).some(Boolean)) console.log('[purge] effacés :', JSON.stringify(effaces));
 }
 

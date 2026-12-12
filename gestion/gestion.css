@@ -3631,3 +3631,43 @@ p.service-apercu-titre { margin-bottom: 8px; font-size: var(--fs-6); font-weight
 .paie-apercu-libelle { margin: 18px 0 8px; }
 /* aperçu des primes : la vitrine elle-même dans un cadre (mêmes feuilles que le site public) */
 .paie-apercu-vitrine { display: block; width: 100%; min-height: 160px; border: 0; background: transparent; }
+
+/* ---------- Tombolas (tombola.html ; les tickets imprimés sont dans /tombola.css) ---------- */
+.tombola-titre { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-width: 0; }
+.tombola-titre h1 { margin: 0; overflow-wrap: anywhere; }
+.tombola-actions, .tombola-choix { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tombola-espace { flex: 1 1 0; }
+.tombola-legende { display: block; margin-bottom: 6px; font-size: var(--fs-3); font-weight: 500; color: var(--text-muted); }
+.tombola-pastille { font-size: var(--fs-1); padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+.tombola-pastille--employes { background: var(--accent-soft); color: var(--accent-dark); }
+.tombola-pastille--public { background: var(--ok-soft); color: var(--ok); }
+.tombola-etat { margin-left: auto; font-size: var(--fs-2); padding: 2px 10px; border-radius: 999px; }
+.tombola-etat--cours { background: var(--ok-soft); color: var(--ok); }
+.tombola-etat--tiree { background: var(--accent-soft); color: var(--accent-dark); }
+.tombola-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.tombola-carte { display: block; padding: 12px; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); color: var(--text); text-decoration: none; }
+.tombola-carte:hover { border-color: var(--accent); }
+.tombola-carte:focus-visible { outline: 2px solid var(--accent-dark); outline-offset: 2px; }
+.tombola-carte--tiree { opacity: .8; }
+.tombola-carte-tete { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; overflow-wrap: anywhere; }
+.tombola-carte-resume { display: block; margin-top: 4px; font-size: var(--fs-2); color: var(--text-faint); overflow-wrap: anywhere; }
+.table-admin.tombola-table .tombola-droite { text-align: right; }
+.tombola-table tfoot th { border-bottom: none; text-transform: none; letter-spacing: 0; }
+.table-admin.en-cartes.tombola-table tfoot tr { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 10px 14px; }
+.table-admin.en-cartes.tombola-table tfoot th { display: block; padding: 0; }
+.table-admin.en-cartes.tombola-table tfoot th:empty { display: none; }
+.table-admin.en-cartes.tombola-table tfoot th[data-libelle]::before { content: attr(data-libelle) ' : '; }
+.tombola-note { margin-top: 10px; }
+.tombola-gagnants { margin-bottom: 16px; padding: 14px 16px; border: 1px solid var(--accent); border-radius: var(--radius); background: var(--accent-soft); }
+.tombola-gagnants ol { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
+.tombola-gagnants li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; overflow-wrap: anywhere; }
+.tiroir-tombola { width: min(560px, 100%); }
+.tiroir-tombola .champ label { text-transform: none; letter-spacing: 0; font-size: var(--fs-3); }
+.tiroir-tombola .champ-deux, .tombola-trois { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); gap: 0 16px; }
+.tombola-lot { grid-template-columns: auto auto minmax(0, 1fr) auto; }
+.tombola-rang { min-width: 48px; font-size: var(--fs-2); font-weight: 600; color: var(--accent-dark); }
+.tombola-pied .btn { flex: 1 1 100%; }
+.tombola-ressemblance { padding: 12px 14px; border: 1px solid var(--erreur); border-radius: var(--radius); background: var(--erreur-soft); }
+.tombola-ressemblance p { margin: 4px 0 10px; font-size: var(--fs-2); }
+.quota-tombolas:not(:empty) { margin-bottom: 24px; }
+.quota-tombolas .tk-autres { margin-top: 0; }

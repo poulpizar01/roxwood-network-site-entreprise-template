@@ -11,6 +11,7 @@ import { cacheAccueil, DUREE_CACHE_ACCUEIL_MS } from '../cache-accueil.js';
 import { MODULES, moduleActif, pagesPubliquesInactives } from '../modules.js';
 import { recrutementSiteActif } from '../recrutement-mode.js';
 import { primesPourVitrine } from '../paie.js';
+import { injecterTombolas, tombolasVitrine } from '../tombola.js';
 import { alternerFonds, injecterPresentation, injecterVitrine, postesPublics, presentationEnregistree, servicesPublics, urlPhoto } from '../vitrine.js';
 
 export const accueilPublic = Router();
@@ -18,15 +19,16 @@ export const accueilPublic = Router();
 // Les sections de l'accueil (services, postes, primes, avis) coûtent une dizaine de requêtes (dont 28 jours de ventes) : on
 // les garde 60 s pour tous les visiteurs. Rien de personnel ici ; les routes qui modifient ces données appellent
 // viderCacheAccueil() (un chargement déjà parti n'écrase pas un cache vidé : la page suivante en relance un).
-type Donnees = { services: Awaited<ReturnType<typeof servicesPublics>>; photos: { cle: string; majLe: Date }[]; postes: Awaited<ReturnType<typeof postesPublics>>; primes: Awaited<ReturnType<typeof primesPourVitrine>>; avis: Awaited<ReturnType<typeof listerAvisAccueil>> };
+type Donnees = { services: Awaited<ReturnType<typeof servicesPublics>>; photos: { cle: string; majLe: Date }[]; postes: Awaited<ReturnType<typeof postesPublics>>; primes: Awaited<ReturnType<typeof primesPourVitrine>>; avis: Awaited<ReturnType<typeof listerAvisAccueil>>; tombolas: Awaited<ReturnType<typeof tombolasVitrine>> };
 async function chargerDonnees(): Promise<Donnees> {
   const vitrine = moduleActif('vitrine');
-  const [photos, services, postes, primes, avis] = await Promise.all([
+  const [photos, services, postes, primes, avis, tombolas] = await Promise.all([
     vitrine ? prisma.apparenceImage.findMany({ where: { cle: { startsWith: 'service-' } }, select: { cle: true, majLe: true } }) : [],
     vitrine ? servicesPublics(() => null) : [], vitrine ? postesPublics() : [], vitrine ? primesPourVitrine() : [],
     moduleActif('avis') ? listerAvisAccueil() : [],
+    moduleActif('tombola') ? tombolasVitrine() : [],
   ]);
-  return { photos, services, postes, primes, avis } as Donnees;
+  return { photos, services, postes, primes, avis, tombolas } as Donnees;
 }
 function donneesAccueil(): Promise<Donnees> {
   if (!cacheAccueil.entree || Date.now() - cacheAccueil.entree.le > DUREE_CACHE_ACCUEIL_MS) {
@@ -96,7 +98,7 @@ accueilPublic.get(['/', '/index.html'], async (_req, res, next) => {
   try {
     let html: string;
     try { html = renderFile(join(config.root, 'index.html')); } catch { next(); return; }
-    const { photos, services, postes, primes, avis } = await donneesAccueil();
+    const { photos, services, postes, primes, avis, tombolas } = await donneesAccueil();
     if (moduleActif('vitrine')) {
       const parCle = new Map(photos.map(p => [p.cle, p]));
       // les photos se résolvent sur la liste déjà lue : une seule lecture des services pour la page et son menu
@@ -104,6 +106,7 @@ accueilPublic.get(['/', '/index.html'], async (_req, res, next) => {
     }
     if (moduleActif('vitrine')) { const p = presentationEnregistree(); if (p) html = injecterPresentation(html, p); }   // réglage en mémoire : rien à mettre en cache
     if (moduleActif('avis')) html = injecterAvis(html, avis);
+    if (moduleActif('tombola')) html = injecterTombolas(html, tombolas);
     if (recrutementSiteActif()) {
       // la section Recrutement s'affiche même sans poste ouvert (candidature spontanée), et ses boutons « Postuler » se montrent
       html = html.replace(/ data-si-recrutement hidden/g, '').replace(/(<section[^>]*id="recrutement")[^>]*>/, '$1>');

@@ -138,6 +138,7 @@ export async function supprimerFiche(id: number): Promise<string> {
     // les lignes qui restent ne gardent ni nom ni ID Discord de la personne (confidentialite.html : la fiche supprimée ne laisse rien d'identifiant)
     if (f.ouverts.length) await tx.$executeRaw`UPDATE factures SET details = details - 'playerDiscord' - 'playerName' WHERE id IN (${Prisma.join(f.ouverts)}) AND jsonb_typeof(details) = 'object'`;
     await tx.primeEmployeSemaine.deleteMany(lie);
+    await (await import('./tombola.js')).oublierEmploye(tx, id);
     // candidature déposée sur le site (nom, réponses, pièces) : elle part avec la fiche, ses pièces au nettoyage du stockage
     const candidatures = await tx.candidature.findMany({ where: { OR: [{ employeId: id }, ...(e.discordId ? [{ discordId: e.discordId }] : [])] }, include: { pieces: true } });
     for (const c of candidatures) {

@@ -51,6 +51,9 @@ const declarees: Permission[] = [
   // module « demandes » (site.json) — boîte des demandes de contact et de devis reçues du site
   { cle: 'demandes-voir', domaine: 'Demandes', libelle: 'Consulter les demandes', description: 'Voir la boîte des demandes de contact et de devis reçues du site' },
   { cle: 'demandes-gerer', domaine: 'Demandes', libelle: 'Traiter les demandes', description: 'Prendre en charge, refuser, rouvrir, annoter, supprimer une demande ; y répondre par un devis ou une facture exige aussi leur gestion, la convertir en contrat celle des contrats', requiert: ['demandes-voir'] },
+  // module « tombola » (site.json)
+  { cle: 'tombola-voir', domaine: 'Tombola', libelle: 'Consulter les tombolas', description: 'Voir les tombolas, leurs participants et leurs gagnants' },
+  { cle: 'tombola', domaine: 'Tombola', libelle: 'Organiser les tombolas', description: 'Créer une tombola, ajouter des participants et tirer au sort', requiert: ['tombola-voir'] },
   // module « vitrine » (site.json) — services, étiquettes et postes ouverts de la page d'accueil, chacun sa paire consulter / gérer
   { cle: 'vitrine-voir', domaine: 'Vitrine', libelle: 'Consulter les services', description: 'Voir le catalogue de services affiché sur l’accueil et ses étiquettes' },
   { cle: 'vitrine', domaine: 'Vitrine', libelle: 'Gérer les services', description: 'Créer, modifier, ordonner ou supprimer un service ou une étiquette', requiert: ['vitrine-voir'] },

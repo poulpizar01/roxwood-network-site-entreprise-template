@@ -1,0 +1,25 @@
+// ENTREPRISE — routes du module « tombola » (gestion/tombola.html, et les tickets de la page Quota). Logique : entreprise/tombola.ts.
+import { Router } from 'express';
+import { body, intParam, permission } from '../../socle/http.js';
+import { traiter } from '../refus.js';
+import { ajouterParticipant, creerTombola, detailTombola, listerTombolas, optionsTombola, ticketsQuota, tirerTombola } from '../tombola.js';
+
+export const tombola = Router();
+
+tombola.get('/api/tombolas', ...permission('tombola-voir'), traiter(async (_req, res) => {
+  res.json({ tombolas: await listerTombolas(), unite: (await optionsTombola()).unite });
+}));
+// avant « :id » : la page Quota (rh-voir) n'a besoin d'aucun droit de tombola
+tombola.get('/api/tombolas/quota', ...permission('rh-voir'), traiter(async (_req, res) => { res.json({ html: await ticketsQuota() }); }));
+tombola.get('/api/tombolas/options', ...permission('tombola'), traiter(async (_req, res) => { res.json(await optionsTombola()); }));
+tombola.get('/api/tombolas/:id', ...permission('tombola-voir'), traiter(async (req, res) => {
+  res.json({ ...(await detailTombola(intParam(req, 'id'))), unite: (await optionsTombola()).unite });
+}));
+tombola.post('/api/tombolas', ...permission('tombola'), traiter(async (req, res) => { res.json({ id: await creerTombola(body(req)) }); }));
+tombola.post('/api/tombolas/:id/participants', ...permission('tombola'), traiter(async (req, res) => {
+  res.json(await ajouterParticipant(intParam(req, 'id'), body(req), { compteId: req.compte.id, nom: req.compte.nom || req.compte.pseudo }));
+}));
+tombola.post('/api/tombolas/:id/tirage', ...permission('tombola'), traiter(async (req, res) => {
+  await tirerTombola(intParam(req, 'id'));
+  res.json({ ok: true });
+}));

@@ -1,0 +1,67 @@
+// ENTREPRISE — tombolas (tombola.ts) : tickets au palier, tirage (un lot au plus par personne, poids des tickets), ressemblance
+// avec un employé, limites de tickets, tirage définitif et section de l'accueil échappée. Base réelle, lignes « zz-test » retirées.
+import nodeTest, { after } from 'node:test';
+import assert from 'node:assert/strict';
+import { moduleActif } from '../src/socle/site.js';
+import '../src/entreprise/index.js';   // d'abord : charge les routes dans l'ordre voulu (sinon dépendance circulaire)
+import { prisma } from '../src/socle/db.js';
+import {
+  ajouterParticipant, creerTombola, detailTombola, injecterTombolas, ressemblance, ticketsGagnes, tirer, tirerTombola, tombolasVitrine,
+} from '../src/entreprise/tombola.js';
+
+const test = moduleActif('tombola') ? nodeTest : nodeTest.skip;
+after(async () => {
+  await prisma.tombola.deleteMany({ where: { nom: { startsWith: 'zz-test' } } });
+  await prisma.$disconnect();
+});
+
+test('tickets : un par palier atteint, run et factures additionnés', () => {
+  assert.equal(ticketsGagnes(4620, 0, 1500, null), 3);
+  assert.equal(ticketsGagnes(1499, 0, 1500, null), 0);
+  assert.equal(ticketsGagnes(3000, 25000, 1500, 10000), 4);
+});
+
+test('tirage : les tickets pèsent, une personne gagne un lot au plus, pas de gagnant sans ticket restant', () => {
+  const p = [{ nom: 'a', tickets: 3 }, { nom: 'b', tickets: 1 }, { nom: 'c', tickets: 0 }];
+  assert.deepEqual(tirer(p, 3, () => 0).map(g => g?.nom ?? null), ['a', 'b', null]);
+  assert.equal(tirer(p, 1, () => 2)[0]!.nom, 'a');   // rangs 0 à 2 : a ; rang 3 : b
+  assert.equal(tirer(p, 1, () => 3)[0]!.nom, 'b');
+});
+
+test('ressemblance : casse, accents et ordre prénom/nom ignorés', () => {
+  const fiches = [{ prenom: 'Élodie', nom: 'Martin' }];
+  assert.equal(ressemblance('  elodie   MARTIN ', fiches), 'Élodie Martin');
+  assert.equal(ressemblance('martin élodie', fiches), 'Élodie Martin');
+  assert.equal(ressemblance('Elodie Martinez', fiches), null);
+});
+
+const demain = () => new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
+const AUTEUR = { compteId: 1, nom: 'zz-test' };
+
+test('tout public : limites, même personne sur une ligne, tirage définitif, accueil échappé', async () => {
+  const id = await creerTombola({ nom: 'zz-test <b>', publique: true, lots: ['<i>lot</i>'], dateTirage: demain(), prix: 50, nbTickets: 10, maxParPersonne: 6 });
+  await ajouterParticipant(id, { nom: 'Nora Vidal', tickets: 4 }, AUTEUR);
+  await ajouterParticipant(id, { nom: 'nora VIDAL', tickets: 2 }, AUTEUR);
+  await assert.rejects(ajouterParticipant(id, { nom: 'Nora Vidal', tickets: 1 }, AUTEUR), /6 tickets par personne/);
+  await assert.rejects(ajouterParticipant(id, { nom: 'Autre', tickets: 5 }, AUTEUR), /reste que 4/);
+  const d = await detailTombola(id);
+  assert.deepEqual([d.participants, d.tickets, d.saisis.length], [1, 6, 1]);
+
+  const html = '<section id="tombolas" data-si-tombolas hidden data-vente="Au siège"><div id="tombolas-liste"></div></section>';
+  const rendu = injecterTombolas(html, (await tombolasVitrine()).filter(t => t.id === id));
+  assert.ok(rendu.includes('zz-test &lt;b&gt;') && rendu.includes('&lt;i&gt;lot&lt;/i&gt;') && rendu.includes('Au siège') && !rendu.includes(' hidden data-vente'));
+  assert.equal((rendu.match(/class="p"/g) ?? []).length, 12);   // 6 vendus sur 10 : 12 trous sur 20
+
+  await tirerTombola(id);
+  await assert.rejects(tirerTombola(id), /déjà tirée/);
+  await assert.rejects(ajouterParticipant(id, { nom: 'Trop tard', tickets: 1 }, AUTEUR), /déjà tirée/);
+  assert.deepEqual((await detailTombola(id)).gagnants, ['Nora Vidal']);
+});
+
+test('saisie refusée : date passée, sans lot, sans ticket au tirage', async () => {
+  const base = { nom: 'zz-test refus', publique: true, lots: ['x'], dateTirage: demain(), prix: 1, nbTickets: 5 };
+  await assert.rejects(creerTombola({ ...base, dateTirage: '2020-01-01' }), /passée/);
+  await assert.rejects(creerTombola({ ...base, lots: ['  '] }), /lots/);
+  await assert.rejects(creerTombola({ ...base, nbTickets: 0 }), /Nombre de tickets/);
+  await assert.rejects(tirerTombola(await creerTombola(base)), /Aucun ticket/);
+});

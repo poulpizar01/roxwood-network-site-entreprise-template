@@ -23,6 +23,8 @@ export const MODULES: Record<string, { pages: Record<string, string>; permission
   boutique: { pages: { commandes: 'commandes-voir', facturation: 'catalogue' }, permissions: ['commandes-voir', 'commandes', 'commandes-parametrer', 'catalogue'], publiques: ['boutique', 'mes-commandes'], api: ['/api/compta/catalogue'] },
   // page Quota : run, et factures avec le module « facturation »
   quota: { pages: { quota: 'rh-voir' }, permissions: [], api: ['/api/run', '/api/compta/factures/classement'] },
+  // tombolas publiques et, avec « quota », des employés (leurs tickets sont montrés sur la page Quota)
+  tombola: { pages: { tombola: 'tombola-voir' }, permissions: ['tombola-voir', 'tombola'] },
   // factures, devis, échéanciers ; le catalogue (onglet de la même page) sert aussi à la boutique
   facturation: {
     pages: { facturation: 'factures-voir|devis-voir|catalogue', 'facture-signature': 'public', echeanciers: 'factures-voir' },

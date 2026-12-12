@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="application-name" content="{{nom}}">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" type="image/png" href="/assets/favicon.png">
+  <!-- polices annoncées tout de suite : prêtes au premier affichage, le texte ne se redessine plus en arrivant -->
+  <link rel="preload" href="/assets/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/theme.css">
+  <link rel="stylesheet" href="/gestion/gestion.css">
+  <script src="/socle/socle.js"></script>
+  <script src="/assets/js/champs-date.js"></script>
+  <script src="/gestion/gestion.js"></script>
+  <script src="/gestion/vendor/Sortable.min.js"></script>
+  <title>Tombola — {{nom}}</title>
+</head>
+<body class="page-agents">
+  <!-- GESTION — tombolas (module « tombola » : permissions tombola-voir, puis tombola). La liste, ou avec ?id= la page d'une
+       tombola. Serveur : entreprise/tombola.ts, routes/tombola.ts. -->
+  <main class="admin-contenu">
+    <div class="entete-admin">
+      <div class="tombola-titre">
+        <h1 id="tombola-h1">Tombolas</h1>
+        <span class="tombola-pastille cache" id="tombola-type"></span>
+      </div>
+      <div class="tombola-actions">
+        <button type="button" class="btn btn-or cache" id="bouton-nouvelle">Nouvelle tombola</button>
+        <button type="button" class="btn btn-fantome cache" id="bouton-participant">Ajouter un participant</button>
+        <button type="button" class="btn btn-or cache" id="bouton-tirer">Tirer au sort</button>
+      </div>
+    </div>
+    <div id="zone-message" role="status"></div>
+    <div id="tombola-contenu" aria-busy="true"></div>
+  </main>
+
+  <!-- nouvelle tombola : tiroir à droite, fermé par la croix (pas de bouton Annuler) -->
+  <div class="modale-fond tiroir-fond cache" id="tiroir-nouvelle" data-echap>
+    <div class="tiroir tiroir-tombola" role="dialog" aria-modal="true" aria-labelledby="titre-nouvelle">
+      <div class="tiroir-entete">
+        <div class="tiroir-identite"><h2 id="titre-nouvelle">Nouvelle tombola</h2></div>
+        <button type="button" data-fermer aria-label="Fermer"><svg class="ico" aria-hidden="true"><use href="#ico-fermer"></use></svg></button>
+      </div>
+      <form class="tiroir-form" id="form-tombola" novalidate>
+        <div class="tiroir-corps">
+          <div id="zone-message-nouvelle" role="status"></div>
+          <div class="champ"><label for="t-nom">Nom</label><input type="text" id="t-nom" maxlength="60" autocomplete="off"></div>
+          <div class="champ" role="group" aria-labelledby="titre-pour-qui">
+            <span class="tombola-legende" id="titre-pour-qui">Pour qui ?</span>
+            <div class="tombola-choix">
+              <button type="button" class="btn btn-petit btn-or" data-publique="1" aria-pressed="true">Tout public</button>
+              <button type="button" class="btn btn-petit btn-fantome" data-publique="0" aria-pressed="false">Employés</button>
+              <span class="champ-aide">Ne se change plus après la création.</span>
+            </div>
+          </div>
+          <div data-pour="public">
+            <div class="champ-deux">
+              <div class="champ"><label for="t-prix">Prix du ticket</label><div class="champ-dollar"><input type="number" id="t-prix" min="0" step="1"></div></div>
+              <div class="champ"><label for="t-date-public">Date de tirage</label><input type="date" id="t-date-public"></div>
+            </div>
+            <div class="champ-deux">
+              <div class="champ"><label for="t-nombre">Nombre de tickets</label><input type="number" id="t-nombre" min="1" step="1"></div>
+              <div class="champ"><label for="t-max">Tickets max par personne</label><input type="number" id="t-max" min="1" step="1" aria-describedby="aide-max"><p class="champ-aide" id="aide-max">Laisser vide : pas de limite.</p></div>
+            </div>
+          </div>
+          <div data-pour="employes" class="cache">
+            <div class="tombola-trois">
+              <div class="champ"><label for="t-semaine">Semaine du</label><select id="t-semaine"></select></div>
+              <div class="champ"><label for="t-quota">Quota pris en compte</label><select id="t-quota"></select></div>
+              <div class="champ" data-palier="run"><label for="t-palier-run">Palier de référence</label><select id="t-palier-run"></select></div>
+              <div class="champ" data-palier="facture"><label for="t-palier-facture">Palier de référence</label><select id="t-palier-facture"></select></div>
+            </div>
+            <div class="champ-deux"><div class="champ"><label for="t-date-employes">Date de tirage</label><input type="date" id="t-date-employes"></div></div>
+          </div>
+          <div class="champ" role="group" aria-labelledby="titre-lots">
+            <span class="tombola-legende" id="titre-lots">Lots</span>
+            <ol class="service-inclus" id="t-lots"></ol>
+            <button type="button" class="btn btn-fantome btn-petit" id="t-lot-ajouter">Ajouter un lot</button>
+            <p class="champ-aide">Dans l’ordre du tirage : glisser par la poignée, ou flèches haut et bas.</p>
+          </div>
+        </div>
+        <div class="tiroir-pied tombola-pied"><button type="submit" class="btn btn-or">Ajouter</button></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ajouter un participant (tombola tout public) -->
+  <div class="modale-fond tiroir-fond cache" id="tiroir-participant" data-echap>
+    <div class="tiroir tiroir-tombola" role="dialog" aria-modal="true" aria-labelledby="titre-participant">
+      <div class="tiroir-entete">
+        <div class="tiroir-identite"><h2 id="titre-participant">Ajouter un participant</h2></div>
+        <button type="button" data-fermer aria-label="Fermer"><svg class="ico" aria-hidden="true"><use href="#ico-fermer"></use></svg></button>
+      </div>
+      <form class="tiroir-form" id="form-participant" novalidate>
+        <div class="tiroir-corps">
+          <div id="zone-message-participant" role="status"></div>
+          <div class="champ"><label for="p-nom">Nom du participant</label><input type="text" id="p-nom" maxlength="80" autocomplete="off"></div>
+          <div class="champ"><label for="p-tickets">Nombre de tickets</label><input type="number" id="p-tickets" min="1" step="1" value="1"></div>
+          <div class="tombola-ressemblance cache" id="p-ressemblance" role="alert">
+            <strong>Ce nom ressemble à celui d’un employé</strong>
+            <p id="p-ressemblance-texte"></p>
+            <div class="tombola-choix"><button type="button" class="btn btn-petit btn-or" id="p-modifier">Modifier le nom</button><span class="tombola-espace"></span><button type="button" class="btn btn-petit btn-danger" id="p-quand-meme">Ajouter quand même</button></div>
+          </div>
+        </div>
+        <div class="tiroir-pied tombola-pied" id="p-pied"><button type="submit" class="btn btn-or">Ajouter</button></div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/gestion/tombola.js"></script>
+</body>
+</html>

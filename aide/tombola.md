@@ -1,0 +1,27 @@
+---
+titre: Organiser une tombola
+rubrique: tombola
+mots-cles: tombola, ticket, tirage, lot, gagnant, participant
+---
+Une tombola est soit **tout public** (les tickets se vendent en jeu et un employé les saisit), soit réservée aux **employés** (les tickets se gagnent au quota). Ce choix ne change plus après la création. Plusieurs tombolas peuvent avoir lieu en même temps.
+
+::: si tombola
+## Créer une tombola
+
+Cliquez sur [Nouvelle tombola], donnez un nom, choisissez pour qui, puis la date de tirage et les lots. L'ordre des lots est celui du tirage.
+
+- **Tout public** : prix du ticket, nombre de tickets et, si vous voulez, un maximum par personne.
+- **Employés** : la semaine, le quota pris en compte et le palier de référence. Un employé reçoit un ticket par palier atteint : rien à saisir.
+
+## Ajouter un participant
+
+Ouvrez la tombola tout public et cliquez sur [Ajouter un participant]. Si le nom ressemble à celui d'un employé, le site demande une confirmation : les employés ne participent pas à une tombola tout public.
+
+## Tirer au sort
+
+Cliquez sur [Tirer au sort]. Le tirage est définitif ; une personne gagne un lot au plus. Une tombola d'employés se tire une fois sa semaine terminée.
+:::
+
+## Où voir les gagnants
+
+Pendant une semaine après le tirage : sur la page d'accueil du site pour une tombola tout public, en haut de la page Quota pour une tombola d'employés.

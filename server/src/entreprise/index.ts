@@ -41,6 +41,7 @@ const routesVitrine = moduleActif('vitrine') ? [(await import('./routes/vitrine.
 const routesAvis = moduleActif('avis') ? [(await import('./routes/avis.js')).avis] : [];
 const routesDemandes = moduleActif('demandes') ? [(await import('./routes/demandes.js')).demandes] : [];
 const routesRecrutement = moduleActif('recrutement') ? [(await import('./routes/candidatures.js')).candidatures] : [];
+const routesTombola = moduleActif('tombola') ? [(await import('./routes/tombola.js')).tombola] : [];
 const routesBoutique = moduleActif('boutique') ? [(await import('./routes/boutique.js')).boutique] : [];
 
 export const entreprise: Entreprise = {
@@ -65,7 +66,7 @@ export const entreprise: Entreprise = {
   pagesPubliquesInactives,
 
   // apparence en premier : elle répond sur les adresses des images de la marque, avant le fichier livré
-  routes: [fermees, apparence, accueilPublic, agenda, rh, run, compta, contrats, echeanciers, paie, services, accueil, compte, ...routesVitrine, ...routesAvis, ...routesDemandes, ...routesRecrutement, ...routesBoutique],
+  routes: [fermees, apparence, accueilPublic, agenda, rh, run, compta, contrats, echeanciers, paie, services, accueil, compte, ...routesVitrine, ...routesAvis, ...routesDemandes, ...routesRecrutement, ...routesBoutique, ...routesTombola],
 
   // page Paramètres (socle) : liens et réglages de ce site, déclarés dans parametres.ts
   parametres: PARAMETRES,
@@ -101,6 +102,7 @@ export const entreprise: Entreprise = {
     await tx.declarationDot.updateMany({ where: { compteId }, data: { compteId: null } });
     await tx.demande.updateMany({ where: { prisEnChargeParId: compteId }, data: { prisEnChargeParId: null } });
     await tx.candidatureVote.deleteMany({ where: { compteId } });
+    await tx.participantTombola.updateMany({ where: { compteId }, data: { compteId: null, saisiPar: '' } });
     await tx.echeancier.updateMany({ where: { compteId }, data: { compteId: null } });
     if (compte) await tx.invitationAgenda.deleteMany({ where: { discordId: compte.discordId } });
     await tx.evenementAgenda.deleteMany({ where: { compteId, destination: 'perso' } });
