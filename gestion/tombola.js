@@ -142,7 +142,7 @@ $t('t-quota').addEventListener('change', majPaliers);
 function semaines() {
   const aujourdhui = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
   const lundi = ajouterJours(aujourdhui, -((new Date(`${aujourdhui}T00:00:00Z`).getUTCDay() + 6) % 7));
-  return [0, 1, 2, 3, 4, 5, -1].map(n => ajouterJours(lundi, 7 * n));
+  return [-1, 0, 1, 2, 3, 4, 5].map(n => ajouterJours(lundi, 7 * n));
 }
 // tirage par défaut : le lundi qui suit la semaine, jamais dans le passé
 const dateEmployes = () => {
@@ -161,8 +161,11 @@ $t('bouton-nouvelle').addEventListener('click', async () => {
   PUBLIQUE = true; majPour();
   document.querySelector('[data-publique="0"]').classList.toggle('cache', !options.employesPossible);
   $t('t-lots').replaceChildren(ligneLot()); majRangs();
+  // de la semaine passée aux suivantes, la semaine en cours choisie (remplirSelect garde la valeur du select)
+  $t('t-semaine').replaceChildren(new Option('', semaines()[1]));
   remplirSelect('t-semaine', semaines().map(s => ({ valeur: s, libelle: jour(s) })));
   remplirSelect('t-quota', [{ valeur: 'run', libelle: 'Run' }, ...(options.facturation ? [{ valeur: 'facture', libelle: 'Factures' }, { valeur: 'deux', libelle: 'Run et factures' }] : [])]);
+  $t('t-quota').closest('.champ').classList.toggle('cache', !options.facturation);   // run seul : rien à choisir
   for (const [id, domaine, unite] of [['t-palier-run', 'run', options.unite], ['t-palier-facture', 'facture', '$']]) {
     const paliers = options.paliers[domaine];
     remplirSelect(id, paliers.map((s, i) => ({ valeur: s, libelle: `Palier ${i + 1} : ${nb(s)} ${unite}` })),

@@ -3663,9 +3663,10 @@ p.service-apercu-titre { margin-bottom: 8px; font-size: var(--fs-6); font-weight
 .tombola-gagnants li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; overflow-wrap: anywhere; }
 .tiroir-tombola { width: min(560px, 100%); }
 .tiroir-tombola .champ label { text-transform: none; letter-spacing: 0; font-size: var(--fs-3); }
-.tiroir-tombola .champ-deux, .tombola-trois { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); gap: 0 16px; }
+.tiroir-tombola .champ-deux { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); gap: 0 16px; }
 .tombola-lot { grid-template-columns: auto auto minmax(0, 1fr) auto; }
 .tombola-rang { min-width: 48px; font-size: var(--fs-2); font-weight: 600; color: var(--accent-dark); }
+#t-lot-ajouter + .champ-aide { margin-top: 10px; }
 .tombola-pied .btn { flex: 1 1 100%; }
 .tombola-ressemblance { padding: 12px 14px; border: 1px solid var(--erreur); border-radius: var(--radius); background: var(--erreur-soft); }
 .tombola-ressemblance p { margin: 4px 0 10px; font-size: var(--fs-2); }
