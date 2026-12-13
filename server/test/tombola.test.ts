@@ -6,7 +6,7 @@ import { moduleActif } from '../src/socle/site.js';
 import '../src/entreprise/index.js';   // d'abord : charge les routes dans l'ordre voulu (sinon dépendance circulaire)
 import { prisma } from '../src/socle/db.js';
 import {
-  ajouterParticipant, creerTombola, detailTombola, injecterTombolas, ressemblance, ticketsGagnes, tirer, tirerTombola, tombolasVitrine,
+  ajouterParticipant, creerTombola, detailTombola, injecterTombolas, modifierTombola, ressemblance, retirerParticipant, supprimerTombola, ticketsGagnes, tirer, tirerTombola, tombolasVitrine,
 } from '../src/entreprise/tombola.js';
 
 const test = moduleActif('tombola') ? nodeTest : nodeTest.skip;
@@ -76,4 +76,28 @@ test('saisie refusée : date passée, sans lot, sans ticket au tirage', async ()
   const libre = await creerTombola({ ...base, nbTickets: '' });
   await ajouterParticipant(libre, { nom: 'Gros Acheteur', idUnique: '900004', telephone: '555-0104', tickets: 5000 }, AUTEUR);
   await assert.rejects(tirerTombola(await creerTombola(base)), /Aucun ticket/);
+});
+
+test('modifier garde ce qui est vendu ; retirer et supprimer effacent ; tirée, rien ne se modifie', async () => {
+  const base = { nom: 'zz-test modif', publique: true, lots: ['Lot'], dateTirage: '2999-01-01', prix: 100, nbTickets: 10, maxParPersonne: 5 };
+  const id = await creerTombola(base);
+  await ajouterParticipant(id, { nom: 'zz-test Zoé', tickets: 3, ...NORA, confirmer: true }, { compteId: 0, nom: 'Testeur' });
+  await assert.rejects(modifierTombola(id, { ...base, prix: 200 }), /prix ne change plus/);
+  await assert.rejects(modifierTombola(id, { ...base, nbTickets: 2, maxParPersonne: 2 }), /au moins ce nombre/);
+  await assert.rejects(modifierTombola(id, { ...base, maxParPersonne: 2 }), /au moins ce nombre/);
+  await modifierTombola(id, { ...base, nom: 'zz-test renommée', publique: false, lots: ['A', 'B'] });
+  const v = await detailTombola(id);
+  assert.equal(v.nom, 'zz-test renommée');
+  assert.equal(v.publique, true, '« pour qui » ne change pas');
+  assert.deepEqual(v.lots, ['A', 'B']);
+  await assert.rejects(retirerParticipant(id, 0), /introuvable/);
+  await retirerParticipant(id, v.saisis[0]!.id);
+  assert.equal((await detailTombola(id)).tickets, 0);
+  await modifierTombola(id, { ...base, prix: 200 });   // plus aucun ticket vendu : le prix redevient libre
+  await ajouterParticipant(id, { nom: 'zz-test Zoé', tickets: 1, ...NORA, confirmer: true }, { compteId: 0, nom: 'Testeur' });
+  await tirerTombola(id);
+  await assert.rejects(modifierTombola(id, { ...base, prix: 200 }), /déjà tirée/);
+  await assert.rejects(retirerParticipant(id, (await detailTombola(id)).saisis[0]!.id), /déjà tirée/);
+  await supprimerTombola(id);
+  await assert.rejects(detailTombola(id), /introuvable/);
 });

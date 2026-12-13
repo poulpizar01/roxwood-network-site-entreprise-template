@@ -3658,6 +3658,7 @@ p.service-apercu-titre { margin-bottom: 8px; font-size: var(--fs-6); font-weight
 .table-admin.en-cartes.tombola-table tfoot th:empty { display: none; }
 .table-admin.en-cartes.tombola-table tfoot th[data-libelle]::before { content: attr(data-libelle) ' : '; }
 .tombola-note { margin-top: 10px; }
+.tombola-ligne-actions { display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .tombola-gagnants { margin-bottom: 16px; padding: 14px 16px; border: 1px solid var(--accent); border-radius: var(--radius); background: var(--accent-soft); }
 .tombola-gagnants ol { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
 .tombola-gagnants li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; overflow-wrap: anywhere; }

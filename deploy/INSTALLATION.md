@@ -53,7 +53,7 @@ Ordre commun (super-admin, grades, employés) : [`server/README.md`](../server/R
 2. *À compléter : abonnements aux webhooks du bot, s'il y en a (Gestion → Webhooks → Abonnements).*
 3. **nginx : routes d'envoi d'image.** Traitement (sharp), quatre dépôts sur le stockage (jusqu'à 30 s chacun) et, pour une candidature, création du salon Discord peuvent dépasser les 60 s de nginx : l'utilisateur verrait une erreur alors que l'envoi aboutit. Ajouter dans le bloc HTTPS du site (`/etc/nginx/sites-available/<domaine>.conf`), après `location /`, puis `nginx -t` et recharger :
    ```nginx
-   location ~ ^/api/(candidatures|rh/employes/\d+/piece-identite|apparence/\w+|compta/catalogue/\d+/photo|vitrine/services/\d+/photo)$ {
+   location ~ ^/api/(candidatures|rh/employes/\d+/(piece-identite|contrats)|rh/contrats/\d+|apparence/\w+|compta/catalogue/\d+/photo|vitrine/services/\d+/photo)$ {
        limit_req zone=<SITE_ID> burst=120 nodelay;
        limit_req_status 429;
        proxy_pass http://127.0.0.1:<HOST_PORT>;

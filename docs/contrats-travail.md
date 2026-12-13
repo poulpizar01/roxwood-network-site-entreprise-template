@@ -32,3 +32,7 @@ Un document envoyé ou signé garde sa description (zones, polices, nom des imag
 ## Conservation et droits
 
 Permissions « Consulter les contrats de travail » (exige de voir téléphone, RIB et pièce d'identité) et « Créer et modifier les contrats de travail ». Les documents d'un employé parti sont effacés 90 jours après le départ, et avec sa fiche si elle est supprimée ; à annoncer dans `confidentialite.html`.
+
+## Pièce d’identité et nginx
+
+Une image choisie dans l’éditeur part avec le document à son enregistrement : ajoutez `rh/employes/\d+/contrats|rh/contrats/\d+` au bloc nginx des envois d’images du site (`deploy/INSTALLATION.md`), pour le même délai que les autres.

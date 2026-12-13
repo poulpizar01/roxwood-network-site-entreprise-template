@@ -58,18 +58,21 @@ function dessinerDetail(t) {
   const type = $t('tombola-type');
   type.textContent = pastille(t.publique);
   type.className = `tombola-pastille tombola-pastille--${t.publique ? 'public' : 'employes'}`;
+  $t('bouton-supprimer').classList.toggle('cache', !PEUT_ORGANISER);
+  $t('bouton-modifier').classList.toggle('cache', !(PEUT_ORGANISER && !t.tireeLe));
   $t('bouton-participant').classList.toggle('cache', !(PEUT_ORGANISER && t.publique && !t.tireeLe));
   $t('bouton-tirer').classList.toggle('cache', !(PEUT_ORGANISER && !t.tireeLe));
 
   const gagnants = t.tireeLe ? `<div class="tombola-gagnants"><strong>Tirée le ${jour(t.tireeLe)}</strong><ol>${t.lots.map((l, i) => `<li><span>${i ? `${i + 1}e` : '1er'} lot : ${echapper(l)}</span><b>${echapper(t.gagnants[i] ?? 'personne')}</b></li>`).join('')}</ol></div>` : '';
   let table, note = '';
   if (t.publique) {
-    const vente = PEUT_ORGANISER && !t.tireeLe && (!t.nbTickets || t.tickets < t.nbTickets);
-    const encore = (p, i) => (t.maxParPersonne && p.tickets >= t.maxParPersonne ? '<span class="champ-aide">Maximum atteint</span>'
+    const gerer = PEUT_ORGANISER && !t.tireeLe, reste = !t.nbTickets || t.tickets < t.nbTickets;
+    const encore = (p, i) => (!reste ? '' : t.maxParPersonne && p.tickets >= t.maxParPersonne ? '<span class="champ-aide">Maximum atteint</span>'
       : `<button type="button" class="btn btn-petit btn-fantome" data-encore="${i}" aria-label="Ajouter des tickets à ${echapper(p.nom)}">${gestion.ico('plus')} Tickets</button>`);
-    table = tableau([['Participant'], ['ID Unique'], ['Téléphone'], ['Saisi par'], ['Tickets', 1], ['Montant', 1], ...(vente ? [['', 1]] : [])],
-      t.saisis.map((p, i) => [echapper(p.nom), echapper(p.idUnique || '—'), echapper(p.telephone || '—'), echapper(p.saisiPar || '—'), nb(p.tickets), `${nb(p.tickets * t.prix)} $`, ...(vente ? [encore(p, i)] : [])]),
-      [pl(t.participants, 'participant'), '', '', '', nb(t.tickets), `${nb(t.tickets * t.prix)} $`, ...(vente ? [''] : [])], 'Aucun participant pour le moment.');
+    const actions = (p, i) => `<span class="tombola-ligne-actions">${encore(p, i)}<button type="button" class="actions-icone actions-icone--erreur" data-retirer-participant="${i}" aria-label="Retirer ${echapper(p.nom)}">${gestion.ico('trash')}</button></span>`;
+    table = tableau([['Participant'], ['ID Unique'], ['Téléphone'], ['Saisi par'], ['Tickets', 1], ['Montant', 1], ...(gerer ? [['', 1]] : [])],
+      t.saisis.map((p, i) => [echapper(p.nom), echapper(p.idUnique || '—'), echapper(p.telephone || '—'), echapper(p.saisiPar || '—'), nb(p.tickets), `${nb(p.tickets * t.prix)} $`, ...(gerer ? [actions(p, i)] : [])]),
+      [pl(t.participants, 'participant'), '', '', '', nb(t.tickets), `${nb(t.tickets * t.prix)} $`, ...(gerer ? [''] : [])], 'Aucun participant pour le moment.');
     if (!t.tireeLe) note = 'Un employé ne peut pas participer à une tombola tout public : le site compare le nom saisi aux fiches des employés et demande une confirmation en cas de ressemblance.';
   } else if (t.tireeLe) {
     table = tableau([['Employé'], ['Tickets', 1]], t.employes.map(e => [echapper(e.nom), nb(e.tickets)]),
@@ -163,27 +166,54 @@ const dateEmployes = () => {
 };
 $t('t-semaine').addEventListener('change', dateEmployes);
 
-$t('bouton-nouvelle').addEventListener('click', async () => {
+// tiroir vide (création), ou rempli avec la tombola ouverte (modification)
+let MODIFIE = null;
+async function ouvrirTombola(t) {
   let options;
   try { options = await socle.api('/api/tombolas/options'); }
   catch (e) { gestion.message('zone-message', `Impossible d’ouvrir le formulaire : ${e.message}`); return; }
+  MODIFIE = t ?? null;
   gestion.message('zone-message-nouvelle', '');
   $t('form-tombola').reset();
-  PUBLIQUE = true; majPour();
+  $t('titre-nouvelle').textContent = t ? 'Modifier la tombola' : 'Nouvelle tombola';
+  $t('t-valider').textContent = t ? 'Enregistrer' : 'Ajouter';
+  $t('titre-pour-qui').closest('.champ').classList.toggle('cache', !!t);
+  PUBLIQUE = t ? t.publique : true; majPour();
   document.querySelector('[data-publique="0"]').classList.toggle('cache', !options.employesPossible);
-  $t('t-lots').replaceChildren(ligneLot()); majRangs();
+  $t('t-lots').replaceChildren(...(t ? t.lots : ['']).map(l => { const li = ligneLot(); li.querySelector('input').value = l; return li; })); majRangs();
   // de la semaine passée aux suivantes, la semaine en cours choisie (remplirSelect garde la valeur du select)
-  $t('t-semaine').replaceChildren(new Option('', semaines()[1]));
-  remplirSelect('t-semaine', semaines().map(s => ({ valeur: s, libelle: jour(s) })));
+  const lundis = semaines(), semaine = t?.semaine ?? lundis[1];
+  if (!lundis.includes(semaine)) lundis.unshift(semaine);
+  $t('t-semaine').replaceChildren(new Option('', semaine));
+  remplirSelect('t-semaine', lundis.map(s => ({ valeur: s, libelle: jour(s) })));
+  $t('t-quota').replaceChildren(new Option('', !t?.palierFacture ? 'run' : t.palierRun ? 'deux' : 'facture'));
   remplirSelect('t-quota', [{ valeur: 'run', libelle: 'Run' }, ...(options.facturation ? [{ valeur: 'facture', libelle: 'Factures' }, { valeur: 'deux', libelle: 'Run et factures' }] : [])]);
   $t('t-quota').closest('.champ').classList.toggle('cache', !options.facturation);   // run seul : rien à choisir
   for (const [id, domaine, unite] of [['t-palier-run', 'run', options.unite], ['t-palier-facture', 'facture', '$']]) {
-    const paliers = options.paliers[domaine];
+    const choisi = domaine === 'run' ? t?.palierRun : t?.palierFacture;
+    const paliers = [...new Set([...options.paliers[domaine], ...(choisi ? [choisi] : [])])].sort((a, b) => a - b);
+    $t(id).replaceChildren(...(choisi ? [new Option('', choisi)] : []));
     remplirSelect(id, paliers.map((s, i) => ({ valeur: s, libelle: `Palier ${i + 1} : ${nb(s)} ${unite}` })),
       paliers.length ? {} : { placeholder: 'Aucun palier : réglez-les dans Paie' });
   }
   majPaliers(); dateEmployes();
+  if (t) {
+    $t('t-nom').value = t.nom;
+    $t(t.publique ? 't-date-public' : 't-date-employes').value = t.dateTirage;
+    if (t.publique) { $t('t-prix').value = t.prix; $t('t-nombre').value = t.nbTickets ?? ''; $t('t-max').value = t.maxParPersonne ?? ''; }
+  }
+  $t('t-prix').readOnly = !!t?.tickets && t.publique;
   $t('tiroir-nouvelle').classList.remove('cache');
+  $t('t-nom').focus();
+}
+$t('bouton-nouvelle').addEventListener('click', () => ouvrirTombola());
+$t('bouton-modifier').addEventListener('click', () => ouvrirTombola(TOMBOLA));
+$t('bouton-supprimer').addEventListener('click', async () => {
+  const t = TOMBOLA;
+  const perdu = t.tireeLe ? 'Ses gagnants et la preuve du tirage sont effacés.' : t.publique && t.tickets ? `${pl(t.tickets, 'ticket')} déjà vendu${t.tickets > 1 ? 's' : ''} : la liste des participants est effacée.` : 'Elle disparaît du site.';
+  if (!await gestion.confirmer(`« ${t.nom} » sera supprimée définitivement. ${perdu}`, 'Supprimer la tombola ?', 'Supprimer la tombola')) return;
+  try { await socle.api(`/api/tombolas/${ID_TOMBOLA}`, { method: 'DELETE' }); location.href = 'tombola.html'; }
+  catch (e) { gestion.message('zone-message', e.message); }
 });
 
 $t('form-tombola').addEventListener('submit', async e => {
@@ -196,9 +226,9 @@ $t('form-tombola').addEventListener('submit', async e => {
       ...(PUBLIQUE ? { prix: $t('t-prix').value, nbTickets: $t('t-nombre').value, maxParPersonne: $t('t-max').value }
         : { semaine: $t('t-semaine').value, quota: $t('t-quota').value, palierRun: $t('t-palier-run').value, palierFacture: $t('t-palier-facture').value }),
     };
-    await socle.api('/api/tombolas', { method: 'POST', body: corps });
+    await socle.api(MODIFIE ? `/api/tombolas/${ID_TOMBOLA}` : '/api/tombolas', { method: MODIFIE ? 'PUT' : 'POST', body: corps });
     fermer($t('tiroir-nouvelle'));
-    gestion.notifier('Tombola ajoutée');
+    gestion.notifier(MODIFIE ? 'Tombola enregistrée' : 'Tombola ajoutée');
     await charger();
   } catch (err) { gestion.message('zone-message-nouvelle', err.message); $t('zone-message-nouvelle').scrollIntoView({ block: 'nearest' }); }
   bouton.disabled = false;
@@ -224,7 +254,16 @@ function ouvrirParticipant(p) {
   $t(!p ? 'p-nom' : !p.idUnique ? 'p-id' : 'p-tickets').focus();
 }
 $t('bouton-participant').addEventListener('click', () => ouvrirParticipant());
-$t('tombola-contenu').addEventListener('click', e => {
+$t('tombola-contenu').addEventListener('click', async e => {
+  const retrait = e.target.closest('[data-retirer-participant]');
+  if (retrait) {
+    const p = TOMBOLA.saisis[Number(retrait.dataset.retirerParticipant)];
+    if (!await gestion.confirmer(`${p.nom} et ses ${pl(p.tickets, 'ticket')} seront retirés de la tombola.`, 'Retirer ce participant ?', 'Retirer le participant')) return;
+    try { await socle.api(`/api/tombolas/${ID_TOMBOLA}/participants/${p.id}`, { method: 'DELETE' }); gestion.notifier('Participant retiré'); }
+    catch (err) { gestion.message('zone-message', err.message); }
+    await charger();
+    return;
+  }
   const b = e.target.closest('[data-encore]');
   if (b) ouvrirParticipant(TOMBOLA.saisis[Number(b.dataset.encore)]);
 });

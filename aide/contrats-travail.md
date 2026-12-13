@@ -30,3 +30,7 @@ Quand le poste signé n'est pas le grade de la fiche, la fiche propose de l'appl
 :::
 
 Les documents d'un employé sont effacés 90 jours après son départ.
+
+## Pièce d’identité
+
+L’image ajoutée ou remplacée dans l’éditeur ne va sur la fiche qu’à l’enregistrement du document (brouillon, envoi pour signature ou document signé). Fermer l’éditeur avant ne change rien.

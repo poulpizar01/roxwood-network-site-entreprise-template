@@ -9,13 +9,13 @@ import { prisma } from '../socle/db.js';
 import { appelBot, botDiscordConfigure, ErreurDiscord, ID_DISCORD, posterMessage } from '../socle/discord.js';
 import { gradeDe, peut, tousLesGrades } from '../socle/droits.js';
 import { actualiserGrades } from '../socle/grades-imposes.js';
-import { enregistrerImage, type ImageEnregistree } from '../socle/images.js';
+import { enregistrerImage, retirerImage, type ImageEnregistree } from '../socle/images.js';
 import type { IdentiteVerifiee } from '../socle/routes/discord-leger.js';
 import { choisirTicket } from './agenda-regles.js';
 import { DOCUMENTS, type Champ, type Condition, type ModeleDocument } from './contrats-travail-documents.js';
 import { idsRegles } from './parametres.js';
 import { Refus } from './refus.js';
-import { consignerHistorique, lignesHistorique, nomComplet, verifierDroitsDuCompte, verifierHierarchie } from './rh.js';
+import { changerPieceIdentite, consignerHistorique, droitsRh, lignesHistorique, nomComplet, verifierDroitsDuCompte, verifierHierarchie } from './rh.js';
 import { lireImage } from './routes/apparence.js';
 import { jourParis, jourValide, versJour } from './texte.js';
 
@@ -132,8 +132,10 @@ async function retirer(j: Pick<Prisma.TransactionClient, 'imageRetiree'>, docs: 
 export const adressePiece = (d: DocumentContrat, e: Employe): string | null => d.pieceUrl ?? e.pieceIdentiteUrl;
 
 // à l'envoi ou à la signature à la main : le document garde SA copie, la fiche peut changer (ou être purgée) ensuite
-async function copierPiece(m: ModeleDocument, e: Employe): Promise<ImageEnregistree | null> {
+async function copierPiece(m: ModeleDocument, e: Employe, choisie?: Express.Multer.File): Promise<ImageEnregistree | null> {
   if (!champsDe(m).some(c => c.saisie === 'piece')) return null;
+  // l'image choisie dans l'éditeur ; `{ buffer }` seul : le créneau d'envoi se libère avec l'image de la fiche, ensuite
+  if (choisie) return enregistrerImage('identites', { buffer: choisie.buffer } as Express.Multer.File);
   if (!e.pieceIdentiteUrl) throw new Refus('Reste à remplir : pièce d’identité.');
   let buffer: Buffer;
   try { buffer = await lireImage(e.pieceIdentiteUrl); }
@@ -141,13 +143,23 @@ async function copierPiece(m: ModeleDocument, e: Employe): Promise<ImageEnregist
   return enregistrerImage('identites', { buffer } as Express.Multer.File);
 }
 
+// image déposée mais finalement pas gardée : jamais un fichier sur le stockage sans trace en base
+async function abandonner(...images: (ImageEnregistree | null)[]): Promise<void> {
+  for (const image of images) {
+    if (!image) continue;
+    const { cle, url, cleMini, urlMini } = image;
+    await retirerImage(image).catch(() => prisma.imageRetiree.create({ data: { cle, url, cleMini, urlMini } }).catch(() => {}));
+  }
+}
+
 // ---------- écriture ----------
 
 // une écriture à la fois par employé : « un seul document en attente » se vérifie dans la transaction
 const verrou = (tx: Prisma.TransactionClient, employeId: number) => tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'contrat-travail:' + employeId}))`;
 
-// Crée (id nul) ou modifie un document non signé. Modifier annule le lien déjà envoyé.
-export async function enregistrer(acteur: Compte, e: Employe, id: number | null, b: Record<string, unknown>, nomActeur: string): Promise<DocumentContrat> {
+// Crée (id nul) ou modifie un document non signé. Modifier annule le lien déjà envoyé. `fichier` : la pièce d'identité
+// choisie dans l'éditeur, qui n'entre sur la fiche que si le document est enregistré.
+export async function enregistrer(acteur: Compte, e: Employe, id: number | null, b: Record<string, unknown>, nomActeur: string, fichier?: Express.Multer.File): Promise<DocumentContrat> {
   const action = b.action === 'envoyer' || b.action === 'signer' ? b.action : 'brouillon';
   const docs = await documentsDe(e.id);
   const existant = id === null ? null : docs.find(d => d.id === id);
@@ -162,7 +174,11 @@ export async function enregistrer(acteur: Compte, e: Employe, id: number | null,
     if (e.statut !== 'actif') throw new Refus('Cet employé est parti : un lien de signature ne s’envoie qu’à un employé actif.', 409);
   }
   if (action === 'signer' && valeurs.modeSig !== 'main') throw new Refus('Choisissez « Écrire son nom ici ».');
-  const piece = action === 'brouillon' ? null : await copierPiece(m, e);
+  if (fichier && !droitsRh(acteur).has('piece')) throw new Refus('Vous n’avez pas le droit de gérer les pièces d’identité.', 403);
+  const piece = action === 'brouillon' ? null : await copierPiece(m, e, fichier);
+  let fiche: ImageEnregistree | null = null;
+  try { if (fichier) fiche = await enregistrerImage('identites', fichier); }
+  catch (err) { await abandonner(piece); throw err; }
   const data = {
     valeurs, grades,
     modele: action === 'brouillon' ? Prisma.DbNull : m as unknown as Prisma.InputJsonValue,
@@ -172,7 +188,7 @@ export async function enregistrer(acteur: Compte, e: Employe, id: number | null,
     envoyeLe: null, envoyeParId: action === 'envoyer' ? acteur.id : null, signeLe: action === 'signer' ? new Date() : null,
     pieceCle: piece?.cle ?? null, pieceUrl: piece?.url ?? null, pieceCleMini: piece?.cleMini ?? null, pieceUrlMini: piece?.urlMini ?? null,
   };
-  return prisma.$transaction(async tx => {
+  const document = await prisma.$transaction(async tx => {
     await verrou(tx, e.id);
     const avant = await tx.documentContrat.findMany({ where: { employeId: e.id } });
     let d: DocumentContrat;
@@ -189,7 +205,12 @@ export async function enregistrer(acteur: Compte, e: Employe, id: number | null,
     const quoi = action === 'signer' ? 'signé (nom écrit à la main)' : action === 'envoyer' ? 'envoyé pour signature' : id === null ? 'créé' : 'modifié';
     await consignerHistorique(tx, e.id, nomActeur, [{ type: 'contrat', texte: `${titreDe(d)} : ${quoi}` }], acteur.id);
     return d;
-  });
+  }).catch(async err => { await abandonner(piece, fiche); throw err; });
+  if (fiche) {
+    try { await changerPieceIdentite(e.id, fiche, nomActeur, undefined, undefined, acteur.id); }
+    catch (err) { await abandonner(fiche); throw err; }
+  }
+  return document;
 }
 
 export async function supprimer(acteur: Compte, d: DocumentContrat, nomActeur: string): Promise<void> {

@@ -17,6 +17,12 @@ Cliquez sur [Nouvelle tombola], donnez un nom, choisissez pour qui, puis la date
 
 Ouvrez la tombola tout public et cliquez sur [Ajouter un participant] : nom, ID Unique, téléphone et nombre de tickets. Pour quelqu'un qui en a déjà, le bouton [Tickets] de sa ligne en ajoute, jusqu'au maximum par personne. L'ID Unique reconnaît la personne d'un achat à l'autre. Si le nom ou l'ID Unique correspond à un employé, le site demande une confirmation : les employés ne participent pas à une tombola tout public.
 
+## Modifier, retirer, supprimer
+
+- [Modifier] change une tombola pas encore tirée, sauf « pour qui ». Dès le premier ticket vendu, le prix ne change plus, et on ne descend pas sous ce qui est déjà vendu.
+- La corbeille d’une ligne retire un participant et tous ses tickets, avant le tirage.
+- [Supprimer] efface la tombola, tirée ou non, avec ses participants et ses gagnants.
+
 ## Tirer au sort
 
 Cliquez sur [Tirer au sort]. Le tirage est définitif ; une personne gagne un lot au plus. Une tombola d'employés se tire une fois sa semaine terminée.

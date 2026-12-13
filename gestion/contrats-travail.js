@@ -169,6 +169,7 @@ window.contratsTravail = (() => {
   function editer(document_) {
     const source = document_ || ETAT.nouveau, m = modeleDe(source.type);
     const titre = !document_ ? (source.type === 'contrat' ? 'Nouveau contrat de travail' : 'Nouvel avenant') : `Modifier ${nomDe(document_)}`;
+    oublierFichier();
     ED = { modele: m, id: document_?.id ?? null, valeurs: { ...source.valeurs }, grades: grades(document_), actif: '', envoi: false };
     for (const c of tousChamps(m)) if (c.saisie !== 'piece') ED.valeurs[c.cle] ??= c.saisie === 'choix' ? c.options[0][0] : '';
     ouvrir(titre, `<div class="contrat-vue"><div class="contrat-segment" role="group" aria-label="Affichage">
@@ -198,34 +199,42 @@ window.contratsTravail = (() => {
   }
 
   const photo = () => tousChamps(ED.modele).find(c => c.saisie === 'piece');
+  // l'image choisie reste dans la page tant que le document n'est pas enregistré
+  function oublierFichier() {
+    if (ED?.apercu) URL.revokeObjectURL(ED.apercu);
+    if (ED) ED.fichier = ED.apercu = null;
+  }
+  const pieceAffichee = () => ED.apercu || (ETAT.piece ? adressePiece() : '');
   function dessinerPiece() {
     const c = photo();
     if (!c) return;
     const bloc = fenetre().querySelector(`[data-ch="${c.cle}"]`);
-    const bouton = ETAT.gererPiece ? `<button type="button" class="btn btn-petit btn-fantome" data-ed="piece">${ETAT.piece ? 'Remplacer' : 'Ajouter'}</button>
+    const bouton = ETAT.gererPiece ? `<button type="button" class="btn btn-petit btn-fantome" data-ed="piece">${pieceAffichee() ? 'Remplacer' : 'Ajouter'}</button>
+      ${ED.fichier ? '<button type="button" class="btn btn-petit btn-danger" data-ed="piece-annuler">Annuler</button>' : ''}
       <input type="file" class="cache" accept="image/png,image/jpeg,image/webp" aria-label="Choisir l’image de la pièce d’identité">` : '';
     bloc.tabIndex = -1;
-    bloc.innerHTML = ETAT.piece
-      ? `<img src="${adressePiece()}" alt="Pièce d’identité"><div><p>Celle de la fiche.</p>${bouton}</div>`
+    bloc.innerHTML = pieceAffichee()
+      ? `<img src="${pieceAffichee()}" alt="Pièce d’identité"><div><p>${ED.fichier ? 'Elle ira sur la fiche à l’enregistrement.' : 'Celle de la fiche.'}</p>${bouton}</div>`
       : `<div><p>Aucune pièce d’identité sur la fiche.</p>${bouton}</div>`;
   }
-  async function envoyerPiece(fichier) {
+  function choisirPiece(fichier) {
     if (!fichier) return;
-    const corps = new FormData();
-    corps.append('image', fichier);
     gestion.message('zone-message-contrat', '');
-    try {
-      await socle.api(`/api/rh/employes/${FICHE}/piece-identite`, { method: 'POST', body: corps });
-      ETAT.piece = true; REMPLACEE++;
-      dessinerPiece(); rendre();
-      document.dispatchEvent(new CustomEvent('fiche-modifiee', { detail: FICHE }));
-    } catch (e) { gestion.message('zone-message-contrat', e.message); }
+    if (!/^image\/(png|jpeg|webp)$/.test(fichier.type) || fichier.size > 10 * 1024 * 1024) {
+      gestion.message('zone-message-contrat', 'Choisissez une image PNG, JPG ou WebP de 10 Mo au plus.');
+      return;
+    }
+    oublierFichier();
+    ED.fichier = fichier;
+    ED.apercu = URL.createObjectURL(fichier);
+    fenetre().setAttribute('data-saisie', '');
+    dessinerPiece(); rendre();
   }
 
   function manquants() {
     const v = ED.valeurs;
     const liste = tousChamps(ED.modele).filter(c => c.saisie !== 'piece' && doc.tient(c.si, v) && !String(v[c.cle] || '').trim()).map(c => c.cle);
-    if (photo() && !ETAT.piece) liste.unshift(photo().cle);
+    if (photo() && !pieceAffichee()) liste.unshift(photo().cle);
     return liste;
   }
   function rendre() {
@@ -238,7 +247,7 @@ window.contratsTravail = (() => {
     }
     for (const b of f.querySelectorAll('[data-ed="choix"]')) b.setAttribute('aria-pressed', String(v[b.dataset.cle] === b.dataset.valeur));
     for (const el of f.querySelectorAll('[data-cle]:not(button)')) el.classList.toggle('invalide', m.includes(el.dataset.cle));
-    ED.vue.rendre(v, ED.grades, { manquants: m, actif: ED.actif, piece: ETAT.piece ? adressePiece() : '' });
+    ED.vue.rendre(v, ED.grades, { manquants: m, actif: ED.actif, piece: pieceAffichee() });
     const main = v.modeSig === 'main', message = f.querySelector('.contrat-pied p');
     f.querySelector('[data-ed="finir"]').textContent = main ? 'Enregistrer le document signé' : 'Envoyer pour signature';
     message.classList.toggle('reste', !!m.length);
@@ -272,12 +281,21 @@ window.contratsTravail = (() => {
     gestion.message('zone-message-contrat', '');
     const editeur = ED;
     try {
-      const corps = { action, valeurs: ED.valeurs };
+      let corps = { action, valeurs: ED.valeurs };
+      const avecPiece = !!ED.fichier;
+      if (avecPiece) {
+        const formulaire = new FormData();
+        formulaire.append('donnees', JSON.stringify(corps));
+        formulaire.append('image', ED.fichier);
+        corps = formulaire;
+      }
       const r = ED.id
         ? await socle.api(`/api/rh/contrats/${ED.id}`, { method: 'PUT', body: corps })
         : await socle.api(`/api/rh/employes/${FICHE}/contrats`, { method: 'POST', body: corps });
       fenetre().removeAttribute('data-saisie');
+      oublierFichier();
       fermer();
+      if (avecPiece) { ETAT.piece = true; REMPLACEE++; document.dispatchEvent(new CustomEvent('fiche-modifiee', { detail: FICHE })); }
       ENVOI = r.envoi ? { titre: r.titre, envoi: r.envoi } : null;
       if (!r.envoi) gestion.notifier(action === 'signer' ? 'Document signé enregistré ✓' : 'Brouillon enregistré ✓');
       await recharger();
@@ -340,11 +358,12 @@ window.contratsTravail = (() => {
         rendre(); ED.vue.aller(ED.actif);
       } else if (ed === 'vue') voirVue(valeur);
       else if (ed === 'piece') f.querySelector('input[type="file"]').click();
+      else if (ed === 'piece-annuler') { oublierFichier(); dessinerPiece(); rendre(); f.querySelector('[data-ed="piece"]')?.focus(); }
       else if (ed === 'brouillon') enregistrer('brouillon');
       else if (ed === 'finir') enregistrer(ED.valeurs.modeSig === 'main' ? 'signer' : 'envoyer');
     });
     const saisie = e => {
-      if (e.target.type === 'file') { if (e.type === 'change') envoyerPiece(e.target.files[0]); return; }
+      if (e.target.type === 'file') { if (e.type === 'change') choisirPiece(e.target.files[0]); return; }
       const cle = e.target.dataset?.cle;
       if (!cle || !ED) return;
       ED.valeurs[cle] = e.target.value;

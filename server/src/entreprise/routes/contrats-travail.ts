@@ -9,6 +9,7 @@ import { peut } from '../../socle/droits.js';
 import { body, intParam, permission } from '../../socle/http.js';
 import { limiter } from '../../socle/limites.js';
 import { identiteVerifiee } from '../../socle/routes/discord-leger.js';
+import { recevoirImage } from '../../socle/images.js';
 import {
   adressePiece, deciderGrade, documentPourSigner, documentPublic, documentsDe, dossierPages, DOCUMENTS, enregistrer, envoyerLien,
   gradeAProposer, gradesDocument, modeleDuDocument, prochainDocument, signer, supprimer, titreDe,
@@ -130,15 +131,25 @@ contratsTravail.post('/api/rh/contrats/:id/vu', ...lire, traiter(async (req, res
 }));
 
 // enregistrement (brouillon, envoi pour signature, signature à la main) : création puis modification
+// avec une pièce d'identité choisie dans l'éditeur, l'envoi est un formulaire (image + donnees en JSON)
+const avecPiece = recevoirImage.map(m => (req: Request, res: Response, next: NextFunction) => (req.is('multipart/form-data') ? m(req, res, next) : next()));
+function corpsDocument(req: Request): Record<string, unknown> {
+  if (!req.is('multipart/form-data')) return body(req);
+  let b: unknown;
+  try { b = JSON.parse(String(body(req).donnees)); } catch { b = null; }
+  if (!b || typeof b !== 'object') throw new Refus('Envoi illisible.');
+  if (!req.file) throw new Refus('Choisissez une image PNG, JPG ou WebP de 10 Mo au plus.');
+  return b as Record<string, unknown>;
+}
 async function repondre(req: Request, res: Response, e: Employe, id: number | null) {
-  const b = body(req);
-  const d = await enregistrer(req.compte, e, id, b, nomActeur(req));
+  const b = corpsDocument(req);
+  const d = await enregistrer(req.compte, e, id, b, nomActeur(req), req.file);
   res.status(id === null ? 201 : 200).json({ id: d.id, titre: titreDe(d), envoi: b.action === 'envoyer' ? await envoyerLien(req.compte, d, e) : null });
 }
-contratsTravail.post('/api/rh/employes/:id/contrats', ...gerer, traiter(async (req, res) => {
+contratsTravail.post('/api/rh/employes/:id/contrats', ...gerer, ...avecPiece, traiter(async (req, res) => {
   await repondre(req, res, await ficheModifiable(req, intParam(req, 'id')), null);
 }));
-contratsTravail.put('/api/rh/contrats/:id', ...gerer, traiter(async (req, res) => {
+contratsTravail.put('/api/rh/contrats/:id', ...gerer, ...avecPiece, traiter(async (req, res) => {
   const { d, e } = await documentModifiable(req);
   await repondre(req, res, e, d.id);
 }));

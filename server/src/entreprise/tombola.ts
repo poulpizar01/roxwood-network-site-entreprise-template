@@ -65,14 +65,16 @@ export async function optionsTombola() {
   };
 }
 
-export async function creerTombola(b: Record<string, unknown>): Promise<number> {
+// les champs d'une tombola, à la création comme à la modification (`avant` : ce qu'elle garde même si ce n'est plus
+// proposable aujourd'hui, une date passée ou un palier retiré de la page Paie)
+async function lireTombola(b: Record<string, unknown>, avant?: Ligne) {
   const nom = String(b.nom ?? '').trim();
   if (!nom || nom.length > NOM_MAX) throw new Refus(`Donnez un nom à la tombola (${NOM_MAX} caractères au plus).`);
   if (typeof b.publique !== 'boolean') throw new Refus('Choisissez pour qui est la tombola.');
   const lots = (Array.isArray(b.lots) ? b.lots : []).map(l => String(l ?? '').trim()).filter(Boolean);
   if (!lots.length || lots.length > LOTS_MAX || lots.some(l => l.length > LOT_MAX)) throw new Refus(`Indiquez de 1 à ${LOTS_MAX} lots, de ${LOT_MAX} caractères au plus.`);
   if (!jourValide(b.dateTirage)) throw new Refus('Indiquez la date de tirage (jj/mm/aaaa).');
-  if (b.dateTirage < jourParis()) throw new Refus('La date de tirage est passée.');
+  if (b.dateTirage < jourParis() && b.dateTirage !== (avant && versJour(avant.dateTirage))) throw new Refus('La date de tirage est passée.');
   const commun = { nom, publique: b.publique, lots, dateTirage: versDate(b.dateTirage) };
 
   if (b.publique) {
@@ -80,9 +82,7 @@ export async function creerTombola(b: Record<string, unknown>): Promise<number> 
     const nbTickets = b.nbTickets === '' || b.nbTickets === null || b.nbTickets === undefined ? null : entierEntre(b.nbTickets, 1, 100_000, 'Nombre de tickets');
     const max = b.maxParPersonne;
     const maxParPersonne = max === '' || max === null || max === undefined ? null : entierEntre(max, 1, nbTickets ?? 100_000, 'Tickets max par personne');
-    const t = await prisma.tombola.create({ data: { ...commun, prix, nbTickets, maxParPersonne } });
-    viderCacheAccueil();
-    return t.id;
+    return { ...commun, prix, nbTickets, maxParPersonne };
   }
 
   const options = await optionsTombola();
@@ -94,14 +94,20 @@ export async function creerTombola(b: Record<string, unknown>): Promise<number> 
   if (quota !== 'run' && !options.facturation) throw new Refus('Ce site ne suit pas les factures.');
   const palier = (domaine: 'run' | 'facture', v: unknown) => {
     const n = Number(v);
-    if (!options.paliers[domaine].includes(n)) throw new Refus('Choisissez un palier de référence parmi ceux de la page Paie.');
+    const garde = domaine === 'run' ? avant?.palierRun : avant?.palierFacture;
+    if (!options.paliers[domaine].includes(n) && n !== garde) throw new Refus('Choisissez un palier de référence parmi ceux de la page Paie.');
     return n;
   };
-  const t = await prisma.tombola.create({ data: {
+  return {
     ...commun, semaine: versDate(lundi),
     palierRun: quota === 'facture' ? null : palier('run', b.palierRun),
     palierFacture: quota === 'run' ? null : palier('facture', b.palierFacture),
-  } });
+  };
+}
+
+export async function creerTombola(b: Record<string, unknown>): Promise<number> {
+  const t = await prisma.tombola.create({ data: await lireTombola(b) });
+  viderCacheAccueil();
   return t.id;
 }
 
@@ -113,6 +119,43 @@ async function ouverte(tx: Prisma.TransactionClient, id: number) {
   if (!t) throw new Refus('Tombola introuvable.', 404);
   if (t.tireeLe) throw new Refus('Cette tombola est déjà tirée.', 409);
   return t;
+}
+
+// « pour qui » ne change jamais ; les tickets déjà vendus gardent leur prix et restent dans les limites
+export async function modifierTombola(id: number, b: Record<string, unknown>): Promise<void> {
+  const avant = await prisma.tombola.findUnique({ where: { id }, include: { participants: true } });
+  if (!avant) throw new Refus('Tombola introuvable.', 404);
+  const data = await lireTombola({ ...b, publique: avant.publique }, avant);
+  await prisma.$transaction(async tx => {
+    const t = await ouverte(tx, id);
+    if ('prix' in data) {
+      const vendus = t.participants.reduce((s, p) => s + p.tickets, 0), plusGros = Math.max(0, ...t.participants.map(p => p.tickets));
+      if (vendus && data.prix !== t.prix) throw new Refus('Des tickets sont déjà vendus : le prix ne change plus.', 409);
+      if (data.nbTickets !== null && data.nbTickets < vendus) throw new Refus(`${vendus} tickets sont déjà vendus : indiquez au moins ce nombre.`, 409);
+      if (data.maxParPersonne !== null && data.maxParPersonne < plusGros) throw new Refus(`Une personne a déjà ${plusGros} tickets : indiquez au moins ce nombre.`, 409);
+    }
+    await tx.tombola.update({ where: { id }, data });
+  });
+  viderCacheAccueil();
+}
+
+export async function retirerParticipant(id: number, participantId: number): Promise<void> {
+  await prisma.$transaction(async tx => {
+    await ouverte(tx, id);
+    const { count } = await tx.participantTombola.deleteMany({ where: { id: participantId, tombolaId: id } });
+    if (!count) throw new Refus('Participant introuvable.', 404);
+  });
+  viderCacheAccueil();
+}
+
+// tirée ou non : la preuve du tirage part avec elle
+export async function supprimerTombola(id: number): Promise<void> {
+  await prisma.$transaction(async tx => {
+    await verrou(tx, id);
+    const { count } = await tx.tombola.deleteMany({ where: { id } });
+    if (!count) throw new Refus('Tombola introuvable.', 404);
+  });
+  viderCacheAccueil();
 }
 
 export async function ajouterParticipant(id: number, b: Record<string, unknown>, auteur: { compteId: number; nom: string }): Promise<{ ressemblance?: string }> {
@@ -204,7 +247,7 @@ export async function detailTombola(id: number) {
   return {
     ...v,
     employes: t.publique ? [] : resultat ? resultat.participants : v.employes,
-    saisis: t.publique ? t.participants.map(p => ({ nom: p.nom, idUnique: p.idUnique, telephone: p.telephone, saisiPar: p.saisiPar, tickets: p.tickets })) : [],
+    saisis: t.publique ? t.participants.map(p => ({ id: p.id, nom: p.nom, idUnique: p.idUnique, telephone: p.telephone, saisiPar: p.saisiPar, tickets: p.tickets })) : [],
   };
 }
 
