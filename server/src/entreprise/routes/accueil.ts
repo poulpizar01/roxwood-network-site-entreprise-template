@@ -6,6 +6,7 @@ import { prisma } from '../../socle/db.js';
 import { peut, tousLesGrades, estAdmin } from '../../socle/droits.js';
 import { valide } from '../../socle/http.js';
 import { droitsAgenda, peutValiderAbsences } from '../agenda-regles.js';
+import { signaturesAVoir } from '../contrats-travail.js';
 import { nombreContratsAFacturer } from '../echeanciers.js';
 import { EN_SUSPENS } from '../rh.js';
 import { nombreCandidaturesRecues } from '../candidatures.js';
@@ -50,6 +51,8 @@ accueil.get('/api/accueil/a-traiter', ...valide, async (req, res) => {
     boutique && modeBoutique() === 'site' ? nombreCommandesRecues() : sans,
     boutique ? nombreRemboursements() : sans,
   ]);
+  // contrats de travail : la personne qui a envoyé un document, et elle seule, voit sa signature
+  if (peut(c, 'rh-contrats-voir')) for (const s of await signaturesAVoir(c)) taches.push({ cle: `contrat-${s.employeId}`, nombre: 1, texte: s.texte, lien: `rh.html?fiche=${s.employeId}&onglet=contrat` });
   if (comptes) taches.push({ cle: 'comptes', nombre: comptes, texte: `${pluriel(comptes, 'demande')} d’accès à valider`, lien: 'comptes.html' });
   if (bot) taches.push({ cle: 'candidatures', nombre: bot, texte: `${pluriel(bot, 'candidature')} à traiter`, lien: 'rh.html#rh-bot' });
   if (site) taches.push({ cle: 'recrutement', nombre: site, texte: `${pluriel(site, 'candidature')} reçue${site > 1 ? 's' : ''} sur le site`, lien: 'rh.html#recrutement' });

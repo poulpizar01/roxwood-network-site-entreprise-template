@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="/theme.css">
   <link rel="stylesheet" href="/gestion/gestion.css">
   <script src="/socle/socle.js"></script>
+  <link rel="stylesheet" href="/gestion/contrats-travail.css">
   <script src="/assets/js/champs-date.js"></script>
   <script src="/gestion/gestion.js"></script>
   <title>Employés — {{nom}}</title>
@@ -224,6 +225,7 @@
     <div class="compta-sous-onglets fiche-onglets cache" id="employe-onglets" role="tablist" aria-label="Rubriques de la fiche">
       <button type="button" class="compta-sous-onglet actif" role="tab" id="onglet-fiche-profil" aria-selected="true" aria-controls="employe-panneau-profil" data-fiche-onglet="profil"><svg class="ico" aria-hidden="true"><use href="#ico-user"></use></svg>Profil</button>
       <button type="button" class="compta-sous-onglet" role="tab" id="onglet-fiche-activite" aria-selected="false" aria-controls="employe-panneau-activite" data-fiche-onglet="activite"><svg class="ico" aria-hidden="true"><use href="#ico-clock"></use></svg>Activité</button>
+      <button type="button" class="compta-sous-onglet cache" role="tab" id="onglet-fiche-contrat" aria-selected="false" aria-controls="employe-panneau-contrat" data-fiche-onglet="contrat"><svg class="ico" aria-hidden="true"><use href="#ico-doc"></use></svg>Contrat</button>
     </div>
     <div id="zone-message-modale-employe"></div>
     <form id="formulaire-employe" class="tiroir-form" autocomplete="off">
@@ -260,12 +262,34 @@
             <ul class="rh-historique" id="employe-journal"></ul>
           </section>
         </div>
+        <div id="employe-panneau-contrat" role="tabpanel" aria-labelledby="onglet-fiche-contrat" class="cache"></div>
       </div>
       <div class="tiroir-pied" id="fiche-rh-pied">
         <span class="tiroir-pied-espace"></span>
         <button type="submit" class="btn btn-or" id="employe-enregistrer">Ajouter</button>
       </div>
     </form>
+  </div>
+</div>
+
+<!-- Contrat ou avenant : éditeur (champs + document) ou lecture, rempli par contrats-travail.js -->
+<div class="modale-fond contrat-fond cache" id="modale-contrat" data-echap></div>
+
+<!-- après signature : le grade ne change jamais tout seul -->
+<div class="modale-fond cache" id="modale-contrat-grade" data-echap>
+  <div class="modale" role="dialog" aria-modal="true" aria-labelledby="contrat-grade-titre">
+    <div class="modale-entete">
+      <h2 id="contrat-grade-titre" class="modale-titre"></h2>
+      <button type="button" id="fermer-contrat-grade" aria-label="Fermer"><svg class="ico" aria-hidden="true"><use href="#ico-fermer"></use></svg></button>
+    </div>
+    <div id="zone-message-contrat-grade" role="status"></div>
+    <p id="contrat-grade-texte" class="champ-aide"></p>
+    <p class="contrat-grades"><span class="puce puce-masquee" id="contrat-grade-actuel"></span><svg class="ico" role="img" aria-label="devient" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14m-6-6 6 6-6 6"/></svg><span class="puce puce-or" id="contrat-grade-nouveau"></span></p>
+    <div class="modale-boutons">
+      <button type="button" class="btn btn-danger" id="contrat-grade-annuler">Annuler</button>
+      <button type="button" class="btn btn-fantome" id="contrat-grade-garder">Garder le grade actuel</button>
+      <button type="button" class="btn btn-or" id="contrat-grade-appliquer">Appliquer le grade</button>
+    </div>
   </div>
 </div>
 
@@ -367,6 +391,8 @@
 
   <script src="/gestion/recrutement.js"></script>
   <script src="/gestion/recrutement-reglages.js"></script>
+  <script src="/gestion/contrat-document.js"></script>
+  <script src="/gestion/contrats-travail.js"></script>
   <script src="/gestion/rh.js"></script>
 </body>
 </html>

@@ -107,6 +107,7 @@ model Employe {
   pieceIdentiteUrlMini   String?   @map("piece_identite_url_mini") @db.VarChar(512)
   creeLe                 DateTime  @default(now()) @map("cree_le") @db.Timestamptz(6)
   majLe                  DateTime  @default(now()) @updatedAt @map("maj_le") @db.Timestamptz(6)
+  contrats               DocumentContrat[]
 
   @@index([statut, gradeCle])
   @@map("employes")
@@ -891,4 +892,34 @@ model ParticipantTombola {
 
   @@unique([tombolaId, cle])
   @@map("participants_tombola")
+}
+
+// contrats de travail et avenants d'un employé (contrats-travail.ts) : un document par ligne, figé une fois signé
+model DocumentContrat {
+  id                  Int       @id @default(autoincrement())
+  employeId           Int       @map("employe_id")
+  employe             Employe   @relation(fields: [employeId], references: [id], onDelete: Cascade)
+  type                String    @db.VarChar(8) // contrat | avenant
+  numero              Int       @default(0) // n° de l'avenant ; 0 pour le contrat
+  statut              String    @default("brouillon") @db.VarChar(9) // brouillon | attente | signe
+  valeurs             Json // champs du formulaire (un grade y est gardé par sa clé)
+  grades              Json // { clé: nom du grade } au dernier enregistrement : le document garde le nom signé
+  pieceCle            String?   @map("piece_cle") @db.VarChar(200) // copie de la pièce d'identité prise à l'envoi ou à la signature
+  pieceUrl            String?   @map("piece_url") @db.VarChar(512)
+  pieceCleMini        String?   @map("piece_cle_mini") @db.VarChar(200)
+  pieceUrlMini        String?   @map("piece_url_mini") @db.VarChar(512)
+  jeton               String?   @unique @db.VarChar(48) // lien de signature à usage unique
+  expireLe            DateTime? @map("expire_le") @db.Timestamptz(6)
+  envoyeLe            DateTime? @map("envoye_le") @db.Timestamptz(6) // nul tant que le message n'est pas parti
+  envoyeParId         Int?      @map("compte_id") // qui a envoyé : prévenu sur son Accueil à la signature
+  signeLe             DateTime? @map("signe_le") @db.Timestamptz(6)
+  signataireDiscordId String?   @map("signataire_discord_id") @db.VarChar(22)
+  signatairePseudo    String?   @map("signataire_pseudo") @db.VarChar(100)
+  vuLe                DateTime? @map("vu_le") @db.Timestamptz(6) // signé ouvert par l'expéditeur : la tuile d'Accueil disparaît
+  gradeDecideLe       DateTime? @map("grade_decide_le") @db.Timestamptz(6) // grade appliqué ou gardé : la question ne se repose plus
+  creeLe              DateTime  @default(now()) @map("cree_le") @db.Timestamptz(6)
+  majLe               DateTime  @default(now()) @updatedAt @map("maj_le") @db.Timestamptz(6)
+
+  @@index([employeId])
+  @@map("documents_contrat")
 }

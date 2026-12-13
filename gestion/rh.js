@@ -182,6 +182,8 @@ async function ouvrirFicheEmploye(id, preremplissage) {
   for (const champ of ['employe-telephone', 'employe-rib']) $rh(champ).readOnly = !aDroitRh('sensible');
   // création : une seule rubrique ; fiche existante : Profil et Activité (l'historique n'existe qu'une fois la fiche créée)
   $rh('employe-onglets').classList.toggle('cache', !id);
+  $rh('onglet-fiche-contrat').classList.toggle('cache', !id || !['contrats-voir', 'sensible-voir', 'piece-voir'].every(aDroitRh));
+  contratsTravail.oublier();
   choisirOngletFiche('profil');
   dessinerPiece(id ? f : null);
   FICHE_ECRITURE = peutEcrire;
@@ -226,6 +228,9 @@ function choisirOngletFiche(nom) {
   document.querySelectorAll('[data-fiche-onglet]').forEach(b => { const actif = b.dataset.ficheOnglet === nom; b.classList.toggle('actif', actif); b.setAttribute('aria-selected', String(actif)); b.tabIndex = actif ? 0 : -1; });
   $rh('employe-panneau-profil').classList.toggle('cache', nom !== 'profil');
   $rh('employe-panneau-activite').classList.toggle('cache', nom !== 'activite');
+  $rh('employe-panneau-contrat').classList.toggle('cache', nom !== 'contrat');
+  $rh('fiche-rh-pied').classList.toggle('cache', nom === 'contrat' || !$rh('fiche-rh-pied').childElementCount);   // le contrat a ses propres boutons
+  if (nom === 'contrat') contratsTravail.charger(FICHE_OUVERTE);
   $rh('employe-enregistrer')?.classList.toggle('cache', nom !== 'profil');   // l'enregistrement ne concerne que le profil
   if (nom === 'activite') chargerJournal();
 }
@@ -244,7 +249,8 @@ document.querySelectorAll('[data-fiche-onglet]').forEach(b => {
   b.addEventListener('click', () => choisirOngletFiche(b.dataset.ficheOnglet));
   b.addEventListener('keydown', e => {   // flèches : on passe d'une rubrique à l'autre
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-    const autre = document.querySelector(`[data-fiche-onglet]:not([data-fiche-onglet="${b.dataset.ficheOnglet}"])`);
+    const onglets = [...document.querySelectorAll('[data-fiche-onglet]:not(.cache)')];
+    const autre = onglets[(onglets.indexOf(b) + (e.key === 'ArrowRight' ? 1 : onglets.length - 1)) % onglets.length];
     choisirOngletFiche(autre.dataset.ficheOnglet); autre.focus();
   });
 });
@@ -560,6 +566,23 @@ gestion.coque('rh').then(async moi => {
   const depart = location.hash.slice(1);
   if (depart === 'rh-bot' || depart === 'recrutement') ouvrirPanneauRh('candidatures');
   else if (PANNEAUX_RH.includes(depart)) ouvrirPanneauRh(depart);
+  // tuile « signé » de l'Accueil : la fiche, sur son onglet Contrat
+  const demande = new URLSearchParams(location.search);
+  if (demande.get('fiche')) {
+    await ouvrirFicheEmploye(Number(demande.get('fiche')));
+    if (demande.get('onglet') === 'contrat' && !$rh('onglet-fiche-contrat').classList.contains('cache')) choisirOngletFiche('contrat');
+  }
+});
+
+// pièce remplacée ou grade changé depuis l'onglet Contrat : la liste se relit (le Profil, à la prochaine ouverture)
+document.addEventListener('fiche-modifiee', async e => {
+  chargerRh();
+  if (e.detail !== FICHE_OUVERTE) return;
+  const f = await socle.api(`/api/rh/employes/${e.detail}`).catch(() => null);
+  if (!f || e.detail !== FICHE_OUVERTE) return;
+  $rh('employe-grade').value = f.grade;
+  $rh('employe-grade').dispatchEvent(new Event('change'));
+  dessinerPiece(f);
 });
 
 // dates à la française (le champ natif suivait la langue du navigateur : mm/jj/aaaa en anglais)

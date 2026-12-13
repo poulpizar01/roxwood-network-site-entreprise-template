@@ -26,6 +26,9 @@ const declarees: Permission[] = [
   { cle: 'rh-reactiver', domaine: RH, libelle: 'Réintégrer un ancien employé', description: 'Remettre un ancien employé dans l’effectif actif' },
   { cle: 'rh-desactiver', domaine: RH, libelle: 'Enregistrer un départ', description: 'Passer un employé en « ancien employé »' },
   { cle: 'rh-parametrer', domaine: RH, libelle: 'Paramétrer le recrutement', description: 'Régler le recrutement : origine (bot ou site), formulaire, pièces demandées, fiche créée à l’acceptation' },
+  // contrats de travail : le document porte le RIB et la pièce d'identité, d'où les droits exigés
+  { cle: 'rh-contrats-voir', domaine: RH, libelle: 'Consulter les contrats de travail', description: 'Voir les contrats et avenants des employés d’un grade sous le sien (et les siens)', requiert: ['rh-voir', 'rh-sensible-voir', 'rh-piece-voir'] },
+  { cle: 'rh-contrats', domaine: RH, libelle: 'Créer et modifier les contrats de travail', description: 'Préparer, envoyer pour signature et supprimer un contrat ou un avenant', requiert: ['rh-contrats-voir'] },
   // Facturation : factures et devis séparés (un vendeur établit des devis sans toucher aux factures) ; « Transformer en facture »
   // exige les deux. Le catalogue est à part : c'est aussi la liste des articles de la boutique, tenue par qui la gère.
   { cle: 'factures-voir', domaine: 'Facturation', libelle: 'Consulter les factures', description: 'Voir les factures, quelle que soit leur provenance, leur aperçu et les échéanciers' },

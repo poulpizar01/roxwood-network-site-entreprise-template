@@ -24,6 +24,7 @@ import { agenda } from './routes/agenda.js';
 import { apparence } from './routes/apparence.js';
 import { compte } from './routes/compte.js';
 import { compta } from './routes/compta.js';
+import { contratsTravail } from './routes/contrats-travail.js';
 import { contrats } from './routes/contrats.js';
 import { echeanciers } from './routes/echeanciers.js';
 import { paie } from './routes/paie.js';
@@ -55,6 +56,7 @@ export const entreprise: Entreprise = {
     grades: 'grades',
     rh: 'rh-voir',
     sanctions: 'rh-sanctions-voir',
+    'contrat-signature': 'public',   // l'employé signe par un lien à jeton, identité Discord vérifiée
     services: 'rh-voir',
     paie: 'paie-voir',
     parametres: 'parametres',
@@ -66,7 +68,7 @@ export const entreprise: Entreprise = {
   pagesPubliquesInactives,
 
   // apparence en premier : elle répond sur les adresses des images de la marque, avant le fichier livré
-  routes: [fermees, apparence, accueilPublic, agenda, rh, run, compta, contrats, echeanciers, paie, services, accueil, compte, ...routesVitrine, ...routesAvis, ...routesDemandes, ...routesRecrutement, ...routesBoutique, ...routesTombola],
+  routes: [fermees, apparence, accueilPublic, agenda, rh, contratsTravail, run, compta, contrats, echeanciers, paie, services, accueil, compte, ...routesVitrine, ...routesAvis, ...routesDemandes, ...routesRecrutement, ...routesBoutique, ...routesTombola],
 
   // page Paramètres (socle) : liens et réglages de ce site, déclarés dans parametres.ts
   parametres: PARAMETRES,
@@ -97,6 +99,7 @@ export const entreprise: Entreprise = {
     await tx.ecritureDot.updateMany({ where: { compteId }, data: { compteId: null } });
     await tx.apparenceImage.updateMany({ where: { compteId }, data: { compteId: null } });
     await tx.sanction.updateMany({ where: { compteId }, data: { compteId: null } });
+    await tx.documentContrat.updateMany({ where: { envoyeParId: compteId }, data: { envoyeParId: null } });
     await tx.historiqueEmploye.updateMany({ where: { compteId }, data: { compteId: null, auteur: '' } });   // l'historique reste, son auteur redevient anonyme
     await tx.contrat.updateMany({ where: { compteId }, data: { compteId: null } });
     await tx.declarationDot.updateMany({ where: { compteId }, data: { compteId: null } });
