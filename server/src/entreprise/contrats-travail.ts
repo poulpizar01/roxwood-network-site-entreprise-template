@@ -3,7 +3,7 @@
 // L'employé signe par un lien à jeton (identité Discord = celle de sa fiche) ou le RH écrit son nom à sa place.
 import crypto from 'node:crypto';
 import { join } from 'node:path';
-import type { Compte, DocumentContrat, Employe, Prisma } from '../generated/prisma/client.js';
+import { Prisma, type Compte, type DocumentContrat, type Employe } from '../generated/prisma/client.js';
 import { config } from '../socle/config.js';
 import { prisma } from '../socle/db.js';
 import { appelBot, botDiscordConfigure, ErreurDiscord, ID_DISCORD, posterMessage } from '../socle/discord.js';
@@ -31,6 +31,8 @@ export const modeleDe = (type: string): ModeleDocument => {
   return m;
 };
 export const titreDe = (d: Pick<DocumentContrat, 'type' | 'numero'>) => (d.type === 'contrat' ? 'Contrat de travail' : `Avenant n° ${d.numero}`);
+// envoyé ou signé, un document garde la description qui l'a produit : changer le document du site ne le change pas
+export const modeleDuDocument = (d: Pick<DocumentContrat, 'type' | 'modele'>) => (d.modele as ModeleDocument | null) ?? modeleDe(d.type);
 const champsDe = (m: ModeleDocument): Champ[] => m.sections.flatMap(s => s.champs.flat());
 const tient = (c: Condition | undefined, v: Valeurs) => !c || (c.vaut === undefined ? !!v[c.champ] : v[c.champ] === c.vaut);
 
@@ -106,7 +108,7 @@ export const documentsDe = (employeId: number) => prisma.documentContrat.findMan
 export function documentPublic(d: DocumentContrat) {
   return {
     id: d.id, type: d.type, numero: d.numero, titre: titreDe(d), statut: d.statut, valeurs: d.valeurs as Valeurs, grades: d.grades as Valeurs,
-    envoye: !!d.envoyeLe, expireLe: d.expireLe, signeLe: d.signeLe,
+    envoye: !!d.envoyeLe, expireLe: d.expireLe, signeLe: d.signeLe, modele: d.modele as ModeleDocument | null,
   };
 }
 
@@ -163,6 +165,7 @@ export async function enregistrer(acteur: Compte, e: Employe, id: number | null,
   const piece = action === 'brouillon' ? null : await copierPiece(m, e);
   const data = {
     valeurs, grades,
+    modele: action === 'brouillon' ? Prisma.DbNull : m as unknown as Prisma.InputJsonValue,
     statut: action === 'signer' ? 'signe' : action === 'envoyer' ? 'attente' : 'brouillon',
     jeton: action === 'envoyer' ? crypto.randomBytes(24).toString('hex') : null,
     expireLe: action === 'envoyer' ? new Date(Date.now() + VALIDITE_LIEN_MS) : null,

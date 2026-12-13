@@ -15,7 +15,8 @@ window.contratsTravail = (() => {
   const modeleDe = type => ETAT.modeles.find(m => m.type === type);
   const jourCourt = d => new Date(d).toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris' });
   const nomDe = d => (d.type === 'contrat' ? 'le contrat' : `l’avenant n° ${d.numero}`);
-  const urlPage = type => n => `/api/rh/contrats/pages/${type}/${n}`;
+  const urlPage = m => n => `/api/rh/contrats/pages/${m.images ?? m.type}/${n}`;
+  const modeleFige = d => d.modele ?? modeleDe(d.type);   // envoyé ou signé : la description gardée avec le document
   const adressePiece = id => `${id ? `/api/rh/contrats/${id}/piece` : `/api/rh/employes/${FICHE}/contrats/piece`}?v=${REMPLACEE}`;
   const grades = d => ({ ...Object.fromEntries(ETAT.grades.map(g => [g.cle, g.libelle])), ...(d?.grades || {}) });
 
@@ -43,7 +44,7 @@ window.contratsTravail = (() => {
     return `<span class="puce puce-or">À signer avant le ${jourCourt(d.expireLe)}</span>`;
   }
   function carte(d) {
-    const m = modeleDe(d.type), attente = d.statut !== 'signe';
+    const m = modeleFige(d), attente = d.statut !== 'signe';
     const b = (action, libelle, classe = 'btn-fantome') => `<button type="button" class="btn btn-petit ${classe}" data-contrat="${action}" data-id="${d.id}">${libelle}</button>`;
     return `<div class="contrat-carte${attente ? ' en-attente' : ''}">
       <div class="contrat-carte-tete"><strong>${esc(d.titre)}</strong>${etiquette(d)}</div>
@@ -134,9 +135,9 @@ window.contratsTravail = (() => {
   }
 
   function lire(d) {
-    const m = modeleDe(d.type);
+    const m = modeleFige(d);
     ouvrir(d.titre, '<div class="contrat-corps"><div class="contrat-pages" tabindex="0" role="region" aria-label="Document"></div></div>');
-    const vue = doc.creer(fenetre().querySelector('.contrat-pages'), m, { urlPage: urlPage(d.type), urlPiece: adressePiece(d.id) });
+    const vue = doc.creer(fenetre().querySelector('.contrat-pages'), m, { urlPage: urlPage(m), urlPiece: adressePiece(d.id) });
     vue.rendre(d.valeurs, grades(d));
     if (d.statut === 'signe') socle.api(`/api/rh/contrats/${d.id}/vu`, { method: 'POST', body: {} }).catch(() => {});
   }
@@ -188,7 +189,7 @@ window.contratsTravail = (() => {
       if (cursive && police) el.style.fontFamily = `"${police}", cursive`;
     }
     ED.vue = doc.creer(f.querySelector('.contrat-pages'), m, {
-      urlPage: urlPage(m.type), edition: true,
+      urlPage: urlPage(m), edition: true,
       libelles: Object.fromEntries(tousChamps(m).map(c => [c.cle, c.libelle])),
       surZone: z => montrer(z.champs.find(c => manquants().includes(c)) || z.champs[0]),
     });

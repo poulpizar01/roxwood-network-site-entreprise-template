@@ -11,7 +11,7 @@ import { limiter } from '../../socle/limites.js';
 import { identiteVerifiee } from '../../socle/routes/discord-leger.js';
 import {
   adressePiece, deciderGrade, documentPourSigner, documentPublic, documentsDe, dossierPages, DOCUMENTS, enregistrer, envoyerLien,
-  gradeAProposer, gradesDocument, modeleDe, prochainDocument, signer, supprimer, titreDe,
+  gradeAProposer, gradesDocument, modeleDuDocument, prochainDocument, signer, supprimer, titreDe,
 } from '../contrats-travail.js';
 import { Refus, traiter } from '../refus.js';
 import { droitsRh, nomComplet, peutVoirPiece, verifierHierarchie } from '../rh.js';
@@ -57,10 +57,9 @@ async function documentModifiable(req: Request) {
 
 // images privées (pages du site, pièces d'identité) : jamais gardées ni servies par une adresse publique
 const privee = (res: Response) => res.set('Cache-Control', 'private, no-store');
-function envoyerPage(res: Response, type: string, n: number) {
-  const m = modeleDe(type);
-  if (n < 1 || n > m.pages) throw new Refus('Page introuvable.', 404);
-  privee(res).sendFile(join(dossierPages, `${m.type}-${n}.jpg`), { cacheControl: false }, err => { if (err && !res.headersSent) res.status(404).end(); });
+function envoyerPage(res: Response, images: string, n: number) {
+  if (!/^[a-z0-9-]{1,40}$/.test(images) || n < 1 || n > 99) throw new Refus('Page introuvable.', 404);
+  privee(res).sendFile(join(dossierPages, `${images}-${n}.jpg`), { cacheControl: false }, err => { if (err && !res.headersSent) res.status(404).end(); });
 }
 async function envoyerPiece(res: Response, url: string | null) {
   if (!url) throw new Refus('Pièce d’identité introuvable.', 404);
@@ -81,10 +80,11 @@ contratsTravail.get('/api/rh/contrats/signature/:jeton', limite, traiter(async (
   const discord = identiteVerifiee(req);
   if (!discord) { res.json({ discord: null }); return; }
   const d = await duJeton(req);
-  res.json({ discord, modele: modeleDe(d.type), document: documentPublic(d), nom: nomComplet(d.employe), piece: !!adressePiece(d, d.employe) });
+  res.json({ discord, modele: modeleDuDocument(d), document: documentPublic(d), nom: nomComplet(d.employe), piece: !!adressePiece(d, d.employe) });
 }));
 contratsTravail.get('/api/rh/contrats/signature/:jeton/page/:n', limite, traiter(async (req, res) => {
-  envoyerPage(res, (await duJeton(req)).type, intParam(req, 'n'));
+  const m = modeleDuDocument(await duJeton(req));
+  envoyerPage(res, m.images ?? m.type, intParam(req, 'n'));
 }));
 contratsTravail.get('/api/rh/contrats/signature/:jeton/piece', limite, traiter(async (req, res) => {
   const d = await duJeton(req);
@@ -111,8 +111,8 @@ contratsTravail.get('/api/rh/employes/:id/contrats', ...lire, traiter(async (req
   });
 }));
 
-contratsTravail.get('/api/rh/contrats/pages/:type/:n', ...lire, traiter(async (req, res) => {
-  envoyerPage(res, String(req.params.type), intParam(req, 'n'));
+contratsTravail.get('/api/rh/contrats/pages/:images/:n', ...lire, traiter(async (req, res) => {
+  envoyerPage(res, String(req.params.images), intParam(req, 'n'));
 }));
 contratsTravail.get('/api/rh/employes/:id/contrats/piece', ...lire, traiter(async (req, res) => {
   await envoyerPiece(res, (await ficheVisible(req, intParam(req, 'id'))).pieceIdentiteUrl);

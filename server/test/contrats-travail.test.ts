@@ -4,7 +4,7 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Compte } from '../src/generated/prisma/client.js';
 import '../src/entreprise/index.js';   // d'abord : charge les routes dans l'ordre voulu (sinon dépendance circulaire)
-import { DOCUMENTS, enregistrer, lireValeurs, prochainDocument, signer, supprimer } from '../src/entreprise/contrats-travail.js';
+import { DOCUMENTS, enregistrer, lireValeurs, modeleDuDocument, prochainDocument, signer, supprimer } from '../src/entreprise/contrats-travail.js';
 import type { ModeleDocument } from '../src/entreprise/contrats-travail-documents.js';
 import { prisma } from '../src/socle/db.js';
 
@@ -45,10 +45,12 @@ test('un seul document en attente ; seul l’employé de la fiche signe, une foi
   assert.equal(await prochainDocument(acteur, await fiche(), [d]), null);
   await assert.rejects(signer(d.jeton!, identite('990000000000000702'), 'Test Contrat'), /autre personne/);
   await assert.rejects(signer(d.jeton!, identite(DISCORD), ' '), /nom pour signer/);
+  DOCUMENTS[0] = { ...modele('contrat'), pages: 9 };   // le site change son document après l'envoi
   await signer(d.jeton!, identite(DISCORD), 'Test Contrat');
   await assert.rejects(signer(d.jeton!, identite(DISCORD), 'Test Contrat'), /a déjà servi/);
   const signe = await prisma.documentContrat.findUniqueOrThrow({ where: { id: d.id } });
   assert.equal(signe.statut, 'signe');
+  assert.equal(modeleDuDocument(signe).pages, 1, 'le document signé garde la description de l’envoi');
   await assert.rejects(async () => enregistrer(acteur, await fiche(), d.id, { valeurs }, 'Testeur'), /ne se modifie plus/);
   await assert.rejects(supprimer(acteur, signe, 'Testeur'), /ne se supprime pas/);
   assert.equal((await prochainDocument(acteur, await fiche(), [signe]))?.type, 'avenant');

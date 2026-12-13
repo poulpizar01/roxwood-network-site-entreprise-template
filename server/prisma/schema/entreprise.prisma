@@ -902,6 +902,7 @@ model DocumentContrat {
   type                String    @db.VarChar(8) // contrat | avenant
   numero              Int       @default(0) // n° de l'avenant ; 0 pour le contrat
   statut              String    @default("brouillon") @db.VarChar(9) // brouillon | attente | signe
+  modele              Json? // description du document (zones, polices, images) à l'envoi ou à la signature
   valeurs             Json // champs du formulaire (un grade y est gardé par sa clé)
   grades              Json // { clé: nom du grade } au dernier enregistrement : le document garde le nom signé
   pieceCle            String?   @map("piece_cle") @db.VarChar(200) // copie de la pièce d'identité prise à l'envoi ou à la signature

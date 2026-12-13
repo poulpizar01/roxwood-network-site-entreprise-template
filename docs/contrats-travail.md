@@ -25,6 +25,10 @@ Le formulaire se construit à partir des `sections`. La section « Signatures »
 
 Les clés des champs sont enregistrées avec chaque document : ne pas les renommer une fois des documents créés.
 
+## Changer un document
+
+Un document envoyé ou signé garde sa description (zones, polices, nom des images). Pour une nouvelle version, ajoutez de **nouvelles** images sous un autre nom (`images: 'contrat-2027'` → `contrat-2027-1.jpg`…) et gardez les anciennes, ainsi que les polices : sans elles, les documents déjà signés ne s’afficheraient plus.
+
 ## Conservation et droits
 
 Permissions « Consulter les contrats de travail » (exige de voir téléphone, RIB et pièce d'identité) et « Créer et modifier les contrats de travail ». Les documents d'un employé parti sont effacés 90 jours après le départ, et avec sa fiche si elle est supprimée ; à annoncer dans `confidentialite.html`.
