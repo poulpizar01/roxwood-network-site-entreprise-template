@@ -909,6 +909,7 @@ window.gestion = {
     if (!el) return;
     el.textContent = '';
     if (!texte) return;
+    if (type !== 'succes') saisieRefusee();
     const div = document.createElement('div');
     div.className = `message message-${type === 'succes' ? 'succes' : 'erreur'}`;
     div.textContent = texte;
@@ -916,7 +917,7 @@ window.gestion = {
     // une fenêtre ou un tiroir ouvert recouvre la page : un message posé dans la page derrière resterait invisible
     // (l'action semblerait ne rien faire) — il est alors aussi annoncé en notification, au-dessus de la fenêtre
     if ([...document.querySelectorAll('.modale-fond:not(.cache)')].some(f => !f.contains(el))) notifier(texte, type);
-    if (type === 'succes') el.closest(FICHE)?.removeAttribute('data-saisie');   // enregistré : cette fiche repart de zéro
+    if (type === 'succes') oublierSaisie(el.closest(FICHE));   // enregistré : cette fiche repart de zéro
   },
 
   // Une liste en lignes (.liste-lignes) devient une liste de cartes quand sa place MESURÉE passe sous seuil (px) : la place
@@ -938,9 +939,9 @@ window.gestion = {
       fond.innerHTML = `<div class="modale modale-compacte" style="max-width:420px;" role="alertdialog" aria-modal="true" aria-labelledby="confirmer-titre" aria-describedby="confirmer-texte">
         <div class="modale-entete"><h2 class="modale-titre" id="confirmer-titre"></h2></div>
         <p style="margin-bottom:26px;" id="confirmer-texte"></p>
-        <div style="display:flex;gap:12px;flex-wrap:wrap;">
-          <button type="button" class="btn btn-danger" style="flex:1;" data-non>Annuler</button>
-          <button type="button" class="btn ${danger ? 'btn-danger' : 'btn-or'}" style="flex:1;" data-oui></button>
+        <div class="confirmer-boutons">
+          <button type="button" class="btn btn-danger" data-non>Annuler</button>
+          <button type="button" class="btn ${danger ? 'btn-danger' : 'btn-or'}" data-oui></button>
         </div></div>`;
       fond.querySelector('h2').textContent = titre;
       fond.querySelector('p').textContent = texte;
@@ -1191,6 +1192,7 @@ function pleinEcran(bouton, boite) {
 
 // Notification d'une action, en bas de l'écran ; une seule à la fois (empilées, elles masquaient la page)
 function notifier(texte, type = 'succes', annuler) {
+  if (type === 'erreur') saisieRefusee();
   let zone = document.getElementById('notifications');
   if (!zone) {
     zone = document.createElement('div');
@@ -1430,9 +1432,19 @@ document.addEventListener('input', ev => {
 }, true);
 // une date prise au calendrier (assets/js/champs-date.js) ne passe pas par le clavier : même effet qu’une frappe
 document.addEventListener('date-choisie', ev => { if (!ev.target.hasAttribute('data-sans-confirmation')) ev.target.closest(FICHE)?.setAttribute('data-saisie', ''); });
-document.addEventListener('submit', ev => ev.target.closest?.(FICHE)?.removeAttribute('data-saisie'), true);
+// à l’envoi, la saisie est mise de côté ; une erreur affichée ensuite la remet sous protection (refus du serveur)
+document.addEventListener('submit', ev => {
+  const f = ev.target.closest?.(FICHE);
+  if (!f?.hasAttribute('data-saisie')) return;
+  f.removeAttribute('data-saisie');
+  f.setAttribute('data-saisie-envoyee', '');
+}, true);
+function saisieRefusee() {
+  for (const f of document.querySelectorAll('[data-saisie-envoyee]')) { oublierSaisie(f); f.setAttribute('data-saisie', ''); }
+}
+function oublierSaisie(f) { f?.removeAttribute('data-saisie'); f?.removeAttribute('data-saisie-envoyee'); }
 // une fiche refermée repart de zéro à sa prochaine ouverture
-new MutationObserver(lot => lot.forEach(m => { if (m.target.matches?.('.cache[data-saisie]')) m.target.removeAttribute('data-saisie'); }))
+new MutationObserver(lot => lot.forEach(m => { if (m.target.matches?.('.cache')) oublierSaisie(m.target); }))
   .observe(document.documentElement, { attributes: true, attributeFilter: ['class'], subtree: true });
 document.addEventListener('click', async ev => {
   const fond = ev.target.closest?.(FICHE);

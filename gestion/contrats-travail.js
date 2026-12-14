@@ -316,7 +316,6 @@ window.contratsTravail = (() => {
     while (envoi.aConfirmer) {
       const { texte, pour, confirme } = envoi.aConfirmer;
       const accord = gestion.confirmer(texte, 'Envoyer dans ce ticket\u00a0?', 'Envoyer dans ce ticket', { danger: false });
-      document.querySelector('[role=alertdialog] [data-oui]').style.flexBasis = 'auto';   // libellé long : il passe à la ligne au lieu d’être coupé
       if (!await accord) {
         envoi = { erreur: `Rien n’a été envoyé à ${pour} sur Discord. « Renvoyer le lien » reposera la question.` };
         break;

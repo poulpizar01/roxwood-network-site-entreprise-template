@@ -953,7 +953,6 @@ async function envoyerApresAccord(url, aConfirmer) {
     const { texte, pour, confirme } = aConfirmer;
     const nonParti = cause => r.avertissements.push(`Le message n’est pas parti pour ${pour}${cause} : à prévenir vous-même.`);
     const accord = gestion.confirmer(texte, "Envoyer dans ce ticket\u00a0?", "Envoyer dans ce ticket", { danger: false });
-    document.querySelector("[role=alertdialog] [data-oui]").style.flexBasis = "auto";   // libellé long : il passe à la ligne au lieu d’être coupé
     if (!await accord) { nonParti(""); break; }
     try {
       const s = await socle.api(url, { method: "POST", body: { confirme } });
@@ -1273,6 +1272,8 @@ async function rendreParMembre() {
     ${jours.map(d => { const es = parJour.get(formaterDateISO(d)) || []; return `<td data-libelle="${echapper(nomCourtJour(d))} ${d.getDate()}">${es.map(puce).join("")}</td>`; }).join("")}
   </tr>`;
   const entete = document.getElementById("parmembre-entete");
+  // 190 px pour le nom, 90 px par jour : un mois passe en cartes au lieu d'écraser ses colonnes
+  entete.closest("table").style.setProperty("--parmembre-largeur", `${190 + 90 * jours.length}px`);
   entete.innerHTML = `<th data-titre>Employé</th>${jours.map(d => `<th>${capitaliser(nomCourtJour(d))} ${d.getDate()}</th>`).join("")}`;
   const corps = document.getElementById("parmembre-corps");
   const lignesPersonnes = [...parPersonne.entries()].sort((a, b) => a[0].localeCompare(b[0], "fr")).map(([nom, parJour]) => ligne(nom, parJour));

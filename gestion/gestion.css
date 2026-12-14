@@ -141,6 +141,9 @@ label, .eyebrow-label {
 .btn-large { height: 52px; padding: 0 34px; font-size: var(--fs-2); }
 /* petit écran : un long libellé passe à la ligne plutôt que de déborder de la page */
 @media (max-width: 480px) { .btn-large { height: auto; min-height: 52px; padding: 12px 22px; white-space: normal; text-align: center; max-width: 100%; } }
+/* gestion.confirmer : chaque bouton garde la largeur de son libellé ; un libellé long passe à la ligne, jamais coupé */
+.confirmer-boutons { display: flex; flex-wrap: wrap; gap: 12px; }
+.confirmer-boutons .btn { flex: 1 1 auto; height: auto; min-height: 40px; padding-block: 8px; white-space: normal; }
 .btn-petit { height: 34px; padding: 0 16px; font-size: var(--fs-2); }
 
 .btn-or {
@@ -670,7 +673,7 @@ label.d8-switch::before { content: ""; position: absolute; inset: -1px 0; }
 /* ---- badges de statut (point + libellé) ---- */
 .puce { font-size: var(--fs-1); letter-spacing: 0.12em; font-weight: 500; padding: 0 10px; height: 24px; }
 .puce-ok::before, .puce-off::before, .puce-or::before, .puce-masquee::before, .puce-alerte::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-.puce-ok { color: #78d4a0; background: var(--ok-soft); }   /* vert éclairci : 5,35:1 sur --bg3 (4,31:1 avec --ok) */
+.puce-ok { color: var(--ok-texte, var(--ok)); background: var(--ok-soft); }   /* --ok-texte (theme.css) : pour un thème où --ok se lit mal sur --ok-soft */
 .puce-masquee { background: var(--bg3); color: var(--text-faint); }
 .puce-alerte { color: var(--alerte); background: var(--alerte-soft); }
 
@@ -2038,7 +2041,7 @@ small { font-size: max(var(--fs-1), 0.85em); }   /* jamais sous 12 px (le <small
 .dot-entete { margin: 24px 0 14px; }
 .dot-entete .compta-aide { min-height: 1.5em; }
 .dot-entete-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-.lien-bouton { padding: 0; border: 0; background: none; font: inherit; color: var(--accent-dark); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.lien-bouton { min-height: 24px; padding: 0; border: 0; background: none; font: inherit; color: var(--accent-dark); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 /* bandeau de verrouillage : une seule teinte neutre que la semaine soit déjà figée ou en attente de l'être — ni une
    erreur ni un avertissement, juste un état de la donnée */
 .dot-bandeau {
@@ -3227,7 +3230,7 @@ button.echeancier-ligne-ouvrir:hover, button.echeancier-ligne-ouvrir:focus-visib
 .echeancier-type--paiement { background: var(--accent-soft); color: var(--accent-clair); }
 
 /* lien d'appoint dans une phrase (ex. « Ce n'est pas vous ? ») : un bouton qui se lit comme un lien */
-.lien-discret { background: none; border: 0; padding: 0; font: inherit; color: var(--accent-clair); text-decoration: underline; cursor: pointer; }
+.lien-discret { min-height: 24px; background: none; border: 0; padding: 0; font: inherit; color: var(--accent-clair); text-decoration: underline; cursor: pointer; }
 
 /* ---- Vitrine (vitrine.html) : un service = une carte (photo, nom, extrait) ; son nom ouvre la fiche, et toute la
    carte avec lui (::after), sauf les flèches d'ordre posées au-dessus ---- */
@@ -3524,7 +3527,7 @@ p.service-apercu-titre { margin-bottom: 8px; font-size: var(--fs-6); font-weight
 .cm-etapes [aria-pressed=true]:hover { background: var(--accent-dark); color: var(--on-accent); }
 .cm-etapes [aria-pressed=true] i { background: #fff; border-color: #fff; }
 .cm-statut-aide { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; margin: 10px 0 0; font-size: var(--fs-2); color: var(--text-faint); }
-.cm-lien-rouge { padding: 0; border: 0; background: none; color: var(--erreur); font: inherit; text-decoration: underline; cursor: pointer; }
+.cm-lien-rouge { min-height: 24px; padding: 0; border: 0; background: none; color: var(--erreur); font: inherit; text-decoration: underline; cursor: pointer; }
 .cm-annulee { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-radius: var(--radius); background: var(--erreur-soft); font-size: var(--fs-3); }
 .cm-annulee p { margin: 0; color: var(--text); }
 .cm-table { width: 100%; border-collapse: collapse; font-size: var(--fs-4); }
@@ -3577,7 +3580,7 @@ p.service-apercu-titre { margin-bottom: 8px; font-size: var(--fs-6); font-weight
 .cm-journal { margin: 10px 0 0; padding: 0; list-style: none; font-size: var(--fs-3); }
 .cm-journal li { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 10px; padding: 4px 0; }
 .cm-journal time { color: var(--text-faint); font-variant-numeric: tabular-nums; }
-.cm-details summary { cursor: pointer; font-size: var(--fs-3); color: var(--text-muted); }
+.cm-details summary { min-height: 24px; line-height: 24px; cursor: pointer; font-size: var(--fs-3); color: var(--text-muted); }
 #cm-panneau-reglages { padding-top: 20px; }
 #cm-panneau-reglages .rh-section { margin-bottom: 28px; }
 #cm-panneau-reglages .rh-titre { margin-bottom: 6px; }
