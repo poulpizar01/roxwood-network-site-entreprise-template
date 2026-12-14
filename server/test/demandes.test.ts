@@ -13,7 +13,9 @@ import { construireOverwritesSalon } from '../src/entreprise/salon-dossier.js';
 const DISCORD = '900000000000000902';
 const identite = { id: DISCORD, pseudo: 'zz-test-demandeur' };
 const ids: number[] = [];
+const SIMULTANE = '900000000000000912';
 after(async () => {
+  await prisma.demande.deleteMany({ where: { discordId: SIMULTANE } });
   const contrats = await prisma.contrat.findMany({ where: { partenaire: { startsWith: 'zz-test' } }, select: { id: true } });
   await prisma.echeancier.deleteMany({ where: { contratId: { in: contrats.map(c => c.id) } } });
   await prisma.contrat.deleteMany({ where: { id: { in: contrats.map(c => c.id) } } });
@@ -56,6 +58,11 @@ test('statuts : transitions exactes, une seule prise en charge', async () => {
   await changerStatutDemande(id, 'en_cours', 1);
   await assert.rejects(changerStatutDemande(id, 'en_cours', 2), (e: { status?: number }) => e.status === 409);
   await assert.rejects(changerStatutDemande(id, 'nimporte', 1), /invalide/);
+});
+
+test('dépôt : des envois simultanés ne laissent qu’une demande ouverte', async () => {
+  const r = await Promise.allSettled(Array.from({ length: 8 }, () => creerDemande(base, { id: SIMULTANE, pseudo: 'zz-test' })));
+  assert.equal(r.filter(x => x.status === 'fulfilled').length, 1);
 });
 
 test('conversion en contrat : exige « en cours », reprend le salon, marque la demande traitée', async () => {
