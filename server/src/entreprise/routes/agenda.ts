@@ -4,7 +4,8 @@
 // permission « agenda-types ». L'identité vient toujours de la session ; un événement qu'on ne voit pas répond 404,
 // comme un événement inexistant.
 // « Perso » pour quelqu'un d'autre : son ID Discord est lu dans sa fiche RH ; le bot poste l'événement dans son ticket
-// (catégories réglées dans Paramètres), sinon en message privé. Texte seul (un embed disparaît sans « Intégrer des
+// (catégories réglées dans Paramètres), sinon en message privé ; un ticket aussi ouvert à une autre personne attend une
+// confirmation (douteTicket). Texte seul (un embed disparaît sans « Intégrer des
 // liens ») et seule la personne est mentionnée. Si rien n'a pu partir, l'événement est créé quand même et l'auteur le sait.
 import { Router, type Request } from 'express';
 import type { EvenementAgenda, InvitationAgenda } from '../../generated/prisma/client.js';
@@ -14,7 +15,7 @@ import { appelBot, ErreurDiscord, posterMessage } from '../../socle/discord.js';
 import { auDessusDe, estAdmin, gradeDe, tousLesGrades } from '../../socle/droits.js';
 import { body, couleur, entier, intParam, permission, text, valide } from '../../socle/http.js';
 import { site } from '../../socle/site.js';
-import { ajoutsNonDetenus, choisirTicket, droitsAgenda, droitsInclusDansConsultation, estDestination, gradeAccordable, modifiable, parisVersDate, peutCreer, peutInviter, peutValiderAbsences, voit, type Destination, type DroitsAgenda } from '../agenda-regles.js';
+import { ajoutsNonDetenus, choisirTicket, douteTicket, droitsAgenda, droitsInclusDansConsultation, estDestination, gradeAccordable, modifiable, parisVersDate, peutCreer, peutInviter, peutValiderAbsences, texteDoute, voit, type Destination, type Doute, type DroitsAgenda } from '../agenda-regles.js';
 import { idsRegles } from '../parametres.js';
 import { Refus, traiter } from '../refus.js';
 import { nomComplet } from '../rh.js';
@@ -140,6 +141,10 @@ const lireSalons = (): Promise<unknown> | null => {
   return appelBot('GET', `/guilds/${config.discord.guildId}/channels`).catch(e => { console.error('[agenda] salons du serveur :', pourquoi(e)); return null; });
 };
 
+// ticket aussi ouvert à quelqu'un d'autre ? (rien à confirmer quand le message partira en privé)
+const douteDe = async (salons: unknown, discordId: string, vus?: Map<string, Promise<string | null>>) =>
+  salons ? douteTicket(salons, discordId, idsRegles('agenda_categories_tickets'), config.discord.guildId, appelBot, vus) : null;
+
 async function prevenir(discordId: string, nom: string, ev: Parameters<typeof texteMessage>[1], auteur: string, salons: Promise<unknown> | null): Promise<Envoi> {
   const rien = (avertissement: string): Envoi => ({ prevenu: '', discordSalonId: null, discordMessageId: null, avertissement });
   if (!config.discord.botToken) return rien(`${nom} n’a pas été prévenu sur Discord : le bot n’est pas relié au site.`);
@@ -168,10 +173,18 @@ async function prevenir(discordId: string, nom: string, ev: Parameters<typeof te
 // Sinon, avec beaucoup d'invités ou un Discord lent, la page dépassait le délai du serveur web : erreur affichée alors
 // que l'événement était créé, et l'agent le recréait en double.
 const EN_PARALLELE = 4, DELAI_REPONSE_MS = 20_000;
-async function prevenirInvitations(invitations: InvitationAgenda[], ev: Parameters<typeof texteMessage>[1], auteur: string) {
+async function prevenirInvitations(invitations: InvitationAgenda[], ev: Parameters<typeof texteMessage>[1], auteur: string, confirme: Record<string, unknown> = {}) {
   const envois: { nom: string; prevenu: Envoi['prevenu']; avertissement: string }[] = [];
-  if (!invitations.length) return { envois, enCours: 0 };
-  const salons = lireSalons(), file = [...invitations];
+  if (!invitations.length) return { envois, enCours: 0, aConfirmer: null };
+  const salons = lireSalons(), file: InvitationAgenda[] = [];
+  // les tickets partagés sont écartés avant tout envoi : la réponse doit les annoncer tous, pas en perdre en arrière-plan
+  const doutes: { id: number; nom: string; doute: Doute }[] = [], vus = new Map<string, Promise<string | null>>();
+  for (const inv of invitations) {
+    const doute = await douteDe(await salons, inv.discordId, vus);
+    if (doute && confirme[inv.id] !== doute.cle) doutes.push({ id: inv.id, nom: inv.nom, doute });
+    else file.push(inv);
+  }
+  const aEnvoyer = file.length;
   const travailleur = async () => {
     for (let inv = file.shift(); inv; inv = file.shift()) {
       const invitation = inv;
@@ -185,12 +198,15 @@ async function prevenirInvitations(invitations: InvitationAgenda[], ev: Paramete
       } catch (e) { console.error('[agenda] invitation non prévenue :', e); envois.push({ nom: invitation.nom, prevenu: '', avertissement: `${invitation.nom} n’a pas pu être prévenu sur Discord : prévenez-le vous-même.` }); }
     }
   };
-  const tous = Promise.all(Array.from({ length: Math.min(EN_PARALLELE, invitations.length) }, travailleur));
+  const tous = Promise.all(Array.from({ length: Math.min(EN_PARALLELE, aEnvoyer) }, travailleur));
   let minuteur: NodeJS.Timeout | undefined;
   await Promise.race([tous, new Promise(r => { minuteur = setTimeout(r, DELAI_REPONSE_MS); })]);
   clearTimeout(minuteur);
   // copie : la liste continue de se remplir en arrière-plan
-  return { envois: [...envois], enCours: invitations.length - envois.length };
+  const aConfirmer = doutes.length
+    ? { texte: texteDoute(doutes), pour: doutes.map(d => d.nom).join(', '), confirme: Object.fromEntries(doutes.map(d => [d.id, d.doute.cle])) }
+    : null;
+  return { envois: [...envois], enCours: aEnvoyer - envois.length, aConfirmer };
 }
 
 // prévenir l'auteur d'une absence de la décision (approbation ou refus), dans son ticket sinon en message privé
@@ -202,22 +218,29 @@ function texteDecisionAbsence(discordId: string, e: { jour: Date; jourFin: Date 
     approuve ? `✅ Ton absence du ${quand} a été **approuvée**.` : `❌ Ton absence du ${quand} a été **refusée**${motifRefus ? ` : ${echapperMarkdown(motifRefus)}` : '.'}`,
     '', `*Décidé par ${echapperMarkdown(valideur)} · ${echapperMarkdown(site.nom)}*`].join('\n').slice(0, 2000);
 }
-async function prevenirDecisionAbsence(e: EvenementAgenda, approuve: boolean, motifRefus: string | null, valideur: string): Promise<string> {
-  if (!e.compteId) return '';
-  const compte = await prisma.compte.findUnique({ where: { id: e.compteId }, select: { discordId: true } });
-  if (!compte) return '';
-  if (!config.discord.botToken) return 'L’auteur n’a pas été prévenu sur Discord : le bot n’est pas relié au site.';
+type Decision = { avertissement: string; aConfirmer: { texte: string; pour: string; confirme: string } | null };
+async function prevenirDecisionAbsence(e: EvenementAgenda, approuve: boolean, motifRefus: string | null, valideur: string, confirme?: unknown): Promise<Decision> {
+  const fini = (avertissement = ''): Decision => ({ avertissement, aConfirmer: null });
+  if (!e.compteId) return fini();
+  const compte = await prisma.compte.findUnique({ where: { id: e.compteId }, select: { discordId: true, nom: true, pseudo: true } });
+  if (!compte) return fini();
+  if (!config.discord.botToken) return fini('L’auteur n’a pas été prévenu sur Discord : le bot n’est pas relié au site.');
   const contenu = { content: texteDecisionAbsence(compte.discordId, e, approuve, motifRefus, valideur) };
   try {
     const salons = await lireSalons();
     const ticket = salons ? choisirTicket(salons, compte.discordId, idsRegles('agenda_categories_tickets')) : null;
-    if (ticket) { await posterMessage(ticket, contenu, [compte.discordId]); return ''; }
+    const doute = await douteDe(salons, compte.discordId);
+    if (doute && confirme !== doute.cle) {
+      const nom = (await fichesDesAuteurs([e.compteId])).get(e.compteId) ?? compte.nom ?? compte.pseudo;
+      return { avertissement: '', aConfirmer: { texte: texteDoute([{ nom, doute }]), pour: nom, confirme: doute.cle } };
+    }
+    if (ticket) { await posterMessage(ticket, contenu, [compte.discordId]); return fini(); }
     const prive = await appelBot('POST', '/users/@me/channels', { recipient_id: compte.discordId }) as { id?: unknown } | null;
     await posterMessage(String(prive?.id ?? ''), contenu, [compte.discordId]);
-    return '';
+    return fini();
   } catch (err) {
     const cause = err instanceof ErreurDiscord && err.statut === 403 ? 'ses messages privés sont fermés' : pourquoi(err);
-    return `L’auteur n’a pas pu être prévenu sur Discord (${cause}) : prévenez-le vous-même.`;
+    return fini(`L’auteur n’a pas pu être prévenu sur Discord (${cause}) : prévenez-le vous-même.`);
   }
 }
 
@@ -439,9 +462,10 @@ agenda.post('/api/agenda', ...valide, traiter(async (req, res) => {
     },
     include: { invitations: true },
   });
-  const { envois, enCours } = await prevenirInvitations(e.invitations, { ...d, jour: String(b.jour), jourFin: String(b.jour_fin) }, auteur);
+  const { envois, enCours, aConfirmer } = await prevenirInvitations(e.invitations, { ...d, jour: String(b.jour), jourFin: String(b.jour_fin) }, auteur);
   res.status(201).json({
     id: e.id,
+    aConfirmer,
     notifications: envois.map(({ nom, prevenu }) => ({ nom, prevenu })),
     en_cours: enCours,
     avertissements: envois.map(x => x.avertissement).filter(Boolean),
@@ -547,7 +571,7 @@ agenda.put('/api/agenda/:id', ...valide, traiter(async (req, res) => {
       : [];
   });
   const auteur = req.compte.nom || req.compte.pseudo;
-  const { envois, enCours } = await prevenirInvitations(ajoutes, { ...d, jour: String(b.jour), jourFin: String(b.jour_fin) }, auteur);
+  const { envois, enCours, aConfirmer } = await prevenirInvitations(ajoutes, { ...d, jour: String(b.jour), jourFin: String(b.jour_fin) }, auteur);
   const avertissements = envois.map(x => x.avertissement).filter(Boolean);
   let annulations = 0;
   for (const invitation of retires) {
@@ -555,7 +579,18 @@ agenda.put('/api/agenda/:id', ...valide, traiter(async (req, res) => {
     if (!avertissement && invitation.prevenu) annulations++;
     if (avertissement) avertissements.push(avertissement);
   }
-  res.json({ ok: true, notifications: envois.map(({ nom, prevenu }) => ({ nom, prevenu })), en_cours: enCours, annulations, avertissements });
+  res.json({ ok: true, notifications: envois.map(({ nom, prevenu }) => ({ nom, prevenu })), en_cours: enCours, annulations, avertissements, aConfirmer });
+}));
+
+// envoi confirmé aux invités dont le ticket est partagé : ceux pas encore prévenus, et seulement sur le ticket montré
+agenda.post('/api/agenda/:id/prevenir', ...valide, traiter(async (req, res) => {
+  const { e } = await modifiableOuRefus(req);
+  const brut = body(req).confirme;
+  const confirme = brut && typeof brut === 'object' ? brut as Record<string, unknown> : {};
+  const ev = { titre: e.titre, jour: e.jour.toISOString().slice(0, 10), jourFin: e.jourFin.toISOString().slice(0, 10), heureDebut: e.heureDebut, heureFin: e.heureFin, notes: e.notes };
+  const invitations = e.invitations.filter(i => !i.prevenu && Object.hasOwn(confirme, i.id));
+  const { envois, enCours, aConfirmer } = await prevenirInvitations(invitations, ev, req.compte.nom || req.compte.pseudo, confirme);
+  res.json({ notifications: envois.map(({ nom, prevenu }) => ({ nom, prevenu })), en_cours: enCours, avertissements: envois.map(x => x.avertissement).filter(Boolean), aConfirmer });
 }));
 
 agenda.delete('/api/agenda/:id', ...valide, traiter(async (req, res) => {
@@ -582,6 +617,14 @@ agenda.post('/api/agenda/:id/absence', ...valide, traiter(async (req, res) => {
     data: { statutAbsence: approuve ? 'approuve' : 'refuse', absenceDecideLe: new Date(), absenceMotifRefus: motifRefus },
   });
   if (!count) throw new Refus('Absence introuvable ou déjà traitée.', 404);
-  const avertissement = await prevenirDecisionAbsence(e, approuve, motifRefus, req.compte.nom || req.compte.pseudo);
-  res.json({ ok: true, approuve, avertissement });
+  res.json({ ok: true, approuve, ...await prevenirDecisionAbsence(e, approuve, motifRefus, req.compte.nom || req.compte.pseudo) });
+}));
+
+// décision déjà enregistrée, message retenu par un ticket partagé : envoi après confirmation
+agenda.post('/api/agenda/:id/absence/prevenir', ...valide, traiter(async (req, res) => {
+  const e = await prisma.evenementAgenda.findUnique({ where: { id: intParam(req, 'id') } });
+  if (!e || (e.statutAbsence !== 'approuve' && e.statutAbsence !== 'refuse')) throw new Refus('Absence introuvable ou pas encore décidée.', 404);
+  if (e.compteId === req.compte.id || !peutValiderAbsences(await droitsDe(req))) throw new Refus('Vous n’avez pas le droit de valider les absences.', 403);
+  const r = await prevenirDecisionAbsence(e, e.statutAbsence === 'approuve', e.absenceMotifRefus, req.compte.nom || req.compte.pseudo, body(req).confirme);
+  res.json({ notifications: [], avertissements: r.avertissement ? [r.avertissement] : [], aConfirmer: r.aConfirmer });
 }));

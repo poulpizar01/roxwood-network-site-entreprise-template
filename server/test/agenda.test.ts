@@ -2,7 +2,7 @@
 // Une erreur ici ouvrirait un événement de direction à tout le monde sans rien d'anormal à l'écran.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ajoutsNonDetenus, choisirTicket, droitsAgenda, droitsInclusDansConsultation, gradeAccordable, modifiable, parisVersDate, peutCreer, peutInviter, peutValiderAbsences, voit } from '../src/entreprise/agenda-regles.js';
+import { ajoutsNonDetenus, choisirTicket, droitsAgenda, droitsInclusDansConsultation, gradeAccordable, modifiable, parisVersDate, peutCreer, peutInviter, peutValiderAbsences, voit, douteTicket, texteDoute } from '../src/entreprise/agenda-regles.js';
 
 const GRADES = ['patron', 'directeur', 'manager', 'agent'];   // du sommet à la base
 const ev = (destination: string, destinationGrade: string | null = null, compteId: number | null = 99, invitesDiscordIds: string[] = [], statutAbsence: string | null = null) =>
@@ -146,4 +146,22 @@ test('on n’accorde que des droits d’agenda qu’on a soi-même ; retirer ou 
   assert.deepEqual(ajoutsNonDetenus(manager, manager.consulter, ['manager'], []), [], 'retirer : toujours permis');
   const proprietaire = droitsAgenda(G, null, true, null);
   assert.deepEqual(ajoutsNonDetenus(proprietaire, proprietaire.consulter, [], G), [], 'le propriétaire a tout');
+});
+
+test('un ticket aussi ouvert à une autre personne est signalé ; bots, rôles et partis ne comptent pas', async () => {
+  const moi = '411111111111111111', client = '422222222222222222', bot = '433333333333333333', parti = '444444444444444444', cat = '1100000000000000000';
+  const salon = (id: string, ...membres: string[]) => ({ id, name: 'ticket-zz', type: 0, parent_id: cat, permission_overwrites: [{ id: '455555555555555555', type: 0 }, ...membres.map(m => ({ id: m, type: 1 }))] });
+  const appel = async (_m: 'GET', chemin: string) => {
+    if (chemin.endsWith(bot)) return { user: { bot: true } };
+    if (chemin.endsWith(parti)) throw { code: 10007 };
+    if (chemin.endsWith(client)) return { nick: null, user: { username: 'client' } };
+    throw new Error('Discord ne répond pas');
+  };
+  const chercher = (salons: unknown) => douteTicket(salons, moi, [cat], '1', appel);
+  assert.equal(await chercher([salon('1300000000000000001', moi, bot, parti)]), null);
+  // le ticket propre à la personne est plus ancien que celui du client où elle a été ajoutée : c'est ce dernier qui est choisi
+  const doute = await chercher([salon('1300000000000000001', moi), salon('1300000000000000002', client, moi, bot)]);
+  assert.deepEqual(doute, { salon: 'ticket-zz', noms: ['client'], cle: `1300000000000000002:${client}` });
+  assert.match(texteDoute([{ nom: 'Jean Test', doute: doute! }]), /Jean Test, «\s*ticket-zz\s*», est aussi ouvert à une autre personne : client\./);
+  assert.equal((await chercher([salon('1300000000000000003', moi, '466666666666666666')]))?.noms.length, 1, 'membre illisible : compté, dans le doute');
 });

@@ -4,9 +4,13 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import express from 'express';
-import '../src/entreprise/index.js';   // d'abord : charge les routes dans l'ordre voulu (sinon dépendance circulaire)
+import { entreprise } from '../src/entreprise/index.js';   // d'abord : charge les routes dans l'ordre voulu (sinon dépendance circulaire)
 import { prisma } from '../src/socle/db.js';
 import { chargerGrades } from '../src/socle/droits.js';
+import { config } from '../src/socle/config.js';
+import { appelBot } from '../src/socle/discord.js';
+import { declarerParametres } from '../src/socle/parametres.js';
+import { definirReglage, reglage } from '../src/socle/reglages.js';
 import { agenda } from '../src/entreprise/routes/agenda.js';
 
 const GRADES = { direction: { cle: 'zz-test-ad', position: 940 }, employe: { cle: 'zz-test-ae', position: 950 } };
@@ -99,4 +103,38 @@ test('déclarer une absence : sans titre ni horaire, le titre se déduit ; modif
   assert.equal(apres.statutAbsence, 'en_attente');
   assert.equal(apres.absenceDecideLe, null);
   assert.equal((await appel('auteur', 'POST', '/api/agenda', { absence: true, jour: '2031-07-09', jour_fin: '2031-07-08' })).status, 400, 'fin avant le début');
+});
+
+test('ticket partagé : la décision et l’événement sont enregistrés, rien ne part sans la confirmation montrée', { skip: !config.discord.simulation }, async () => {
+  const cle = 'site.agenda_categories_tickets', avant = reglage(cle), categorie = '900000000000000103';
+  declarerParametres(entreprise.parametres ?? []);
+  const fiche = await prisma.employe.create({ data: { idUnique: 'zz-test-ag', idUniqueNormalise: 'zz-test-ag', prenom: 'Zz', nom: 'Invité', gradeCle: GRADES.employe.cle, discordId: COMPTES.auteur } });
+  try {
+    await prisma.agendaDroitsGrade.update({ where: { gradeCle: GRADES.direction.cle }, data: { creer: [GRADES.employe.cle] } });   // le droit d’inviter
+    await definirReglage(cle, categorie);
+    await appelBot('POST', `/guilds/${config.discord.guildId}/channels`, { name: 'ticket-zz-test', parent_id: categorie, permission_overwrites: [{ id: COMPTES.auteur, type: 1 }, { id: COMPTES.autre, type: 1 }] });
+    type Demande = { texte: string; confirme: unknown } | null;
+    const e = await absence();
+    const r = await appel('direction', 'POST', `/api/agenda/${e.id}/absence`, { approuve: true });
+    assert.match((r.json.aConfirmer as Demande)!.texte, /ticket-zz-test/);
+    assert.equal((await prisma.evenementAgenda.findUniqueOrThrow({ where: { id: e.id } })).statutAbsence, 'approuve');
+    const suite = `/api/agenda/${e.id}/absence/prevenir`;
+    assert.ok((await appel('direction', 'POST', suite, { confirme: 'autre-chose' })).json.aConfirmer);
+    assert.equal((await appel('auteur', 'POST', suite, { confirme: (r.json.aConfirmer as Demande)!.confirme })).status, 403);
+    assert.equal((await appel('direction', 'POST', suite, { confirme: (r.json.aConfirmer as Demande)!.confirme })).json.aConfirmer, null);
+
+    const cree = await appel('direction', 'POST', '/api/agenda', { titre: 'zz-test rendez-vous', jour: '2031-06-10', jour_fin: '2031-06-10', heure_debut: '10:00', heure_fin: '11:00', destination: 'perso', invites_employe_ids: [fiche.id] });
+    assert.equal(cree.status, 201);
+    evenements.push(cree.json.id as number);
+    const invitation = () => prisma.invitationAgenda.findFirstOrThrow({ where: { evenementId: cree.json.id as number } });
+    assert.equal((await invitation()).prevenu, '');
+    const envoyer = (confirme: unknown) => appel('direction', 'POST', `/api/agenda/${cree.json.id}/prevenir`, { confirme });
+    assert.ok((await envoyer({ [(await invitation()).id]: 'autre-chose' })).json.aConfirmer);
+    assert.equal((await invitation()).prevenu, '');
+    assert.equal((await envoyer((cree.json.aConfirmer as Demande)!.confirme)).json.aConfirmer, null);
+    assert.equal((await invitation()).prevenu, 'ticket');
+  } finally {
+    await definirReglage(cle, avant ?? null);
+    await prisma.employe.deleteMany({ where: { id: fiche.id } });
+  }
 });

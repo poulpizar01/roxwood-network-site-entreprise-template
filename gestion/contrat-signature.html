@@ -20,7 +20,7 @@
        et le signe. Lien à jeton envoyé sur Discord (ticket ou message privé), valable 7 jours, usage unique. Rien n'est
        montré avant la connexion Discord, et seulement à la personne de la fiche (le document porte son RIB et sa pièce
        d'identité). Serveur : /api/rh/contrats/signature/:jeton (routes/contrats-travail.ts). -->
-  <div class="ecran-connexion">
+  <div class="ecran-connexion ecran-signature">
     <main class="carte-connexion" style="max-width:720px;">
       <div class="logo-connexion"><img src="/assets/logo-mini.png" alt="" width="64" height="64"><span>{{nom}}</span></div>
       <h1 class="connexion-titre" id="titre-page">Signer un document</h1>
@@ -33,16 +33,16 @@
       <p class="champ-aide cache" id="bloc-compte">Connecté en tant que <strong id="pseudo-connecte"></strong>. <button type="button" class="lien-discret" id="changer-compte">Se déconnecter</button></p>
       <section id="etape-document" class="cache">
         <p class="champ-aide" id="resume-document"></p>
-        <div class="modale-boutons" style="margin-top:0;"><button type="button" class="btn btn-fantome" id="bouton-relire" aria-expanded="false" aria-controls="pages-document">Relire le document</button></div>
-        <div class="contrat-pages cache" id="pages-document" style="max-height:70vh;margin-top:12px;" tabindex="0" role="region" aria-label="Document"></div>
+        <div class="contrat-pages" id="pages-document" role="region" aria-label="Document"></div>
         <form id="formulaire-signature" novalidate style="margin-top:14px;">
           <div class="champ"><label for="signature-nom">Votre signature</label><input type="text" id="signature-nom" maxlength="100" autocomplete="off" required></div>
           <p class="champ-aide">Identité confirmée par Discord. Votre nom s’inscrit dans la zone « Signature de l’employé(e) » avec « Lu et certifié conforme ».</p>
+          <div id="zone-message-signature" role="alert"></div>
           <div class="modale-boutons"><button type="submit" class="btn btn-or">Signer</button></div>
         </form>
       </section>
       <section id="etape-fini" class="cache">
-        <p class="client-contrat">C’est signé : l’équipe en est informée.</p>
+        <p class="client-contrat" id="message-fini" tabindex="-1">C’est signé : l’équipe en est informée.</p>
       </section>
     </main>
   </div>
@@ -62,7 +62,7 @@
       ETAT = r;
       const { modele: m, document: d } = r, titre = d.type === 'contrat' ? 'Contrat de travail' : d.titre;
       $('titre-page').textContent = titre;
-      $('resume-document').textContent = `${titre} · ${m.pages} page${m.pages > 1 ? 's' : ''}`;
+      $('resume-document').textContent = `${titre} · ${m.pages} page${m.pages > 1 ? 's' : ''}. Relisez-le, puis signez en bas de la page.`;
       montrer('etape-document', true);
       const nom = $('signature-nom'), police = m.zones.find(z => z.signature === 'employe' && z.police)?.police;
       nom.value = r.nom;
@@ -75,24 +75,24 @@
     // le document se remplit avec le nom qu'on tape, comme il sera signé
     const apercu = () => VUE?.rendre({ ...ETAT.document.valeurs, sig: $('signature-nom').value.trim() }, ETAT.document.grades);
     $('signature-nom').addEventListener('input', apercu);
-    $('bouton-relire').addEventListener('click', () => {
-      const ouvert = $('pages-document').classList.toggle('cache') === false;
-      $('bouton-relire').setAttribute('aria-expanded', String(ouvert));
-      apercu();
-    });
     $('formulaire-signature').addEventListener('submit', async e => {
       e.preventDefault();
       gestion.message('zone-message', '');
+      gestion.message('zone-message-signature', '');
       const nom = $('signature-nom').value.trim();
-      if (!nom) { gestion.message('zone-message', 'Écrivez votre nom pour signer.'); $('signature-nom').focus(); return; }
+      if (!nom) { gestion.message('zone-message-signature', 'Écrivez votre nom pour signer.'); $('signature-nom').focus(); return; }
       try {
         await socle.api(adresse, { method: 'POST', body: { nom } });
         montrer('etape-document', false);
         montrer('etape-fini', true);
+        $('message-fini').focus();   // le formulaire a disparu : sans cela, la réussite n'est annoncée à personne
       } catch (err) {
         // identité Discord expirée (15 minutes) : sans ce bouton, l'erreur ne laisserait aucun moyen de se reconnecter
-        if (err.status === 401) { montrer('etape-document', false); montrer('bloc-compte', false); montrer('bloc-connexion', true); }
-        gestion.message('zone-message', err.message);
+        if (err.status === 401) {
+          montrer('etape-document', false); montrer('bloc-compte', false); montrer('bloc-connexion', true);
+          gestion.message('zone-message', err.message);
+          $('lien-connexion').focus();
+        } else gestion.message('zone-message-signature', err.message);
       }
     });
     $('lien-connexion').href = `/api/discord/connecter?next=${encodeURIComponent(`/gestion/contrat-signature.html?jeton=${JETON}`)}`;

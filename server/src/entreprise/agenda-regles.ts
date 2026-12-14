@@ -110,7 +110,7 @@ export function parisVersDate(jour: string, heure: string): Date {
   return new Date(naif - decalage(premier));   // second passage : jour de changement d'heure
 }
 
-export type SalonDiscord = { id?: unknown; type?: unknown; parent_id?: unknown; permission_overwrites?: { id?: unknown; type?: unknown }[] };
+export type SalonDiscord = { id?: unknown; name?: unknown; type?: unknown; parent_id?: unknown; permission_overwrites?: { id?: unknown; type?: unknown }[] };
 
 // ticket le plus récent de la personne : salon texte d'une des catégories réglées où elle a une permission à son nom
 // (un bot de tickets ouvre ainsi le salon à celui qui l'a créé). Les ID Discord croissent avec le temps.
@@ -121,4 +121,40 @@ export function choisirTicket(salons: unknown, discordId: string, categories: re
     .map(c => BigInt(String(c.id)));
   if (!tickets.length) return null;
   return String(tickets.reduce((a, b) => (b > a ? b : a)));
+}
+
+// ---- ticket partagé avec quelqu'un d'autre ----
+// Un bot de tickets ouvre aussi des salons à du staff : le ticket le plus récent d'une personne peut être celui d'un client
+// ou d'un candidat. Toute autre permission nominative (bots exclus ; les rôles ne comptent pas) suspend l'envoi : l'appelant
+// ne poste qu'après confirmation, et `cle` lie cette confirmation au salon et aux personnes qui ont été montrés.
+export type Doute = { salon: string; noms: string[]; cle: string };
+type MembreDiscord = { nick?: unknown; user?: { bot?: unknown; global_name?: unknown; username?: unknown } } | null;
+const INCONNU = 'un compte non identifié';
+
+export async function douteTicket(salons: unknown, discordId: string, categories: readonly string[], serveur: string,
+  appel: (methode: 'GET', chemin: string) => Promise<unknown>, vus = new Map<string, Promise<string | null>>()): Promise<Doute | null> {
+  const ticket = choisirTicket(salons, discordId, categories);
+  if (!ticket) return null;
+  const salon = (salons as SalonDiscord[]).find(c => String(c?.id) === ticket)!;
+  const autres = (salon.permission_overwrites ?? []).filter(o => String(o.type) === '1' && String(o.id) !== discordId && /^\d{15,22}$/.test(String(o.id))).map(o => String(o.id)).sort();
+  // null : un bot, ou une personne partie du serveur (elle ne lit plus rien) ; illisible : comptée, dans le doute
+  const nomDe = (id: string) => {
+    let nom = vus.get(id);
+    if (!nom) vus.set(id, nom = appel('GET', `/guilds/${serveur}/members/${id}`).then(
+      m => { const x = m as MembreDiscord; return x?.user?.bot ? null : String(x?.nick || x?.user?.global_name || x?.user?.username || INCONNU); },
+      (e: { code?: unknown } | null) => (e?.code === 10007 ? null : INCONNU)));
+    return nom;
+  };
+  const personnes = (await Promise.all(autres.map(async id => ({ id, nom: await nomDe(id) })))).filter(p => p.nom !== null);
+  return personnes.length ? { salon: String(salon.name ?? 'ticket'), noms: personnes.map(p => p.nom!), cle: `${ticket}:${personnes.map(p => p.id).join(',')}` } : null;
+}
+
+// texte de la fenêtre de confirmation : une seule, qui liste tous les tickets concernés
+export function texteDoute(cas: { nom: string; doute: Doute }[]): string {
+  const salon = (d: Doute) => `« ${d.salon} »`;
+  if (cas.length === 1) {
+    const { nom, doute: d } = cas[0], seul = d.noms.length === 1;
+    return `Le ticket trouvé pour ${nom}, ${salon(d)}, est aussi ouvert à ${seul ? 'une autre personne' : 'd’autres personnes'} : ${d.noms.join(', ')}. C’est peut-être le ticket d’un client ou d’un candidat, et ${seul ? 'il pourra' : 'ces personnes pourront'} lire ce message.`;
+  }
+  return `Les tickets trouvés sont aussi ouverts à d’autres personnes : ${cas.map(c => `pour ${c.nom}, ${salon(c.doute)} (${c.doute.noms.join(', ')})`).join(' ; ')}. Ce sont peut-être des tickets de clients ou de candidats, et ces personnes pourront lire le message.`;
 }

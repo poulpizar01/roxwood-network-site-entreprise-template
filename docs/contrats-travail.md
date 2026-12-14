@@ -17,6 +17,7 @@ Le formulaire se construit à partir des `sections`. La section « Signatures »
 - `source` : d'où vient la valeur proposée (`nomEmploye`, `rib`, `telephone`, `gradeFiche`, `arrivee`, `aujourdhui`, `auteurNom`, `auteurGrade`, ou `contrat:<champ>` pour reprendre le contrat signé dans un avenant).
 - `champPoste` : le champ `grade` qui désigne le poste ; après signature, il est proposé pour la fiche.
 - `aCompleter` : comment nommer un champ que la fiche ne remplit pas, avec son article (« la date de naissance ») ; la fiche sans contrat les annonce (« Il vous restera à compléter … »).
+- `auMoins` (saisie `nombre`) : la clé d’un autre champ nombre qui sert de minimum (ex. la prime maximale `auMoins` la minimale). Contrôlé par le serveur à l’envoi et à la signature.
 - Convention : le champ `nom` est le nom de l'employé (il pré-remplit sa signature à la main).
 
 ## Zones
@@ -24,6 +25,14 @@ Le formulaire se construit à partir des `sections`. La section « Signatures »
 `x`, `y`, `w`, `h`, `s` (corps) sont en points d'une page A4 (595 × 842), l'origine en haut à gauche ; `d` place depuis le bord droit. `texte` est un gabarit : `{champ}`, `{champ|min}` (minuscule initiale), `{champ|de}` (« de » ou « d’ »), `**gras**`, `__souligné__`. `si` n'affiche la zone que si un champ a une valeur (ou la valeur donnée). `signature` marque une zone de signature ; `photo` la zone de la pièce d'identité.
 
 Les clés des champs sont enregistrées avec chaque document : ne pas les renommer une fois des documents créés.
+
+## Texte des pages
+
+Les pages sont des images : sans `texte` (une entrée par page, le texte fixe des articles, retours à la ligne compris), un lecteur d’écran ne lit que les zones variables. Fourni, il s’affiche replié sous chaque page (« Lire le texte de la page n »), lisible aussi sur téléphone.
+
+## Envoi sur Discord
+
+Le lien part dans le ticket de l’employé, sinon en message privé. Si le ticket trouvé est aussi ouvert à une autre personne (bots exclus), rien ne part sans confirmation ; le document reste enregistré.
 
 ## Changer un document
 

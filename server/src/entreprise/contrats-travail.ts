@@ -11,7 +11,7 @@ import { gradeDe, peut, tousLesGrades } from '../socle/droits.js';
 import { actualiserGrades } from '../socle/grades-imposes.js';
 import { enregistrerImage, retirerImage, type ImageEnregistree } from '../socle/images.js';
 import type { IdentiteVerifiee } from '../socle/routes/discord-leger.js';
-import { choisirTicket } from './agenda-regles.js';
+import { choisirTicket, douteTicket, texteDoute, type Doute } from './agenda-regles.js';
 import { DOCUMENTS, type Champ, type Condition, type ModeleDocument } from './contrats-travail-documents.js';
 import { idsRegles } from './parametres.js';
 import { Refus } from './refus.js';
@@ -23,6 +23,7 @@ export { DOCUMENTS };
 export const dossierPages = join(config.root, 'server', 'src', 'entreprise', 'documents');
 const VALIDITE_LIEN_MS = 7 * 24 * 3600e3;
 const CONSERVATION_JOURS = 90;
+const PARTI = 'Cet employé est parti : un lien de signature ne s’envoie qu’à un employé actif.';
 
 export type Valeurs = Record<string, string>;
 export const modeleDe = (type: string): ModeleDocument => {
@@ -55,6 +56,8 @@ export function lireValeurs(m: ModeleDocument, brut: unknown, complet: boolean):
       grades[v] = g.libelle;
     } else if (c.saisie === 'date' && v && !jourValide(v)) throw new Refus(`${c.libelle} : date invalide.`);
     else if (c.saisie === 'nombre' && v && !/^\d{1,9}$/.test(v)) throw new Refus(`${c.libelle} : des chiffres uniquement.`);
+    const min = c.auMoins ? champs.find(x => x.cle === c.auMoins) : undefined;
+    if (complet && min && v && valeurs[min.cle] && tient(c.si, valeurs) && Number(v) < Number(valeurs[min.cle])) throw new Refus(`${c.libelle} : ne peut pas être inférieur à « ${min.libelle} ».`);
   }
   for (const cle of ['sigE', 'fait'] as const) valeurs[cle] = texte(cle);
   if (valeurs.fait && !jourValide(valeurs.fait)) throw new Refus('Fait le : date invalide.');
@@ -171,7 +174,7 @@ export async function enregistrer(acteur: Compte, e: Employe, id: number | null,
   if (action === 'envoyer') {
     if (valeurs.modeSig !== 'discord') throw new Refus('Choisissez « Envoyer un lien à signer ».');
     if (!e.discordId) throw new Refus('Reliez d’abord la fiche à son compte Discord.', 409);
-    if (e.statut !== 'actif') throw new Refus('Cet employé est parti : un lien de signature ne s’envoie qu’à un employé actif.', 409);
+    if (e.statut !== 'actif') throw new Refus(PARTI, 409);
   }
   if (action === 'signer' && valeurs.modeSig !== 'main') throw new Refus('Choisissez « Écrire son nom ici ».');
   if (fichier && !droitsRh(acteur).has('piece')) throw new Refus('Vous n’avez pas le droit de gérer les pièces d’identité.', 403);
@@ -226,13 +229,19 @@ export async function supprimer(acteur: Compte, d: DocumentContrat, nomActeur: s
 
 // ---------- envoi sur Discord : ticket de l'employé, sinon message privé ----------
 
-export type Envoi = { ou: 'ticket' | 'prive' } | { erreur: string };
+export type Envoi = { ou: 'ticket' | 'prive' } | { erreur: string } | { aConfirmer: { texte: string; pour: string; confirme: string } };
 
-async function deposer(discordId: string, content: string): Promise<'ticket' | 'prive'> {
+// un ticket aussi ouvert à une autre personne n'est utilisé qu'avec la confirmation de ce qui a été montré (`confirme`)
+async function deposer(discordId: string, content: string, confirme: unknown): Promise<'ticket' | 'prive' | { doute: Doute }> {
   const categories = idsRegles('agenda_categories_tickets');
   const salons = categories.length ? await appelBot('GET', `/guilds/${config.discord.guildId}/channels`) : null;
   const ticket = salons ? choisirTicket(salons, discordId, categories) : null;
-  if (ticket) { await posterMessage(ticket, { content }, [discordId]); return 'ticket'; }
+  if (ticket) {
+    const doute = await douteTicket(salons, discordId, categories, config.discord.guildId, appelBot);
+    if (doute && confirme !== doute.cle) return { doute };
+    await posterMessage(ticket, { content }, [discordId]);
+    return 'ticket';
+  }
   const prive = await appelBot('POST', '/users/@me/channels', { recipient_id: discordId }) as { id?: unknown } | null;
   if (!prive || !ID_DISCORD.test(String(prive.id))) throw new ErreurDiscord(0, 'Discord n’a pas ouvert la conversation privée.');
   await posterMessage(String(prive.id), { content });
@@ -241,16 +250,18 @@ async function deposer(discordId: string, content: string): Promise<'ticket' | '
 
 // Envoie (ou renvoie) le lien d'un document en attente. Un lien expiré est remplacé. L'échec ne défait rien : le
 // document reste « Pas encore envoyé » et le lien se renvoie.
-export async function envoyerLien(acteur: Compte, d: DocumentContrat, e: Employe): Promise<Envoi> {
+export async function envoyerLien(acteur: Compte, d: DocumentContrat, e: Employe, confirme?: unknown): Promise<Envoi> {
   if (d.statut !== 'attente') throw new Refus('Ce document n’attend pas de signature.', 409);
   if (!e.discordId) throw new Refus('Reliez d’abord la fiche à son compte Discord.', 409);
+  if (e.statut !== 'actif') throw new Refus(PARTI, 409);
   const jeton = d.jeton && d.expireLe && d.expireLe.getTime() > Date.now() ? d.jeton : crypto.randomBytes(24).toString('hex');
   await prisma.documentContrat.update({ where: { id: d.id }, data: { jeton, expireLe: new Date(Date.now() + VALIDITE_LIEN_MS), envoyeParId: acteur.id } });
   if (!botDiscordConfigure()) return { erreur: 'Le bot Discord n’est pas relié au site : demandez-le à la personne qui s’occupe du site.' };
   const prenom = e.prenom.replace(/[\\*_~`|>@#[\]()-]/g, c => `\\${c}`);
   const quoi = d.type === 'contrat' ? 'contrat de travail' : 'avenant';
   try {
-    const ou = await deposer(e.discordId, `Bonjour ${prenom}, votre **${quoi}** est prêt. Relisez-le puis signez-le : [lien valable 7 jours](${config.baseUrl}/gestion/contrat-signature.html?jeton=${jeton}).`);
+    const ou = await deposer(e.discordId, `Bonjour ${prenom}, votre **${quoi}** est prêt. Relisez-le puis signez-le : [lien valable 7 jours](${config.baseUrl}/gestion/contrat-signature.html?jeton=${jeton}).`, confirme);
+    if (typeof ou !== 'string') return { aConfirmer: { texte: texteDoute([{ nom: nomComplet(e), doute: ou.doute }]), pour: nomComplet(e), confirme: ou.doute.cle } };
     await prisma.documentContrat.update({ where: { id: d.id }, data: { envoyeLe: new Date() } });
     return { ou };
   } catch (err) {
@@ -310,14 +321,15 @@ export async function deciderGrade(acteur: Compte, e: Employe, documentId: numbe
 
 // documents signés par l'employé que la personne qui les a envoyés n'a pas encore traités (Accueil)
 export async function signaturesAVoir(compte: Compte): Promise<{ employeId: number; texte: string }[]> {
-  const docs = await prisma.documentContrat.findMany({ where: { envoyeParId: compte.id, statut: 'signe', signataireDiscordId: { not: null }, gradeDecideLe: null }, include: { employe: true }, orderBy: { signeLe: 'asc' }, take: 20 });
+  // pas de « take » en base : les documents déjà vus, sans grade à confirmer, gardent gradeDecideLe vide et rempliraient la page
+  const docs = await prisma.documentContrat.findMany({ where: { envoyeParId: compte.id, statut: 'signe', signataireDiscordId: { not: null }, gradeDecideLe: null }, select: { type: true, valeurs: true, vuLe: true, employeId: true, employe: true }, orderBy: { signeLe: 'desc' } });
   return docs.flatMap(d => {
     const champ = DOCUMENTS.find(m => m.type === d.type)?.champPoste;
     const grade = champ ? (d.valeurs as Valeurs)[champ] : '';
     const aConfirmer = !!grade && grade !== d.employe.gradeCle && !!gradeDe(grade) && peut(compte, 'comptes');
     if (!aConfirmer && d.vuLe) return [];
     return [{ employeId: d.employeId, texte: `${d.type === 'contrat' ? 'contrat' : 'avenant'} signé par ${nomComplet(d.employe)}${aConfirmer ? ' : grade à confirmer' : ''}` }];
-  });
+  }).slice(0, 20);
 }
 
 // fiche supprimée : ses documents partent avec elle (cascade), leurs copies de pièce vont au nettoyage du stockage

@@ -945,6 +945,27 @@ document.addEventListener("keydown", ev => {
   }
 });
 
+// Ticket aussi ouvert à une autre personne : rien n'est parti. On demande ; le serveur revérifie à l'envoi, et redemande
+// si le ticket a changé. Annulé : l'action reste enregistrée, la page dit que le message n'est pas parti.
+async function envoyerApresAccord(url, aConfirmer) {
+  const r = { notifications: [], avertissements: [], en_cours: 0 };
+  while (aConfirmer) {
+    const { texte, pour, confirme } = aConfirmer;
+    const nonParti = cause => r.avertissements.push(`Le message n’est pas parti pour ${pour}${cause} : à prévenir vous-même.`);
+    const accord = gestion.confirmer(texte, "Envoyer dans ce ticket\u00a0?", "Envoyer dans ce ticket", { danger: false });
+    document.querySelector("[role=alertdialog] [data-oui]").style.flexBasis = "auto";   // libellé long : il passe à la ligne au lieu d’être coupé
+    if (!await accord) { nonParti(""); break; }
+    try {
+      const s = await socle.api(url, { method: "POST", body: { confirme } });
+      r.notifications.push(...s.notifications);
+      r.avertissements.push(...s.avertissements);
+      r.en_cours += s.en_cours || 0;
+      aConfirmer = s.aConfirmer;
+    } catch (e) { nonParti(` (${e.message})`); break; }
+  }
+  return r;
+}
+
 document.getElementById("formulaire-evenement").addEventListener("submit", async ev => {
   ev.preventDefault();
   gestion.message("zone-message-modale-evenement", "");
@@ -1013,6 +1034,13 @@ document.getElementById("formulaire-evenement").addEventListener("submit", async
     AGENDA_REF = new Date(jour + "T00:00");
     fermerModaleEvenement();
     await chargerAgenda(false);
+    if (reponse?.aConfirmer) {
+      const suite = await envoyerApresAccord(`/api/agenda/${reponse.id || id}/prevenir`, reponse.aConfirmer);
+      reponse.notifications.push(...suite.notifications);
+      reponse.avertissements.push(...suite.avertissements);
+      reponse.en_cours += suite.en_cours;
+      await chargerAgenda(false);
+    }
     const tickets = reponse?.notifications?.filter(n => n.prevenu === "ticket").length || 0;
     const prives = reponse?.notifications?.filter(n => n.prevenu === "prive").length || 0;
     const resume = [
@@ -1060,6 +1088,11 @@ async function validerAbsence(approuve) {
     gestion.notifier(approuve ? "Absence approuvée ✓" : "Absence refusée ✓");
     if (reponse?.avertissement) gestion.message("zone-message-agenda", reponse.avertissement);
     chargerAgenda(false);
+    if (reponse?.aConfirmer) {
+      const { avertissements } = await envoyerApresAccord(`/api/agenda/${id}/absence/prevenir`, reponse.aConfirmer);
+      if (avertissements.length) gestion.message("zone-message-agenda", avertissements.join(" "));
+      else gestion.notifier("Auteur prévenu sur Discord ✓");
+    }
   } catch (e) {
     gestion.message("zone-message-modale-evenement", e.message);
   }
