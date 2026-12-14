@@ -3,7 +3,7 @@
 # - code monté depuis le poste : pages, CSS et JS servis tels quels (rafraîchir le navigateur) ;
 #   serveur lancé depuis les sources TypeScript (tsx) ; après une modification de server/src :
 #   docker compose restart app
-# - migrations Prisma appliquées au démarrage ; nouvelle migration après une modification de schema.prisma :
+# - migrations Prisma appliquées au démarrage ; nouvelle migration après une modification de server/prisma/schema/entreprise.prisma :
 #   docker compose exec app npx prisma migrate dev --name <description>
 # - connexion sans Discord (DEV_LOGIN) ; images envoyées dans ./uploads sur le poste
 services:

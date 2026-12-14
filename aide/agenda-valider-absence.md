@@ -16,6 +16,8 @@ Une absence déclarée dans l'agenda doit être validée. Les boutons de décisi
 
 L'auteur est prévenu sur Discord. Si ce message ne part pas, la décision est quand même enregistrée et la page affiche un avertissement.
 
+Si le ticket de l'auteur est aussi ouvert à quelqu'un d'autre, la page demande d'abord votre accord. Si vous annulez, la décision reste enregistrée : prévenez-le vous-même.
+
 ::: info
 Une absence refusée reste visible un mois, avec son motif, puis disparaît.
 :::

@@ -12,7 +12,7 @@ import { modulesActifs, moduleActif } from '../socle/site.js';
 // Une page, une permission ou une adresse citée par plusieurs modules existe dès que l'un d'eux est allumé (catalogue : boutique
 // ou facturation). L'ordre compte : pour une même page, le dernier module allumé donne son niveau d'accès.
 export const MODULES: Record<string, { pages: Record<string, string>; permissions: string[]; publiques?: string[]; api?: string[]; requiert?: string[] }> = {
-  // deux onglets, chacun avec sa permission (vitrine-voir, postes-voir) : la page est ouverte à tout compte validé
+  // deux onglets, chacun avec sa permission : la page s’ouvre avec l’une des deux « voir » (vitrine-voir, postes-voir)
   vitrine: { pages: { vitrine: 'vitrine-voir|postes-voir' }, permissions: ['vitrine-voir', 'vitrine', 'postes-voir', 'postes'] },
   avis: { pages: { avis: 'avis-voir' }, permissions: ['avis-voir', 'avis'], publiques: ['avis'] },
   demandes: { pages: { demandes: 'demandes-voir' }, permissions: ['demandes-voir', 'demandes-gerer'] },

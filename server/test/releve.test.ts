@@ -20,13 +20,13 @@ test('montants collés : séparateurs de milliers et décimales', () => {
 test('ligne récap : TOTAL ou Totaux, jamais un membre', () => {
   assert.ok(estLigneTotal(['TOTAL', '-', '5']));
   assert.ok(estLigneTotal([' Totaux ']));
-  assert.ok(!estLigneTotal(['Total Silva']));
+  assert.ok(!estLigneTotal(['Total Durand']));
 });
 
 test('CA brut : somme des membres, sans la ligne TOTAL (fausse après un retrait)', () => {
   const colonnes = ['Nom', 'Rang', 'Total run', 'Total entreprise'];
   const lignes = [
-    ['Javier Silva', 'Co-patron', '999', '12 000 $'],
+    ['Camille Durand', 'Co-patron', '999', '12 000 $'],
     ['Lina Morel', 'Stagiaire', '1', '3,500'],
     ['TOTAL', '-', '1000', '99 999'],
   ];

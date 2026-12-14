@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  aFacturer, contratTermine, etatsPeriodes, finPeriodeEnCours, indexPeriode, periode, prochaineEcheance, verifierPlage,
+  contratTermine, finPeriodeEnCours, indexPeriode, periode, prochaineEcheance, verifierPlage,
 } from '../src/entreprise/contrats-periodes.js';
 
 test('mensuel commencé un 31 : ramené au dernier jour des mois courts, sans dériver', () => {
@@ -38,20 +38,6 @@ test('échéances et fin de la période en cours', () => {
   assert.equal(finPeriodeEnCours('2026-10-22', 'hebdomadaire', '2026-10-10'), '2026-10-28');
 });
 
-test('à facturer : périodes commencées non couvertes, d’un bloc', () => {
-  const c = { dateDebut: '2026-10-01', dateFin: null, periodicite: 'hebdomadaire' as const };
-  const etats = etatsPeriodes(c, [{ id: 7, periodeDebut: '2026-10-01', periodeFin: '2026-10-07', payee: true }], '2026-10-25');
-  assert.deepEqual(etats.map(e => e.etat), ['payee', 'a-facturer', 'a-facturer', 'a-facturer', 'a-venir']);
-  assert.deepEqual(aFacturer(etats), { debut: '2026-10-08', fin: '2026-10-28', nombre: 3 });
-  assert.equal(aFacturer(etatsPeriodes(c, [{ id: 8, periodeDebut: '2026-10-01', periodeFin: '2026-10-28', payee: false }], '2026-10-25')), null);
-});
-
-test('contrat terminé : plus de période après sa fin, la dernière se facture en entier', () => {
-  const c = { dateDebut: '2026-10-01', dateFin: '2026-10-10', periodicite: 'hebdomadaire' as const };
-  const etats = etatsPeriodes(c, [], '2026-10-25');
-  assert.deepEqual(etats.map(e => [e.debut, e.fin, e.etat]), [['2026-10-01', '2026-10-07', 'a-facturer'], ['2026-10-08', '2026-10-14', 'a-facturer']]);
-});
-
 test('plage demandée : calée sur les périodes, commencée, jamais facturée deux fois', () => {
   const c = { dateDebut: '2026-10-01', dateFin: null, periodicite: 'hebdomadaire' as const };
   const deja = [{ id: 1, periodeDebut: '2026-10-08', periodeFin: '2026-10-14', payee: false }];
@@ -60,4 +46,8 @@ test('plage demandée : calée sur les périodes, commencée, jamais facturée d
   assert.ok('refus' in verifierPlage(c, [], '2026-10-29', '2026-11-04', '2026-10-25'));
   assert.ok('refus' in verifierPlage(c, deja, '2026-10-01', '2026-10-14', '2026-10-25'));
   assert.deepEqual(verifierPlage(c, deja, '2026-10-15', '2026-10-21', '2026-10-25'), { nombre: 1 });
+  // contrat terminé : la dernière période entamée se facture en entier, plus rien après
+  const fini = { ...c, dateFin: '2026-10-10' };
+  assert.deepEqual(verifierPlage(fini, [], '2026-10-08', '2026-10-14', '2026-10-25'), { nombre: 1 });
+  assert.ok('refus' in verifierPlage(fini, [], '2026-10-15', '2026-10-21', '2026-10-25'));
 });

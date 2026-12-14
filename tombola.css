@@ -1,6 +1,6 @@
 /* ENTREPRISE — ticket de tombola imprimé, le même sur l'accueil et sur la page Quota (tickets écrits par
    server/src/entreprise/tombola.ts). Couleurs et polices du thème ; --ticket-fond, --ticket-tiree et --ticket-tiree-texte
-   (theme.css) permettent de les ajuster. Fichier à la racine : les {{cle}} y sont remplacés. */
+   (theme.css) permettent de les ajuster. Fichier à la racine : les mots entre doubles accolades y sont remplacés. */
 .tk{--cut:220px;position:relative;display:grid;grid-template-columns:minmax(0,1fr) var(--cut);border-radius:10px;overflow:hidden;font-family:var(--body);text-align:left;
  -webkit-mask:radial-gradient(circle at calc(100% - var(--cut)) 0,transparent 14px,#000 14.5px) top/100% 51% no-repeat,radial-gradient(circle at calc(100% - var(--cut)) 100%,transparent 14px,#000 14.5px) bottom/100% 51% no-repeat;
  mask:radial-gradient(circle at calc(100% - var(--cut)) 0,transparent 14px,#000 14.5px) top/100% 51% no-repeat,radial-gradient(circle at calc(100% - var(--cut)) 100%,transparent 14px,#000 14.5px) bottom/100% 51% no-repeat}

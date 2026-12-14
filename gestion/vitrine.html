@@ -176,7 +176,6 @@
         <div class="service-fiche-pied">
           <button type="button" class="btn btn-danger cache" id="service-supprimer"><svg class="ico" aria-hidden="true"><use href="#ico-trash"></use></svg> Supprimer</button>
           <span class="param-modifie" id="service-modifie" hidden><span class="param-modifie-long">Modifications non enregistrées</span><span class="param-modifie-court">Non enregistré</span></span>
-          <button type="button" class="btn btn-danger" id="service-annuler">Annuler</button>
           <button type="submit" class="btn btn-or" id="service-enregistrer" data-zone="enregistrer-service">Ajouter</button>
         </div>
       </form>
@@ -427,8 +426,6 @@
       finally { $('service-enregistrer').disabled = false; }
     });
 
-    // Annuler = la croix : même garde « Fermer sans enregistrer ? » si la fiche a été modifiée
-    $('service-annuler').addEventListener('click', () => $('fermer-modale-service').click());
     $('service-supprimer').addEventListener('click', async () => {
       if (!fiche) return;
       const ok = await gestion.confirmer('Ce service sera définitivement supprimé. Il disparaîtra de la page d’accueil.', `Supprimer « ${fiche.nom} » ?`, 'Supprimer le service');

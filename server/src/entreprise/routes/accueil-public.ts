@@ -41,8 +41,8 @@ function donneesAccueil(): Promise<Donnees> {
   return cacheAccueil.entree.donnees as Promise<Donnees>;
 }
 
-// Menu de la vitrine : un seul, le même sur chaque page publique, écrit ici d'après les modules allumés (avant, chaque page
-// avait le sien et il changeait d'une page à l'autre). Remplace le <nav class="menu"> de la page servie.
+// Menu de la vitrine : un seul, le même sur chaque page publique, écrit ici d'après les modules allumés. Remplace le
+// <nav class="menu"> de la page servie.
 async function menuVitrine(courante: string): Promise<string> {
   const liens: [string, string][] = [];
   if (moduleActif('vitrine')) {

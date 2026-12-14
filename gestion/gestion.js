@@ -234,7 +234,7 @@ function enService(barre, haut) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Aide en ligne (maquettes V2 : M1 page Aide, M2 article, M3 recherche avec aperçu, M4 tiroir de la page, M5 téléphone).
+// Aide en ligne : page Aide, article, recherche avec aperçu, tiroir de la page, version téléphone.
 // Articles : socle/aide.ts (html déjà filtré par permission, passages réservés déjà bandeautés). Schémas : jamais
 // dessinés ici — registre gestion.enregistrerSchemas() rempli par gestion/schemas-aide.js : « <nom> » pour le dessin
 // d'un geste, « page-<rubrique> » pour la vue d'ensemble d'une page (tiroir, aperçu de recherche, vignettes). Sans
@@ -305,7 +305,7 @@ const indexAide = () => (aideIndexP ??= socle.api('/api/aide').then(r => r.artic
 const chercherAide = q => socle.api(`/api/aide?q=${encodeURIComponent(q)}`).then(r => r.resultats);
 const articleAide = slug => socle.api(`/api/aide/${encodeURIComponent(slug)}`);
 
-// ---- article (M2) : tête (pastille d'icône, titre, « Vous pouvez… » calculées, durée), corps, « Voir aussi » ----
+// ---- article : tête (pastille d'icône, titre, « Vous pouvez… » calculées, durée), corps, « Voir aussi » ----
 function teteArticle(article, niveau = 'h2') {
   const chips = article.pastilles.map(p => `<span class="aide-chip ok">${ico('check')}${echapper(p)}</span>`).join('')
     + (article.type === 'faq' ? '' : `<span class="aide-chip">${ico('clock')}${article.minutes} min</span>`);
@@ -345,8 +345,8 @@ function dessinerArticle(conteneur, article, ouvrirArticle) {
   conteneur.innerHTML = teteArticle(article) + article.html + voirAussiHtml(article);
   brancherArticle(conteneur, ouvrirArticle, article);
 }
-// Page d'un article (aide.html#slug) : fil d'Ariane, colonne de lecture, volet « Dans cet article » + actions (M2) ;
-// sur téléphone, barre du haut propre à l'article (M5).
+// Page d'un article (aide.html#slug) : fil d'Ariane, colonne de lecture, volet « Dans cet article » + actions ;
+// sur téléphone, barre du haut propre à l'article.
 function articlePage(conteneur, article, ouvrirArticle, retour) {
   const toc = [
     ...(article.html.includes('class="figure"') ? [{ id: 'aide-schema', texte: 'Le schéma' }] : []),
@@ -417,7 +417,7 @@ function piegerFocus(fond, premier) {
 
 function normaliserRecherche(v) { return v.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
 
-// ---- tiroir de la page (M4) : schéma de la page avec un repère par article, articles numérotés, autres articles ----
+// ---- tiroir de la page : schéma de la page avec un repère par article, articles numérotés, autres articles ----
 // rubrique : celle passée à gestion.coque() ; « faq » : toutes les questions fréquentes.
 function ouvrirAide(rubrique, articleInitial) {
   const fond = document.createElement('div');
@@ -493,7 +493,7 @@ function ouvrirAide(rubrique, articleInitial) {
   if (articleInitial) vueArticle(articleInitial); else vueListe();
 }
 
-// ---- recherche (M3) : Ctrl K / Cmd K / « / » hors d'un champ. « Aller à » (pages) puis « Aide » (articles, questions) ;
+// ---- recherche : Ctrl K / Cmd K / « / » hors d'un champ. « Aller à » (pages) puis « Aide » (articles, questions) ;
 // à droite, aperçu du résultat choisi (schéma de la page avec les repères de ses étapes, étapes) — D12 ----
 function ouvrirPaletteAide(pagesVisibles) {
   const fond = document.createElement('div');

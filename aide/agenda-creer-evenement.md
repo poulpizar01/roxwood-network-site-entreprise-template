@@ -19,6 +19,8 @@ Un événement s'ajoute depuis la page Agenda. Vous choisissez d'abord sa sorte,
 
 Pour une réunion, cherchez un nom dans **Rechercher une personne**. Les personnes invitées voient l'événement dans leur agenda et sont prévenues sur Discord.
 
+Si le ticket trouvé pour une personne est aussi ouvert à quelqu'un d'autre, rien n'est envoyé sans votre accord : une fenêtre nomme qui pourrait lire le message. Si vous annulez, l'événement est tout de même enregistré : prévenez la personne vous-même.
+
 ## Déclarer une absence
 
 Après avoir choisi **Absence**, indiquez les dates, puis le motif (congé, maladie…) dans **Type**. Votre demande part « en attente de validation ». Le bandeau de l'événement indique ensuite si elle est approuvée ou refusée.

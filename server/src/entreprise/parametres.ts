@@ -1,6 +1,6 @@
 // ENTREPRISE — réglages de la page Paramètres (socle/parametres.ts : validation, enregistrement, routes, permission
 // « parametres »). Ici seulement ce que ce site règle, et la lecture typée dont le reste du site a besoin.
-//   - privés : lus par le serveur ou servis aux comptes validés (Google Sheets, registre, services, agenda) ;
+//   - privés : lus par le serveur ou servis aux comptes validés ;
 //   - publics : liens des pages publiques (GET /api/liens, data-lien) ; un lien vide masque son bouton.
 import type { GroupeParametres } from '../socle/contrat.js';
 import { entierParametre, idsParametre, parametre } from '../socle/parametres.js';
