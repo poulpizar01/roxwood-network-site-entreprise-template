@@ -62,13 +62,15 @@ async function enregistrer(ev: EvenementDuty, fiche: Fiche | null): Promise<void
       });
       return;
     }
-    // fin : le dernier service commencé avant elle, s'il est encore ouvert, fermé automatiquement, ou fermé
-    // provisoirement par une prise plus tardive (la vraie fin l'emporte dans les trois cas)
+    // fin : le dernier service commencé avant elle, s'il est encore ouvert, fermé automatiquement, à la main, ou
+    // provisoirement par une prise plus tardive (la vraie fin l'emporte). À la main : une heure après au plus, sinon
+    // c'est la fin d'un service suivant dont la prise manque, qui allongerait celui-ci d'autant d'heures payées
     // (un service commencé exactement à cet instant n'est repris que s'il n'y en a pas d'autre avant : fin et prise
     // simultanées reçues dans le désordre ne ferment pas la nouvelle prise à 0 min)
     const dernier = await tx.service.findFirst({ where: { ...personne, debut: { lt: ev.instant } }, orderBy: { debut: 'desc' } })
       ?? await tx.service.findFirst({ where: { ...personne, debut: ev.instant } });
-    if (dernier && (!dernier.fin || dernier.finSource === 'auto' || (dernier.finSource === 'doublon' && dernier.fin >= ev.instant))) {
+    if (dernier && (!dernier.fin || dernier.finSource === 'auto'
+      || (dernier.finSource === 'manuel' && ev.instant.getTime() - dernier.fin.getTime() <= 3600e3) || (dernier.finSource === 'doublon' && dernier.fin >= ev.instant))) {
       await tx.service.update({ where: { id: dernier.id }, data: { fin: ev.instant, causeFin: 'Fin de service', finSource: 'bot', anomalie: '' } });
       return;
     }

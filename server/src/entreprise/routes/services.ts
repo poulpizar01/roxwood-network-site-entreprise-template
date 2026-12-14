@@ -1,11 +1,10 @@
 // ENTREPRISE — routes des membres en service (/api/services/…) : indicateur du menu et Accueil, état de la réception
 // dans Paramètres (logique : entreprise/services.ts ; les services arrivent du bot, événement monitoring.duty).
-import { Router } from 'express';
+import { Router, type RequestHandler } from 'express';
 import { prisma } from '../../socle/db.js';
-import { peut } from '../../socle/droits.js';
 import { body, intParam, permission, valide } from '../../socle/http.js';
 import { traiter } from '../refus.js';
-import { nomComplet } from '../rh.js';
+import { droitsRh, nomComplet } from '../rh.js';
 import { anomaliesATraiter, corrigerService, ignorerAnomalie, terminerMonService } from '../services.js';
 
 export const services = Router();
@@ -46,16 +45,22 @@ services.post('/api/services/terminer', ...valide, traiter(async (req, res) => {
 // anomalies à traiter (page Anomalies, services.html) : tant qu'une ligne n'est pas corrigée ou ignorée, ses heures ne comptent
 // pas dans la paie à l'heure de la DOT (services.ts, heuresServiceSemaine).
 services.get('/api/services/anomalies', ...permission('rh-voir'), async (req, res) => {
-  res.json({ anomalies: await anomaliesATraiter(), peutCorriger: peut(req.compte, 'rh-modifier') });
+  res.json({ anomalies: await anomaliesATraiter(), peutCorriger: droitsRh(req.compte).has('modifier') });
 });
 
-services.put('/api/services/:id', ...permission('rh-modifier'), traiter(async (req, res) => {
+// corriger ou ignorer : rh-modifier, qui suppose rh-voir (droitsRh est vide sans lui)
+const corriger: RequestHandler = (req, res, next) => {
+  if (droitsRh(req.compte).has('modifier')) next();
+  else res.status(403).json({ error: 'Vous n’avez pas le droit de corriger les heures.' });
+};
+
+services.put('/api/services/:id', ...permission('rh-voir'), corriger, traiter(async (req, res) => {
   const b = body(req);
   await corrigerService(intParam(req, 'id'), String(b.jour ?? ''), String(b.heure_debut ?? ''), String(b.heure_fin ?? ''), req.compte);
   res.json({ ok: true });
 }));
 
-services.post('/api/services/:id/ignorer', ...permission('rh-modifier'), traiter(async (req, res) => {
+services.post('/api/services/:id/ignorer', ...permission('rh-voir'), corriger, traiter(async (req, res) => {
   await ignorerAnomalie(intParam(req, 'id'), req.compte);
   res.json({ ok: true });
 }));

@@ -4,7 +4,7 @@ import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import '../src/entreprise/index.js';   // d'abord : charge les routes dans l'ordre voulu (sinon dépendance circulaire)
 import { prisma } from '../src/socle/db.js';
-import { recevoirCandidature } from '../src/entreprise/rh.js';
+import { recevoirCandidature, traiterEnSuspens } from '../src/entreprise/rh.js';
 
 const TICKET = 'zz-test-recrutement-bot';
 const evt = (status: string, minutes: number) => ({ guildId: '', eventType: 'recruitment.updated', sentAt: new Date(Date.now() - minutes * 60_000).toISOString(), payload: { ticketId: TICKET, candidateId: '900000000000000931', status, answers: [] } });
@@ -27,4 +27,16 @@ test('deux livraisons simultanées du même ticket : une seule ligne, pas d’er
   await prisma.arriveeBot.deleteMany({ where: { ticketId: TICKET } });
   await Promise.all([recevoirCandidature(evt('PENDING', 5)), recevoirCandidature(evt('PENDING', 5))]);
   assert.equal(await prisma.arriveeBot.count({ where: { ticketId: TICKET } }), 1);
+});
+
+test('acceptée restée « à traiter », puis remise en entretien : plus retraitable, une nouvelle acceptation la reprend', async () => {
+  await prisma.arriveeBot.deleteMany({ where: { ticketId: TICKET } });
+  await prisma.arriveeBot.create({ data: { ticketId: TICKET, discordId: '900000000000000931', resultat: 'refusee', motif: 'zz-test', reponses: [], accepteLe: '', evenementLe: new Date(Date.now() - 30 * 60_000) } });
+  await recevoirCandidature(evt('INTERVIEW', 20));
+  let a = await prisma.arriveeBot.findUniqueOrThrow({ where: { ticketId: TICKET } });
+  assert.equal(a.resultat, 'ecartee'); assert.equal(a.reponses, null);
+  await assert.rejects(traiterEnSuspens(a.id), /déjà été traitée/);
+  await recevoirCandidature(evt('ACCEPTED', 10));   // sans réponses : de nouveau « à traiter »
+  a = await prisma.arriveeBot.findUniqueOrThrow({ where: { ticketId: TICKET } });
+  assert.equal(a.resultat, 'refusee');
 });
