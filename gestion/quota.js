@@ -106,7 +106,9 @@ function celluleService(e) {
 
 // unité vendue (« cartons », réglée dans Paramètres → Quota) et paliers de prime communs, envoyés avec le classement
 let UNITE_RUN = 'unités', PALIERS_RUN = [], PALIERS_FACTURE = [];
-const unitesRun = n => `${n} ${UNITE_RUN}`;
+const formaterQuantite = n => n.toLocaleString('fr-FR');
+// l'unité est un texte saisi et ce libellé part dans du HTML : échappée ici
+const unitesRun = n => `${formaterQuantite(n)} ${echapper(UNITE_RUN)}`;
 
 // prime déjà gagnée et prochain palier (les paliers sont communs à tous les grades) ; rien si aucun palier n'est réglé
 function lignePrime(valeur, paliers, format) {
@@ -155,7 +157,7 @@ function afficherTableauQuota(corpsId, rechercheId, groupeFiltreId, tri, liste, 
 }
 
 const afficherQuotaRun = moiId => afficherTableauQuota('run-quota-corps', 'run-recherche', 'run', TRI_RUN, EMPLOYES_RUN, moiId,
-  e => e.unites, unitesRun, String, 'Aucun employé actif pour le moment.');
+  e => e.unites, unitesRun, formaterQuantite, 'Aucun employé actif pour le moment.');
 const afficherQuotaFacture = moiId => afficherTableauQuota('facture-quota-corps', 'facture-recherche', 'facture', TRI_FACTURE, EMPLOYES_FACTURE, moiId,
   e => e.montant, formaterMontant, formaterMontant, 'Aucun employé actif pour le moment.');
 $run('run-recherche').addEventListener('input', () => afficherQuotaRun(MOI_ID_RUN));
@@ -240,10 +242,11 @@ async function chargerRun() {
     $run('service-stat-total').textContent = run.minutesServiceEquipe ? formaterDuree(run.minutesServiceEquipe) : '0 h';
     const enService = EMPLOYES_RUN.filter(e => e.enService).length;
     $run('service-stat-libelle').textContent = `en service cette semaine${enService ? `, ${enService} en ce moment` : ''}`;
-    $run('run-stat-total').textContent = String(run.uniteSemaine);
+    $run('run-stat-total').textContent = formaterQuantite(run.uniteSemaine);
+    const accord = run.unite === 'unités' ? 'e' : '';   // « unités vendues », « colis vendus » (comme tombola.ts)
     $run('run-stat-libelle').textContent = run.objectifEquipe > 0
-      ? `/ ${run.objectifEquipe} ${run.unite} visés cette semaine`
-      : `${run.unite} vendus cette semaine`;
+      ? `/ ${formaterQuantite(run.objectifEquipe)} ${run.unite} visé${accord}s cette semaine`
+      : `${run.unite} vendu${accord}s cette semaine`;
     $run('facture-stat-total').textContent = formaterMontant(factures.montantSemaine);
     $run('facture-stat-libelle').textContent = factures.objectifEquipe > 0
       ? `/ ${formaterMontant(factures.objectifEquipe)} visés cette semaine`

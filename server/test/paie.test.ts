@@ -65,6 +65,13 @@ test('primesHtml : paliers, estimation des ventes, unité échappée', () => {
   assert.ok(!sans.includes('de ventes') && !sans.includes('à l’arrivée'));
 });
 
+test('primesHtml : singulier du prix moyen, mots invariables gardés entiers', () => {
+  const par = (unite: string) => primesHtml({ unite, paliers: [{ seuil: 10, prime: 5 }], quotaArrivee: 0, prixMoyen: 9 });
+  assert.ok(par('colis').includes('par colis en moyenne'));
+  assert.ok(par('sacs de repas').includes('par sacs de repas en moyenne'));
+  assert.ok(par('cartons').includes('par carton en moyenne'));
+});
+
 import { montantHoraire, verifierAdminPaliers } from '../src/entreprise/paie.js';
 
 test('normaliserPaliers : un palier de seuil 0 ne verse pas de prime (tout le monde l’atteindrait)', () => {

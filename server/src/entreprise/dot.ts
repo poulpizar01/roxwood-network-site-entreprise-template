@@ -94,11 +94,14 @@ export async function salariesDot(iso: string) {
   const iTotalEntreprise = indexColonne(colonnesMin, ['total entreprise', 'total']);
   const ligneParNom = new Map<string, string[]>(iNomReleve === -1 ? [] : lignes.map((l): [string, string[]] => [normaliserNom(l[iNomReleve]), l]).filter(([n]) => n));
 
+  // dateArrivee et dateDepart sont des DATE (sans heure) : bornées en jours, pas aux instants de Paris de plageSemaine
+  // (dimanche 22 h ou 23 h UTC, que la base ramènerait au dimanche)
+  const lundi = semaineDate(iso), lundiSuivant = new Date(lundi.getTime() + 7 * 86_400_000);
   const [employes, config, heuresParEmploye, remuGrades, primes] = await Promise.all([
     // les actifs, plus ceux partis pendant ou après la semaine (leur paie de la semaine travaillée ne se perd pas avec leur
     // désactivation) ; pas ceux arrivés après sa fin
     prisma.employe.findMany({
-      where: { AND: [{ OR: [{ statut: 'actif' }, { dateDepart: { gte: plageSemaine(iso).debut } }] }, { OR: [{ dateArrivee: null }, { dateArrivee: { lt: plageSemaine(iso).fin } }] }] },
+      where: { AND: [{ OR: [{ statut: 'actif' }, { dateDepart: { gte: lundi } }] }, { OR: [{ dateArrivee: null }, { dateArrivee: { lt: lundiSuivant } }] }] },
       select: { id: true, prenom: true, nom: true, discordPseudo: true, idUnique: true, gradeCle: true },
     }),
     paieGrades(),
