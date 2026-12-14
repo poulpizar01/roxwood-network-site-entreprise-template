@@ -8,7 +8,7 @@ import { prisma } from '../../socle/db.js';
 import { renderFile, withNonce } from '../../socle/site.js';
 import { injecterAvis, listerAvisAccueil } from '../avis.js';
 import { cacheAccueil, DUREE_CACHE_ACCUEIL_MS } from '../cache-accueil.js';
-import { MODULES, moduleActif, pagesPubliquesInactives } from '../modules.js';
+import { MODULES, moduleActif, pagesPubliquesInactives, selonModules } from '../modules.js';
 import { recrutementSiteActif } from '../recrutement-mode.js';
 import { primesPourVitrine } from '../paie.js';
 import { injecterTombolas, tombolasVitrine } from '../tombola.js';
@@ -72,7 +72,7 @@ const avecMenu = async (html: string, courante: string) => {
 
 // sans « .html » : redirigées, sinon le gabarit brut (ou sans menu) serait servi par le dossier statique
 accueilPublic.get('/index', (_req, res) => { res.redirect(301, '/'); });
-accueilPublic.get(['/avis', '/boutique', '/mes-commandes'], (req, res) => { res.redirect(301, `${req.path}.html`); });
+accueilPublic.get(['/avis', '/boutique', '/mes-commandes', '/confidentialite'], (req, res) => { res.redirect(301, `${req.path}.html`); });
 
 // autres pages publiques qui portent le menu ; celle d'un module éteint continue vers le 404 habituel
 accueilPublic.get(['/boutique.html', '/mes-commandes.html', '/avis.html'], async (req, res, next) => {
@@ -83,6 +83,13 @@ accueilPublic.get(['/boutique.html', '/mes-commandes.html', '/avis.html'], async
     try { html = renderFile(join(config.root, `${page}.html`)); } catch { next(); return; }
     res.type('text/html').send(withNonce(await avecMenu(html, req.path), res));
   } catch (e) { next(e); }
+});
+
+// confidentialité : ne décrit que les collectes des modules allumés, et ce qui reste des autres
+accueilPublic.get('/confidentialite.html', (_req, res, next) => {
+  let html: string;
+  try { html = renderFile(join(config.root, 'confidentialite.html')); } catch { next(); return; }
+  res.type('text/html').send(withNonce(selonModules(html), res));
 });
 
 // plan du site : les pages publiques d'un module n'y figurent que s'il est allumé (avis.html sans le module répond 404)
