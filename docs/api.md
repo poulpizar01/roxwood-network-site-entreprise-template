@@ -51,7 +51,7 @@ Pages de `gestion/` : mêmes niveaux, contrôlés par le serveur avant tout envo
 | `GET /api/parametres/discord` | `parametres` | Rôles, salons et catégories du serveur Discord, pour les choisir par leur nom : `{ configure, roles: [{ id, nom, couleur }], salons: [{ id, nom, categorie, position }], categories: [{ id, nom, position }], erreur? }` ; `configure: false` sans `DISCORD_BOT_TOKEN` (cache 5 min) |
 | `PUT /api/parametres` | `parametres` | `{ <cle>: valeur }` (seulement les clés envoyées ; `''` vide le réglage) ; tout ou rien : `400` avec le premier refus |
 | `GET /api/webhooks` · `GET /api/webhooks/:id` | `webhooks` | Journal et métadonnées de diagnostic |
-| `GET /api/webhooks/abonnements` | `webhooks` | État des abonnements du bot |
+| `GET /api/webhooks/abonnements` | `webhooks` | État des abonnements du bot, clés d’un type qui n’est plus déclaré comprises (`etat: 'non_declare'`, à retirer) |
 | `GET /api/webhooks/abonnements/:type/historique` | `webhooks` | Historique expurgé de l’abonnement |
 | `POST /api/webhooks/abonnements/:type/cle` · `DELETE /api/webhooks/abonnements/:type` | `webhooks` | Configure ou retire un abonnement après connexion Discord récente |
 | `GET /api/aide` · `GET /api/aide/:slug` | connecté | Aide selon les droits du compte |

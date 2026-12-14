@@ -118,6 +118,20 @@ test('un échec du journal annule la création, le remplacement et le retrait', 
   assert.deepEqual((await historique(TYPE_ECHEC)).map(h => h.action), ['creation', 'retrait']);
 });
 
+test('la clé d’un type qui n’est plus déclaré est listée et peut être retirée', async () => {
+  assert.equal((await enregistrer(TYPE_ETAT, cle())).status, 200);
+  const declare = entreprise.webhooks![TYPE_ETAT];
+  delete entreprise.webhooks![TYPE_ETAT];
+  try {
+    const { abonnements } = await (await fetch(url)).json();
+    assert.equal(abonnements.find((a: { type: string }) => a.type === TYPE_ETAT)?.etat, 'non_declare');
+    assert.equal((await enregistrer(TYPE_ETAT, cle())).status, 404);
+    assert.equal((await retirer(TYPE_ETAT)).status, 200);
+    assert.equal(await abonnement(TYPE_ETAT), null);
+    assert.equal((await retirer(TYPE_ETAT)).status, 404);
+  } finally { entreprise.webhooks![TYPE_ETAT] = declare; }
+});
+
 test('deux enregistrements puis deux retraits simultanés gardent un historique cohérent', async () => {
   const valeurs = [cle(), cle()];
   const reponses = await Promise.all(valeurs.map(v => enregistrer(TYPE_CONCURRENT, v)));

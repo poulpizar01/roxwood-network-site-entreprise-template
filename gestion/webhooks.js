@@ -40,6 +40,7 @@ const ETAT_ABONNEMENT = {
   en_echec: ['puce-off', 'En échec'],
   cle_illisible: ['puce-off', 'Clé illisible'],
   non_configure: ['puce-masquee', 'Non configuré'],
+  non_declare: ['puce-off', 'Ignoré'],
 };
 
 function menuAbonnement(a) {
@@ -60,7 +61,9 @@ function ligneAbonnement(a) {
   const echecs = a.echecs > 0 ? `<button type="button" data-voir-echecs>${a.echecs} échec${a.echecs > 1 ? 's' : ''} à regarder</button>` : '';
   const action = a.etat === 'non_configure'
     ? `<button type="button" class="btn btn-or btn-petit" data-configurer>Configurer</button>`
-    : menuAbonnement(a);
+    : a.etat === 'non_declare'
+      ? `<button type="button" class="btn btn-danger btn-petit" data-action="retirer" aria-label="Retirer l’abonnement ${echapper(a.type)}">Retirer</button>`
+      : menuAbonnement(a);
   return `<div class="comptes-ligne" data-type="${echapper(a.type)}">
     <div class="comptes-identite"><div><div class="comptes-nom"><strong>${echapper(a.libelle)}</strong></div>
       <span class="webhooks-role">${echapper(a.description)}</span><span class="webhooks-code">${echapper(a.type)}</span></div></div>

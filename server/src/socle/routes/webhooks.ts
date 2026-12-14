@@ -60,7 +60,7 @@ const estEvenement = (v: unknown): v is EvenementBot =>
   && typeof (v as EvenementBot).payload === 'object' && !Array.isArray((v as EvenementBot).payload);
 
 // corps brut (la signature porte sur les octets reçus, pas sur un JSON relu) ; 1 Mo : le bot n'envoie jamais d'image
-webhooks.post('/webhooks/bot', limits.webhooks, express.raw({ type: () => true, limit: '1mb' }), async (req, res) => {
+webhooks.post('/webhooks/bot', limits.webhooks, express.raw({ type: () => true, limit: '1mb', inflate: false }), async (req, res) => {
   const corps = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
 
   let e: unknown;
@@ -100,6 +100,8 @@ webhooks.post('/webhooks/bot', limits.webhooks, express.raw({ type: () => true, 
       res.json({ ok: true, deja: true }); return;
     }
     if (abonnement) await abonnement.traiter(e);
+    // clé restée en base pour un type que le site ne déclare plus (module éteint) : 200, mais à voir dans les journaux
+    else console.warn(`Webhook ${e.eventType} : type non déclaré, ignoré`);
     // Le diagnostic se limite à des métadonnées. Le corps n'est traité qu'en mémoire.
     await prisma.webhookRecu.update({ where: { id: recu.id }, data: { traite: true, contenu: {} } });
   }

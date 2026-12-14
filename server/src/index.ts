@@ -192,16 +192,18 @@ app.use((_req, res) => {
 });
 
 // erreur imprévue dans une route : journalisée, réponse générique
-// Corps JSON illisible : 400, sans le journaliser (il peut contenir un jeton). Corps trop lourd : 413 (un 500 ferait
+// Requête fautive (JSON illisible, corps mal compressé, adresse mal encodée) : son 4xx, sans la journaliser (n'importe qui
+// peut la provoquer, et un corps peut contenir un jeton). Corps trop lourd : 413 (un 500 ferait
 // réessayer le bot pour rien). Image refusée : 400 avec son message.
 const onError: ErrorRequestHandler = (err, _req, res, _next) => {
-  if ((err as { type?: string }).type === 'entity.parse.failed') { if (!res.headersSent) res.status(400).json({ error: 'requête illisible' }); return; }
   if ((err as { type?: string }).type === 'entity.too.large') { if (!res.headersSent) res.status(413).json({ error: 'Données trop volumineuses.' }); return; }
   if (err?.type === 'encoding.unsupported' || err?.type === 'charset.unsupported') {
     if (!res.headersSent) res.status(415).json({ error: 'Encodage de requête non pris en charge.' });
     return;
   }
   if (err instanceof ImageRefusee) { if (!res.headersSent) res.status(400).json({ error: err.message }); return; }
+  const statut = (err as { status?: number }).status ?? 0;
+  if (statut >= 400 && statut < 500) { if (!res.headersSent) res.status(statut).json({ error: 'requête illisible' }); return; }
   console.error((err as Error).stack || (err as Error).message || 'erreur inconnue');
   if (!res.headersSent) res.status(500).json({ error: 'erreur serveur' });
 };
