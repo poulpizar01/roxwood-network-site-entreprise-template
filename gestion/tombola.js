@@ -5,6 +5,8 @@ const ID_TOMBOLA = Number(new URLSearchParams(location.search).get('id')) || nul
 const LOTS_MAX = 10;
 let PEUT_ORGANISER = false, TOMBOLA = null, PUBLIQUE = true, LISTE = [], FILTRE = '';
 $t('tombola-filtres').classList.toggle('cache', !!ID_TOMBOLA);
+$t('tombola-retour').classList.toggle('cache', !ID_TOMBOLA);
+$t('tombola-retour').firstElementChild.insertAdjacentHTML('afterbegin', gestion.fleche('gauche'));
 
 const nb = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 const pl = (n, mot) => `${nb(n)} ${mot}${n > 1 ? 's' : ''}`;
@@ -78,9 +80,11 @@ function dessinerDetail(t) {
     table = tableau([['Employé'], ['Tickets', 1]], t.employes.map(e => [echapper(e.nom), nb(e.tickets)]),
       [pl(t.participants, 'participant'), nb(t.tickets)], 'Aucun participant.');
   } else {
-    table = tableau([['Employé'], [t.palierRun ? 'Ventes de la semaine' : 'Facturé de la semaine'], ['Tickets', 1]],
-      t.employes.map(e => [echapper(e.nom), ventes(t, e), nb(e.tickets)]),
-      [pl(t.participants, 'participant'), [t.palierRun ? `Palier : ${nb(t.palierRun)} ${echapper(t.unite)}` : '', t.palierFacture ? `Palier : ${nb(t.palierFacture)} $` : ''].filter(Boolean).join(' · '), nb(t.tickets)],
+    // chiffres de vente : envoyés seulement avec rh-voir, sinon la colonne n'existe pas
+    const chiffres = t.employes[0]?.unites !== undefined, col = v => (chiffres ? [v] : []);
+    table = tableau([['Employé'], ...col([t.palierRun ? 'Ventes de la semaine' : 'Facturé de la semaine']), ['Tickets', 1]],
+      t.employes.map(e => [echapper(e.nom), ...col(chiffres && ventes(t, e)), nb(e.tickets)]),
+      [pl(t.participants, 'participant'), ...col([t.palierRun ? `Palier : ${nb(t.palierRun)} ${echapper(t.unite)}` : '', t.palierFacture ? `Palier : ${nb(t.palierFacture)} $` : ''].filter(Boolean).join(' · ')), nb(t.tickets)],
       'Aucun employé actif pour le moment.');
     note = regle(t);
   }
@@ -129,7 +133,17 @@ $t('t-lots').addEventListener('click', e => {
   majRangs();
   (voisine?.querySelector('input') || $t('t-lots').querySelector('input')).focus();
 });
-triable($t('t-lots'), { ligne: '.tombola-lot', poignee: '.service-point-poignee', surReordre: majRangs });
+// Sortable (44 Ko) ne sert qu'à l'ordre des lots : chargé à la première ouverture du tiroir, pas avec la page
+let lotsTriables = null;
+function activerOrdreLots() {
+  lotsTriables ||= new Promise(resolve => {
+    const s = document.createElement('script');
+    s.src = '/gestion/vendor/Sortable.min.js';
+    s.onload = () => { triable($t('t-lots'), { ligne: '.tombola-lot', poignee: '.service-point-poignee', surReordre: majRangs }); resolve(); };
+    s.onerror = () => { lotsTriables = null; resolve(); };   // sans la bibliothèque, l'ordre reste celui de la saisie
+    document.head.appendChild(s);
+  });
+}
 champDateFr($t('t-date-public'));
 champDateFr($t('t-date-employes'));
 
@@ -173,6 +187,7 @@ async function ouvrirTombola(t) {
   try { options = await socle.api('/api/tombolas/options'); }
   catch (e) { gestion.message('zone-message', `Impossible d’ouvrir le formulaire : ${e.message}`); return; }
   MODIFIE = t ?? null;
+  activerOrdreLots();
   gestion.message('zone-message-nouvelle', '');
   $t('form-tombola').reset();
   $t('titre-nouvelle').textContent = t ? 'Modifier la tombola' : 'Nouvelle tombola';
@@ -269,15 +284,26 @@ $t('tombola-contenu').addEventListener('click', async e => {
 });
 for (const id of ['p-nom', 'p-id']) $t(id).addEventListener('input', () => ressemblance(null));
 $t('p-modifier').addEventListener('click', () => { ressemblance(null); $t('p-nom').focus(); $t('p-nom').select(); });
+const simplifier = v => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().replace(/\s+/g, ' ');
+const boutonsAjout = occupe => document.querySelectorAll('#p-pied [type=submit], #p-quand-meme').forEach(b => { b.disabled = occupe; });
 async function ajouter(confirmer) {
   gestion.message('zone-message-participant', '');
+  boutonsAjout(true);
+  const nom = $t('p-nom').value, idUnique = $t('p-id').value;
+  // tickets que la page connaît à cette personne : le serveur refuse s'il en a d'autres (saisie déjà passée)
+  const deja = TOMBOLA.saisis.find(p => (p.idUnique ? p.idUnique === idUnique.trim() : simplifier(p.nom) === simplifier(nom)))?.tickets ?? 0;
   try {
-    const r = await socle.api(`/api/tombolas/${ID_TOMBOLA}/participants`, { method: 'POST', body: { nom: $t('p-nom').value, idUnique: $t('p-id').value, telephone: $t('p-tel').value, tickets: $t('p-tickets').value, confirmer } });
+    const r = await socle.api(`/api/tombolas/${ID_TOMBOLA}/participants`, { method: 'POST', body: { nom, idUnique, telephone: $t('p-tel').value, tickets: $t('p-tickets').value, deja, confirmer } });
+    boutonsAjout(false);
     if (r.ressemblance) { ressemblance(r.ressemblance); $t('p-modifier').focus(); return; }
     fermer($t('tiroir-participant'));
     gestion.notifier($t('p-nom').readOnly ? 'Tickets ajoutés' : 'Participant ajouté');
     await charger();
-  } catch (e) { gestion.message('zone-message-participant', e.message); }
+  } catch (e) {
+    gestion.message('zone-message-participant', e.message);
+    await charger();   // la liste (et `deja`) repart de ce que le site a réellement enregistré
+    boutonsAjout(false);
+  }
 }
 $t('form-participant').addEventListener('submit', e => { e.preventDefault(); if ($t('p-ressemblance').classList.contains('cache')) ajouter(false); });
 $t('p-quand-meme').addEventListener('click', () => ajouter(true));

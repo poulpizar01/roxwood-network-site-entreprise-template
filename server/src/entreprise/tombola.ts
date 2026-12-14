@@ -23,9 +23,9 @@ export type Resultat = { participants: Participant[]; gagnants: ({ nom: string; 
 // ---------- calculs purs ----------
 export const clePersonne = (nom: string): string => normaliserTexte(nom).replace(/\s+/g, ' ');
 
-// un ticket par palier atteint, run et factures additionnés
+// un ticket par palier atteint, run et factures additionnés ; un total négatif (avoir) ne retire rien à l'autre
 export const ticketsGagnes = (unites: number, montant: number, palierRun: number | null, palierFacture: number | null): number =>
-  (palierRun ? Math.floor(unites / palierRun) : 0) + (palierFacture ? Math.floor(montant / palierFacture) : 0);
+  (palierRun ? Math.max(0, Math.floor(unites / palierRun)) : 0) + (palierFacture ? Math.max(0, Math.floor(montant / palierFacture)) : 0);
 
 // lots tirés dans l'ordre, chaque ticket pesant une chance ; une personne gagne un lot au plus
 export function tirer(participants: Participant[], nbLots: number, alea: (n: number) => number = n => crypto.randomInt(n)): Resultat['gagnants'] {
@@ -180,6 +180,8 @@ export async function ajouterParticipant(id: number, b: Record<string, unknown>,
     const connu = t.participants.find(p => p.cle === cle) ?? t.participants.find(p => !p.idUnique && clePersonne(p.nom) === clePersonne(nom));
     if (connu && clePersonne(connu.nom) !== clePersonne(nom)) throw new Refus(`L’ID Unique ${idUnique} est déjà enregistré au nom de ${connu.nom}.`, 409);
     const deja = connu?.tickets ?? 0;
+    // `deja` : ce que la page affichait ; un second envoi (double clic, nouvel essai après une coupure) ne s'ajoute pas
+    if (b.deja !== undefined && Number(b.deja) !== deja) throw new Refus(`${nom} a maintenant ${deja} ticket${deja > 1 ? 's' : ''} dans cette tombola : votre saisie précédente est peut-être déjà passée. Vérifiez la liste avant d’en ajouter.`, 409);
     const restants = t.nbTickets === null ? Infinity : t.nbTickets - t.participants.reduce((s, p) => s + p.tickets, 0);
     if (tickets > restants) throw new Refus(restants ? `Il ne reste que ${restants} ticket${restants > 1 ? 's' : ''}.` : 'Tous les tickets sont vendus.', 409);
     if (t.maxParPersonne && deja + tickets > t.maxParPersonne) throw new Refus(`Pas plus de ${t.maxParPersonne} tickets par personne (cette personne en a ${deja}).`, 409);
@@ -198,12 +200,16 @@ type Ligne = Prisma.TombolaGetPayload<{ include: { participants: true } }>;
 type Employe = { employeId: number; nom: string; unites: number; montant: number; tickets: number };
 
 // tickets des employés actifs, d'après les ventes (et factures) de la semaine ; semaine à venir : personne n'a encore rien
-async function ticketsEmployes(t: Ligne): Promise<Employe[]> {
+// `calculs` : un classement par semaine, partagé entre les tombolas d'une même lecture
+type Calculs = Map<string, Promise<unknown>>;
+const unefois = <T>(calculs: Calculs, cle: string, calcul: () => Promise<T>): Promise<T> =>
+  (calculs.get(cle) ?? calculs.set(cle, calcul()).get(cle)) as Promise<T>;
+async function ticketsEmployes(t: Ligne, calculs: Calculs = new Map()): Promise<Employe[]> {
   const semaine = versJour(t.semaine);
   const commencee = debutSemaineParis(semaine) <= new Date();
-  const { classementRuns } = await import('./run.js');
-  const run = await classementRuns(commencee ? semaine : undefined);
-  const facture = t.palierFacture ? await (await import('./facture.js')).classementFactures(commencee ? semaine : undefined) : null;
+  const demandee = commencee ? semaine : undefined;
+  const run = await unefois(calculs, `run:${demandee}`, async () => (await import('./run.js')).classementRuns(demandee));
+  const facture = t.palierFacture ? await unefois(calculs, `facture:${demandee}`, async () => (await import('./facture.js')).classementFactures(demandee)) : null;
   const montants = new Map(facture?.employes.map(e => [e.id, e.montant]));
   return run.employes.map(e => {
     const unites = commencee ? e.unites : 0, montant = commencee ? montants.get(e.id) ?? 0 : 0;
@@ -212,9 +218,9 @@ async function ticketsEmployes(t: Ligne): Promise<Employe[]> {
 }
 
 // une tombola avec ses comptes : ceux de la preuve une fois tirée, sinon ceux d'aujourd'hui
-async function vue(t: Ligne) {
+async function vue(t: Ligne, calculs?: Calculs) {
   const resultat = t.resultat as Resultat | null;
-  const employes = !t.publique && !resultat ? await ticketsEmployes(t) : [];
+  const employes = !t.publique && !resultat ? await ticketsEmployes(t, calculs) : [];
   const participants: Participant[] = resultat ? resultat.participants : t.publique ? t.participants : employes;
   const joueurs = participants.filter(p => p.tickets > 0);
   return {
@@ -232,13 +238,20 @@ const ordre = (a: Ligne, b: Ligne) => Number(!!a.tireeLe) - Number(!!b.tireeLe)
   || (a.tireeLe ? b.tireeLe!.getTime() - a.tireeLe.getTime() : a.dateTirage.getTime() - b.dateTirage.getTime()) || a.id - b.id;
 async function lire(where: Prisma.TombolaWhereInput): Promise<VueTombola[]> {
   const lignes = (await prisma.tombola.findMany({ where, include: { participants: true } })).sort(ordre);
-  return Promise.all(lignes.map(vue));
+  const calculs: Calculs = new Map();
+  return Promise.all(lignes.map(t => vue(t, calculs)));
 }
-const affichees = (publique: boolean): Prisma.TombolaWhereInput => ({ publique, OR: [{ tireeLe: null }, { tireeLe: { gt: new Date(Date.now() - AFFICHAGE_JOURS * JOUR) } }] });
+// jamais tirée : retirée elle aussi, quelques jours après la date de tirage annoncée
+const affichees = (publique: boolean): Prisma.TombolaWhereInput => ({ publique, OR: [
+  { tireeLe: null, dateTirage: { gte: new Date(versDate(jourParis()).getTime() - AFFICHAGE_JOURS * JOUR) } },
+  { tireeLe: { gt: new Date(Date.now() - AFFICHAGE_JOURS * JOUR) } },
+] });
 
-export const listerTombolas = () => lire({});
+// la liste n'affiche que des totaux : les lignes par employé restent au détail
+export const listerTombolas = async () => (await lire({})).map(({ employes: _, ...t }) => t);
 
-export async function detailTombola(id: number) {
+// `chiffres` (rh-voir) : unités vendues et montant facturé de chaque employé, réservés comme sur la page Quota
+export async function detailTombola(id: number, chiffres = false) {
   const t = await prisma.tombola.findUnique({ where: { id }, include: { participants: { orderBy: [{ tickets: 'desc' }, { nom: 'asc' }] } } });
   if (!t) throw new Refus('Tombola introuvable.', 404);
   const resultat = t.resultat as Resultat | null;
@@ -246,7 +259,8 @@ export async function detailTombola(id: number) {
   // tirée : les lignes des employés viennent de la preuve (leurs ventes de la semaine ne sont plus recalculées)
   return {
     ...v,
-    employes: t.publique ? [] : resultat ? resultat.participants : v.employes,
+    employes: t.publique ? [] : resultat ? resultat.participants : chiffres ? v.employes
+      : v.employes.map(({ employeId, nom, tickets }) => ({ employeId, nom, tickets })).sort((a, b) => b.tickets - a.tickets || a.nom.localeCompare(b.nom, 'fr')),
     saisis: t.publique ? t.participants.map(p => ({ id: p.id, nom: p.nom, idUnique: p.idUnique, telephone: p.telephone, saisiPar: p.saisiPar, tickets: p.tickets })) : [],
   };
 }
@@ -258,6 +272,8 @@ export async function tirerTombola(id: number): Promise<void> {
   const employes = t.publique ? [] : await ticketsEmployes(t);
   await prisma.$transaction(async tx => {
     const a = await ouverte(tx, id);
+    // les tickets sont comptés avant le verrou : des réglages changés entre-temps ne se tirent pas
+    if (a.semaine?.getTime() !== t.semaine?.getTime() || a.palierRun !== t.palierRun || a.palierFacture !== t.palierFacture) throw new Refus('La tombola vient d’être modifiée : vérifiez-la, puis relancez le tirage.', 409);
     const participants: Participant[] = a.publique
       ? a.participants.map(p => ({ nom: p.nom, tickets: p.tickets }))
       : employes.filter(e => e.tickets > 0).map(e => ({ nom: e.nom, tickets: e.tickets, employeId: e.employeId }));
@@ -278,11 +294,17 @@ export async function oublierEmploye(tx: Prisma.TransactionClient, employeId: nu
   }
 }
 
-export const purgerTombolas = async (): Promise<number> =>
-  (await prisma.tombola.deleteMany({ where: { tireeLe: { lt: new Date(Date.now() - CONSERVATION_JOURS * JOUR) } } })).count;
+// un an après le tirage ; jamais tirée, un an après la date prévue (ses participants partent avec elle)
+export async function purgerTombolas(): Promise<number> {
+  const limite = new Date(Date.now() - CONSERVATION_JOURS * JOUR);
+  return (await prisma.tombola.deleteMany({ where: { OR: [{ tireeLe: { lt: limite } }, { tireeLe: null, dateTirage: { lt: limite } }] } })).count;
+}
 
 // ---------- tickets imprimés ----------
-const nombre = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+// espaces insécables : un montant ne se coupe pas, ni avant son « $ »
+const nombre = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0');
+// un long prix rapetisse pour tenir sur la souche (tombola.css)
+const taillePrix = (prix: number) => (prix >= 100_000 ? ' tk-prix--xl' : prix >= 1000 ? ' tk-prix--l' : prix >= 100 ? ' tk-prix--m' : '');
 const jourLong = (iso: string) => new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(versDate(iso));
 const jourMois = (d: Date) => new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(d);
 const s = (n: number) => (n > 1 ? 's' : '');
@@ -290,7 +312,7 @@ const rang = (i: number) => (i ? `${i + 1}e lot` : '1er lot');
 
 // « Un ticket par palier de 1 500 unités vendues en run, du 14 au 20 décembre. »
 function regle(t: VueTombola, unite: string): string {
-  const parts = [t.palierRun ? `par palier de ${nombre(t.palierRun)} ${unite} ${unite === 'unités' ? 'vendues' : 'vendus'} en run` : '', t.palierFacture ? `par palier de ${nombre(t.palierFacture)} $ facturés` : ''].filter(Boolean);
+  const parts = [t.palierRun ? `par palier de ${nombre(t.palierRun)} ${unite} ${unite === 'unités' ? 'vendues' : 'vendus'} en run` : '', t.palierFacture ? `par palier de ${nombre(t.palierFacture)}\u00a0$ facturés` : ''].filter(Boolean);
   const debut = versDate(t.semaine!), fin = new Date(debut.getTime() + 6 * JOUR);
   const du = debut.getUTCMonth() === fin.getUTCMonth() ? String(debut.getUTCDate()) : jourMois(debut);
   return `Un ticket ${parts.join(' et ')}, du ${du} au ${jourMois(fin)}.`;
@@ -316,7 +338,7 @@ export function ticketHtml(t: VueTombola, { grand = false, unite = 'unités', ve
     : !t.publique ? `<div class="tk-pied"><p>${esc(regle(t, unite))}</p></div>`
     : grand ? `<div class="tk-pied">${vente ? `<p>${esc(vente)}</p>` : ''}<a class="vt-btn" href="#entreprise">Nous trouver <svg aria-hidden="true" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6 6 6-6 6"/></svg></a></div>` : '';
   const souche = tiree ? `<div class="tk-prix">${nombre(t.participants)}<span>participant${s(t.participants)}</span></div><div class="cp-t">Merci à tous</div>`
-    : t.publique ? `<div class="tk-prix">${nombre(t.prix!)} $<span>le ticket</span></div>${t.nbTickets ? compteurHtml(t, grand) : ''}`
+    : t.publique ? `<div class="tk-prix${taillePrix(t.prix!)}">${nombre(t.prix!)}\u00a0$<span>le ticket</span></div>${t.nbTickets ? compteurHtml(t, grand) : ''}`
     : `<div class="tk-prix">${nombre(t.tickets)}<span>ticket${s(t.tickets)}</span></div><div class="cp-t">${nombre(t.participants)} participant${s(t.participants)}</div>`;
   return `<article class="tk${grand ? '' : ' tk--petit'}${tiree ? ' tk--tiree' : ''}"><div class="tk-corps">${tiree ? '<span class="tk-tampon">Tirée</span>' : ''}<h3 class="tk-nom">${esc(t.nom)}</h3><p class="tk-date">${date}</p>${lotsHtml(t)}${pied}</div><div class="tk-souche">${souche}</div></article>`;
 }
