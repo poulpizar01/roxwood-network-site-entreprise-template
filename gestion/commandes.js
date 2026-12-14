@@ -43,6 +43,8 @@
       C = r.commandes; R = r.reglages; CATALOGUE = r.catalogue || [];
       rendre(); appliquerMode();
     } catch (e) { gestion.message('zone-message-commandes', `Impossible de charger les commandes : ${String(e.message).replace(/[.]+$/, "")}. Rechargez la page ; si le problème continue, prévenez la personne qui s’occupe du site.`); }
+    // onglets et colonnes montrés en même temps que les bandeaux, qui les pousseraient sinon
+    document.querySelectorAll('#contenu > .reserve-cachee').forEach(n => n.classList.remove('reserve-cachee'));
   }
   // message au client non parti : l'action est faite, mais l'équipe doit le savoir
   const annoncer = (succes, r, annuler) => gestion.notifier(r?.avertissement ? `${succes} ${r.avertissement}` : succes, r?.avertissement ? 'erreur' : 'succes', annuler);

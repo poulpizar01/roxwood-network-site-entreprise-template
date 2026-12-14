@@ -36,7 +36,8 @@
       <div class="comptes-demandes" id="liste-attente"></div>
     </section>
 
-    <section class="comptes-section" aria-labelledby="titre-membres">
+    <!-- place gardée jusqu'à l'arrivée des comptes : « À valider » apparaît en même temps, sans pousser une liste déjà vue -->
+    <section class="comptes-section reserve-cachee" id="bloc-membres" aria-labelledby="titre-membres">
       <div class="comptes-section-titre">
         <h2 id="titre-membres">Membres</h2>
       </div>
@@ -228,7 +229,8 @@
     }));
     document.getElementById('recherche-comptes').addEventListener('input', e => { recherche = e.target.value.trim(); afficher(); });
 
-    gestion.coque('comptes').then(m => { moi = m; return charger(); }).catch(e => gestion.message('zone-message', e.message));
+    gestion.coque('comptes').then(m => { moi = m; return charger(); }).catch(e => gestion.message('zone-message', e.message))
+      .finally(() => document.getElementById('bloc-membres').classList.remove('reserve-cachee'));
   </script>
 </body>
 </html>

@@ -6,7 +6,8 @@ import { Router } from 'express';
 import { config } from '../../socle/config.js';
 import { prisma } from '../../socle/db.js';
 import { renderFile, withNonce } from '../../socle/site.js';
-import { injecterAvis, listerAvisAccueil } from '../avis.js';
+import { carteAvisHtml, injecterAvis, listerAvisAccueil, listerAvisPublics } from '../avis.js';
+import { reglagesBoutique } from '../boutique.js';
 import { cacheAccueil, DUREE_CACHE_ACCUEIL_MS } from '../cache-accueil.js';
 import { MODULES, moduleActif, pagesPubliquesInactives, selonModules } from '../modules.js';
 import { recrutementSiteActif } from '../recrutement-mode.js';
@@ -70,6 +71,26 @@ const avecMenu = async (html: string, courante: string) => {
   return html.replace(/<nav class="menu" id="menu">[\s\S]*?<\/nav>/, () => menu);
 };
 
+// Boutique fermée et avis : écrits dans la page servie. Arrivés après coup par script, le bandeau poussait la grille et la
+// liste chassait le bouton de dépôt. Mêmes textes que assets/js/boutique.js et avis.js, qui réécrivent ensuite à l'identique.
+const esc = (v: string) => v.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+function injecterFermeture(html: string): string {
+  const r = reglagesBoutique();
+  if (r.mode === 'site' && r.ouverte) return html;
+  const message = r.mode === 'bot' ? 'Les commandes se passent sur notre Discord.' : r.message || 'Vous pouvez parcourir le catalogue en attendant.';
+  return html.replace('id="bq-fermee" role="status" hidden', 'id="bq-fermee" role="status"')
+    .replace('<span id="bq-fermee-message"></span>', () => `<span id="bq-fermee-message">${esc(message)}</span>`);
+}
+async function injecterPageAvis(html: string, demandee: number): Promise<string> {
+  const { avis, page, totalPages, total } = await listerAvisPublics(demandee);
+  const liste = avis.length ? avis.map(carteAvisHtml).join('') : '<p class="avis-vide">Aucun avis publié pour le moment.</p>';
+  const compte = total ? `${total} avis publié${total > 1 ? 's' : ''}, vérifiés avant mise en ligne.` : '';
+  html = html.replace('id="avis-compte"></p>', () => `id="avis-compte">${compte}</p>`)
+    .replace('<p class="avis-vide">Chargement…</p>', () => liste);
+  return totalPages <= 1 ? html : html.replace('aria-label="Pages d\'avis" hidden', 'aria-label="Pages d\'avis"')
+    .replace('id="avis-page-texte"></span>', () => `id="avis-page-texte">Page ${page} sur ${totalPages}</span>`);
+}
+
 // sans « .html » : redirigées, sinon le gabarit brut (ou sans menu) serait servi par le dossier statique
 accueilPublic.get('/index', (_req, res) => { res.redirect(301, '/'); });
 accueilPublic.get(['/avis', '/boutique', '/mes-commandes', '/confidentialite'], (req, res) => { res.redirect(301, `${req.path}.html`); });
@@ -81,6 +102,8 @@ accueilPublic.get(['/boutique.html', '/mes-commandes.html', '/avis.html'], async
     if (pagesPubliquesInactives.includes(page)) { next(); return; }
     let html: string;
     try { html = renderFile(join(config.root, `${page}.html`)); } catch { next(); return; }
+    if (page === 'boutique') html = injecterFermeture(html);
+    if (page === 'avis') html = await injecterPageAvis(html, Number(req.query.page) || 1);
     res.type('text/html').send(withNonce(await avecMenu(html, req.path), res));
   } catch (e) { next(e); }
 });

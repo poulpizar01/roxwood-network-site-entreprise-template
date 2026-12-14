@@ -382,6 +382,7 @@ async function charger() {
     ameliorerSelect($('simulateur-employe'), null, null, true);
     await chargerPaieGrades();
   } catch (e) { gestion.message('zone-message-paie', e.message); }
+  finally { $('paie-panneau-paliers').classList.remove('reserve-cachee'); }   // montré d'un bloc : les paliers ne poussent pas la suite
 }
 
 gestion.coque('paie').then(m => { MOI = m; return charger(); }).catch(e => gestion.message('zone-message-paie', e.message));
