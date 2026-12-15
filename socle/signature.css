@@ -15,12 +15,11 @@
 .signature{display:flex;justify-content:center;padding:6px 16px 44px}
 .sig-pastille{display:inline-flex;align-items:center;gap:10px;padding:7px 8px 7px 14px;border-radius:999px;border:1px solid transparent;transition:border-color .25s,background .25s}
 .sig-pastille:hover{border-color:var(--line);background:var(--accent-soft)}
-.sig-txt{color:var(--ink2);font-size:12px;letter-spacing:.06em;opacity:.55;white-space:nowrap;transition:opacity .25s}
-.sig-pastille:hover .sig-txt{opacity:.9}
+.sig-txt{color:var(--ink2);font-size:12px;letter-spacing:.06em;white-space:nowrap}
 .sig-trait{width:1px;height:13px;background:var(--line);opacity:.8}
 .sig-actions{display:inline-flex;align-items:center;gap:2px;margin-left:-3px}
-.signature a{color:var(--ink2);font-size:12px;letter-spacing:.06em;opacity:.6;padding:4px 8px;border-radius:999px;white-space:nowrap;text-decoration:none;transition:opacity .18s,color .18s,background .18s}
-.signature a:hover{opacity:1;color:var(--accent);background:var(--line)}
+.signature a{color:var(--ink2);font-size:12px;letter-spacing:.06em;padding:4px 8px;border-radius:999px;white-space:nowrap;text-decoration:none;transition:color .18s,background .18s}
+.signature a:hover{color:var(--accent);background:var(--line)}
 .signature img{width:20px;height:20px;object-fit:contain;filter:saturate(.55) brightness(.9);transition:filter .25s}
 .sig-pastille:hover img{filter:none}
 /* dans l'ordinateur du jeu, un lien externe ouvrirait discord.com ou un autre site dans le cadre : refusé, page blanche */

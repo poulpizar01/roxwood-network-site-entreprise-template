@@ -217,6 +217,28 @@ test('des commandes envoyées en même temps n’en laissent jamais plus de 3 «
   }
 });
 
+// ---------- facturation simultanée ----------
+test('facturer pendant une annulation ou une modification ne laisse ni facture comptée sur une commande annulée, ni anciens montants', async () => {
+  for (let ronde = 0; ronde < 6; ronde++) {
+    const c = await commander();
+    const autre = ronde % 3 === 0 ? annulerCommande(c.id, null, 0) : ronde % 3 === 1 ? annulerParClient(c.id, id(D.client))
+      : modifierCommande(c.id, { reception: 'retrait', lignes: [{ articleId: kit, quantite: 5 }] }, 0);
+    await Promise.allSettled([facturerCommande(c.id, 0), autre]);
+    const apres = await prisma.commande.findUniqueOrThrow({ where: { id: c.id } });
+    const vivantes = await prisma.facture.findMany({ where: { commandeId: c.id, statutPaiement: { not: 'ANNULEE' } } });
+    if (apres.statut === 'annulee') assert.equal(vivantes.length, 0, `ronde ${ronde}`);
+    else for (const f of vivantes) assert.equal(f.total, apres.total, `ronde ${ronde}`);
+    await termine(c.id);
+  }
+});
+
+// ---------- message au client ----------
+test('un client sans salon : l’action se fait et l’équipe en est avertie', async () => {
+  const c = await prisma.commande.create({ data: { discordId: D.voir, pseudoDiscord: NOM, nom: `${NOM} client`, idUnique: 'ZZ1', reception: 'retrait', lignes: [], sousTotal: 0, livraison: 0, total: 0, journal: [] } });
+  assert.match(await changerStatut(c.id, 'preparation', 0) ?? '', /pas été prévenu/);
+  assert.equal((await prisma.commande.findUniqueOrThrow({ where: { id: c.id } })).statut, 'preparation');
+});
+
 // ---------- mode bot ou site ----------
 test('mode bot : la boutique du site refuse les commandes ; mode site : order.updated du bot est ignoré', { skip: !moduleActif('facturation') }, async () => {
   const commandeBot = { guildId: '', eventType: 'order.updated', sentAt: new Date().toISOString(), payload: { orderId: `${NOM}-bot`, paymentStatus: 'PAID', total: 10, subtotal: 10, customerId: NOM, items: [] } };

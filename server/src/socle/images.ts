@@ -186,7 +186,10 @@ export async function purgerEnvoisInacheves(): Promise<void> {
     for (const image of images) {
       await prisma.imageEnvoiInacheve.updateMany({ where: { cle: image.cle }, data: { reessayerLe: dansUneHeure() } });
       // envoi abouti : la clé est enregistrée quelque part, le fichier est à garder, il ne reste que la ligne de suivi
-      if (await cleReferencee(image.cle).catch(() => true)) { await prisma.imageEnvoiInacheve.deleteMany({ where: { cle: image.cle } }); continue; }
+      // lecture en échec : ligne gardée (déjà repoussée d'une heure), sinon un fichier orphelin resterait sans trace
+      const referencee = await cleReferencee(image.cle).catch(e => { console.error('[images] suivi d’un envoi à revoir :', e instanceof Error ? e.name : 'erreur'); return null; });
+      if (referencee === null) continue;
+      if (referencee) { await prisma.imageEnvoiInacheve.deleteMany({ where: { cle: image.cle } }); continue; }
       await nettoyerEnvoi(image).catch(() => {});
     }
   } finally { nettoyageEnCours = false; }

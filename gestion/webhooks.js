@@ -1,6 +1,6 @@
 /* GESTION — Webhooks (permission « webhooks ») : abonnements du bot Discord par type d'événement (onglet
    Abonnements, clé chiffrée en base — serveur : socle/routes/webhooks-abonnements.ts) et journal des événements
-   reçus (onglet Événements reçus, inchangé — socle/routes/webhooks-journal.ts). */
+   reçus (onglet Événements reçus — socle/routes/webhooks-journal.ts). */
 const PARIS = { timeZone: 'Europe/Paris' };
 const dateHeure = d => new Date(d).toLocaleString('fr-FR', { ...PARIS, dateStyle: 'short', timeStyle: 'medium' });
 
@@ -40,6 +40,7 @@ const ETAT_ABONNEMENT = {
   en_echec: ['puce-off', 'En échec'],
   cle_illisible: ['puce-off', 'Clé illisible'],
   non_configure: ['puce-masquee', 'Non configuré'],
+  non_declare: ['puce-off', 'Ignoré'],
 };
 
 function menuAbonnement(a) {
@@ -60,7 +61,9 @@ function ligneAbonnement(a) {
   const echecs = a.echecs > 0 ? `<button type="button" data-voir-echecs>${a.echecs} échec${a.echecs > 1 ? 's' : ''} à regarder</button>` : '';
   const action = a.etat === 'non_configure'
     ? `<button type="button" class="btn btn-or btn-petit" data-configurer>Configurer</button>`
-    : menuAbonnement(a);
+    : a.etat === 'non_declare'
+      ? `<button type="button" class="btn btn-danger btn-petit" data-action="retirer" aria-label="Retirer l’abonnement ${echapper(a.type)}">Retirer</button>`
+      : menuAbonnement(a);
   return `<div class="comptes-ligne" data-type="${echapper(a.type)}">
     <div class="comptes-identite"><div><div class="comptes-nom"><strong>${echapper(a.libelle)}</strong></div>
       <span class="webhooks-role">${echapper(a.description)}</span><span class="webhooks-code">${echapper(a.type)}</span></div></div>
@@ -159,8 +162,7 @@ function ouvrirTiroirConfigurer(type) {
   $t('tiroir-abonnement-titre').textContent = a.etat === 'non_configure' ? `Configurer : ${a.libelle}` : `Remplacer la clé : ${a.libelle}`;
   $t('tiroir-abonnement-sous-titre').textContent = a.type;
   $t('tiroir-abonnement-corps').innerHTML = rendreFormulaireCle(a);
-  $t('tiroir-abonnement-pied').innerHTML = `<button type="button" class="btn btn-danger" id="annuler-abonnement">Annuler</button>
-    <span class="tiroir-pied-espace"></span>
+  $t('tiroir-abonnement-pied').innerHTML = `<span class="tiroir-pied-espace"></span>
     <button type="button" class="btn btn-or" id="enregistrer-abonnement" data-type="${echapper(a.type)}">${a.etat === 'non_configure' ? 'Enregistrer' : 'Remplacer la clé'}</button>`;
   $t('bouton-voir-cle').addEventListener('click', () => {
     const champ = $t('abonnement-cle'), masque = champ.type === 'password';
@@ -168,7 +170,6 @@ function ouvrirTiroirConfigurer(type) {
     $t('bouton-voir-cle').innerHTML = `<svg class="ico" aria-hidden="true"><use href="#ico-${masque ? 'eyeoff' : 'eye'}"></use></svg>`;
     $t('bouton-voir-cle').setAttribute('aria-label', masque ? 'Masquer la clé' : 'Afficher la clé');
   });
-  $t('annuler-abonnement').addEventListener('click', fermerTiroirAbonnement);
   document.querySelector('[data-copier-adresse-tiroir]').addEventListener('click', () => copierTexte(document.getElementById('adresse-bot').textContent));
   $t('enregistrer-abonnement').addEventListener('click', () => enregistrerCle(a.type));
   ouvrirTiroirAbonnement();

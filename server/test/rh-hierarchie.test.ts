@@ -6,13 +6,14 @@ import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import express from 'express';
 import { prisma } from '../src/socle/db.js';
-import { chargerGrades } from '../src/socle/droits.js';
+import { chargerGrades, completerPermissions } from '../src/socle/droits.js';
 import { definirReglage } from '../src/socle/reglages.js';
 import '../src/entreprise/index.js';   // d'abord : charge les routes dans l'ordre voulu (sinon dépendance circulaire)
 import { rh } from '../src/entreprise/routes/rh.js';
+import { services } from '../src/entreprise/routes/services.js';
 
-const GRADES = { sup: 'zz-test-sup', acteur: 'zz-test-act', bas: 'zz-test-bas' };
-const D = { acteur: '990000000000000101', sup: '990000000000000102', bas: '990000000000000103' };
+const GRADES = { sup: 'zz-test-sup', acteur: 'zz-test-act', bas: 'zz-test-bas', riche: 'zz-test-riche', sansVoir: 'zz-test-sv' };
+const D = { acteur: '990000000000000101', sup: '990000000000000102', bas: '990000000000000103', riche: '990000000000000104', sansVoir: '990000000000000105' };
 let srv: ReturnType<ReturnType<typeof express>['listen']>, url = '';
 let ficheSup = 0, ficheBas = 0, sanctionSup = 0, typeId = 0;
 
@@ -21,6 +22,8 @@ before(async () => {
     { cle: GRADES.sup, libelle: 'Test sup', position: 899, permissions: [] },
     { cle: GRADES.acteur, libelle: 'Test acteur', position: 900, permissions: ['rh-voir', 'rh-modifier', 'rh-sanctionner', 'rh-reactiver', 'rh-creer', 'comptes'] },
     { cle: GRADES.bas, libelle: 'Test bas', position: 901, permissions: [] },
+    { cle: GRADES.riche, libelle: 'Test riche', position: 902, permissions: ['webhooks'] },   // sous l'acteur, avec un droit qu'il n'a pas
+    { cle: GRADES.sansVoir, libelle: 'Test sans voir', position: 898, permissions: ['rh-modifier'] },
   ] });
   await chargerGrades();
   const acteur = await prisma.compte.create({ data: { discordId: D.acteur, pseudo: 'zz-test-acteur', statut: 'valide', gradeCle: GRADES.acteur } });
@@ -38,13 +41,18 @@ before(async () => {
   typeId = (await prisma.typeSanction.create({ data: { nom: 'zz-test', couleur: '#aa0000' } })).id;
   sanctionSup = (await prisma.sanction.create({ data: { employeId: ficheSup, typeId, note: 'zz-test' } })).id;
 
+  await fiche('zz-test-5', GRADES.riche);
+  await fiche('zz-test-6', GRADES.riche, { statut: 'inactif', dateDepart: new Date() });
+  await prisma.compte.create({ data: { discordId: D.sansVoir, pseudo: 'zz-test-sans-voir', statut: 'valide', gradeCle: GRADES.sansVoir } });
+
   // candidature du bot en suspens d'une personne dont le compte (grade supérieur) existe déjà : la traiter la rétrograderait
   await prisma.arriveeBot.create({ data: { ticketId: 'zz-test-ticket', discordId: D.sup, resultat: 'en_attente', accepteLe: '2026-11-01' } });
   await definirReglage('rh.grade_arrivee', GRADES.bas);
   const app = express();
   app.use(express.json());
-  app.use((req, _res, next) => { (req as unknown as { session: unknown }).session = { compteId: acteur.id }; next(); });
+  app.use((req, _res, next) => { (req as unknown as { session: unknown }).session = { compteId: Number(req.headers['x-compte'] ?? acteur.id) }; next(); });
   app.use(rh);
+  app.use(services);
   srv = app.listen(0);
   url = `http://127.0.0.1:${(srv.address() as AddressInfo).port}`;
 });
@@ -105,4 +113,23 @@ test('traiter une candidature du bot ne rétrograde pas un compte supérieur dé
   assert.equal((await appeler('POST', `/api/rh/bot/arrivees/${a.id}/traiter`)).status, 403);
   assert.equal((await prisma.compte.findUniqueOrThrow({ where: { discordId: D.sup } })).gradeCle, GRADES.sup);
   assert.equal((await prisma.arriveeBot.findUniqueOrThrow({ where: { id: a.id } })).resultat, 'en_attente');
+});
+
+test('relier ou réactiver une fiche exige de détenir les permissions de son grade, même non envoyé', async () => {
+  const active = await prisma.employe.findFirstOrThrow({ where: { idUnique: 'zz-test-5' } });
+  const partie = await prisma.employe.findFirstOrThrow({ where: { idUnique: 'zz-test-6' } });
+  assert.equal((await appeler('PATCH', `/api/rh/employes/${active.id}`, { discordId: D.riche })).status, 403);
+  assert.equal((await appeler('PATCH', `/api/rh/employes/${partie.id}`, { statut: 'actif' })).status, 403);
+  assert.equal((await appeler('POST', `/api/rh/employes/${partie.id}/reactiver`)).status, 403);
+  assert.equal((await prisma.employe.findUniqueOrThrow({ where: { id: active.id } })).discordId, null);
+  assert.equal((await prisma.employe.findUniqueOrThrow({ where: { id: partie.id } })).statut, 'inactif');
+  // ce qui ne donne le grade à personne reste permis
+  assert.equal((await appeler('PATCH', `/api/rh/employes/${active.id}`, { prenom: 'Autre' })).status, 200);
+});
+
+test('corriger ou ignorer une anomalie exige rh-voir avec rh-modifier', async () => {
+  assert.ok(completerPermissions(['rh-modifier']).includes('rh-voir'));
+  const { id } = await prisma.compte.findUniqueOrThrow({ where: { discordId: D.sansVoir } });
+  for (const [methode, chemin] of [['PUT', '/api/services/999999999'], ['POST', '/api/services/999999999/ignorer']])
+    assert.equal((await fetch(url + chemin, { method: methode, headers: { 'x-compte': String(id) } })).status, 403);
 });

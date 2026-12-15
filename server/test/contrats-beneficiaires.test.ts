@@ -18,7 +18,7 @@ Sicario
 Associati
 350864\tDayon Reas\t
 Fedeli
-131299\tJavier Silva\t
+131299\tCamille Durand\t
 Braccio Destro
 181250\tKaleo Maranzano\t
 Baroni
@@ -43,10 +43,10 @@ Sicario
 const ENTREPRISE = `Rechercher...
 ID UNIQUE\tNOM\tRANG
 DERNIÈRE PRISE DE SERVICE\tACTION
-200540\tJavier Silva\t
+200540\tCamille Durand\t
 Patron
 10/10/2026\t
-131299\tJavier Silva\t
+131299\tCamille Durand\t
 Co-patron
 24/10/2026\t
 271020\tLov Moni\t
@@ -77,7 +77,7 @@ test('tablette entreprise : deux homonymes d’ID différents restent deux, date
   const l = lireCollage(ENTREPRISE);
   assert.equal(l.format, 'entreprise');
   assert.deepEqual(l.personnes.map(p => p.idUnique), ['200540', '131299', '271020', '267234', '203134']);
-  assert.equal(l.personnes.filter(p => p.nom === 'Javier Silva').length, 2);
+  assert.equal(l.personnes.filter(p => p.nom === 'Camille Durand').length, 2);
 });
 
 test('fins de ligne Windows, espaces en trop, ligne collée deux fois', () => {
@@ -106,7 +106,7 @@ test('rien de reconnu', () => {
 });
 
 test('dédoublonnage : un nom sans ID qui retrouve le même nom avec ID est la même personne', () => {
-  const r = dedoublonner([{ nom: 'Javier Silva', idUnique: null }, { nom: 'javier  silva', idUnique: '131299' }, { nom: 'Javier Silva', idUnique: '200540' }]);
+  const r = dedoublonner([{ nom: 'Camille Durand', idUnique: null }, { nom: 'camille  durand', idUnique: '131299' }, { nom: 'Camille Durand', idUnique: '200540' }]);
   assert.deepEqual(r.liste.map(p => p.idUnique), ['131299', '200540']);
   assert.equal(r.doublons, 1);
 });

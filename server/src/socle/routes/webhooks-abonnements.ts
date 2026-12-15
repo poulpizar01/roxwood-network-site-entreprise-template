@@ -36,14 +36,20 @@ async function modifierAbonnement(res: Response, action: (tx: Prisma.Transaction
 }
 
 webhooksAbonnements.get('/api/webhooks/abonnements', ...permission('webhooks'), async (_req, res) => {
-  const types = Object.entries(entreprise.webhooks ?? {});
+  // une clé peut survivre à son type (module éteint) : listée pour pouvoir la retirer
+  const orphelines = (await prisma.abonnementWebhook.findMany({ select: { type: true } })).filter(a => !typeDeclare(a.type));
+  const types = [
+    ...Object.entries(entreprise.webhooks ?? {}),
+    ...orphelines.map(({ type }) => [type, { libelle: type, description: 'Le site ne traite plus ce type : ses événements sont ignorés.' }] as const),
+  ];
   const abonnements = await Promise.all(types.map(async ([type, info]) => {
     const [abonnement, dernier, echecs] = await Promise.all([
       prisma.abonnementWebhook.findUnique({ where: { type } }),
       prisma.webhookRecu.findFirst({ where: { type }, orderBy: { recuLe: 'desc' }, select: { recuLe: true, traite: true } }),
       prisma.webhookRecu.count({ where: { type, traite: false } }),
     ]);
-    const etat = !abonnement ? 'non_configure'
+    const etat = !typeDeclare(type) ? 'non_declare'
+      : !abonnement ? 'non_configure'
       : !dechiffrerCleActive(abonnement) ? 'cle_illisible'
       : !dernier ? 'en_attente'
       : dernier.traite ? 'actif' : 'en_echec';
@@ -89,7 +95,7 @@ webhooksAbonnements.post('/api/webhooks/abonnements/:type/cle', ...permission('w
 
 webhooksAbonnements.delete('/api/webhooks/abonnements/:type', ...permission('webhooks'), async (req, res) => {
   const type = text(req.params.type, 64);
-  if (!typeDeclare(type)) { res.status(404).json({ error: 'type inconnu' }); return; }
+  if (!typeDeclare(type) && !await prisma.abonnementWebhook.findUnique({ where: { type } })) { res.status(404).json({ error: 'type inconnu' }); return; }
   // comme l'enregistrement d'une clé : couper la réception d'un type d'événement exige une connexion Discord récente
   if (!connexionRecente(req)) { res.status(403).json({ error: 'discord-recent' }); return; }
   await modifierAbonnement(res, async tx => {

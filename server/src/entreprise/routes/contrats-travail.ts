@@ -155,7 +155,7 @@ contratsTravail.put('/api/rh/contrats/:id', ...gerer, ...avecPiece, traiter(asyn
 }));
 contratsTravail.post('/api/rh/contrats/:id/renvoyer', ...gerer, traiter(async (req, res) => {
   const { d, e } = await documentModifiable(req);
-  res.json({ titre: titreDe(d), envoi: await envoyerLien(req.compte, d, e) });
+  res.json({ titre: titreDe(d), envoi: await envoyerLien(req.compte, d, e, body(req).confirme) });
 }));
 contratsTravail.delete('/api/rh/contrats/:id', ...gerer, traiter(async (req, res) => {
   const { d } = await documentModifiable(req);

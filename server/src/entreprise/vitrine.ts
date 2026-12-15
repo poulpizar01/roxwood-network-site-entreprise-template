@@ -149,12 +149,14 @@ const etiquettesHtml = (liste: ServicePublic['etiquettes']) => liste.length
 export type PrimesPubliques = { unite: string; paliers: { seuil: number; prime: number }[]; quotaArrivee: number; prixMoyen: number | null };
 const nombre = (n: number) => n.toLocaleString('fr-FR');
 const dollars = (n: number) => `${nombre(Math.round(n))} $`;
+// « colis », « repas »… sont invariables : retirer le « s » les amputerait (même liste que gestion/paie.js)
+const singulier = (u: string) => /(^|\s)(colis|repas|bois|jus|tapis|bus|pas|os|bras|pois|radis|ananas|tas|sas)$/i.test(u) ? u : u.replace(/s$/, '');
 // Primes de la semaine sous les postes ouverts (paliers communs de run ; jamais de salaire) : seuil, prime et, si le site
 // a des ventes récentes, une estimation du chiffre d'affaires du palier. Pure (testée).
 export function primesHtml(p: PrimesPubliques): string {
   const u = esc(p.unite);
   const cartes = p.paliers.map(l => `<li class="primes__palier"><strong>${nombre(l.seuil)}</strong><span>${u}</span><b>+ ${dollars(l.prime)}</b><small>de prime</small>${p.prixMoyen ? `<small>≈ ${dollars(l.seuil * p.prixMoyen)} de ventes</small>` : ''}</li>`).join('');
-  return `<div class="primes" id="primes-vitrine"><h3>Primes de la semaine</h3><p class="primes__intro">Paliers communs à tous les grades${p.quotaArrivee ? ` · à l’arrivée : ${nombre(p.quotaArrivee)} ${u} par semaine, sans prime` : ''}.</p><ul class="primes__paliers">${cartes}</ul>${p.prixMoyen ? `<p class="primes__note">La prime s’ajoute à ce que rapportent les ventes (${dollars(p.prixMoyen)} par ${u.replace(/s$/, '')} en moyenne).</p>` : ''}</div>`;
+  return `<div class="primes" id="primes-vitrine"><h3>Primes de la semaine</h3><p class="primes__intro">Paliers communs à tous les grades${p.quotaArrivee ? ` · à l’arrivée : ${nombre(p.quotaArrivee)} ${u} par semaine, sans prime` : ''}.</p><ul class="primes__paliers">${cartes}</ul>${p.prixMoyen ? `<p class="primes__note">La prime s’ajoute à ce que rapportent les ventes (${dollars(p.prixMoyen)} par ${singulier(u)} en moyenne).</p>` : ''}</div>`;
 }
 
 // Fonds alternés de l'accueil, posés sur les sections réellement affichées (`<section class="section"` sans `hidden`) :

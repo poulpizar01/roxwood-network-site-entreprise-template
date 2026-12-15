@@ -16,7 +16,7 @@ Les contrats et les avenants se créent à partir des documents de votre entrepr
 ::: etapes
 **Ouvrez** la fiche de l'employé, onglet **Contrat**, puis [Nouveau contrat].
 **Complétez** les champs : les informations de la fiche sont déjà reprises. Un clic sur une zone dorée du document mène à son champ.
-**Choisissez la signature** de l'employé : [Envoyer un lien à signer] (sur Discord, dans son ticket, sinon en message privé) ou [Écrire son nom ici].
+**Choisissez la signature** de l'employé : [Envoyer un lien à signer] (sur Discord, dans son ticket, sinon en message privé) ou [Écrire son nom ici]. Si le ticket est aussi ouvert à quelqu'un d'autre, le lien ne part qu'après votre accord ; si vous annulez, le document reste enregistré et [Renvoyer le lien] repose la question.
 **Terminez** avec [Envoyer pour signature] ou [Enregistrer le document signé]. [Enregistrer le brouillon] garde votre saisie pour plus tard.
 :::
 

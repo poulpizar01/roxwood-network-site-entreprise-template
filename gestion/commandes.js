@@ -43,10 +43,14 @@
       C = r.commandes; R = r.reglages; CATALOGUE = r.catalogue || [];
       rendre(); appliquerMode();
     } catch (e) { gestion.message('zone-message-commandes', `Impossible de charger les commandes : ${String(e.message).replace(/[.]+$/, "")}. Rechargez la page ; si le problème continue, prévenez la personne qui s’occupe du site.`); }
+    // onglets et colonnes montrés en même temps que les bandeaux, qui les pousseraient sinon
+    document.querySelectorAll('#contenu > .reserve-cachee').forEach(n => n.classList.remove('reserve-cachee'));
   }
+  // message au client non parti : l'action est faite, mais l'équipe doit le savoir
+  const annoncer = (succes, r, annuler) => gestion.notifier(r?.avertissement ? `${succes} ${r.avertissement}` : succes, r?.avertissement ? 'erreur' : 'succes', annuler);
   // chaque action : appel, puis rechargement ; une erreur du serveur (409 : quelqu'un d'autre a agi) recharge aussi
   async function agir(appel, succes, annuler) {
-    try { await appel(); await charger(); if (succes) gestion.notifier(succes, 'succes', annuler); return true; }
+    try { const r = await appel(); await charger(); if (succes) annoncer(succes, r, annuler); return true; }
     catch (e) { gestion.notifier(e.message, 'erreur'); await charger(); return false; }
   }
 
@@ -154,8 +158,11 @@
     courante = null; brouillon = null;
     $('#tiroir').classList.add('cache');
     colonnes();
+    // les listes ont été redessinées : la carte d'origine se retrouve par son numéro (visible : elle a pu changer d'onglet)
+    const num = ouvreur?.dataset?.ouvrir;
+    const retour = ouvreur?.isConnected ? ouvreur : num && [...document.querySelectorAll(`[data-ouvrir="${num}"]`)].find(el => el.offsetParent);
     // fiche ouverte par son lien (?commande=) : pas d'élément d'origine, le focus revient en tête de page plutôt que de rester dans le tiroir caché
-    if (ouvreur?.isConnected && ouvreur !== document.body) ouvreur.focus(); else $('#recherche').focus();
+    if (retour && retour !== document.body) retour.focus(); else $('#recherche').focus();
   }
   function rendre() {
     colonnes(); historique();
@@ -271,10 +278,10 @@
     b.erreur = mauvaise ? `Quantité de « ${mauvaise.nom} » : de 1 à 99.` : b.reception === 'livraison' && (!Number.isInteger(frais) || frais < 0) ? 'Frais de livraison : un nombre entier, 0 pour l’offrir.' : '';
     if (b.erreur) return redessiner('#ed-erreur');
     try {
-      await socle.api(`/api/commandes/${c.id}/contenu`, { method: 'PUT', body: { lignes: b.lignes.map(l => ({ articleId: l.articleId, quantite: l.quantite })), reception: b.reception, livraison: b.reception === 'livraison' ? frais : 0 } });
+      const r = await socle.api(`/api/commandes/${c.id}/contenu`, { method: 'PUT', body: { lignes: b.lignes.map(l => ({ articleId: l.articleId, quantite: l.quantite })), reception: b.reception, livraison: b.reception === 'livraison' ? frais : 0 } });
       brouillon = null;
       await charger();
-      gestion.notifier(`Commande ${c.numero} modifiée.${etatFacture(c) === 'À régler' ? ' Facture mise à jour.' : ''}`, 'succes');
+      annoncer(`Commande ${c.numero} modifiée.${etatFacture(c) === 'À régler' ? ' Facture mise à jour.' : ''}`, r);
       $('#t-corps [data-modifier]')?.focus();
     } catch (err) { b.erreur = err.message; redessiner('#ed-erreur'); }
   }

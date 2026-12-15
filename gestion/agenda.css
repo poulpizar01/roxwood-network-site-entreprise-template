@@ -118,7 +118,7 @@
    au lieu de disparaître derrière le bord supérieur de la grille qui défile */
 .agenda-evenement-corps { position: sticky; top: 0; display: flex; flex-direction: column; gap: 2px; }
 .agenda-evenement-titre { font-size: var(--fs-2); font-weight: 500; line-height: 1.25; color: var(--text); overflow: hidden; text-overflow: ellipsis; }
-.agenda-evenement-heure { font-size: var(--fs-1); color: var(--vis); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.agenda-evenement-heure { font-size: var(--fs-1); color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .agenda-evenement.court { padding-top: 0; padding-bottom: 0; display: flex; align-items: center; }
 .agenda-evenement.court .agenda-evenement-corps { flex-direction: row; align-items: center; gap: 8px; position: static; }
 /* court : le titre d’abord (c’est lui qui compte), l’heure ensuite si la place le permet */
@@ -159,8 +159,8 @@
 }
 .agenda-mois-evenement:hover, .agenda-mois-evenement:focus-visible { background: var(--vis-fond-fort); outline: none; }
 .agenda-mois-evenement:focus-visible { box-shadow: 0 0 0 2px var(--vis); }
-.agenda-mois-heure { color: var(--vis); font-variant-numeric: tabular-nums; }
-.agenda-mois-plus { align-self: flex-start; padding: 0 4px; border: 0; background: none; font: inherit; font-size: var(--fs-1); color: var(--accent-clair); cursor: pointer; }
+.agenda-mois-heure { color: var(--text); font-variant-numeric: tabular-nums; }
+.agenda-mois-plus { align-self: flex-start; min-height: 24px; padding: 0 4px; border: 0; background: none; font: inherit; font-size: var(--fs-1); color: var(--accent-clair); cursor: pointer; }
 .agenda-mois-ajouter {
   position: absolute; top: 6px; right: 6px; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px;
   border: 0; border-radius: 999px; background: rgba({{couleur_rvb}}, 0.14); color: var(--accent-clair); cursor: pointer; opacity: 0; transition: opacity var(--transition);
@@ -337,7 +337,7 @@
 
 /* ---- Plus d'options : réglages rares repliés à la création (type, partage, note), toujours ouverts en modification ---- */
 .plus-options-bouton {
-  display: flex; align-items: center; gap: 8px; width: 100%; margin: 4px 0 16px; padding: 0; border: 0; background: none;
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 24px; margin: 4px 0 16px; padding: 0; border: 0; background: none;
   color: var(--accent-clair); font: inherit; font-size: var(--fs-3); font-weight: 500; cursor: pointer;
 }
 .plus-options-bouton small { color: var(--text-faint); font-weight: 400; }
@@ -395,8 +395,8 @@
 #parmembre-table .agenda-mois-evenement { display: block; margin-bottom: 4px; }
 #parmembre-table td:not([data-titre]) { vertical-align: top; }
 /* colonnes de jours égales (sinon la largeur suit le contenu et les jours ne s'alignent plus d'une ligne à l'autre) */
-/* sous 860 px de place, le tableau devient des cartes (tablesAdaptatives mesure ce min-width) */
-#parmembre-table:not(.en-cartes) { table-layout: fixed; min-width: 860px; }
+/* sous cette largeur (posée par agenda.js selon le nombre de jours), le tableau devient des cartes (tablesAdaptatives la mesure) */
+#parmembre-table:not(.en-cartes) { table-layout: fixed; min-width: var(--parmembre-largeur); }
 #parmembre-table th:first-child { width: 190px; }
 .pastille-disponible { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px; font-size: var(--fs-1); font-weight: 600; color: var(--ok); background: var(--ok-soft); }
 

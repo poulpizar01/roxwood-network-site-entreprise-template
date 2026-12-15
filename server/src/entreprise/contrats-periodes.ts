@@ -59,36 +59,6 @@ export function prochaineEcheance(c: { dateDebut: string; dateFin: string | null
 
 // ---- facturation : chaque période commencée est à facturer une fois, et une seule ----
 export type FactureContrat = { id: number; periodeDebut: string; periodeFin: string; payee: boolean };
-export type EtatPeriode = Periode & { index: number; etat: 'payee' | 'facturee' | 'a-facturer' | 'a-venir'; factureId: number | null };
-
-// toutes les périodes, de la première à celle qui suit aujourd'hui (une seule à venir, pour montrer l'échéance), sans
-// dépasser la date de fin ; `limite` : les plus récentes seulement (frise de la fiche)
-export function etatsPeriodes(
-  c: { dateDebut: string; dateFin: string | null; periodicite: Periodicite }, factures: FactureContrat[], aujourdhui: string, limite = 400,
-): EtatPeriode[] {
-  const derniere = Math.min(
-    indexPeriode(c.dateDebut, c.periodicite, aujourdhui) + 1,
-    c.dateFin === null ? Infinity : indexPeriode(c.dateDebut, c.periodicite, c.dateFin),
-  );
-  const etats: EtatPeriode[] = [];
-  for (let n = Math.max(0, derniere - limite + 1); n <= derniere; n++) {
-    const p = periode(c.dateDebut, c.periodicite, n);
-    const f = factures.find(x => x.periodeDebut <= p.debut && x.periodeFin >= p.fin);
-    const etat = f ? (f.payee ? 'payee' : 'facturee') : p.debut > aujourdhui ? 'a-venir' : 'a-facturer';
-    etats.push({ ...p, index: n, etat, factureId: f?.id ?? null });
-  }
-  return etats;
-}
-
-// périodes à facturer d'un bloc : la plus longue suite de périodes commencées et non facturées qui se suivent, en
-// partant de la plus ancienne (une facture couvre des périodes consécutives, jamais des trous)
-export function aFacturer(etats: EtatPeriode[]): { debut: string; fin: string; nombre: number } | null {
-  const i = etats.findIndex(e => e.etat === 'a-facturer');
-  if (i < 0) return null;
-  let j = i;
-  while (j + 1 < etats.length && etats[j + 1].etat === 'a-facturer') j++;
-  return { debut: etats[i].debut, fin: etats[j].fin, nombre: j - i + 1 };
-}
 
 // une plage demandée pour une facture : bornes calées sur les périodes du contrat, toutes commencées, aucune déjà
 // facturée. Renvoie le nombre de périodes, ou le motif du refus (texte affiché tel quel).

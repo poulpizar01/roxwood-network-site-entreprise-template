@@ -28,10 +28,14 @@ export async function creerAvis(b: Record<string, unknown>, identite: IdentiteVe
   if (!identite) throw new Refus('Connectez-vous avec Discord pour déposer un avis.', 401);
   const champs = lireChampsAvis(b);
   // un avis à la fois : le suivant attend que le premier soit modéré (évite qu'une même personne remplisse la file)
-  if (await prisma.avis.count({ where: { discordId: identite.id, statut: 'attente' } })) {
-    throw new Refus('Vous avez déjà un avis en attente de validation : il sera examiné avant que vous puissiez en déposer un autre.', 409);
-  }
-  return prisma.avis.create({ data: { ...champs, discordId: identite.id, pseudoDiscord: identite.pseudo.slice(0, 100) } });
+  // compte et création sous un verrou par personne : des envois simultanés ne passent pas tous
+  return prisma.$transaction(async tx => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'avis:' + identite.id}))`;
+    if (await tx.avis.count({ where: { discordId: identite.id, statut: 'attente' } })) {
+      throw new Refus('Vous avez déjà un avis en attente de validation : il sera examiné avant que vous puissiez en déposer un autre.', 409);
+    }
+    return tx.avis.create({ data: { ...champs, discordId: identite.id, pseudoDiscord: identite.pseudo.slice(0, 100) } });
+  });
 }
 
 // ---- lecture publique (accueil + page « Tous les avis ») ----

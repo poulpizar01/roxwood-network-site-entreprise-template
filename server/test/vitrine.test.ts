@@ -108,7 +108,7 @@ test('lirePresentation : titre obligatoire, limites, lignes vides ignorées, lib
   assert.deepEqual(lirePresentation({ titre: ' T ', texte: ' un ', infos: [{ libelle: '', valeur: '' }, { libelle: ' A ', valeur: ' b ' }] }), { titre: 'T', texte: 'un', infos: [{ libelle: 'A', valeur: 'b' }] });
 });
 
-const NOUVELLE = { titre: 'Qui <sommes> nous', texte: 'Un.\n\nDeux & demi', infos: [{ libelle: 'Siège', valeur: "face à l'aéroport" }] };
+const NOUVELLE = { titre: 'Qui <sommes> nous', texte: 'Un.\n\nDeux & demi', infos: [{ libelle: 'Siège', valeur: "place de l'église" }] };
 const AVEC_ENVELOPPE = `<section class="section" id="entreprise"><div class="wrap qui"><div><p class="surtitre">L'entreprise</p><h2 class="section__titre">Qui sommes-nous</h2>
   <div class="texte"><p>Ancien.</p></div></div>
   <!-- repères -->
@@ -120,7 +120,7 @@ test('injecterPresentation : garde la structure de la page, échappe la saisie, 
   assert.match(a, /<p class="surtitre">L'entreprise<\/p>/);
   assert.match(a, /<h2 class="section__titre">Qui &lt;sommes&gt; nous<\/h2>/);
   assert.match(a, /<div class="texte">\s*<p>Un\.<\/p>\s*<p>Deux &amp; demi<\/p>\s*<\/div>/);
-  assert.match(a, /<dt>Siège<\/dt><dd>face à l&#39;aéroport<\/dd>/);
+  assert.match(a, /<dt>Siège<\/dt><dd>place de l&#39;église<\/dd>/);
   assert.ok(!a.includes('Ancien') && !a.includes('1983'));
   assert.ok(a.endsWith('<section class="section" id="contact">suite</section>'));
   const b = injecterPresentation(SANS_ENVELOPPE, NOUVELLE);

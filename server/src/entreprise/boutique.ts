@@ -141,12 +141,16 @@ const nomCompte = async (compteId: number) => {
   const c = await prisma.compte.findUnique({ where: { id: compteId }, select: { nom: true, pseudo: true } });
   return c?.nom || c?.pseudo || 'l’équipe';
 };
-// prévient le client dans son salon (mentionné, lui seul) ; un message qui ne part pas ne fait jamais échouer l'action
-async function aviser(c: { discordId: string }, message: string): Promise<void> {
+// prévient le client dans son salon (mentionné, lui seul) ; un message qui ne part pas ne fait jamais échouer l'action :
+// la phrase renvoyée (rien si le message est parti) le dit à l'équipe
+async function aviser(c: { discordId: string }, message: string): Promise<string | undefined> {
   const salon = (await prisma.salonClient.findUnique({ where: { discordId: c.discordId } }))?.salonId;
-  if (!salon) return;
+  if (!salon) return 'Le client n’a pas été prévenu : il n’a pas de salon Discord.';
   try { await posterMessage(salon, { content: `<@${c.discordId}> ${message}` }, [c.discordId]); }
-  catch (e) { console.error('[boutique] message au client', e); }
+  catch (e) {
+    console.error('[boutique] message au client', e);
+    return 'Le message au client n’est pas parti : vérifiez son salon Discord, puis prévenez-le.';
+  }
 }
 
 // ---------- commande du client ----------
@@ -241,8 +245,9 @@ export async function annulerParClient(id: number, identite: IdentiteVerifiee): 
     if (c.payeeLe || (facture && PAYEES.includes(facture.statutPaiement))) throw new Refus('Cette commande est déjà payée : écrivez à l’équipe dans votre salon Discord pour l’annuler.', 409);
     // facture d'une semaine déjà déclarée (verrouillée par la DOT) : elle ne sort plus des totaux de cette semaine
     if (facture && facture.statutPaiement !== 'ANNULEE') await exigerSemainesOuvertes(tx, [facture.dateFacture], 'Cette commande ne peut plus être annulée en ligne : écrivez à l’équipe dans votre salon Discord.');
-    const { count } = await tx.commande.updateMany({ where: { id, statut: 'recue', payeeLe: null }, data: { statut: 'annulee', annuleePar: 'client', annuleeLe: new Date(), motif: null, journal: avecJournal(c, 'Annulée par le client') } });
-    if (!count) throw new Refus('Votre commande vient d’être prise en charge : écrivez à l’équipe dans votre salon Discord.', 409);
+    // factureId : une commande facturée entre-temps ne s'annule pas en laissant sa facture comptée
+    const { count } = await tx.commande.updateMany({ where: { id, statut: 'recue', payeeLe: null, factureId: c.factureId }, data: { statut: 'annulee', annuleePar: 'client', annuleeLe: new Date(), motif: null, journal: avecJournal(c, 'Annulée par le client') } });
+    if (!count) throw new Refus('Votre commande vient d’être modifiée par l’équipe : rechargez la page.', 409);
     if (facture) await tx.facture.update({ where: { id: facture.id }, data: { statutPaiement: 'ANNULEE' } });
   });
   await aviser(c, `Vous avez annulé la commande n° ${numeroCommande(id)}.`);
@@ -295,7 +300,7 @@ const MESSAGES: Partial<Record<StatutCommande, (n: string) => string>> = {
 
 // d'une étape à n'importe quelle autre (un glissé de travers se corrige en glissant de nouveau) ; depuis « Annulée » :
 // rétablie en « Reçue » seulement. Conditionné à l'état lu : deux personnes qui agissent ensemble ne s'écrasent pas.
-export async function changerStatut(id: number, statut: unknown, compteId: number): Promise<void> {
+export async function changerStatut(id: number, statut: unknown, compteId: number): Promise<string | undefined> {
   const c = await commandeOu404(id);
   if (!EN_COURS.includes(statut as StatutCommande)) throw new Refus('Statut invalide.');
   const nouveau = statut as StatutCommande;
@@ -312,11 +317,11 @@ export async function changerStatut(id: number, statut: unknown, compteId: numbe
     },
   });
   if (!count) throw new Refus('Cette commande vient d’être modifiée par quelqu’un d’autre : rechargez la page.', 409);
-  await aviser(c, retablie ? `Votre commande n° ${numeroCommande(id)} est rétablie : l’équipe la reprend.` : MESSAGES[nouveau]!(numeroCommande(id)));
+  return aviser(c, retablie ? `Votre commande n° ${numeroCommande(id)} est rétablie : l’équipe la reprend.` : MESSAGES[nouveau]!(numeroCommande(id)));
 }
 
 // annulation par l'équipe : une facture non réglée est annulée ; une facture payée reçoit un avoir « à rembourser »
-export async function annulerCommande(id: number, motifBrut: unknown, compteId: number): Promise<void> {
+export async function annulerCommande(id: number, motifBrut: unknown, compteId: number): Promise<string | undefined> {
   const c = await commandeOu404(id);
   if (c.statut === 'annulee') throw new Refus('Cette commande est déjà annulée : rechargez la page.', 409);
   const motif = texte(motifBrut, 200) || null, qui = await nomCompte(compteId);
@@ -329,7 +334,7 @@ export async function annulerCommande(id: number, motifBrut: unknown, compteId: 
     if (aFacture) await exigerSemainesOuvertes(tx, [avoir ? new Date() : f!.dateFacture], avoir
       ? 'La déclaration de cette semaine est verrouillée : l’avoir, daté d’aujourd’hui, ne peut pas y être ajouté.'
       : 'La facture de cette commande est dans une semaine déjà déclarée (verrouillée) : la commande ne peut plus être annulée.');
-    const { count } = await tx.commande.updateMany({ where: { id, statut: c.statut }, data: { statut: 'annulee', annuleePar: qui, annuleeLe: new Date(), motif, termineeLe: null, journal: avecJournal(c, `Annulée par ${qui}`) } });
+    const { count } = await tx.commande.updateMany({ where: { id, statut: c.statut, factureId: c.factureId }, data: { statut: 'annulee', annuleePar: qui, annuleeLe: new Date(), motif, termineeLe: null, journal: avecJournal(c, `Annulée par ${qui}`) } });
     if (!count) throw new Refus('Cette commande vient d’être modifiée par quelqu’un d’autre : rechargez la page.', 409);
     if (!f || !aFacture) return;
     if (avoir) {
@@ -345,16 +350,19 @@ export async function annulerCommande(id: number, motifBrut: unknown, compteId: 
     const maj = await tx.facture.updateMany({ where: { id: f.id, statutPaiement: f.statutPaiement }, data: { statutPaiement: 'ANNULEE' } });
     if (!maj.count) throw new Refus('La facture de cette commande vient d’être modifiée : rechargez la page.', 409);
   });
-  await aviser(c, `Votre commande n° ${numeroCommande(id)} est annulée par l’équipe.${motif ? ` Motif : ${brut(motif)}` : ''}`);
+  return aviser(c, `Votre commande n° ${numeroCommande(id)} est annulée par l’équipe.${motif ? ` Motif : ${brut(motif)}` : ''}`);
 }
 
 // facture de la commande (articles et livraison figés), envoyée dans le salon du client ; « Facturer de nouveau » après
 // une annulation rétablie : la précédente reste dans Facturation, annulée
 export async function facturerCommande(id: number, compteId: number) {
-  const c = await commandeOu404(id);
-  if (c.statut === 'annulee') throw new Refus('Une commande annulée ne se facture pas : rétablissez-la d’abord.', 409);
-  const lignes = (Array.isArray(c.lignes) ? c.lignes : []) as LigneCommande[];
-  const facture = await prisma.$transaction(async tx => {
+  const { facture, c } = await prisma.$transaction(async tx => {
+    // commande lue sous verrou de ligne : une annulation ou une modification simultanée passe avant ou après, jamais au milieu
+    await tx.$executeRaw`SELECT id FROM commandes WHERE id = ${id} FOR UPDATE`;
+    const c = await tx.commande.findUnique({ where: { id } });
+    if (!c) throw new Refus('Commande introuvable.', 404);
+    if (c.statut === 'annulee') throw new Refus('Une commande annulée ne se facture pas : rétablissez-la d’abord.', 409);
+    const lignes = (Array.isArray(c.lignes) ? c.lignes : []) as LigneCommande[];
     const actuelle = c.factureId ? await tx.facture.findUnique({ where: { id: c.factureId }, select: { statutPaiement: true } }) : null;
     if (actuelle && actuelle.statutPaiement !== 'ANNULEE') throw new Refus('Cette commande est déjà facturée : rechargez la page.', 409);
     await exigerSemainesOuvertes(tx, [new Date()], 'La déclaration de cette semaine est verrouillée : la facture, datée d’aujourd’hui, ne peut pas y être ajoutée.');
@@ -370,9 +378,8 @@ export async function facturerCommande(id: number, compteId: number) {
       },
     });
     const numero = `F-${f.dateFacture.getFullYear()}-${String(f.id).padStart(3, '0')}`;
-    const { count } = await tx.commande.updateMany({ where: { id, factureId: c.factureId }, data: { factureId: f.id, payeeLe: null, journal: avecJournal(c, `Facturée (${numero}) par ${await nomCompte(compteId)}`) } });
-    if (!count) throw new Refus('Cette commande vient d’être facturée par quelqu’un d’autre : rechargez la page.', 409);
-    return tx.facture.update({ where: { id: f.id }, data: { numeroFacture: numero } });
+    await tx.commande.update({ where: { id }, data: { factureId: f.id, payeeLe: null, journal: avecJournal(c, `Facturée (${numero}) par ${await nomCompte(compteId)}`) } });
+    return { c, facture: await tx.facture.update({ where: { id: f.id }, data: { numeroFacture: numero } }) };
   });
   // la facture existe même si le message ne part pas : « Envoyer sur Discord » reste possible depuis Facturation
   const salon = await salonClient(c.discordId, c.pseudoDiscord).catch(() => null);
@@ -386,13 +393,12 @@ export async function facturerCommande(id: number, compteId: number) {
 }
 
 // l'équipe a rendu la somme en jeu : l'avoir « à rembourser » passe à payé (le client voit « Remboursée »)
-export async function marquerRembourse(id: number, compteId: number): Promise<void> {
+export async function marquerRembourse(id: number, compteId: number): Promise<string | undefined> {
   const c = await commandeOu404(id);
   if (c.payeeLe) {   // payée sur la commande, sans facture ni avoir
     const { count } = await prisma.commande.updateMany({ where: { id, statut: 'annulee', rembourseeLe: null }, data: { rembourseeLe: new Date(), journal: avecJournal(c, `Remboursement confirmé par ${await nomCompte(compteId)}`) } });
     if (!count) throw new Refus('Rien à rembourser sur cette commande : rechargez la page.', 409);
-    await aviser(c, `Le remboursement de la commande n° ${numeroCommande(id)} (${c.total.toLocaleString('fr-FR')} $) est confirmé.`);
-    return;
+    return aviser(c, `Le remboursement de la commande n° ${numeroCommande(id)} (${c.total.toLocaleString('fr-FR')} $) est confirmé.`);
   }
   const avoir = c.factureId ? await prisma.facture.findFirst({ where: { avoirDeId: c.factureId } }) : null;
   if (!avoir || avoir.statutPaiement !== 'A_REMBOURSER') throw new Refus('Rien à rembourser sur cette commande : rechargez la page.', 409);
@@ -401,7 +407,7 @@ export async function marquerRembourse(id: number, compteId: number): Promise<vo
     if (!count) throw new Refus('Ce remboursement vient d’être confirmé par quelqu’un d’autre.', 409);
     await tx.commande.update({ where: { id }, data: { journal: avecJournal(c, `Remboursement confirmé par ${await nomCompte(compteId)}`) } });
   });
-  await aviser(c, `Le remboursement de la commande n° ${numeroCommande(id)} (${(-avoir.total).toLocaleString('fr-FR')} $) est confirmé.`);
+  return aviser(c, `Le remboursement de la commande n° ${numeroCommande(id)} (${(-avoir.total).toLocaleString('fr-FR')} $) est confirmé.`);
 }
 
 // retour en arrière sur un remboursement confirmé par erreur (« Annuler » de la notification)
@@ -441,7 +447,7 @@ export async function modifierNotes(id: number, notes: unknown): Promise<void> {
 // l'équipe change les articles, les quantités ou la livraison d'une commande en cours. Une facture non réglée suit la
 // commande (montants et articles réécrits, lecture à reconfirmer) ; une facture payée bloque : on annule la commande
 // (avoir) plutôt que de réécrire ce qui a été encaissé.
-export async function modifierCommande(id: number, b: Record<string, unknown>, compteId: number): Promise<void> {
+export async function modifierCommande(id: number, b: Record<string, unknown>, compteId: number): Promise<string | undefined> {
   const c = await commandeOu404(id);
   if (!['recue', 'preparation', 'prete'].includes(c.statut)) throw new Refus('Seule une commande en cours se modifie.', 409);
   const reception = b.reception === 'livraison' ? 'livraison' : b.reception === 'retrait' ? 'retrait' : null;
@@ -468,7 +474,7 @@ export async function modifierCommande(id: number, b: Record<string, unknown>, c
       });
     }
   });
-  await aviser(c, `Votre commande n° ${numeroCommande(id)} a été modifiée par l’équipe : nouveau total ${total.toLocaleString('fr-FR')} $${c.factureId ? ', facture mise à jour' : ''}. Le détail est dans « Mes commandes ».`);
+  return aviser(c, `Votre commande n° ${numeroCommande(id)} a été modifiée par l’équipe : nouveau total ${total.toLocaleString('fr-FR')} $${c.factureId ? ', facture mise à jour' : ''}. Le détail est dans « Mes commandes ».`);
 }
 
 // secours quand le salon n'a pas pu s'ouvrir à l'envoi (bot absent, catégorie non réglée)

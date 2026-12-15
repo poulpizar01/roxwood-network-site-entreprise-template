@@ -55,6 +55,13 @@ test('dépôt : un seul avis en attente par personne, l’identifiant Discord ne
   avisIds.push(b.id);
 });
 
+test('dépôt : des envois simultanés ne laissent qu’un avis en attente', async () => {
+  const autre = { id: '900000000000000911', pseudo: 'zz-test' };
+  const r = await Promise.allSettled(Array.from({ length: 8 }, () => creerAvis({ nom: 'zz-test Bob', texte: 'Bien', note: 4 }, autre)));
+  await prisma.avis.deleteMany({ where: { discordId: autre.id } });
+  assert.equal(r.filter(x => x.status === 'fulfilled').length, 1);
+});
+
 test('modération : seul un avis publié s’épingle, un seul épinglé à la fois, rien d’épinglé hors publication', async () => {
   const [a, b] = avisIds.slice(-2).length === 2 ? avisIds.slice(-2) : [0, 0];
   await assert.rejects(epinglerAvis(b), /publié/);

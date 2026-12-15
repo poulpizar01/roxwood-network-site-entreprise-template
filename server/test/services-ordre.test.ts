@@ -50,3 +50,22 @@ test('une fiche inactive reliée à l’ID Discord n’est pas créditée des he
   const [s] = await lignes(d);
   assert.equal(s!.employeId, null);
 });
+
+test('la vraie fin remplace une fin saisie à la main : plus tôt, ou une heure après au plus', async () => {
+  const manuel = async (discordId: string, debut: number, finManuelle: number) => {
+    await prisma.service.create({ data: { serviceId: `zz-test-${discordId}`, employeNom: 'zz-test', discordId, debut: new Date(min(debut)), fin: new Date(min(finManuelle)), finSource: 'manuel' } });
+  };
+  for (const [d, finManuelle, reelle] of [['900000000000000925', 60, 50], ['900000000000000926', 60, 300]] as const) {
+    await manuel(d, 600, finManuelle);
+    const t = min(reelle);
+    await recevoirDuty(duty(d, 'out', t));
+    const s = await lignes(d);
+    assert.equal(s.length, 1); assert.equal(s[0]!.fin?.toISOString(), t); assert.equal(s[0]!.finSource, 'bot'); assert.equal(s[0]!.anomalie, '');
+  }
+  // bien plus tard : fin d'un service suivant dont la prise manque, l'ancien n'est pas allongé
+  const d = '900000000000000927';
+  await manuel(d, 1500, 1200);
+  await recevoirDuty(duty(d, 'out', min(10)));
+  const [ancien, orpheline] = await lignes(d);
+  assert.equal(ancien!.finSource, 'manuel'); assert.equal(orpheline!.anomalie, 'fin_sans_debut');
+});

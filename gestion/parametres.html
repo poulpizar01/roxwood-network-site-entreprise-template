@@ -29,7 +29,7 @@
     <div class="compta-sous-onglets" role="tablist" id="onglets" aria-label="Rubriques des paramètres"></div>
     <div id="zone-message" role="alert"></div>
     <div class="param-etats" id="etats" aria-live="polite"></div>
-    <form id="form" novalidate>
+    <form id="form" class="cache" novalidate>
       <div id="panneaux"></div>
       <div class="param-pied" id="pied">
         <span class="param-modifie" id="modifie" hidden><span class="param-modifie-long">Modifications non enregistrées</span><span class="param-modifie-court">Non enregistré</span></span>
@@ -52,7 +52,7 @@
     const ATTRIBUTS = { lien: 'type="url" placeholder="https://…"', origine: 'type="url" placeholder="https://…"', 'id-discord': 'type="text" inputmode="numeric"', 'ids-discord': 'type="text"' };
     const APPARENCE = 'Images';
     const ICONE_ONGLET = { Discord: 'globe', Quota: 'chart', Contrats: 'doc', [APPARENCE]: 'grid' };   // un onglet déclaré par le site, inconnu ici : engrenage
-    let groupes = [], discord = { configure: false, roles: [], salons: [], categories: [] }, modifie = false;
+    let groupes = [], discord = { configure: false, roles: [], salons: [], categories: [] }, etatServices = null, modifie = false;
     // jours d'accès des contrats (contrats_jours_acces) : sept cases à cocher plutôt qu'un texte « lundi, mercredi »
     // à taper à la main (même recette que les filtres de statut : groupe de puces, .comptes-filtre/.comptes-filtres)
     const JOURS_SEMAINE = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
@@ -99,26 +99,20 @@
 
     // ---- états en tête d'onglet ----
     const etat = (classe, texte) => `<p class="param-etat ${classe}">${texte}</p>`;
-    async function afficherEtats() {
-      const zone = $('etats'), lignes = [];
+    function afficherEtats() {
+      const lignes = [];
       if (onglet === 'Discord') {
         lignes.push(!discord.configure ? etat('alerte', 'Bot Discord non relié au site : les rôles et salons se saisissent par leur identifiant, les rôles Discord ne sont relus qu’à la connexion de chacun, et les invitations de l’agenda ne sont pas envoyées sur Discord. Demandez-le à la personne qui s’occupe du site. En attendant : dans Discord, activez le mode développeur (Paramètres → Avancés), puis clic droit sur le rôle, le salon ou la catégorie → «&nbsp;Copier&nbsp;l’identifiant&nbsp;».')
           : discord.erreur ? etat('erreur', `Bot Discord : ${echapper(discord.erreur)}`)
           : discord.simulation ? etat('neutre', 'Bot Discord simulé (développement) : rôles, salons et catégories sont fictifs, des prises de service sont inventées toutes les quelques minutes, et rien n’est envoyé à Discord.')
           : etat('ok', 'Bot Discord relié : rôles et salons proposés par leur nom.'));
-        // les lignes déjà connues s'affichent tout de suite avec une ligne d'attente : la dernière arrive après la réponse
-        // du serveur et ne doit pas pousser le formulaire (décalage de mise en page)
-        zone.innerHTML = lignes.join('') + etat('neutre', 'Vérification de la réception des prises de service…');
-        try {
-          const s = await socle.api('/api/services/etat');
-          if (onglet !== 'Discord') return;
-          // prises et fins de service : envoyées par le bot (événement monitoring.duty) ; le site ne lit aucun salon
-          lignes.push(s.dernierRecu
-            ? etat('ok', `Prises et fins de service reçues du bot : la dernière le ${echapper(quand(s.dernierRecu))}. ${s.enService} personne${s.enService > 1 ? 's' : ''} en service.`)
-            : etat('neutre', 'Aucune prise de service reçue du bot pour le moment. Pour la recevoir, la personne qui s’occupe du site abonne le site à l’événement «&nbsp;Prise de service&nbsp;» dans le panneau Monitoring du bot Discord de l’entreprise.'));
-        } catch {}
+        const s = etatServices;
+        // prises et fins de service : envoyées par le bot (événement monitoring.duty) ; le site ne lit aucun salon
+        if (s) lignes.push(s.dernierRecu
+          ? etat('ok', `Prises et fins de service reçues du bot : la dernière le ${echapper(quand(s.dernierRecu))}. ${s.enService} personne${s.enService > 1 ? 's' : ''} en service.`)
+          : etat('neutre', 'Aucune prise de service reçue du bot pour le moment. Pour la recevoir, la personne qui s’occupe du site abonne le site à l’événement «&nbsp;Prise de service&nbsp;» dans le panneau Monitoring du bot Discord de l’entreprise.'));
       }
-      zone.innerHTML = lignes.join('');   // sans réponse : la ligne d'attente disparaît
+      $('etats').innerHTML = lignes.join('');
     }
 
     function afficher() {
@@ -143,9 +137,11 @@
     function marquer(oui) { modifie = oui; $('modifie').hidden = !oui; }
 
     async function charger() {
-      [groupes, discord] = await Promise.all([
+      // tout ensemble : une ligne d'état arrivée après les champs les pousserait
+      [groupes, discord, etatServices] = await Promise.all([
         socle.api('/api/parametres').then(r => r.groupes),
         socle.api('/api/parametres/discord').catch(() => ({ configure: false, roles: [], salons: [], categories: [] })),
+        socle.api('/api/services/etat').catch(() => null),
       ]);
       afficher();
     }

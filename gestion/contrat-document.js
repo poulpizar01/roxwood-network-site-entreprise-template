@@ -50,9 +50,11 @@ window.contratDocument = (() => {
     chargerPolices(m);
     const balise = edition ? 'button type="button"' : 'div';
     conteneur.innerHTML = Array.from({ length: m.pages }, (_p, i) => `<div class="contrat-page">
-      <img src="${esc(urlPage(i + 1))}" alt="Page ${i + 1} sur ${m.pages}">
+      <img src="${esc(urlPage(i + 1))}" alt="Page ${i + 1} sur ${m.pages}" loading="lazy">
       ${m.zones.map((z, j) => (z.page === i + 1 ? `<${balise} class="contrat-zone${z.multiligne ? ' multiligne' : ''}${z.signature ? ' signature' : ''}" data-z="${j}"></${edition ? 'button' : 'div'}>` : '')).join('')}
-    </div>`).join('');
+    </div>
+    <div class="contrat-page-outils"><button type="button" class="btn btn-petit btn-fantome contrat-agrandir">Agrandir la page ${i + 1}</button></div>
+    ${m.texte?.[i] ? `<details class="contrat-texte"><summary>Lire le texte de la page ${i + 1}</summary><p>${esc(m.texte[i])}</p></details>` : ''}`).join('');
     const zones = [...conteneur.querySelectorAll('.contrat-zone')];
     let dernier = null;
 
@@ -104,7 +106,31 @@ window.contratDocument = (() => {
     document.fonts.ready.then(redessiner);
     Promise.all((m.polices || []).map(p => document.fonts.load(`${p.poids?.split(' ')[0] || 400} 20px "${p.nom}"`))).then(redessiner).catch(() => {});
 
-    if (edition) conteneur.onclick = e => { const el = e.target.closest('.contrat-zone'); if (el) surZone?.(m.zones[el.dataset.z]); };
+    // La page en grand : le même élément passe dans une fenêtre, ses textes se recalculent à la nouvelle largeur.
+    function agrandir(page, bouton) {
+      const d = document.createElement('dialog'), repere = document.createComment('');
+      d.className = 'contrat-grand';
+      d.setAttribute('aria-label', `${bouton.textContent.replace('Agrandir la', 'La')} en grand`);
+      d.innerHTML = '<button type="button" class="btn btn-or">Fermer</button>';
+      page.replaceWith(repere);
+      d.append(page);
+      page.inert = true;
+      document.body.append(d);
+      d.querySelector('button').onclick = () => d.close();
+      // les fenêtres de la gestion écoutent le clavier sur le document : Échap fermerait aussi l'éditeur derrière
+      d.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); d.close(); } });
+      d.addEventListener('close', () => { document.documentElement.style.overflow = ''; page.inert = false; repere.replaceWith(page); d.remove(); bouton.focus(); redessiner(); });
+      document.documentElement.style.overflow = 'hidden';   // une seule barre : celle de la page en grand
+      d.showModal();
+      redessiner();
+    }
+    conteneur.onclick = e => {
+      const bouton = e.target.closest('.contrat-agrandir');
+      if (bouton) { agrandir(bouton.parentElement.previousElementSibling, bouton); return; }
+      if (edition) { const el = e.target.closest('.contrat-zone'); if (el) surZone?.(m.zones[el.dataset.z]); return; }
+      const page = e.target.closest('.contrat-page');   // hors édition, toucher la page l'agrandit aussi
+      if (page) agrandir(page, page.nextElementSibling.firstElementChild);
+    };
     return {
       rendre,
       aller(cle) {

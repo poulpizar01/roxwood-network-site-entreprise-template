@@ -13,7 +13,7 @@ import { auDessusDe, gradeDe, peut, peutAccorder, permissionsDe, tousLesGrades }
 import { actualiserGrades } from '../socle/grades-imposes.js';
 import { definirReglage, reglage } from '../socle/reglages.js';
 import type { EvenementBot } from '../socle/contrat.js';
-import { debutSemaineParis, jourDeSemaineParis, jourParis, jourValide, normaliserPseudo, normaliserTexte, versDate, versJour } from './texte.js';
+import { debutSemaineParis, finSemaineParis, jourParis, jourValide, normaliserPseudo, normaliserTexte, versDate, versJour } from './texte.js';
 
 export const DROITS_RH = ['voir', 'notes-voir', 'creer', 'modifier', 'desactiver', 'reactiver', 'supprimer', 'sensible-voir', 'sensible', 'piece-voir', 'piece', 'parametrer', 'sanctions-voir', 'sanctionner', 'contrats-voir', 'contrats'] as const;
 export type DroitRh = typeof DROITS_RH[number];
@@ -121,8 +121,9 @@ export async function supprimerFiche(id: number): Promise<string> {
     const e = await tx.employe.findUnique({ where: { id } });
     if (!e) throw new Refus('Employé introuvable.', 404);
     const lie = { where: { employeId: id } };
-    const verrouillees = new Set((await tx.declarationDot.findMany({ select: { semaine: true } })).map(d => versJour(d.semaine)));
-    const figee = (instant: Date) => verrouillees.has(jourDeSemaineParis(debutSemaineParis(jourParis(instant))));
+    // bornes calculées une fois par semaine verrouillée : convertir chaque ligne en semaine de Paris bloquait le serveur
+    const plages = (await tx.declarationDot.findMany({ select: { semaine: true } })).map(d => { const debut = debutSemaineParis(versJour(d.semaine)); return { debut, fin: finSemaineParis(debut) }; });
+    const figee = (instant: Date) => plages.some(p => instant >= p.debut && instant < p.fin);
     const separer = <T extends { id: number }>(l: T[], date: (x: T) => Date) => ({ figes: l.filter(x => figee(date(x))).map(x => x.id), ouverts: l.filter(x => !figee(date(x))).map(x => x.id) });
     const factures = await tx.facture.findMany({ ...lie, select: { id: true, dateFacture: true, avoirDeId: true } });
     // un avoir suit sa facture d'origine (figée : effacé avec elle ; ouverte : détaché avec elle), jamais sa propre date
@@ -504,6 +505,8 @@ async function traiterCandidature(e: EvenementBot, p: Record<string, unknown>, t
     if (!deja) await prisma.arriveeBot.create({ data: { ticketId, discordId, resultat: 'ecartee', motif: 'Candidature en attente ou en entretien dans Discord.', evenementLe: quand } }).catch(e => { if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002')) throw e; });
     // fiche déjà créée : rien n'est défait, RH est prévenue (comme pour un refus)
     else if (deja.resultat === 'creee') await prisma.arriveeBot.update({ where: { id: deja.id }, data: { motif: 'Remise en entretien dans Discord après la création de la fiche : à vérifier.', evenementLe: quand } });
+    // acceptée mais restée « à traiter » : plus acceptée, donc plus retraitable (une nouvelle acceptation la reprend)
+    else if (EN_SUSPENS.includes(deja.resultat)) await prisma.arriveeBot.update({ where: { id: deja.id }, data: { resultat: 'ecartee', motif: 'Remise en entretien dans Discord.', reponses: Prisma.DbNull, evenementLe: quand } });
     else if (quand) await prisma.arriveeBot.update({ where: { id: deja.id }, data: { evenementLe: quand } });
     return;
   }

@@ -234,7 +234,7 @@ function enService(barre, haut) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Aide en ligne (maquettes V2 : M1 page Aide, M2 article, M3 recherche avec aperçu, M4 tiroir de la page, M5 téléphone).
+// Aide en ligne : page Aide, article, recherche avec aperçu, tiroir de la page, version téléphone.
 // Articles : socle/aide.ts (html déjà filtré par permission, passages réservés déjà bandeautés). Schémas : jamais
 // dessinés ici — registre gestion.enregistrerSchemas() rempli par gestion/schemas-aide.js : « <nom> » pour le dessin
 // d'un geste, « page-<rubrique> » pour la vue d'ensemble d'une page (tiroir, aperçu de recherche, vignettes). Sans
@@ -305,7 +305,7 @@ const indexAide = () => (aideIndexP ??= socle.api('/api/aide').then(r => r.artic
 const chercherAide = q => socle.api(`/api/aide?q=${encodeURIComponent(q)}`).then(r => r.resultats);
 const articleAide = slug => socle.api(`/api/aide/${encodeURIComponent(slug)}`);
 
-// ---- article (M2) : tête (pastille d'icône, titre, « Vous pouvez… » calculées, durée), corps, « Voir aussi » ----
+// ---- article : tête (pastille d'icône, titre, « Vous pouvez… » calculées, durée), corps, « Voir aussi » ----
 function teteArticle(article, niveau = 'h2') {
   const chips = article.pastilles.map(p => `<span class="aide-chip ok">${ico('check')}${echapper(p)}</span>`).join('')
     + (article.type === 'faq' ? '' : `<span class="aide-chip">${ico('clock')}${article.minutes} min</span>`);
@@ -345,8 +345,8 @@ function dessinerArticle(conteneur, article, ouvrirArticle) {
   conteneur.innerHTML = teteArticle(article) + article.html + voirAussiHtml(article);
   brancherArticle(conteneur, ouvrirArticle, article);
 }
-// Page d'un article (aide.html#slug) : fil d'Ariane, colonne de lecture, volet « Dans cet article » + actions (M2) ;
-// sur téléphone, barre du haut propre à l'article (M5).
+// Page d'un article (aide.html#slug) : fil d'Ariane, colonne de lecture, volet « Dans cet article » + actions ;
+// sur téléphone, barre du haut propre à l'article.
 function articlePage(conteneur, article, ouvrirArticle, retour) {
   const toc = [
     ...(article.html.includes('class="figure"') ? [{ id: 'aide-schema', texte: 'Le schéma' }] : []),
@@ -417,7 +417,7 @@ function piegerFocus(fond, premier) {
 
 function normaliserRecherche(v) { return v.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
 
-// ---- tiroir de la page (M4) : schéma de la page avec un repère par article, articles numérotés, autres articles ----
+// ---- tiroir de la page : schéma de la page avec un repère par article, articles numérotés, autres articles ----
 // rubrique : celle passée à gestion.coque() ; « faq » : toutes les questions fréquentes.
 function ouvrirAide(rubrique, articleInitial) {
   const fond = document.createElement('div');
@@ -493,7 +493,7 @@ function ouvrirAide(rubrique, articleInitial) {
   if (articleInitial) vueArticle(articleInitial); else vueListe();
 }
 
-// ---- recherche (M3) : Ctrl K / Cmd K / « / » hors d'un champ. « Aller à » (pages) puis « Aide » (articles, questions) ;
+// ---- recherche : Ctrl K / Cmd K / « / » hors d'un champ. « Aller à » (pages) puis « Aide » (articles, questions) ;
 // à droite, aperçu du résultat choisi (schéma de la page avec les repères de ses étapes, étapes) — D12 ----
 function ouvrirPaletteAide(pagesVisibles) {
   const fond = document.createElement('div');
@@ -909,6 +909,7 @@ window.gestion = {
     if (!el) return;
     el.textContent = '';
     if (!texte) return;
+    if (type !== 'succes') saisieRefusee();
     const div = document.createElement('div');
     div.className = `message message-${type === 'succes' ? 'succes' : 'erreur'}`;
     div.textContent = texte;
@@ -916,7 +917,7 @@ window.gestion = {
     // une fenêtre ou un tiroir ouvert recouvre la page : un message posé dans la page derrière resterait invisible
     // (l'action semblerait ne rien faire) — il est alors aussi annoncé en notification, au-dessus de la fenêtre
     if ([...document.querySelectorAll('.modale-fond:not(.cache)')].some(f => !f.contains(el))) notifier(texte, type);
-    if (type === 'succes') el.closest(FICHE)?.removeAttribute('data-saisie');   // enregistré : cette fiche repart de zéro
+    if (type === 'succes') oublierSaisie(el.closest(FICHE));   // enregistré : cette fiche repart de zéro
   },
 
   // Une liste en lignes (.liste-lignes) devient une liste de cartes quand sa place MESURÉE passe sous seuil (px) : la place
@@ -938,9 +939,9 @@ window.gestion = {
       fond.innerHTML = `<div class="modale modale-compacte" style="max-width:420px;" role="alertdialog" aria-modal="true" aria-labelledby="confirmer-titre" aria-describedby="confirmer-texte">
         <div class="modale-entete"><h2 class="modale-titre" id="confirmer-titre"></h2></div>
         <p style="margin-bottom:26px;" id="confirmer-texte"></p>
-        <div style="display:flex;gap:12px;flex-wrap:wrap;">
-          <button type="button" class="btn btn-danger" style="flex:1;" data-non>Annuler</button>
-          <button type="button" class="btn ${danger ? 'btn-danger' : 'btn-or'}" style="flex:1;" data-oui></button>
+        <div class="confirmer-boutons">
+          <button type="button" class="btn btn-danger" data-non>Annuler</button>
+          <button type="button" class="btn ${danger ? 'btn-danger' : 'btn-or'}" data-oui></button>
         </div></div>`;
       fond.querySelector('h2').textContent = titre;
       fond.querySelector('p').textContent = texte;
@@ -1191,6 +1192,7 @@ function pleinEcran(bouton, boite) {
 
 // Notification d'une action, en bas de l'écran ; une seule à la fois (empilées, elles masquaient la page)
 function notifier(texte, type = 'succes', annuler) {
+  if (type === 'erreur') saisieRefusee();
   let zone = document.getElementById('notifications');
   if (!zone) {
     zone = document.createElement('div');
@@ -1430,9 +1432,19 @@ document.addEventListener('input', ev => {
 }, true);
 // une date prise au calendrier (assets/js/champs-date.js) ne passe pas par le clavier : même effet qu’une frappe
 document.addEventListener('date-choisie', ev => { if (!ev.target.hasAttribute('data-sans-confirmation')) ev.target.closest(FICHE)?.setAttribute('data-saisie', ''); });
-document.addEventListener('submit', ev => ev.target.closest?.(FICHE)?.removeAttribute('data-saisie'), true);
+// à l’envoi, la saisie est mise de côté ; une erreur affichée ensuite la remet sous protection (refus du serveur)
+document.addEventListener('submit', ev => {
+  const f = ev.target.closest?.(FICHE);
+  if (!f?.hasAttribute('data-saisie')) return;
+  f.removeAttribute('data-saisie');
+  f.setAttribute('data-saisie-envoyee', '');
+}, true);
+function saisieRefusee() {
+  for (const f of document.querySelectorAll('[data-saisie-envoyee]')) { oublierSaisie(f); f.setAttribute('data-saisie', ''); }
+}
+function oublierSaisie(f) { f?.removeAttribute('data-saisie'); f?.removeAttribute('data-saisie-envoyee'); }
 // une fiche refermée repart de zéro à sa prochaine ouverture
-new MutationObserver(lot => lot.forEach(m => { if (m.target.matches?.('.cache[data-saisie]')) m.target.removeAttribute('data-saisie'); }))
+new MutationObserver(lot => lot.forEach(m => { if (m.target.matches?.('.cache')) oublierSaisie(m.target); }))
   .observe(document.documentElement, { attributes: true, attributeFilter: ['class'], subtree: true });
 document.addEventListener('click', async ev => {
   const fond = ev.target.closest?.(FICHE);

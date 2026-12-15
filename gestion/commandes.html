@@ -38,13 +38,13 @@
 
     <div class="cm-rappel cache" id="rappel-remboursements" role="status"></div>
 
-    <div class="compta-sous-onglets" role="tablist" aria-label="Rubriques des commandes">
+    <div class="compta-sous-onglets reserve-cachee" role="tablist" aria-label="Rubriques des commandes">
       <button type="button" class="compta-sous-onglet actif" role="tab" aria-selected="true" data-onglet="cours"><svg class="ico" aria-hidden="true"><use href="#ico-sac"></use></svg>En cours <b id="nb-cours"></b></button>
       <button type="button" class="compta-sous-onglet" role="tab" aria-selected="false" data-onglet="histo"><svg class="ico" aria-hidden="true"><use href="#ico-list"></use></svg>Historique</button>
       <button type="button" class="compta-sous-onglet" role="tab" aria-selected="false" data-onglet="reglages" data-exige="commandes-parametrer" style="margin-left:auto;"><svg class="ico" aria-hidden="true"><use href="#ico-gear"></use></svg><span class="libelle-long">Réglages des commandes</span><span class="libelle-court">Réglages</span></button>
     </div>
 
-    <section data-panneau="cours" role="tabpanel">
+    <section data-panneau="cours" role="tabpanel" class="reserve-cachee">
       <div class="cm-barre">
         <p class="comptes-aide" style="margin:0" id="aide-colonnes">Glissez une carte pour changer sa colonne, ou ouvrez-la.</p>
         <div class="comptes-recherche"><svg class="ico" aria-hidden="true"><use href="#ico-search"></use></svg><input type="search" aria-label="Rechercher une commande" placeholder="Client ou n°" id="recherche" data-sans-confirmation></div>

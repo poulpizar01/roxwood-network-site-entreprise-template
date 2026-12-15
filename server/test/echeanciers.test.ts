@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import '../src/entreprise/index.js';   // d'abord : charge les routes dans l'ordre voulu (sinon dépendance circulaire)
 import { prisma } from '../src/socle/db.js';
 import { creerContrat, modifierContrat } from '../src/entreprise/contrats.js';
-import { etatsPeriodes, periode, type FactureContrat } from '../src/entreprise/contrats-periodes.js';
+import { periode } from '../src/entreprise/contrats-periodes.js';
 import {
   creerEcheancierPaiement, echeanciersDeContrats, facturerEcheances, marquerEcheancePayee, planPaiementDeFacture, modifierEcheance, supprimerEcheancier,
   facturerEtEnvoyerAutomatique, listerEcheanciers, prolongerEcheanciers, repartir, reprendreContratsExistants, synchroniserEcheancierContrat,
@@ -68,11 +68,10 @@ test('reprise : périodes facturées reliées, annulées et avoirs libérés, ho
   // aucune facture modifiée, créée ni supprimée par la reprise (l'avoir est une facture : comptée avec les autres)
   assert.deepEqual(await prisma.facture.findMany({ where: { numeroFacture: 'zz-test' }, orderBy: { id: 'asc' } }), avant);
 
-  // « reste à facturer » identique à l'ancien calcul sur les factures
-  const actives: FactureContrat[] = [A, B].map(f => ({ id: f.id, periodeDebut: versJour(f.periodeDebut), periodeFin: versJour(f.periodeFin), payee: f.statutPaiement === 'PAYEE' }));
-  const anciennes = etatsPeriodes({ dateDebut: DEBUT, dateFin: null, periodicite: 'hebdomadaire' }, actives, jourParis()).filter(x => x.etat === 'a-facturer').map(x => x.debut);
+  // reste à facturer : tout ce que ni A ni B ne couvrent parmi les 9 périodes commencées
+  const attendues = [4, 5, 6, 7, 8].map(i => periode(DEBUT, 'hebdomadaire', i).debut);
   const plan = (await echeanciersDeContrats([c.id])).get(c.id)!;
-  assert.deepEqual(plan.echeances.filter(x => x.statut === 'a-facturer').map(x => x.periodeDebut), anciennes);
+  assert.deepEqual(plan.echeances.filter(x => x.statut === 'a-facturer').map(x => x.periodeDebut), attendues);
 
   // rejouée : plus rien ne change
   const avantRejeu = await lignes(c.id);

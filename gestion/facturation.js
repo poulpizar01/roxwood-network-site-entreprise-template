@@ -956,7 +956,7 @@ document.querySelectorAll("[data-facturation-onglet]").forEach(btn => btn.addEve
 const SOUS_TITRES = {
   factures: "Commande Discord et facture constatée en jeu (reçues du bot), et saisie à la main.",
   devis: "Devis saisis à la main ou établis depuis une demande, avec l’accord du client.",
-  catalogue: "Les prestations proposées dans les factures et les devis, (et, avec la boutique, ses articles en vente).",
+  catalogue: "Les prestations proposées dans les factures et les devis (et, avec la boutique, ses articles en vente).",
 };
 function choisirOnglet(nom) {
   document.getElementById("facturation-sous-titre").textContent = SOUS_TITRES[nom];

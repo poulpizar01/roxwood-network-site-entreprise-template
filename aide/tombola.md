@@ -31,3 +31,9 @@ Cliquez sur [Tirer au sort]. Le tirage est définitif ; une personne gagne un lo
 ## Où voir les gagnants
 
 Pendant une semaine après le tirage : sur la page d'accueil du site pour une tombola tout public, en haut de la page Quota pour une tombola d'employés.
+
+Une tombola jamais tirée quitte l'accueil et la page Quota 7 jours après sa date de tirage prévue ; elle reste dans la page Tombolas.
+
+::: info
+Une tombola est effacée, avec ses participants, un an après son tirage, ou un an après la date prévue si elle n'a jamais été tirée.
+:::

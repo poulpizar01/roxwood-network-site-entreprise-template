@@ -15,7 +15,7 @@
   <title>Aide — {{nom}}</title>
 </head>
 <body class="page-agents">
-  <!-- GESTION — aide en ligne (docs/aide.md), maquettes M1 (accueil de l'aide) et M2 (article, #slug). Niveau d'accès
+  <!-- GESTION — aide en ligne (docs/aide.md) : accueil de l'aide et article (#slug). Niveau d'accès
        forcé par le socle (« connecte », server/src/index.ts) : lisible avant même la validation du compte (Premiers
        pas). Contenu : /api/aide, filtré par le serveur selon les droits du compte — cette page n'affiche donc que ce
        qu'elle a reçu, jamais un article masqué côté client. -->
@@ -48,7 +48,7 @@
       try { articles = await gestion.indexAide(); }
       catch (e) { $('aide-rubriques').innerHTML = `<p class="etat-vide-texte">${socle.esc(e.message)}</p>`; return; }
 
-      // ---- M1 : recherche, suggestions, votre poste, prise de poste, rubriques ----
+      // ---- accueil : recherche, suggestions, votre poste, prise de poste, rubriques ----
       $('aide-recherche-bouton').innerHTML = `${ico('search')}<span>Chercher un geste, une page, une question</span><kbd>Ctrl</kbd><kbd>K</kbd>`;
       $('aide-recherche-bouton').addEventListener('click', () => {
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true }));
@@ -94,7 +94,7 @@
       $('aide-rubriques').querySelectorAll('[data-rub]').forEach(b => b.addEventListener('click', () => gestion.ouvrirAide(b.dataset.rub)));
       $('aide-accueil').setAttribute('aria-busy', 'false');
 
-      // ---- M2 : un article (aide.html#slug) ----
+      // ---- un article (aide.html#slug) ----
       async function route() {
         const slug = decodeURIComponent(location.hash.slice(1));
         const zone = $('aide-article');

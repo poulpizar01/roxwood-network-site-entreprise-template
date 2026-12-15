@@ -16,6 +16,11 @@ const fiches = [
   { cle: 'parti-apres', statut: 'inactif', arrivee: '2026-01-05', depart: '2026-11-20' },
   { cle: 'parti-avant', statut: 'inactif', arrivee: '2026-01-05', depart: '2026-10-20' },
   { cle: 'arrive-apres', statut: 'actif', arrivee: '2026-11-10', depart: null },
+  // les deux dimanches et le lundi qui bordent la semaine
+  { cle: 'arrive-dimanche', statut: 'actif', arrivee: '2026-11-08', depart: null },
+  { cle: 'arrive-lundi-suivant', statut: 'actif', arrivee: '2026-11-09', depart: null },
+  { cle: 'parti-lundi', statut: 'inactif', arrivee: '2026-01-05', depart: '2026-11-02' },
+  { cle: 'parti-dimanche-avant', statut: 'inactif', arrivee: '2026-01-05', depart: '2026-11-01' },
 ];
 
 before(async () => {
@@ -33,7 +38,8 @@ test('salariesDot : actifs et partis pendant ou après la semaine, pas les arriv
   const presents = (cle: string) => noms.has(`Test ${cle}`);
   assert.deepEqual(
     fiches.map(f => [f.cle, presents(f.cle)]),
-    [['actif', true], ['parti-pendant', true], ['parti-apres', true], ['parti-avant', false], ['arrive-apres', false]],
+    [['actif', true], ['parti-pendant', true], ['parti-apres', true], ['parti-avant', false], ['arrive-apres', false],
+      ['arrive-dimanche', true], ['arrive-lundi-suivant', false], ['parti-lundi', true], ['parti-dimanche-avant', false]],
   );
 });
 

@@ -124,6 +124,12 @@ test('dépôt : sans Discord (401), pièces exigées, une candidature en cours �
   assert.deepEqual(pieces.map(p => [p.libelle, p.versFiche]), [['Pièce d’identité', true], ['Casier', false]]);
   await assert.rejects(creerCandidature(avecReponse, moi, [fichier(`piece-${id.id}`)]), (e: { status?: number }) => e.status === 409);
   for (const p of pieces) await retirerImage(p);   // les fichiers de l'essai ne restent pas sur le disque
+  // envois simultanés d'une même personne : une seule candidature passe
+  const autre = { id: '900000000000000913', pseudo: 'zz' };
+  const r = await Promise.allSettled(Array.from({ length: 6 }, () => creerCandidature(avecReponse, autre, [fichier(`piece-${id.id}`)])));
+  const passees = r.flatMap(x => (x.status === 'fulfilled' ? [x.value.id] : []));
+  for (const p of await prisma.pieceCandidature.findMany({ where: { candidatureId: { in: passees } } })) await retirerImage(p);
+  assert.equal(passees.length, 1);
 });
 
 test('votes : un vote par personne, remplaçable ; l’identifiant Discord ne sort jamais de la liste', async () => {

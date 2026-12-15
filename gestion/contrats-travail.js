@@ -213,9 +213,10 @@ window.contratsTravail = (() => {
       ${ED.fichier ? '<button type="button" class="btn btn-petit btn-danger" data-ed="piece-annuler">Annuler</button>' : ''}
       <input type="file" class="cache" accept="image/png,image/jpeg,image/webp" aria-label="Choisir l’image de la pièce d’identité">` : '';
     bloc.tabIndex = -1;
+    const enJeu = ETAT.gererPiece ? '<p class="champ-aide seulement-en-jeu">Si le choix de fichier ne s’ouvre pas en jeu, ajoutez la pièce depuis le site, dans un navigateur.</p>' : '';
     bloc.innerHTML = pieceAffichee()
-      ? `<img src="${pieceAffichee()}" alt="Pièce d’identité"><div><p>${ED.fichier ? 'Elle ira sur la fiche à l’enregistrement.' : 'Celle de la fiche.'}</p>${bouton}</div>`
-      : `<div><p>Aucune pièce d’identité sur la fiche.</p>${bouton}</div>`;
+      ? `<img src="${pieceAffichee()}" alt="Pièce d’identité"><div><p>${ED.fichier ? 'Elle ira sur la fiche à l’enregistrement.' : 'Celle de la fiche.'}</p>${bouton}${enJeu}</div>`
+      : `<div><p>Aucune pièce d’identité sur la fiche.</p>${bouton}${enJeu}</div>`;
   }
   function choisirPiece(fichier) {
     if (!fichier) return;
@@ -296,9 +297,10 @@ window.contratsTravail = (() => {
       oublierFichier();
       fermer();
       if (avecPiece) { ETAT.piece = true; REMPLACEE++; document.dispatchEvent(new CustomEvent('fiche-modifiee', { detail: FICHE })); }
-      ENVOI = r.envoi ? { titre: r.titre, envoi: r.envoi } : null;
+      ENVOI = r.envoi && !r.envoi.aConfirmer ? { titre: r.titre, envoi: r.envoi } : null;
       if (!r.envoi) gestion.notifier(action === 'signer' ? 'Document signé enregistré ✓' : 'Brouillon enregistré ✓');
       await recharger();
+      if (r.envoi?.aConfirmer) await apresAccord(r.id, r.titre, r.envoi);
       if (action === 'signer' && ETAT?.gradeAProposer) demanderGrade();
     } catch (e) {
       if (ED !== editeur) return;
@@ -309,11 +311,25 @@ window.contratsTravail = (() => {
   }
 
   // ---------- actions des cartes ----------
+  // Ticket aussi ouvert à une autre personne : rien n'est parti, le document est enregistré. Le serveur revérifie à l'envoi.
+  async function apresAccord(id, titre, envoi) {
+    while (envoi.aConfirmer) {
+      const { texte, pour, confirme } = envoi.aConfirmer;
+      const accord = gestion.confirmer(texte, 'Envoyer dans ce ticket\u00a0?', 'Envoyer dans ce ticket', { danger: false });
+      if (!await accord) {
+        envoi = { erreur: `Rien n’a été envoyé à ${pour} sur Discord. « Renvoyer le lien » reposera la question.` };
+        break;
+      }
+      try { envoi = (await socle.api(`/api/rh/contrats/${id}/renvoyer`, { method: 'POST', body: { confirme } })).envoi; }
+      catch (e) { envoi = { erreur: e.message }; }
+    }
+    ENVOI = { titre, envoi };
+    await recharger();
+  }
   async function renvoyer(d) {
     try {
       const r = await socle.api(`/api/rh/contrats/${d.id}/renvoyer`, { method: 'POST', body: {} });
-      ENVOI = { titre: r.titre, envoi: r.envoi };
-      await recharger();
+      await apresAccord(d.id, r.titre, r.envoi);
     } catch (e) { gestion.notifier(e.message, 'erreur'); }
   }
   async function supprimer(d) {

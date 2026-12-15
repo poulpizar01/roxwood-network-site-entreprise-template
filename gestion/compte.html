@@ -111,16 +111,17 @@
         + (MA_FICHE && !MA_FICHE.idProvisoire ? etiq('ID Unique', MA_FICHE.idUnique) : '')
         + (MA_FICHE?.dateArrivee ? etiq('Arrivé le', new Date(`${MA_FICHE.dateArrivee}T12:00:00Z`).toLocaleDateString('fr-FR', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' })) : '');
     }
-    const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
+    const nombre = n => n.toLocaleString('fr-FR');   // même format que la page Quota
     // mêmes règles de couleur que la page Quota (quota.js, etatQuota) : gris sans objectif, rouge à 0, orange en cours, vert atteint
     const etatQuota = e => e.quota <= 0 ? 'gris' : e.unites <= 0 ? 'rouge' : e.unites < e.quota ? 'orange' : 'vert';
     function afficherQuota(quota) {
       if (!quota) { $('section-run').hidden = true; return; }
       $('section-run').hidden = false;
+      $('run-periode').textContent = `${quota.unite.replace(/^./, l => l.toUpperCase())} vendu${quota.unite === 'unités' ? 'e' : ''}s en jeu cette semaine.`;
       const etat = etatQuota(quota), pourcentage = quota.quota > 0 ? Math.min(100, Math.round((quota.unites / quota.quota) * 100)) : 0;
       $('run-barre-conteneur').innerHTML = quota.quota > 0
-        ? `<div class="run-barre run-etat-${etat}" role="progressbar" aria-valuenow="${pourcentage}" aria-valuemin="0" aria-valuemax="100" aria-label="Mon objectif de run"><div class="run-barre-remplie run-etat-${etat}" style="width:${pourcentage}%"></div></div><span class="run-progression-texte">${pluriel(quota.unites, 'unité')} sur ${quota.quota}</span>`
-        : `<span class="run-progression-texte run-sans-objectif">${quota.unites} ${echapper(quota.unite)} · pas d’objectif pour votre grade</span>`;
+        ? `<div class="run-barre run-etat-${etat}" role="progressbar" aria-valuenow="${pourcentage}" aria-valuemin="0" aria-valuemax="100" aria-label="Mon objectif de run"><div class="run-barre-remplie run-etat-${etat}" style="width:${pourcentage}%"></div></div><span class="run-progression-texte">${nombre(quota.unites)} ${echapper(quota.unite)} sur ${nombre(quota.quota)}</span>`
+        : `<span class="run-progression-texte run-sans-objectif">${nombre(quota.unites)} ${echapper(quota.unite)} · pas d’objectif pour votre grade</span>`;
     }
     let A_UNE_FICHE = false, TEL_ENREGISTRE = '', RIB_ENREGISTRE = '';
     function afficherFiche(fiche) {

@@ -1,6 +1,6 @@
 /* ENTREPRISE — ticket de tombola imprimé, le même sur l'accueil et sur la page Quota (tickets écrits par
    server/src/entreprise/tombola.ts). Couleurs et polices du thème ; --ticket-fond, --ticket-tiree et --ticket-tiree-texte
-   (theme.css) permettent de les ajuster. Fichier à la racine : les {{cle}} y sont remplacés. */
+   (theme.css) permettent de les ajuster. Fichier à la racine : les mots entre doubles accolades y sont remplacés. */
 .tk{--cut:220px;position:relative;display:grid;grid-template-columns:minmax(0,1fr) var(--cut);border-radius:10px;overflow:hidden;font-family:var(--body);text-align:left;
  -webkit-mask:radial-gradient(circle at calc(100% - var(--cut)) 0,transparent 14px,#000 14.5px) top/100% 51% no-repeat,radial-gradient(circle at calc(100% - var(--cut)) 100%,transparent 14px,#000 14.5px) bottom/100% 51% no-repeat;
  mask:radial-gradient(circle at calc(100% - var(--cut)) 0,transparent 14px,#000 14.5px) top/100% 51% no-repeat,radial-gradient(circle at calc(100% - var(--cut)) 100%,transparent 14px,#000 14.5px) bottom/100% 51% no-repeat}
@@ -15,7 +15,7 @@
 .vt-btn:hover{background:var(--accent-soft)}
 .vt-btn svg{width:18px;height:18px}
 .tk-souche{position:relative;background:var(--accent);color:var(--on-accent);padding:28px 22px;display:flex;flex-direction:column;justify-content:space-between;gap:18px;text-align:center;border-left:2px dashed rgba(0,0,0,.45)}
-.tk-prix{font:400 76px/.85 var(--display);overflow-wrap:anywhere}
+.tk-prix{font:400 76px/.85 var(--display);white-space:nowrap}
 .tk-prix span{display:block;font:600 14px/1.3 var(--body);margin-top:6px}
 .tk-tampon{position:absolute;top:24px;right:28px;font:400 28px/1 var(--display);color:var(--accent-dark);border:3px double var(--accent-dark);border-radius:6px;padding:6px 12px 4px;transform:rotate(-7deg)}
 .tk--tiree .tk-nom{padding-right:110px}
@@ -27,6 +27,12 @@
 .tk--petit .tk-date{margin-bottom:10px;font-size:15px}
 .tk--petit .tk-souche{padding:20px 14px}
 .tk--petit .tk-prix{font-size:52px}
+.tk .tk-prix--m{font-size:60px}
+.tk .tk-prix--l{font-size:42px}
+.tk .tk-prix--xl{font-size:30px}
+.tk--petit .tk-prix--m{font-size:40px}
+.tk--petit .tk-prix--l{font-size:29px}
+.tk--petit .tk-prix--xl{font-size:21px}
 /* lots imprimés sur le ticket ; compteur imprimé sur la souche, jauge en trous de poinçon */
 .gl{margin:0 0 14px}
 .gl:last-child{margin-bottom:0}

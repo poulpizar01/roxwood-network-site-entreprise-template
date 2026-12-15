@@ -65,14 +65,14 @@ boutique.get('/api/commandes', ...voir, traiter(async (_req, res) => {
 }));
 boutique.put('/api/commandes/ouverture', ...gerer, traiter(async (req, res) => { await definirOuverture(body(req)); res.json({ reglages: reglagesBoutique() }); }));
 boutique.put('/api/commandes/reglages', ...parametrer, traiter(async (req, res) => { await definirReglagesBoutique(body(req)); res.json({ reglages: reglagesBoutique() }); }));
-boutique.post('/api/commandes/:id/statut', ...gerer, traiter(async (req, res) => { await changerStatut(intParam(req, 'id'), body(req).statut, req.compte.id); res.json({ ok: true }); }));
-boutique.post('/api/commandes/:id/annuler', ...gerer, traiter(async (req, res) => { await annulerCommande(intParam(req, 'id'), body(req).motif, req.compte.id); res.json({ ok: true }); }));
+boutique.post('/api/commandes/:id/statut', ...gerer, traiter(async (req, res) => { res.json({ ok: true, avertissement: await changerStatut(intParam(req, 'id'), body(req).statut, req.compte.id) }); }));
+boutique.post('/api/commandes/:id/annuler', ...gerer, traiter(async (req, res) => { res.json({ ok: true, avertissement: await annulerCommande(intParam(req, 'id'), body(req).motif, req.compte.id) }); }));
 // la facture d'une commande reprend ce que la commande a figé (aucune saisie libre) : « Traiter les commandes » suffit
 boutique.post('/api/commandes/:id/facturer', ...gerer, traiter(async (req, res) => { res.status(201).json(await facturerCommande(intParam(req, 'id'), req.compte.id)); }));
 boutique.put('/api/commandes/:id/paiement', ...gerer, traiter(async (req, res) => { await marquerPayee(intParam(req, 'id'), body(req).payee === true, req.compte.id); res.json({ ok: true }); }));
-boutique.post('/api/commandes/:id/rembourser', ...gerer, traiter(async (req, res) => { await marquerRembourse(intParam(req, 'id'), req.compte.id); res.json({ ok: true }); }));
+boutique.post('/api/commandes/:id/rembourser', ...gerer, traiter(async (req, res) => { res.json({ ok: true, avertissement: await marquerRembourse(intParam(req, 'id'), req.compte.id) }); }));
 boutique.delete('/api/commandes/:id/rembourser', ...gerer, traiter(async (req, res) => { await annulerRemboursement(intParam(req, 'id')); res.json({ ok: true }); }));
-boutique.put('/api/commandes/:id/contenu', ...gerer, traiter(async (req, res) => { await modifierCommande(intParam(req, 'id'), body(req), req.compte.id); res.json({ ok: true }); }));
+boutique.put('/api/commandes/:id/contenu', ...gerer, traiter(async (req, res) => { res.json({ ok: true, avertissement: await modifierCommande(intParam(req, 'id'), body(req), req.compte.id) }); }));
 boutique.patch('/api/commandes/:id', ...gerer, traiter(async (req, res) => { await modifierNotes(intParam(req, 'id'), body(req).notes); res.json({ ok: true }); }));
 boutique.put('/api/commandes/:id/salon', ...gerer, traiter(async (req, res) => { await definirSalonCommande(intParam(req, 'id'), body(req).salonId, req.compte.id); res.json({ ok: true }); }));
 boutique.post('/api/commandes/:id/salon', ...gerer, traiter(async (req, res) => { res.status(201).json({ salon: await creerSalonCommande(intParam(req, 'id')) }); }));

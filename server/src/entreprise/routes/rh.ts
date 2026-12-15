@@ -208,7 +208,9 @@ rh.patch('/api/rh/employes/:id', ...voir, exiger('modifier', 'Vous n’avez pas 
   }
   if (b.notes !== undefined && !peutLireNotes(req.compte, existante)) throw new Refus('Vous n’avez pas accès aux notes de cette fiche.', 403);
   const champs = lireChamps(b, existante);
-  verifierHierarchie(req.compte, existante, champs.gradeCle);
+  // la fiche active donne son grade au compte relié : le relier ou la réactiver exige de pouvoir accorder ce grade, même non envoyé
+  const donne = (champs.statut ?? existante.statut) === 'actif' && (existante.statut !== 'actif' || (!!champs.discordId && champs.discordId !== existante.discordId));
+  verifierHierarchie(req.compte, existante, champs.gradeCle ?? (donne ? existante.gradeCle : undefined));
   pasSaPropreFiche(req.compte, champs.discordId);
   if (champs.idUnique && champs.idUnique !== existante.idUnique) champs.idProvisoire = false;
   if (!Object.keys(champs).length) throw new Refus('Rien à modifier.');
@@ -246,7 +248,11 @@ async function changerStatut(req: Request, res: Response, statut: 'actif' | 'ina
     dateDepart = versDate(v);
     if (v > jourParis()) throw new Refus('La date de départ ne peut pas être dans le futur : saisissez le jour du départ ou une date passée.');
     if (e.dateArrivee && dateDepart < e.dateArrivee) throw new Refus('La date de départ ne peut pas précéder la date d’arrivée.');
-  } else { gradeExistePourReactivation(e.gradeCle); await verifierDroitsDuCompte(req.compte, e.discordId, e.gradeCle); }   // réactiver redonne le grade de la fiche
+  } else {   // réactiver redonne le grade de la fiche
+    gradeExistePourReactivation(e.gradeCle);
+    verifierHierarchie(req.compte, e, e.gradeCle);
+    await verifierDroitsDuCompte(req.compte, e.discordId, e.gradeCle);
+  }
   await prisma.$transaction(async tx => {
     await tx.employe.update({ where: { id: e.id }, data: { statut, dateDepart } });
     await consignerHistorique(tx, e.id, nomActeur(req), lignesHistorique(e, { statut, dateDepart }), req.compte.id);

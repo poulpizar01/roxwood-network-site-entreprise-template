@@ -56,10 +56,14 @@ export async function creerDemande(b: Record<string, unknown>, identite: Identit
   const champs = lireChampsDemande(b);
   // une demande ouverte à la fois par personne : la suivante attend que la première soit traitée ou refusée (l'équipe la
   // retrouve dans son salon) ; empêche aussi qu'une même personne ouvre des salons à la chaîne
-  if (await prisma.demande.count({ where: { discordId: identite.id, statut: { in: ['nouvelle', 'en_cours'] } } })) {
-    throw new Refus('Vous avez déjà une demande en cours de traitement : l’équipe y répond avant que vous puissiez en envoyer une autre.', 409);
-  }
-  const demande = await prisma.demande.create({ data: { ...champs, discordId: identite.id, pseudoDiscord: identite.pseudo.slice(0, 100) } });
+  // compte et création sous un verrou par personne : des envois simultanés ne passent pas tous
+  const demande = await prisma.$transaction(async tx => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'demandes:' + identite.id}))`;
+    if (await tx.demande.count({ where: { discordId: identite.id, statut: { in: ['nouvelle', 'en_cours'] } } })) {
+      throw new Refus('Vous avez déjà une demande en cours de traitement : l’équipe y répond avant que vous puissiez en envoyer une autre.', 409);
+    }
+    return tx.demande.create({ data: { ...champs, discordId: identite.id, pseudoDiscord: identite.pseudo.slice(0, 100) } });
+  });
   // le salon du client (partagé avec ses commandes) se crée après la réponse ; sans lui, la demande se traite et le salon se crée à la main
   enArrierePlan('demandes', async () => {
     const salonId = await salonClient(identite.id, identite.pseudo);

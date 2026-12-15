@@ -6,9 +6,10 @@ import { Router } from 'express';
 import { config } from '../../socle/config.js';
 import { prisma } from '../../socle/db.js';
 import { renderFile, withNonce } from '../../socle/site.js';
-import { injecterAvis, listerAvisAccueil } from '../avis.js';
+import { carteAvisHtml, injecterAvis, listerAvisAccueil, listerAvisPublics } from '../avis.js';
+import { reglagesBoutique } from '../boutique.js';
 import { cacheAccueil, DUREE_CACHE_ACCUEIL_MS } from '../cache-accueil.js';
-import { MODULES, moduleActif, pagesPubliquesInactives } from '../modules.js';
+import { MODULES, moduleActif, pagesPubliquesInactives, selonModules } from '../modules.js';
 import { recrutementSiteActif } from '../recrutement-mode.js';
 import { primesPourVitrine } from '../paie.js';
 import { injecterTombolas, tombolasVitrine } from '../tombola.js';
@@ -40,8 +41,8 @@ function donneesAccueil(): Promise<Donnees> {
   return cacheAccueil.entree.donnees as Promise<Donnees>;
 }
 
-// Menu de la vitrine : un seul, le même sur chaque page publique, écrit ici d'après les modules allumés (avant, chaque page
-// avait le sien et il changeait d'une page à l'autre). Remplace le <nav class="menu"> de la page servie.
+// Menu de la vitrine : un seul, le même sur chaque page publique, écrit ici d'après les modules allumés. Remplace le
+// <nav class="menu"> de la page servie.
 async function menuVitrine(courante: string): Promise<string> {
   const liens: [string, string][] = [];
   if (moduleActif('vitrine')) {
@@ -70,9 +71,29 @@ const avecMenu = async (html: string, courante: string) => {
   return html.replace(/<nav class="menu" id="menu">[\s\S]*?<\/nav>/, () => menu);
 };
 
+// Boutique fermée et avis : écrits dans la page servie. Arrivés après coup par script, le bandeau poussait la grille et la
+// liste chassait le bouton de dépôt. Mêmes textes que assets/js/boutique.js et avis.js, qui réécrivent ensuite à l'identique.
+const esc = (v: string) => v.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+function injecterFermeture(html: string): string {
+  const r = reglagesBoutique();
+  if (r.mode === 'site' && r.ouverte) return html;
+  const message = r.mode === 'bot' ? 'Les commandes se passent sur notre Discord.' : r.message || 'Vous pouvez parcourir le catalogue en attendant.';
+  return html.replace('id="bq-fermee" role="status" hidden', 'id="bq-fermee" role="status"')
+    .replace('<span id="bq-fermee-message"></span>', () => `<span id="bq-fermee-message">${esc(message)}</span>`);
+}
+async function injecterPageAvis(html: string, demandee: number): Promise<string> {
+  const { avis, page, totalPages, total } = await listerAvisPublics(demandee);
+  const liste = avis.length ? avis.map(carteAvisHtml).join('') : '<p class="avis-vide">Aucun avis publié pour le moment.</p>';
+  const compte = total ? `${total} avis publié${total > 1 ? 's' : ''}, vérifiés avant mise en ligne.` : '';
+  html = html.replace('id="avis-compte"></p>', () => `id="avis-compte">${compte}</p>`)
+    .replace('<p class="avis-vide">Chargement…</p>', () => liste);
+  return totalPages <= 1 ? html : html.replace('aria-label="Pages d\'avis" hidden', 'aria-label="Pages d\'avis"')
+    .replace('id="avis-page-texte"></span>', () => `id="avis-page-texte">Page ${page} sur ${totalPages}</span>`);
+}
+
 // sans « .html » : redirigées, sinon le gabarit brut (ou sans menu) serait servi par le dossier statique
 accueilPublic.get('/index', (_req, res) => { res.redirect(301, '/'); });
-accueilPublic.get(['/avis', '/boutique', '/mes-commandes'], (req, res) => { res.redirect(301, `${req.path}.html`); });
+accueilPublic.get(['/avis', '/boutique', '/mes-commandes', '/confidentialite'], (req, res) => { res.redirect(301, `${req.path}.html`); });
 
 // autres pages publiques qui portent le menu ; celle d'un module éteint continue vers le 404 habituel
 accueilPublic.get(['/boutique.html', '/mes-commandes.html', '/avis.html'], async (req, res, next) => {
@@ -81,8 +102,17 @@ accueilPublic.get(['/boutique.html', '/mes-commandes.html', '/avis.html'], async
     if (pagesPubliquesInactives.includes(page)) { next(); return; }
     let html: string;
     try { html = renderFile(join(config.root, `${page}.html`)); } catch { next(); return; }
+    if (page === 'boutique') html = injecterFermeture(html);
+    if (page === 'avis') html = await injecterPageAvis(html, Number(req.query.page) || 1);
     res.type('text/html').send(withNonce(await avecMenu(html, req.path), res));
   } catch (e) { next(e); }
+});
+
+// confidentialité : ne décrit que les collectes des modules allumés, et ce qui reste des autres
+accueilPublic.get('/confidentialite.html', (_req, res, next) => {
+  let html: string;
+  try { html = renderFile(join(config.root, 'confidentialite.html')); } catch { next(); return; }
+  res.type('text/html').send(withNonce(selonModules(html), res));
 });
 
 // plan du site : les pages publiques d'un module n'y figurent que s'il est allumé (avis.html sans le module répond 404)

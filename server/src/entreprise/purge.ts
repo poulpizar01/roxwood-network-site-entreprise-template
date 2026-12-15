@@ -42,7 +42,7 @@ async function purger(): Promise<void> {
   const contratsTravail = await etape('contrats de travail', 0, purgerContrats);
   const devis = await etape('devis', 0, purgerDevis);
   const recrutement = await etape('candidatures', { pieces: 0, candidatures: 0 }, purgerCandidatures);   // candidatures du site : 90 jours, pièces comprises
-  const tombolas = await etape('tombolas', 0, purgerTombolas);   // tirées depuis un an
+  const tombolas = await etape('tombolas', 0, purgerTombolas);   // un an après le tirage, ou après la date prévue si jamais tirée (tombola.ts)
   const avant = (jours: number) => new Date(Date.now() - jours * JOUR);
   const [agenda, absencesRefusees, candidatures, services, demandes, commandes, avisRefuses, salons] = await Promise.all([
     prisma.evenementAgenda.deleteMany({ where: { jour: { lt: avant(AGENDA_JOURS) } } }),

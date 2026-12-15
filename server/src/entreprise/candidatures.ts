@@ -222,18 +222,22 @@ export async function creerCandidature(b: Record<string, unknown>, identite: Ide
   const champs = lireIdentiteCandidat(b);
   const reponses = lireReponses(b.reponses, await listerQuestions());
   const retenus = fichiersParPiece(await listerPiecesDemandees(), fichiers);
-  // une candidature en cours à la fois par personne (et donc un seul salon à la chaîne)
-  if (await prisma.candidature.count({ where: { discordId: identite.id, statut: { in: ['recue', 'entretien'] } } })) {
-    throw new Refus('Vous avez déjà une candidature en cours d’examen : l’équipe y répond avant que vous puissiez en envoyer une autre.', 409);
-  }
   const enregistrees: { piece: PieceConfig; image: ImageEnregistree }[] = [];
   let candidature;
   try {
     for (const { piece, fichier } of retenus) enregistrees.push({ piece, image: await enregistrerImage('candidatures', fichier) });
-    candidature = await prisma.candidature.create({ data: {
-      ...champs, reponses: reponses as unknown as Prisma.InputJsonValue, discordId: identite.id, pseudoDiscord: identite.pseudo.slice(0, 100),
-      pieces: { create: enregistrees.map(({ piece, image }, position) => ({ libelle: piece.libelle, versFiche: piece.versFiche, cle: image.cle, url: image.url, cleMini: image.cleMini, urlMini: image.urlMini, position })) },
-    } });
+    // une candidature en cours à la fois par personne (et donc un seul salon à la chaîne) : compte et création sous un verrou,
+    // après les images (des envois simultanés ne passent pas tous ; celles d'un envoi refusé sont retirées ci-dessous)
+    candidature = await prisma.$transaction(async tx => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'candidatures:' + identite.id}))`;
+      if (await tx.candidature.count({ where: { discordId: identite.id, statut: { in: ['recue', 'entretien'] } } })) {
+        throw new Refus('Vous avez déjà une candidature en cours d’examen : l’équipe y répond avant que vous puissiez en envoyer une autre.', 409);
+      }
+      return tx.candidature.create({ data: {
+        ...champs, reponses: reponses as unknown as Prisma.InputJsonValue, discordId: identite.id, pseudoDiscord: identite.pseudo.slice(0, 100),
+        pieces: { create: enregistrees.map(({ piece, image }, position) => ({ libelle: piece.libelle, versFiche: piece.versFiche, cle: image.cle, url: image.url, cleMini: image.cleMini, urlMini: image.urlMini, position })) },
+      } });
+    });
   } catch (e) { for (const { image } of enregistrees) await retirerOuNettoyer(image); throw e; }
   const { id: candidatureId } = candidature;
   enArrierePlan('candidatures', async () => {
