@@ -8,6 +8,7 @@
 
 let CACHE_EMPLOYES = [];
 let GRADES_EMPLOYES = [];   // [{ cle, libelle }], dans l'ordre de la page Grades (= hiérarchie)
+let GRADES_SA_FICHE = null;   // Administrateur : grades permis sur sa propre fiche (le sien compris), sinon null
 let GRADES_ATTRIBUABLES = [];   // clés des grades qu'on peut donner (sous le sien) : les autres restent grisés
 let DROITS_RH = new Set();
 let FICHE_ECRITURE = false;   // les champs de la fiche ouverte sont-ils modifiables ?
@@ -29,6 +30,7 @@ async function chargerRh() {
     CACHE_EMPLOYES = r.employes || [];
     GRADES_EMPLOYES = r.grades || [];
     GRADES_ATTRIBUABLES = r.attribuables || [];
+    GRADES_SA_FICHE = r.attribuablesSaFiche || null;
     DROITS_RH = new Set(r.droits || []);
     const options = GRADES_EMPLOYES.map(g => `<option value="${echapper(g.cle)}">${echapper(g.libelle)}</option>`).join('');
     $rh('employe-grade').innerHTML = options;
@@ -168,7 +170,9 @@ async function ouvrirFicheEmploye(id, preremplissage) {
   $rh('aide-employe-id-unique').classList.remove('cache');
   $rh('employe-id-unique').classList.remove('champ-invalide');
   const grade = $rh('employe-grade');
-  for (const o of grade.options) o.disabled = !GRADES_ATTRIBUABLES.includes(o.value) && o.value !== f.grade;
+  // Administrateur : à la création (il peut s'ajouter lui-même) et sur sa propre fiche, son grade est permis
+  const permis = GRADES_SA_FICHE && (!id || f.propreFicheAdmin) ? GRADES_SA_FICHE : GRADES_ATTRIBUABLES;
+  for (const o of grade.options) o.disabled = !permis.includes(o.value) && o.value !== f.grade;
   grade.value = GRADES_EMPLOYES.some(g => g.cle === f.grade) ? f.grade : (GRADES_EMPLOYES.at(-1)?.cle || '');
   grade.disabled = !peutEcrire;
   // date d'arrivée exigée à la création ; une fiche reprise de l'existant peut ne pas en avoir encore
@@ -205,7 +209,10 @@ async function ouvrirFicheEmploye(id, preremplissage) {
 function dessinerPiedFiche(f, peutEcrire) {
   // comme Demandes et Candidatures : les actions variables sur leur ligne, puis Supprimer et Enregistrer groupés à gauche sur la dernière ligne (même place quel que soit le nombre d'actions)
   const actions = [], fin = [];
-  if (f && f.modifiable !== false) {
+  if (f && f.modifiable !== false && f.propreFicheAdmin) {
+    // sa propre fiche en Administrateur : la réintégration seulement (départ, service et suppression restent à un supérieur)
+    if (f.statut !== 'actif' && aDroitRh('reactiver')) actions.push(`<button type="button" class="btn btn-fantome" data-pied-statut="reactiver">${gestion.ico('sync')} Réactiver</button>`);
+  } else if (f && f.modifiable !== false) {
     if (f.enServiceDepuis && aDroitRh('modifier')) actions.push(`<button type="button" class="btn btn-fantome" data-pied-service>${gestion.ico('clock')} Terminer son service</button>`);
     if (f.statut === 'actif' && aDroitRh('desactiver')) actions.push(`<button type="button" class="btn btn-fantome" data-pied-statut="desactiver">${gestion.ico('lock')} Désactiver (départ)</button>`);
     if (f.statut !== 'actif' && aDroitRh('reactiver')) actions.push(`<button type="button" class="btn btn-fantome" data-pied-statut="reactiver">${gestion.ico('sync')} Réactiver</button>`);
@@ -269,7 +276,7 @@ function dessinerPiece(f) {
   // consulter : le serveur n'envoie l'adresse que pour les fiches qu'on peut voir (grade sous le sien, ou la sienne)
   const visible = f ? 'pieceIdentiteUrl' in f : aDroitRh('piece');
   PIECE.fiche = f;
-  PIECE.gerer = visible && aDroitRh('piece') && (!f || f.modifiable !== false);
+  PIECE.gerer = visible && aDroitRh('piece') && (!f || (f.modifiable !== false && !f.propreFicheAdmin));
   $rh('employe-piece').classList.toggle('cache', !visible);
   if (visible) montrerPiece(); else $rh('employe-piece').innerHTML = '';
 }
@@ -361,6 +368,10 @@ $rh('formulaire-employe').addEventListener('submit', async e => {
   $rh('employe-id-unique').classList.toggle('champ-invalide', !idValide);
   if (!idValide && FICHE_ECRITURE) { $rh('employe-id-unique').focus(); return; }
   const creation = !FICHE_OUVERTE, bouton = $rh('employe-enregistrer');
+  // se baisser soi-même de grade retire des droits, et seul un supérieur pourra les rendre : à confirmer
+  const f0 = PIECE.fiche;
+  if (FICHE_OUVERTE && f0?.propreFicheAdmin && corps.grade !== f0.grade && rangGrade(corps.grade) > rangGrade(f0.grade)
+    && !await gestion.confirmer('Vous perdrez les droits du grade actuel et ne pourrez pas les retrouver vous-même : seul un supérieur peut vous le rendre.', 'Baisser votre propre grade ?', 'Baisser mon grade', { danger: true })) return;
   let id = FICHE_OUVERTE, erreurPiece = '';
   bouton.disabled = true;   // un second clic pendant l'envoi de l'image créerait la fiche deux fois
   try {

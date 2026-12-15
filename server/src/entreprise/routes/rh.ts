@@ -4,11 +4,11 @@ import { createHash } from 'node:crypto';
 import { Router, type Request, type Response, type NextFunction } from 'express';
 import type { Employe } from '../../generated/prisma/client.js';
 import { prisma } from '../../socle/db.js';
-import { auDessusDe, gradeDe } from '../../socle/droits.js';
+import { auDessusDe, estAdmin, gradeDe, rang } from '../../socle/droits.js';
 import { actualiserGrades } from '../../socle/grades-imposes.js';
 import { body, couleur, entier, intParam, permission, text } from '../../socle/http.js';
 import { enregistrerImage, recevoirImage, retirerImage } from '../../socle/images.js';
-import { peutVoirPiece, peutLireNotes, arriveesBot, changerPieceIdentite, consignerHistorique, droitsRh, ecarter, fichePublique, gradesEmployes, historiqueDe, lignesHistorique, lireChamps, nomComplet, Refus, refusUnicite, reglerBot, supprimerFiche, traiterEnSuspens, trierEmployes, pasSaPropreFiche, verifierDroitsDuCompte, verifierHierarchie, verifierUnicite, type DroitRh } from '../rh.js';
+import { peutVoirPiece, peutLireNotes, arriveesBot, changerPieceIdentite, consignerHistorique, droitsRh, ecarter, fichePublique, gradesEmployes, historiqueDe, lignesHistorique, lireChamps, nomComplet, Refus, refusUnicite, reglerBot, supprimerFiche, traiterEnSuspens, trierEmployes, pasSaPropreFiche, saFicheEnAdmin, verifierDroitsDuCompte, verifierGradeSaFiche, verifierHierarchie, verifierUnicite, type DroitRh } from '../rh.js';
 import { reglage } from '../../socle/reglages.js';
 import { ajouterSanction, listeTypesSanction, retirerSanction, sanctionsVisibles } from '../sanctions.js';
 import { terminerServiceDe } from '../services.js';
@@ -50,6 +50,8 @@ rh.get('/api/rh/employes', ...voir, async (req, res) => {
     grades: gradesEmployes(),
     // grades qu'on peut donner à une fiche : sous le sien (tous pour le propriétaire)
     attribuables: gradesEmployes().map(g => g.cle).filter(cle => req.compte.proprietaire || auDessusDe(req.compte, cle)),
+    // Administrateur : sur sa propre fiche, son grade s'ajoute (jamais un grade au-dessus)
+    attribuablesSaFiche: estAdmin(req.compte) ? gradesEmployes().map(g => g.cle).filter(cle => req.compte.proprietaire || rang(cle) >= rang(req.compte.gradeCle)) : null,
     droits: [...droits],
   });
 });
@@ -68,7 +70,8 @@ rh.get('/api/rh/employes/:id', ...voir, async (req, res) => {
     // ?v= : empreinte courte de l'adresse stockée, pour qu'une pièce remplacée ne reste pas en cache ; clé toujours présente (null sans pièce) pour qui a le droit : le bloc de gestion/rh.js en dépend
     ...(peutVoirPiece(req.compte, e) && (() => { const v = e.pieceIdentiteUrl ? `?v=${createHash('sha256').update(e.pieceIdentiteUrl).digest('hex').slice(0, 8)}` : ''; return e.pieceIdentiteUrl ? { pieceIdentiteUrl: `/api/rh/employes/${e.id}/piece-identite${v}`, pieceIdentiteUrlMini: `/api/rh/employes/${e.id}/piece-identite-mini${v}` } : { pieceIdentiteUrl: null, pieceIdentiteUrlMini: null }; })()),
     ...(peutLireNotes(req.compte, e) && { notes: e.notes }),
-    modifiable: (() => { try { verifierHierarchie(req.compte, e); return true; } catch { return false; } })(),
+    modifiable: (() => { try { verifierHierarchie(req.compte, e, undefined, true); return true; } catch { return false; } })(),
+    propreFicheAdmin: saFicheEnAdmin(req.compte, e),   // sa fiche en Administrateur : champs de la fiche seulement (le reste reste à un supérieur)
     compteDuSite: compte ? { nom: compte.nom ?? compte.pseudo, grade: gradeDe(compte.gradeCle)?.libelle ?? null, statut: compte.statut } : null,
     enServiceDepuis: service?.debut ?? null,
   });
@@ -183,8 +186,12 @@ rh.post('/api/rh/employes', ...voir, exiger('creer', 'Vous n’avez pas le droit
   if (!droitsRh(req.compte).has('sensible')) { delete b.telephone; delete b.rib; }
   if (!droitsRh(req.compte).has('notes-voir')) delete b.notes;
   const champs = lireChamps(b, null);
-  verifierHierarchie(req.compte, null, champs.gradeCle);
-  pasSaPropreFiche(req.compte, champs.discordId);
+  // un Administrateur crée sa propre fiche en saisissant son ID Discord, à son grade ou en dessous
+  if (saFicheEnAdmin(req.compte, { discordId: champs.discordId ?? null })) verifierGradeSaFiche(req.compte, champs.gradeCle);
+  else {
+    verifierHierarchie(req.compte, null, champs.gradeCle);
+    pasSaPropreFiche(req.compte, champs.discordId);
+  }
   if (champs.gradeCle) await verifierDroitsDuCompte(req.compte, champs.discordId, champs.gradeCle);
   await verifierUnicite(champs);
   const e = await prisma.$transaction(async tx => {
@@ -210,8 +217,13 @@ rh.patch('/api/rh/employes/:id', ...voir, exiger('modifier', 'Vous n’avez pas 
   const champs = lireChamps(b, existante);
   // la fiche active donne son grade au compte relié : le relier ou la réactiver exige de pouvoir accorder ce grade, même non envoyé
   const donne = (champs.statut ?? existante.statut) === 'actif' && (existante.statut !== 'actif' || (!!champs.discordId && champs.discordId !== existante.discordId));
-  verifierHierarchie(req.compte, existante, champs.gradeCle ?? (donne ? existante.gradeCle : undefined));
-  pasSaPropreFiche(req.compte, champs.discordId);
+  const sienne = saFicheEnAdmin(req.compte, existante);
+  if (sienne) {
+    if (champs.statut === 'inactif') throw new Refus('Votre propre départ est décidé par un supérieur.', 403);
+    if (champs.discordId !== undefined && champs.discordId !== existante.discordId) throw new Refus('Vous ne pouvez pas changer l’ID Discord de votre propre fiche.', 403);
+  }
+  verifierHierarchie(req.compte, existante, champs.gradeCle ?? (donne ? existante.gradeCle : undefined), true);
+  if (!sienne) pasSaPropreFiche(req.compte, champs.discordId);
   if (champs.idUnique && champs.idUnique !== existante.idUnique) champs.idProvisoire = false;
   if (!Object.keys(champs).length) throw new Refus('Rien à modifier.');
   const apres = { discordId: champs.discordId !== undefined ? champs.discordId : existante.discordId, gradeCle: champs.gradeCle ?? existante.gradeCle, statut: champs.statut ?? existante.statut };
@@ -239,7 +251,7 @@ function gradeExistePourReactivation(gradeCle: string) {
 async function changerStatut(req: Request, res: Response, statut: 'actif' | 'inactif') {
   const e: Employe | null = await prisma.employe.findUnique({ where: { id: intParam(req, 'id') } });
   if (!e) throw new Refus('Employé introuvable.', 404);
-  verifierHierarchie(req.compte, e);
+  verifierHierarchie(req.compte, e, undefined, statut === 'actif');   // se réintégrer : permis à un Administrateur ; son départ, non
   if (e.statut === statut) { res.json({ ok: true, inchange: true }); return; }
   let dateDepart: Date | null = null;
   if (statut === 'inactif') {
@@ -250,7 +262,7 @@ async function changerStatut(req: Request, res: Response, statut: 'actif' | 'ina
     if (e.dateArrivee && dateDepart < e.dateArrivee) throw new Refus('La date de départ ne peut pas précéder la date d’arrivée.');
   } else {   // réactiver redonne le grade de la fiche
     gradeExistePourReactivation(e.gradeCle);
-    verifierHierarchie(req.compte, e, e.gradeCle);
+    verifierHierarchie(req.compte, e, e.gradeCle, true);
     await verifierDroitsDuCompte(req.compte, e.discordId, e.gradeCle);
   }
   await prisma.$transaction(async tx => {

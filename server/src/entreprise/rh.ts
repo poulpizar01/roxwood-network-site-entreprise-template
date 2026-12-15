@@ -9,7 +9,7 @@ import crypto from 'node:crypto';
 import { Prisma, type Compte, type Employe } from '../generated/prisma/client.js';
 import type { ImageEnregistree } from '../socle/images.js';
 import { prisma } from '../socle/db.js';
-import { auDessusDe, gradeDe, peut, peutAccorder, permissionsDe, tousLesGrades } from '../socle/droits.js';
+import { auDessusDe, estAdmin, gradeDe, peut, peutAccorder, permissionsDe, rang, tousLesGrades } from '../socle/droits.js';
 import { actualiserGrades } from '../socle/grades-imposes.js';
 import { definirReglage, reglage } from '../socle/reglages.js';
 import type { EvenementBot } from '../socle/contrat.js';
@@ -270,9 +270,27 @@ export function lireChamps(b: Record<string, unknown>, existante: Employe | null
 // Hiérarchie, comme pour les comptes (hors propriétaire) : on n'attribue qu'un grade sous le sien, on ne touche qu'aux
 // fiches d'un grade sous le sien, et jamais à la sienne. Le grade d'une fiche fixe le salaire et la commission versés
 // par la DOT : sans cette règle, un agent qui a rh-modifier se donnerait la rémunération de la Direction.
-export function verifierHierarchie(acteur: Compte, existante: Employe | null, gradeCle?: string | null): void {
+//
+// Seule exception : un Administrateur (permission `admin`) peut, avec `ficheAdmin`, créer et modifier SA fiche (identité,
+// grade jamais au-dessus du sien). Réservé aux routes de la fiche : sanctions, contrat de travail, service, pièce
+// d'identité, suppression et départ gardent la règle stricte (ils n'appellent pas avec `ficheAdmin`).
+export const saFicheEnAdmin = (acteur: Compte, e: Pick<Employe, 'discordId'> | null): boolean =>
+  !acteur.proprietaire && estAdmin(acteur) && !!e?.discordId && e.discordId === acteur.discordId;
+
+// grade qu'un Administrateur peut mettre sur sa propre fiche : le sien ou un grade en dessous, jamais au-dessus
+export function verifierGradeSaFiche(acteur: Compte, gradeCle: string | null | undefined): void {
+  if (!gradeCle) return;
+  if (rang(gradeCle) < rang(acteur.gradeCle)) throw new Refus('Vous ne pouvez pas vous donner un grade supérieur au vôtre.', 403);
+  if (!peutAccorder(acteur, [...permissionsDe({ gradeCle, proprietaire: false })])) throw new Refus('Ce grade porte des permissions que vous ne détenez pas.', 403);
+}
+
+export function verifierHierarchie(acteur: Compte, existante: Employe | null, gradeCle?: string | null, ficheAdmin = false): void {
   if (acteur.proprietaire) return;
-  if (existante?.discordId && existante.discordId === acteur.discordId) throw new Refus('Votre propre fiche ne peut être modifiée que par un supérieur.', 403);
+  if (existante?.discordId && existante.discordId === acteur.discordId) {
+    if (!(ficheAdmin && saFicheEnAdmin(acteur, existante))) throw new Refus('Votre propre fiche ne peut être modifiée que par un supérieur.', 403);
+    verifierGradeSaFiche(acteur, gradeCle);
+    return;
+  }
   // sans ID Discord, rien ne dit si la fiche est celle de l'acteur : changer son grade (donc ses droits) exige de la relier d'abord
   if (existante && !existante.discordId && gradeCle && gradeCle !== existante.gradeCle) throw new Refus('Reliez d’abord la fiche à son compte Discord.', 409);
   if (existante && !auDessusDe(acteur, existante.gradeCle)) throw new Refus('Cette fiche est d’un grade égal ou supérieur au vôtre.', 403);
@@ -294,6 +312,8 @@ export function pasSaPropreFiche(acteur: Compte, discordId: string | null | unde
 // en attente n'a aucun droit tant qu'il n'est pas validé (dans Comptes, donc par quelqu'un qui l'a).
 export async function verifierDroitsDuCompte(acteur: Compte, discordId: string | null | undefined, gradeCle: string): Promise<void> {
   if (!discordId || acteur.proprietaire) return;
+  // sa propre fiche en Administrateur : son grade a déjà été borné à « le sien ou en dessous » (verifierGradeSaFiche)
+  if (saFicheEnAdmin(acteur, { discordId })) return;
   const c = await prisma.compte.findUnique({ where: { discordId }, select: { statut: true, gradeCle: true, proprietaire: true } });
   if (c?.statut !== 'valide' || c.gradeCle === gradeCle) return;
   if (!peut(acteur, 'comptes')) {
