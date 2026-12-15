@@ -622,7 +622,7 @@ async function imageDepuisApercu(noeud) {
 // bouton affiché seulement si le navigateur sait copier une image (pas l'ancien navigateur embarqué de l'ordinateur
 // en jeu) : « Plein écran » + capture manuelle restent la solution de repli, déjà en place.
 // Dans le cadre du jeu, la permission « clipboard-write » n'est pas donnée : le bouton reste caché (capture d'écran).
-if (window.ClipboardItem && navigator.clipboard?.write && document.permissionsPolicy?.allowsFeature("clipboard-write") !== false) document.getElementById("bouton-apercu-copier").classList.remove("cache");
+if (window.ClipboardItem && navigator.clipboard?.write && (document.permissionsPolicy || document.featurePolicy)?.allowsFeature("clipboard-write") !== false) document.getElementById("bouton-apercu-copier").classList.remove("cache");
 document.getElementById("bouton-apercu-copier").addEventListener("click", async (ev) => {
   const bouton = ev.currentTarget;
   bouton.disabled = true;
