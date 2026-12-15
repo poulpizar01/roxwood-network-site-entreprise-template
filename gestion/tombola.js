@@ -301,7 +301,8 @@ async function ajouter(confirmer) {
     await charger();
   } catch (e) {
     gestion.message('zone-message-participant', e.message);
-    await charger();   // la liste (et `deja`) repart de ce que le site a réellement enregistré
+    // coupure (status 0) : la saisie est peut-être passée ; on garde `deja` d'avant pour que le serveur refuse un doublon
+    if (e.status !== 0) await charger();   // sinon la liste (et `deja`) repart de ce que le site a réellement enregistré
     boutonsAjout(false);
   }
 }
