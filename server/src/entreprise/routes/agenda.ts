@@ -226,7 +226,8 @@ function texteChangementAbsence(discordId: string, avant: { jour: Date; jourFin:
     return x.jour.getTime() === x.jourFin.getTime() ? `<t:${t(x.jour)}:D>` : `<t:${t(x.jour)}:D> → <t:${t(x.jourFin)}:D>`;
   };
   return [`<@${discordId}>`, '',
-    apres ? `✏️ Ton absence du ${plage(avant)} a été **modifiée** : elle porte maintenant sur ${plage(apres)} (toujours approuvée).`
+    apres ? (plage(apres) === plage(avant) ? `✏️ Ton absence du ${plage(avant)} a été **modifiée** (type ou notes) : elle reste approuvée.`
+      : `✏️ Ton absence du ${plage(avant)} a été **modifiée** : elle porte maintenant sur ${plage(apres)} (toujours approuvée).`)
       : `🗑️ Ton absence du ${plage(avant)} a été **supprimée**.`,
     '', `*Par ${echapperMarkdown(valideur)} · ${echapperMarkdown(site.nom)}*`].join('\n').slice(0, 2000);
 }
