@@ -105,6 +105,28 @@ test('déclarer une absence : sans titre ni horaire, le titre se déduit ; modif
   assert.equal((await appel('auteur', 'POST', '/api/agenda', { absence: true, jour: '2031-07-09', jour_fin: '2031-07-08' })).status, 400, 'fin avant le début');
 });
 
+test('une absence approuvée se corrige et se supprime par qui valide : elle reste approuvée, l’auteur est averti ; un autre employé n’y touche pas', async () => {
+  const e = await absence();
+  await appel('direction', 'POST', `/api/agenda/${e.id}/absence`, { approuve: true });
+  const vue = async () => ((await appel('direction', 'GET', '/api/agenda?debut=2031-06-01&fin=2031-06-30')).json.evenements as { id: number; modifiable: boolean }[]).find(x => x.id === e.id);
+  assert.equal((await vue())?.modifiable, true);
+  assert.equal((await appel('autre', 'PUT', `/api/agenda/${e.id}`, { jour: '2031-06-02', jour_fin: '2031-06-05' })).status, 404, 'invisible pour un autre employé');
+  const m = await appel('direction', 'PUT', `/api/agenda/${e.id}`, { jour: '2031-06-02', jour_fin: '2031-06-06', notes: 'Corrigée' });
+  assert.equal(m.status, 200);
+  const apres = await prisma.evenementAgenda.findUniqueOrThrow({ where: { id: e.id } });
+  assert.equal(apres.statutAbsence, 'approuve', 'reste approuvée');
+  assert.equal(apres.jourFin.toISOString().slice(0, 10), '2031-06-06');
+  assert.ok(Array.isArray(m.json.avertissements) && m.json.avertissements.length, 'sans bot relié, le serveur dit que l’auteur n’a pas été prévenu');
+  const d = await appel('direction', 'DELETE', `/api/agenda/${e.id}`);
+  assert.equal(d.status, 200);
+  assert.equal(await prisma.evenementAgenda.count({ where: { id: e.id } }), 0);
+});
+
+test('une absence en attente reste hors de portée de la modification par la direction (elle se décide, ne se réécrit pas)', async () => {
+  const e = await absence();
+  assert.equal((await appel('direction', 'PUT', `/api/agenda/${e.id}`, { jour: '2031-06-02', jour_fin: '2031-06-05' })).status, 403);
+});
+
 test('ticket partagé : la décision et l’événement sont enregistrés, rien ne part sans la confirmation montrée', { skip: !config.discord.simulation }, async () => {
   const cle = 'site.agenda_categories_tickets', avant = reglage(cle), categorie = '900000000000000103';
   declarerParametres(entreprise.parametres ?? []);

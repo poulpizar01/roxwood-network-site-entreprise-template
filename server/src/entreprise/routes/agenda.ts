@@ -218,14 +218,32 @@ function texteDecisionAbsence(discordId: string, e: { jour: Date; jourFin: Date 
     approuve ? `✅ Ton absence du ${quand} a été **approuvée**.` : `❌ Ton absence du ${quand} a été **refusée**${motifRefus ? ` : ${echapperMarkdown(motifRefus)}` : '.'}`,
     '', `*Décidé par ${echapperMarkdown(valideur)} · ${echapperMarkdown(site.nom)}*`].join('\n').slice(0, 2000);
 }
+// absence approuvée corrigée ou retirée par un validateur : elle reste approuvée, l'auteur en est prévenu. Un ticket
+// partagé (qui demanderait une confirmation) n'est pas utilisé : on le dit, la personne est à prévenir à la main.
+function texteChangementAbsence(discordId: string, avant: { jour: Date; jourFin: Date }, apres: { jour: Date; jourFin: Date } | null, valideur: string): string {
+  const plage = (x: { jour: Date; jourFin: Date }) => {
+    const t = (d: Date) => Math.floor(parisVersDate(d.toISOString().slice(0, 10), '00:00').getTime() / 1000);
+    return x.jour.getTime() === x.jourFin.getTime() ? `<t:${t(x.jour)}:D>` : `<t:${t(x.jour)}:D> → <t:${t(x.jourFin)}:D>`;
+  };
+  return [`<@${discordId}>`, '',
+    apres ? `✏️ Ton absence du ${plage(avant)} a été **modifiée** : elle porte maintenant sur ${plage(apres)} (toujours approuvée).`
+      : `🗑️ Ton absence du ${plage(avant)} a été **supprimée**.`,
+    '', `*Par ${echapperMarkdown(valideur)} · ${echapperMarkdown(site.nom)}*`].join('\n').slice(0, 2000);
+}
+async function prevenirChangementAbsence(avant: EvenementAgenda, apres: { jour: Date; jourFin: Date } | null, valideur: string): Promise<string[]> {
+  const r = await prevenirDecisionAbsence(avant, true, null, valideur, undefined, id => texteChangementAbsence(id, avant, apres, valideur));
+  if (r.aConfirmer) return ['L’auteur n’a pas été prévenu : son ticket Discord est partagé avec d’autres personnes. Prévenez-le vous-même.'];
+  return r.avertissement ? [r.avertissement] : [];
+}
 type Decision = { avertissement: string; aConfirmer: { texte: string; pour: string; confirme: string } | null };
-async function prevenirDecisionAbsence(e: EvenementAgenda, approuve: boolean, motifRefus: string | null, valideur: string, confirme?: unknown): Promise<Decision> {
+async function prevenirDecisionAbsence(e: EvenementAgenda, approuve: boolean, motifRefus: string | null, valideur: string, confirme?: unknown,
+  texte: (discordId: string) => string = id => texteDecisionAbsence(id, e, approuve, motifRefus, valideur)): Promise<Decision> {
   const fini = (avertissement = ''): Decision => ({ avertissement, aConfirmer: null });
   if (!e.compteId) return fini();
   const compte = await prisma.compte.findUnique({ where: { id: e.compteId }, select: { discordId: true, nom: true, pseudo: true } });
   if (!compte) return fini();
   if (!config.discord.botToken) return fini('L’auteur n’a pas été prévenu sur Discord : le bot n’est pas relié au site.');
-  const contenu = { content: texteDecisionAbsence(compte.discordId, e, approuve, motifRefus, valideur) };
+  const contenu = { content: texte(compte.discordId) };
   try {
     const salons = await lireSalons();
     const ticket = salons ? choisirTicket(salons, compte.discordId, idsRegles('agenda_categories_tickets')) : null;
@@ -487,12 +505,15 @@ agenda.put('/api/agenda/:id', ...valide, traiter(async (req, res) => {
   // absence : seules les dates, le type et les notes se corrigent ; une absence déjà approuvée repasse « en attente »
   if (e.statutAbsence) {
     const a = await lireAbsence(b);
-    const remiseEnAttente = e.statutAbsence === 'approuve';
+    const parValideur = e.statutAbsence === 'approuve' && e.compteId !== req.compte.id;
+    const remiseEnAttente = e.statutAbsence === 'approuve' && !parValideur;
     await prisma.evenementAgenda.update({
       where: { id: e.id },
       data: { jour: a.jour, jourFin: a.jourFin, typeId: a.typeId, notes: a.notes, titre: a.titre, ...(remiseEnAttente ? { statutAbsence: 'en_attente', absenceDecideLe: null, absenceMotifRefus: null } : {}) },
     });
-    res.json({ ok: true, notifications: [], en_cours: 0, annulations: 0, avertissements: remiseEnAttente ? ['Absence remise en attente de validation après modification.'] : [] });
+    const avertissements = remiseEnAttente ? ['Absence remise en attente de validation après modification.']
+      : parValideur ? await prevenirChangementAbsence(e, { jour: a.jour, jourFin: a.jourFin }, req.compte.nom || req.compte.pseudo) : [];
+    res.json({ ok: true, notifications: [], en_cours: 0, annulations: 0, avertissements });
     return;
   }
   const d = await lire(b);
@@ -596,7 +617,8 @@ agenda.post('/api/agenda/:id/prevenir', ...valide, traiter(async (req, res) => {
 agenda.delete('/api/agenda/:id', ...valide, traiter(async (req, res) => {
   const { e } = await modifiableOuRefus(req);
   await prisma.evenementAgenda.delete({ where: { id: e.id } });
-  res.json({ ok: true });
+  const parValideur = e.statutAbsence === 'approuve' && e.compteId !== req.compte.id;
+  res.json({ ok: true, avertissements: parValideur ? await prevenirChangementAbsence(e, null, req.compte.nom || req.compte.pseudo) : [] });
 }));
 
 // Valider une absence : réservé à qui gère l'agenda de toute l'équipe (peutValiderAbsences), jamais son auteur. Un

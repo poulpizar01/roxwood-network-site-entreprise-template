@@ -66,6 +66,8 @@ export function modifiable(e: EvenementVu, moi: Lecteur, d: DroitsAgenda, _grade
   // une absence refusée n'est plus qu'informative, en attendant sa purge (30 jours, purge.ts)
   if (e.statutAbsence === 'refuse') return false;
   if (e.compteId === moi.id) return true;
+  // une absence déjà approuvée se corrige ou s'annule aussi par qui peut les valider (reste approuvée, l'auteur est prévenu)
+  if (e.statutAbsence === 'approuve' && peutValiderAbsences(d)) return true;
   if (e.destination === 'perso') return false;
   if (e.destination === 'tous') return d.tout || (d.consulterTous && d.gererTous);
   return d.tout || droitSurGrade(d.modifier, e.destination, e.destinationGrade);

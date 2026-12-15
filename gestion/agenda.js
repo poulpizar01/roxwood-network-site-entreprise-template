@@ -1068,9 +1068,10 @@ document.getElementById("bouton-supprimer-evenement").addEventListener("click", 
   const ok = await gestion.confirmer("Cette action est définitive et ne peut pas être annulée.", "Supprimer cet événement ?", "Supprimer l’événement");
   if (!ok) return;
   try {
-    await socle.api("/api/agenda/" + id, { method: "DELETE" });
+    const reponse = await socle.api("/api/agenda/" + id, { method: "DELETE" });
     fermerModaleEvenement();
     chargerAgenda(false);
+    if (reponse?.avertissements?.length) gestion.message("zone-message-agenda", reponse.avertissements.join(" "));
   } catch (e) {
     gestion.message("zone-message-modale-evenement", e.message);
   }

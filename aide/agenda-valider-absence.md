@@ -22,4 +22,8 @@ Si le ticket de l'auteur est aussi ouvert à quelqu'un d'autre, la page demande 
 Une absence refusée reste visible un mois, avec son motif, puis disparaît.
 :::
 
+## Corriger ou supprimer une absence déjà approuvée
+
+Ouvrez l'absence, puis [Modifier] pour changer les dates, le type ou les notes, ou [Supprimer l'événement]. Elle **reste approuvée** après votre correction, et l'auteur est prévenu sur Discord (si son ticket est partagé avec d'autres personnes, rien ne part : prévenez-le vous-même). Une absence en attente ne se corrige pas : décidez-en d'abord. Quand l'auteur modifie lui-même une absence approuvée, elle repasse en attente.
+
 Une absence que vous avez vous-même déclarée apparaît dans **Mon planning**, avec son état.
