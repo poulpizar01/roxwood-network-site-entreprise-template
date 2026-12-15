@@ -39,6 +39,7 @@
       <button type="button" class="compta-sous-onglet actif" role="tab" aria-selected="true" aria-controls="panneau-factures" data-exige="factures-voir" data-facturation-onglet="factures"><svg class="ico" aria-hidden="true"><use href="#ico-sheet"></use></svg> Factures</button>
       <button type="button" class="compta-sous-onglet" role="tab" aria-selected="false" aria-controls="panneau-factures" data-exige="devis-voir" data-facturation-onglet="devis"><svg class="ico" aria-hidden="true"><use href="#ico-sheet"></use></svg> Devis</button>
       <button type="button" class="compta-sous-onglet" role="tab" aria-selected="false" aria-controls="panneau-catalogue" data-exige="catalogue" data-facturation-onglet="catalogue"><svg class="ico" aria-hidden="true"><use href="#ico-list"></use></svg> Catalogue</button>
+      <button type="button" class="compta-sous-onglet" role="tab" aria-selected="false" aria-controls="panneau-reglages" data-exige="facturation-parametrer" data-facturation-onglet="reglages" style="margin-left:auto;"><svg class="ico" aria-hidden="true"><use href="#ico-gear"></use></svg> Réglages</button>
     </div>
 
     <section id="panneau-factures">
@@ -92,6 +93,20 @@
          par la poignée (glisser-déposer ou flèches), fiche en fenêtre avec l'aperçu de la boutique. Une prestation remplit
          un article de facture (la saisie libre reste toujours possible) ; avec le module « boutique », elle peut aussi
          s'y vendre. -->
+    <!-- Réglages (permission facturation-parametrer) : le RIB proposé sur chaque nouvelle facture, sans toucher aux factures existantes -->
+    <section id="panneau-reglages" class="cache">
+      <div id="zone-message-reglages-facturation"></div>
+      <form id="formulaire-reglages-facturation" novalidate>
+        <h2 class="compta-titre">Paiement des factures</h2>
+        <div class="champ" style="max-width:520px;margin:14px 0;">
+          <label for="reglages-rib">RIB par défaut <small>facultatif</small></label>
+          <input type="text" id="reglages-rib" maxlength="60" autocomplete="off">
+          <p class="champ-aide">Proposé sur chaque nouvelle facture, y compris celles créées automatiquement par un contrat. Vide : aucun RIB n’est affiché. Les factures déjà créées ne changent pas.</p>
+        </div>
+        <button type="submit" class="btn btn-or" id="bouton-enregistrer-reglages-facturation">Enregistrer</button>
+      </form>
+    </section>
+
     <section id="panneau-catalogue" class="cache">
       <div id="zone-message-catalogue"></div>
       <p class="compta-aide" style="margin:4px 0 16px;" id="catalogue-aide">L’ordre est celui de la boutique et de la liste « Depuis le catalogue… » des factures. Une prestation qui ne se vend pas en ligne reste ici pour les factures.</p>
@@ -264,6 +279,12 @@
             <label id="facture-lecture-echeance-libelle">Date d’échéance</label>
             <p class="champ-valeur" id="facture-lecture-echeance"></p>
           </div>
+        </div>
+
+        <div class="champ" id="facture-rib-edition">
+          <label for="facture-rib">RIB pour le paiement <small>facultatif</small></label>
+          <input type="text" id="facture-rib" maxlength="60" autocomplete="off">
+          <p class="champ-aide">Compte sur lequel le client doit verser l’argent. Prérempli depuis l’onglet Réglages ; vide : aucun RIB n’est affiché.</p>
         </div>
 
         <fieldset class="facture-fieldset">

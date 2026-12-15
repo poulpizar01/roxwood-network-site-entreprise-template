@@ -36,6 +36,7 @@ const declarees: Permission[] = [
   { cle: 'devis-voir', domaine: 'Facturation', libelle: 'Consulter les devis', description: 'Voir les devis et l’accord ou le refus du client' },
   { cle: 'devis', domaine: 'Facturation', libelle: 'Gérer les devis', description: 'Établir, modifier, supprimer un devis, l’envoyer et demander l’accord du client ; le transformer en facture exige aussi la gestion des factures', requiert: ['devis-voir'] },
   { cle: 'catalogue', domaine: moduleActif('facturation') ? 'Facturation' : 'Boutique', libelle: 'Gérer le catalogue', description: 'Créer, modifier, ordonner ou retirer les prestations et leurs catégories ; avec la boutique, ses articles en vente, leur photo et leur disponibilité' },
+  { cle: 'facturation-parametrer', domaine: 'Facturation', libelle: 'Paramétrer la facturation', description: 'Régler le RIB proposé sur chaque nouvelle facture (onglet Réglages de la Facturation) : il décide où le client verse l’argent', requiert: ['factures-voir'] },
   // Contrats
   { cle: 'contrats-voir', domaine: 'Contrats', libelle: 'Consulter les contrats', description: 'Voir les contrats passés avec d’autres entreprises, leurs échéances et leurs bénéficiaires' },
   { cle: 'contrats', domaine: 'Contrats', libelle: 'Gérer les contrats', description: 'Créer, modifier et terminer les contrats, donner l’accès au client ; les facturer exige aussi la gestion des factures', requiert: ['contrats-voir'] },

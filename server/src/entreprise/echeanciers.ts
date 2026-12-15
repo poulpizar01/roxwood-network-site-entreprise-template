@@ -10,7 +10,7 @@
 import { Prisma } from '../generated/prisma/client.js';
 import { prisma } from '../socle/db.js';
 import { debutPeriode, indexPeriode, periode, type Periodicite } from './contrats-periodes.js';
-import { envoyerFactureSurDiscord } from './facture.js';
+import { envoyerFactureSurDiscord, ribParDefaut } from './facture.js';
 import { Refus } from './refus.js';
 import { jourParis, jourValide, versDate, versJour } from './texte.js';
 import { exigerSemainesOuvertes } from './verrou-semaine.js';
@@ -302,7 +302,7 @@ export async function facturerEcheances(echeancierId: number, ids: number[], com
       const f = await tx.facture.create({
         data: {
           source: 'manuel', clientNom: e.partenaire, sousTotal: x.montant, livraison: 0, reduction: 0, total: x.montant,
-          statutPaiement: 'EN_ATTENTE', compteId, dateFacture: new Date(),
+          statutPaiement: 'EN_ATTENTE', compteId, dateFacture: new Date(), rib: ribParDefaut(),
           contratId: e.contratId, periodeDebut: x.periodeDebut, periodeFin: x.periodeFin,
         },
       });

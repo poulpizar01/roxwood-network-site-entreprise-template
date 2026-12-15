@@ -22,7 +22,7 @@ import { changerImage, lireImage, retirerOuNettoyer } from './apparence.js';
 import { storage } from '../../socle/storage.js';
 import { moduleActif } from '../../socle/site.js';
 import { paliersCommuns } from '../paie.js';
-import { ajouterArticleCatalogue, ajouterCategorieCatalogue, listeCategoriesCatalogue, renommerCategorieCatalogue, supprimerCategorieCatalogue, ordonnerCatalogue, classementFactures, contratsAvecSalon, devisExpire, envoyerFactureManuel, envoyerLienSignature, factureSignable, infoLienSignature, listerCatalogue, refuserDevis, refuserDevisEnLigne, remettreDevisEnAttente, resumeSignature, signerFacture, transformerDevis, modifierArticleCatalogue, supprimerArticleCatalogue } from '../facture.js';
+import { ajouterArticleCatalogue, ajouterCategorieCatalogue, listeCategoriesCatalogue, renommerCategorieCatalogue, supprimerCategorieCatalogue, ordonnerCatalogue, classementFactures, contratsAvecSalon, CLE_RIB, devisExpire, lireRib, RIB_MAX, ribParDefaut, envoyerFactureManuel, envoyerLienSignature, factureSignable, infoLienSignature, listerCatalogue, refuserDevis, refuserDevisEnLigne, remettreDevisEnAttente, resumeSignature, signerFacture, transformerDevis, modifierArticleCatalogue, supprimerArticleCatalogue } from '../facture.js';
 import { Refus, traiter } from '../refus.js';
 import { permissionSi } from '../garde.js';
 import { servicesEnSuspensSemaine } from '../services.js';
@@ -292,8 +292,17 @@ compta.get('/api/compta/factures', ...voirDocuments, async (req, res) => {
   const plans = ids.length ? await prisma.echeancier.findMany({ where: { factureId: { in: ids } }, select: { id: true, factureId: true } }) : [];
   const planDe = new Map(plans.map(p => [p.factureId, p.id]));
   const contexte = await contexteFactures(factures);
-  res.json({ tronque: factures.length >= TAILLE, factures: (await avecAuteurs(factures)).map(f => ({ ...sansSecrets(f), avoirEmis: avoirsDe.has(f.id), planPaiementId: planDe.get(f.id) ?? null, ...contexte(f), signature: resumeSignature(f) })) });
+  res.json({ ribParDefaut: ribParDefaut(), tronque: factures.length >= TAILLE, factures: (await avecAuteurs(factures)).map(f => ({ ...sansSecrets(f), avoirEmis: avoirsDe.has(f.id), planPaiementId: planDe.get(f.id) ?? null, ...contexte(f), signature: resumeSignature(f) })) });
 });
+
+// onglet Réglages de la Facturation : le RIB proposé sur chaque nouvelle facture (aucune facture existante n'est modifiée)
+compta.get('/api/compta/facturation/reglages', ...permission('facturation-parametrer'), (_req, res) => { res.json({ rib: ribParDefaut() }); });
+compta.put('/api/compta/facturation/reglages', ...permission('facturation-parametrer'), traiter(async (req, res) => {
+  const rib = String(body(req).rib ?? '').trim();
+  if (rib.length > RIB_MAX) throw new Refus(`Le RIB est trop long (${RIB_MAX} caractères au plus).`);
+  await definirReglage(CLE_RIB, rib || null);
+  res.json({ ok: true, rib });
+}));
 
 // classement de la semaine : déclaré avant /:id pour ne pas être avalé par elle. Le quota d'un grade se règle page Paie.
 // Consultation : page Quota (gestion/quota.html, onglets Quota facture et Classements), permission rh-voir comme Run.
@@ -419,6 +428,8 @@ compta.post('/api/compta/factures', ...gererDocuments, traiter(async (req, res) 
     ...ligne, source: 'manuel', statutPaiement: 'EN_ATTENTE', compteId: req.compte.id, nature, demandeId,
     dateFacture: instantFacture(dateFacture),
     dateEcheance: dateEcheance ? versDate(dateEcheance) : null,
+    // sans RIB dans la requête, celui du réglage ; envoyé vide : volontairement aucun
+    rib: b.rib === undefined ? ribParDefaut() : lireRib(b.rib),
   };
   // facture d'un contrat client (depuis sa fiche) : les périodes couvertes sont revérifiées, contrat verrouillé, dans
   // la même transaction que la création (jamais deux factures pour une même période)
@@ -456,7 +467,8 @@ compta.patch('/api/compta/factures/:id', ...gererDocuments, traiter(async (req, 
   if (dateEcheance && !jourValide(dateEcheance)) throw new Refus('La date d’échéance est invalide.');
   const dateChangee = dateFacture !== jourParis(f.dateFacture);
   // jour inchangé : l'instant d'origine reste (heure réelle de la saisie ou du paiement reçu du bot), jamais ramené à minuit
-  const dates = { dateFacture: dateChangee ? instantFacture(dateFacture) : f.dateFacture, dateEcheance: dateEcheance ? versDate(dateEcheance) : null };
+  const dates = { dateFacture: dateChangee ? instantFacture(dateFacture) : f.dateFacture, dateEcheance: dateEcheance ? versDate(dateEcheance) : null,
+    ...(f.source === 'manuel' && b.rib !== undefined ? { rib: lireRib(b.rib) } : {}) };
   // Changer la date de facture déplace la facture d'une semaine à l'autre, donc des totaux (quota, paie, DOT) : jamais vers le futur, ni pour
   // créditer sa propre fiche
   if (dateChangee) {

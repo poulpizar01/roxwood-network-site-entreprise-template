@@ -1402,6 +1402,15 @@ main.admin-contenu:focus { outline: none; }
   display: flex; justify-content: space-between; margin-top: 10px; padding-top: 12px; border-top: 2px solid var(--text);
   font-family: var(--display); font-size: var(--fs-7); font-weight: 700; color: var(--text);
 }
+/* « Total » en pleine couleur : la règle .facture-doc-totaux > div, plus spécifique, le grisait comme les autres lignes */
+.facture-doc-totaux > .facture-doc-total { color: var(--text); }
+/* RIB où le client verse l'argent : encadré à gauche, sous les totaux */
+.facture-doc-rib {
+  display: inline-flex; align-items: center; gap: 14px; min-width: min(250px, 100%); margin-top: 26px; padding: 12px 16px;
+  border: 2px solid var(--accent); border-radius: 10px; font-size: var(--fs-6); color: var(--text);
+}
+.facture-doc-rib svg { width: 26px; height: 26px; fill: var(--accent); flex: none; }
+.facture-doc-rib + .facture-doc-note { border-top: 0; padding-top: 0; margin-top: 22px; }
 .facture-doc-note { margin: 28px 0 0; padding-top: 16px; border-top: 1px dashed var(--border); font-size: var(--fs-2); color: var(--text-faint); }
 @media (max-width: 480px) {
   .facture-doc-entete { flex-direction: column; }

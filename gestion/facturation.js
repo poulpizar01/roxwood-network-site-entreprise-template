@@ -14,6 +14,8 @@ function formaterDateAdmin(iso) {
   const sansHeure = d.getTime() % 86400000 === 0;
   return d.toLocaleString('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'short', ...(sansHeure ? {} : { timeStyle: 'short' }) });
 }
+// RIB tout en chiffres : groupé par trois, comme un montant (20042 -> 20 042) ; sinon tel que saisi
+const formaterRib = rib => /^\d+$/.test(rib) ? rib.replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0") : rib;
 // AAAA-MM-JJ -> jj/mm/aaaa (même correspondance que champDateFr, assets/js/champs-date.js)
 function formaterJourFr(iso) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
@@ -156,6 +158,7 @@ async function chargerFactures() {
     const r = await socle.api(`/api/compta/factures?semaine=${semaine}`);
     if (semaine !== FACTURES_SEMAINE) return;   // une autre semaine a été demandée entre-temps : sa réponse fait foi
     FACTURES_TOUTES = r.factures;
+    RIB_DEFAUT = r.ribParDefaut || "";
     afficherFactures();
     // plafond du serveur atteint : la liste est coupée, jamais sans le dire
     if (r.tronque) gestion.message("zone-message-factures", "Cette semaine compte plus de 300 documents : seuls les 300 plus récents s’affichent.");
@@ -538,6 +541,7 @@ function rendreDocumentFacture(f) {
       ${f.reduction ? `<div><span>Réduction</span><span>${formaterArgentStats(-f.reduction)}</span></div>` : ""}` : ""}
       <div class="facture-doc-total"><span>Total</span><span>${formaterArgentStats(f.total)}</span></div>
     </div>
+    ${f.rib && !estDevis(f) ? `<div class="facture-doc-rib"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 2 7.5V9h20V7.5zM4 10.5h3V18H4zM8.7 10.5h2.6V18H8.7zM12.7 10.5h2.6V18h-2.6zM17 10.5h3V18h-3zM2.5 19.5h19V22h-19z"/></svg><span>RIB : <strong>${echapper(formaterRib(f.rib))}</strong></span></div>` : ""}
     ${note ? `<p class="facture-doc-note">${note}</p>` : ""}
   </div>`;
 }
@@ -804,6 +808,9 @@ async function ouvrirFactureForm(id, creation = { nature: "facture", demande: nu
   document.getElementById("facture-dates-lecture").classList.toggle("cache", editable);
   document.getElementById("facture-date").value = jourParisISOFacture(f ? new Date(f.dateFacture) : new Date());
   document.getElementById("facture-echeance").value = f?.dateEcheance || "";
+  // le RIB figure sur une facture, pas sur un devis : un devis reçoit le RIB par défaut du serveur et le garde en devenant facture
+  document.getElementById("facture-rib-edition").classList.toggle("cache", !editable || devis);
+  document.getElementById("facture-rib").value = f ? f.rib || "" : RIB_DEFAUT;
   if (!editable) {
     document.getElementById("facture-lecture-date").textContent = formaterJourFr(f.dateFacture);
     document.getElementById("facture-lecture-echeance").textContent = f.dateEcheance ? formaterJourFr(f.dateEcheance) : "—";
@@ -860,6 +867,7 @@ document.getElementById("formulaire-facture").addEventListener("submit", async (
     livraison: document.getElementById("facture-livraison").value,
     reductionPourcentage: document.getElementById("facture-reduction").value,
   };
+  if (!document.getElementById("facture-rib-edition").classList.contains("cache")) corps.rib = document.getElementById("facture-rib").value.trim();
   try {
     if (FACTURE_COURANTE) {
       await socle.api(`/api/compta/factures/${FACTURE_COURANTE.id}`, { method: "PATCH", body: corps });
@@ -963,20 +971,40 @@ const SOUS_TITRES = {
   factures: "Commande Discord et facture constatée en jeu (reçues du bot), et saisie à la main.",
   devis: "Devis saisis à la main ou établis depuis une demande, avec l’accord du client.",
   catalogue: "Les prestations proposées dans les factures et les devis (et, avec la boutique, ses articles en vente).",
+  reglages: "Le RIB proposé sur chaque nouvelle facture.",
 };
 function choisirOnglet(nom) {
   document.getElementById("facturation-sous-titre").textContent = SOUS_TITRES[nom];
-  const liste = nom !== "catalogue";
+  const liste = nom === "factures" || nom === "devis";
   document.querySelectorAll("[data-facturation-onglet]").forEach(b => { const actif = b.dataset.facturationOnglet === nom; b.classList.toggle("actif", actif); b.setAttribute("aria-selected", String(actif)); });
   document.getElementById("panneau-factures").classList.toggle("cache", !liste);
-  document.getElementById("panneau-catalogue").classList.toggle("cache", liste);
+  document.getElementById("panneau-catalogue").classList.toggle("cache", nom !== "catalogue");
+  document.getElementById("panneau-reglages").classList.toggle("cache", nom !== "reglages");
   // le bouton de l'en-tête crée ce que montre l'onglet : un devis sur « Devis », une facture sur « Factures », rien sur le catalogue
   document.getElementById("bouton-nouveau-devis").classList.toggle("cache", nom !== "devis");
   document.getElementById("bouton-nouvelle-facture").classList.toggle("cache", nom !== "factures");
-  document.getElementById("actions-catalogue").classList.toggle("cache", liste);
+  document.getElementById("actions-catalogue").classList.toggle("cache", nom !== "catalogue");
   if (liste && nom !== FACTURES_ONGLET) { FACTURES_ONGLET = nom; peuplerFiltres(); afficherFactures(); }
   if (nom === "catalogue") activerOrdreCatalogue();
+  if (nom === "reglages") chargerReglagesFacturation();
 }
+
+// ---- Réglages : le RIB proposé sur chaque nouvelle facture ----
+let RIB_DEFAUT = "";   // dernier RIB par défaut connu (venu de la liste, ou de l'onglet Réglages)
+async function chargerReglagesFacturation() {
+  gestion.message("zone-message-reglages-facturation", "");
+  try { RIB_DEFAUT = (await socle.api("/api/compta/facturation/reglages")).rib; document.getElementById("reglages-rib").value = RIB_DEFAUT; }
+  catch (e) { gestion.message("zone-message-reglages-facturation", `Impossible de charger les réglages : ${String(e.message).replace(/[.]+$/, "")}. Rechargez la page.`); }
+}
+document.getElementById("formulaire-reglages-facturation").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  gestion.message("zone-message-reglages-facturation", "");
+  try {
+    RIB_DEFAUT = (await socle.api("/api/compta/facturation/reglages", { method: "PUT", body: { rib: document.getElementById("reglages-rib").value } })).rib;
+    document.getElementById("reglages-rib").value = RIB_DEFAUT;
+    gestion.notifier("Réglages enregistrés ✓");
+  } catch (e) { gestion.message("zone-message-reglages-facturation", e.message); }
+});
 
 let CATALOGUE = [];
 let CATEGORIES = [];   // [{ id, nom }] : catégories du catalogue (bouton « Catégories »)

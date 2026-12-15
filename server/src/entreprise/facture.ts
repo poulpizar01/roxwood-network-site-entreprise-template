@@ -8,6 +8,7 @@ import crypto from 'node:crypto';
 import { Prisma } from '../generated/prisma/client.js';
 import type { EvenementBot } from '../socle/contrat.js';
 import { prisma } from '../socle/db.js';
+import { reglage } from '../socle/reglages.js';
 import { gradeDe, tousLesGrades } from '../socle/droits.js';
 import { ID_DISCORD, posterMessage } from '../socle/discord.js';
 import type { IdentiteVerifiee } from '../socle/routes/discord-leger.js';
@@ -103,11 +104,17 @@ const VALIDITE_LIEN_MS = 7 * 24 * 3600e3;
 export const factureSignable = (f: { contratId: number | null; source: string; clientNom: string; avoirDeId?: number | null }): boolean =>
   f.avoirDeId == null && (f.contratId !== null || (f.source === 'manuel' && f.clientNom.trim() !== ''));
 
+// RIB de la facture : proposé depuis le réglage (onglet Réglages de la Facturation), modifiable sur chaque facture saisie à la main
+export const CLE_RIB = 'facturation.rib';
+export const RIB_MAX = 60;
+export const ribParDefaut = (): string => reglage(CLE_RIB) ?? '';
+export const lireRib = (v: unknown): string => String(v ?? '').trim().slice(0, RIB_MAX);
+
 // champs figés au moment de la signature : ceux de l'aperçu de la facture (facturation.js, rendreDocumentFacture) ; une
 // correction après coup (date, statut) ne change pas rétroactivement ce que le client a lu
-export const champsDocument = (f: { nature: string; numeroFacture: string; clientNom: string; sousTotal: number; livraison: number; reduction: number; total: number; statutPaiement: string; dateFacture: Date; dateEcheance: Date | null; details: Prisma.JsonValue | null; source: string }) => ({
+export const champsDocument = (f: { nature: string; numeroFacture: string; clientNom: string; sousTotal: number; livraison: number; reduction: number; total: number; statutPaiement: string; rib: string; dateFacture: Date; dateEcheance: Date | null; details: Prisma.JsonValue | null; source: string }) => ({
   nature: f.nature, numeroFacture: f.numeroFacture, clientNom: f.clientNom, sousTotal: f.sousTotal, livraison: f.livraison,
-  reduction: f.reduction, total: f.total, statutPaiement: f.statutPaiement, dateFacture: f.dateFacture,
+  reduction: f.reduction, total: f.total, statutPaiement: f.statutPaiement, rib: f.rib, dateFacture: f.dateFacture,
   dateEcheance: f.dateEcheance, details: (f.details ?? Prisma.JsonNull) as Prisma.InputJsonValue, source: f.source,
 });
 

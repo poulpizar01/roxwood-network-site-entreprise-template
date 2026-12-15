@@ -177,6 +177,9 @@ model Facture {
   avoirDeId      Int?     @unique @map("avoir_de_id") // renseigné seulement sur l'avoir : facture d'origine qu'il annule (montants négatifs) ; unique pour empêcher deux avoirs sur la même facture en cas de double requête simultanée
   dateFacture    DateTime  @default(now()) @map("date_facture") @db.Timestamptz(6) // date de la facture : reçue du bot, prise à défaut sur l'instant de réception ; saisie à la main sinon ; modifiable ensuite dans les deux cas (routes/compta.ts) — jamais réécrite par un renvoi du bot (changement de statut)
   dateEcheance   DateTime? @map("date_echeance") @db.Timestamptz(6) // date d'échéance de paiement, facultative : jamais fournie par le bot, saisie et modifiée depuis la gestion
+  // RIB où le client verse l'argent, affiché sur la facture ; proposé depuis le réglage « facturation.rib » (onglet Réglages de la
+  // Facturation) puis modifiable sur chaque facture saisie à la main ; vide : aucun RIB affiché (paiement reçu du jeu, ancienne facture)
+  rib            String    @default("") @db.VarChar(60)
   // facture d'un contrat client (saisie depuis sa fiche) : périodes entières couvertes, bornes incluses
   // (contrats-periodes.ts) ; contrat supprimé : la facture reste, détachée
   contratId      Int?      @map("contrat_id")
