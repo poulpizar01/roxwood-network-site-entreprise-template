@@ -127,6 +127,24 @@ test('une absence en attente reste hors de portée de la modification par la dir
   assert.equal((await appel('direction', 'PUT', `/api/agenda/${e.id}`, { jour: '2031-06-02', jour_fin: '2031-06-05' })).status, 403);
 });
 
+test('absence approuvée corrigée puis supprimée : l’auteur reçoit le message (faux bot), sans avertissement', { skip: !config.discord.simulation }, async () => {
+  declarerParametres(entreprise.parametres ?? []);
+  const e = await absence();
+  await appel('direction', 'POST', `/api/agenda/${e.id}/absence`, { approuve: true });
+  const messages = async () => {
+    const salon = await appelBot('POST', '/users/@me/channels', { recipient_id: COMPTES.auteur }) as { id: string };
+    return ((await appelBot('GET', `/channels/${salon.id}/messages`)) as { content: string }[]).map(m => m.content).join('\n');
+  };
+  const m = await appel('direction', 'PUT', `/api/agenda/${e.id}`, { jour: '2031-06-02', jour_fin: '2031-06-09' });
+  assert.deepEqual(m.json.avertissements, []);
+  assert.match(await messages(), /\*\*modifiée\*\*.*toujours approuvée/);
+  const m2 = await appel('direction', 'PUT', `/api/agenda/${e.id}`, { jour: '2031-06-02', jour_fin: '2031-06-09', notes: 'seules les notes' });
+  assert.deepEqual(m2.json.avertissements, []);
+  assert.match(await messages(), /\(type ou notes\)/);
+  assert.deepEqual((await appel('direction', 'DELETE', `/api/agenda/${e.id}`)).json.avertissements, []);
+  assert.match(await messages(), /\*\*supprimée\*\*/);
+});
+
 test('ticket partagé : la décision et l’événement sont enregistrés, rien ne part sans la confirmation montrée', { skip: !config.discord.simulation }, async () => {
   const cle = 'site.agenda_categories_tickets', avant = reglage(cle), categorie = '900000000000000103';
   declarerParametres(entreprise.parametres ?? []);
