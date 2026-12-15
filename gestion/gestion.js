@@ -1074,36 +1074,6 @@ async function copierTexte(texte) {
   return ok;
 }
 
-// copie d'une image (blob PNG) dans le presse-papiers. La tablette en jeu refuse l'API (« clipboard-write » absent de son cadre) :
-// repli par un cadre invisible de même origine qui affiche l'image, où la commande de copie du navigateur la copie vraiment.
-// Demande un cadre « blob: » (CSP du socle) et doit partir d'un clic. Renvoie vrai si la copie a réussi.
-async function copierImage(blob) {
-  try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); return true; } catch { /* on tente le repli */ }
-  // Repli (tablette en jeu : API presse-papiers bloquée) : l'image est sélectionnée dans une zone éditable puis copiée par
-  // execCommand, qui n'a pas besoin de cette permission. Collée, elle arrive en HTML (image intégrée).
-  try {
-    const url = await new Promise((ok, ko) => { const l = new FileReader(); l.onload = () => ok(l.result); l.onerror = ko; l.readAsDataURL(blob); });
-    const zone = document.createElement('div');
-    zone.contentEditable = 'true';
-    zone.setAttribute('aria-hidden', 'true');
-    zone.style.cssText = 'position:fixed;top:0;left:0;opacity:0.01;pointer-events:none;';
-    const img = new Image();
-    img.src = url;
-    await img.decode();
-    zone.appendChild(img);
-    document.body.appendChild(zone);
-    try {
-      zone.focus();
-      const plage = document.createRange();
-      plage.selectNode(img);
-      const sel = getSelection();
-      sel.removeAllRanges();
-      sel.addRange(plage);
-      return document.execCommand('copy');
-    } finally { zone.remove(); }
-  } catch { return false; }
-}
-
 // Flèche dessinée, centrée sur le texte : un caractère (« ← », « › », « ⌄ ») se pose sur la ligne de base et paraît
 // trop bas. Dans une page statique, écrire le même SVG.
 const FLECHES = {

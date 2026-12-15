@@ -621,14 +621,15 @@ async function imageDepuisApercu(noeud) {
 }
 // bouton affiché seulement si le navigateur sait copier une image (pas l'ancien navigateur embarqué de l'ordinateur
 // en jeu) : « Plein écran » + capture manuelle restent la solution de repli, déjà en place.
-if (window.ClipboardItem && navigator.clipboard?.write) document.getElementById("bouton-apercu-copier").classList.remove("cache");
+// Dans le cadre du jeu, la permission « clipboard-write » n'est pas donnée : le bouton reste caché (capture d'écran).
+if (window.ClipboardItem && navigator.clipboard?.write && document.permissionsPolicy?.allowsFeature("clipboard-write") !== false) document.getElementById("bouton-apercu-copier").classList.remove("cache");
 document.getElementById("bouton-apercu-copier").addEventListener("click", async (ev) => {
   const bouton = ev.currentTarget;
   bouton.disabled = true;
   try {
     const blob = await imageDepuisApercu(document.querySelector("#apercu-facture-corps .facture-doc"));
-    if (await copierImage(blob)) gestion.notifier("Image copiée dans le presse-papiers ✓");
-    else gestion.notifier("La copie est bloquée ici : cliquez sur « Plein écran », puis faites une capture d'écran.", "erreur");
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+    gestion.notifier("Image copiée dans le presse-papiers ✓");
   } catch (e) {
     gestion.notifier("Impossible de copier l'image : " + (e?.message || "erreur inconnue"), "erreur");
   } finally {
