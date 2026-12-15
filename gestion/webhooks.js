@@ -24,11 +24,12 @@ function allerAuJournal(type, traite) {
 }
 
 // ---- adresse à donner au bot ----
-async function copierTexte(texte) {
-  try { await navigator.clipboard.writeText(texte); gestion.notifier('Adresse copiée.'); }
-  catch { gestion.message('zone-message', 'Impossible de copier : copie-la à la main.'); }
+// copierTexte (gestion.js) a un repli pour le navigateur du jeu, où l'API presse-papiers est refusée
+async function copierAdresse() {
+  if (await copierTexte(document.getElementById('adresse-bot').textContent)) gestion.notifier('Adresse copiée.');
+  else gestion.message('zone-message', 'Impossible de copier : copie-la à la main.');
 }
-document.getElementById('bouton-copier-adresse').addEventListener('click', () => copierTexte(document.getElementById('adresse-bot').textContent));
+document.getElementById('bouton-copier-adresse').addEventListener('click', copierAdresse);
 
 // ---------------------------------------------------------------------------
 // Onglet Abonnements
@@ -170,7 +171,7 @@ function ouvrirTiroirConfigurer(type) {
     $t('bouton-voir-cle').innerHTML = `<svg class="ico" aria-hidden="true"><use href="#ico-${masque ? 'eyeoff' : 'eye'}"></use></svg>`;
     $t('bouton-voir-cle').setAttribute('aria-label', masque ? 'Masquer la clé' : 'Afficher la clé');
   });
-  document.querySelector('[data-copier-adresse-tiroir]').addEventListener('click', () => copierTexte(document.getElementById('adresse-bot').textContent));
+  document.querySelector('[data-copier-adresse-tiroir]').addEventListener('click', copierAdresse);
   $t('enregistrer-abonnement').addEventListener('click', () => enregistrerCle(a.type));
   ouvrirTiroirAbonnement();
   $t('abonnement-cle').focus();

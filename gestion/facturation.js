@@ -627,8 +627,8 @@ document.getElementById("bouton-apercu-copier").addEventListener("click", async 
   bouton.disabled = true;
   try {
     const blob = await imageDepuisApercu(document.querySelector("#apercu-facture-corps .facture-doc"));
-    await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
-    gestion.notifier("Image copiée dans le presse-papiers ✓");
+    if (await copierImage(blob)) gestion.notifier("Image copiée dans le presse-papiers ✓");
+    else gestion.notifier("La copie est bloquée ici : cliquez sur « Plein écran », puis faites une capture d'écran.", "erreur");
   } catch (e) {
     gestion.notifier("Impossible de copier l'image : " + (e?.message || "erreur inconnue"), "erreur");
   } finally {
