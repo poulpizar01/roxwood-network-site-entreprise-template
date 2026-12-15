@@ -284,7 +284,7 @@ function montrerPiece() {
   const enPlace = !!PIECE.fiche?.pieceIdentiteUrl;
   const vignette = PIECE.choisie ? PIECE.apercu : PIECE.retrait ? '' : PIECE.fiche?.pieceIdentiteUrlMini;
   const attente = PIECE.choisie ? 'Cette image sera enregistrée avec la fiche.' : PIECE.retrait ? 'La pièce sera retirée à l’enregistrement.' : '';
-  $rh('employe-piece').innerHTML = `<h3 id="titre-employe-piece">Pièce d’identité RP</h3>
+  $rh('employe-piece').innerHTML = `<h3 id="titre-employe-piece">Pièce d’identité</h3>
     ${vignette
       ? `<button type="button" class="piece-apercu" data-agrandir-piece aria-label="Agrandir la pièce d’identité"><img src="${echapper(vignette)}" alt=""></button>`
       : '<p class="comptes-discret">Aucune pièce d’identité.</p>'}

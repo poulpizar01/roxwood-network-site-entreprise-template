@@ -33,7 +33,7 @@ Pages de `gestion/` : mêmes niveaux, contrôlés par le serveur avant tout envo
 | `GET /auth/folkos` | public | Connexion « IG » depuis l'ordinateur en jeu (si FolkOS est configuré, voir [folkos.md](folkos.md)) : `?folkos_ticket=` vérifié auprès du SSO, compte retrouvé par son ID Discord, `?next=` (chemin du site) honoré ; erreurs renvoyées à `gestion/?erreur=folkos-config\|ticket\|reseau\|inconnu\|discord\|serveur` |
 | `POST /auth/logout` | public | Ferme la session |
 | `GET /api/moi` | connecté | Mon compte : `id, discordId, pseudo, nom, avatar, statut, proprietaire, grade { cle, libelle, couleur }, permissions[]` (vide tant que le compte n'est pas validé) |
-| `PATCH /api/moi` | validé | Changer son nom RP (`{ nom }`) |
+| `PATCH /api/moi` | validé | Changer son nom en jeu (`{ nom }`) |
 | `DELETE /api/moi` | connecté | Supprimer son propre compte (validé ou en attente ; `403` pour un compte refusé), après `avantSuppressionCompte`, puis fin de session |
 | `GET /api/permissions` | validé | Toutes les permissions : `[{ cle, libelle, description, domaine }]` (domaine : titre de rangement dans la page Grades, facultatif) |
 | `GET /api/annuaire` | validé | Comptes validés, du sommet à la base : `[{ id, nom, avatar, grade }]` |
@@ -62,7 +62,7 @@ Pages de `gestion/` : mêmes niveaux, contrôlés par le serveur avant tout envo
 
 Les invitations concernent uniquement les événements personnels. Avec `DISCORD_BOT_TOKEN`, le site prévient les personnes dans leur ticket ouvert, si une catégorie est déclarée dans le réglage `agenda_categories_tickets`, sinon en message privé. Les échecs et les retraits qui n’ont pas pu être signalés sur Discord sont renvoyés dans `avertissements`.
 
-Les grandes listes renvoyées par ces routes restent à la taille d'une entreprise RP (quelques centaines de comptes au plus) : pas de pagination.
+Les grandes listes renvoyées par ces routes restent à la taille d'une entreprise (quelques centaines de comptes au plus) : pas de pagination.
 
 ## Agenda de départ (entreprise)
 

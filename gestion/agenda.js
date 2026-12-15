@@ -5,7 +5,7 @@
    rendez-vous du jour choisi), une grille de 7 colonnes n'y étant pas lisible. */
 
 let AGENDA_VUE_CHOISIE = "semaine"; // "jour" | "semaine" | "mois" : le choix de la personne sur écran large
-// Le site vit à l’heure de Paris (serveur RP français) : « aujourd’hui » et la ligne de l’heure actuelle en dépendent,
+// Le site vit à l’heure de Paris (serveur français) : « aujourd’hui » et la ligne de l’heure actuelle en dépendent,
 // quel que soit le fuseau réglé sur l’ordinateur de la personne.
 const PARIS = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 function maintenantParis() {

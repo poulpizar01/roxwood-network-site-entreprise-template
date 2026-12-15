@@ -1,6 +1,6 @@
-# Modèle de site d'entreprise RP — Roxwood Network
+# Modèle de site d'entreprise — Roxwood Network
 
-Base réutilisable pour les sites des entreprises RP : une **vitrine** publique et un **espace de gestion** réservé aux employés (connexion Discord), servis par le même serveur Node (Express + PostgreSQL), déployés avec Docker derrière nginx.
+Base réutilisable pour les sites des entreprises : une **vitrine** publique et un **espace de gestion** réservé aux employés (connexion Discord), servis par le même serveur Node (Express + PostgreSQL), déployés avec Docker derrière nginx.
 
 Contrairement au [modèle des sites famille](https://github.com/poulpizar01/roxwood-network-site-famille-template), où l'espace membre est le même partout, chaque entreprise a une gestion différente (stocks, factures, rendez-vous, recrutement…). Ce modèle impose donc moins de choses : un **socle** commun — sécurité, connexion, comptes, grades et permissions, stockage des images, réception des webhooks du bot, Docker, nginx, sauvegardes, règles de code — et laisse **libres la vitrine comme la gestion**.
 

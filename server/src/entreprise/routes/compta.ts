@@ -587,7 +587,7 @@ compta.post('/api/compta/factures/:id/avoir', ...gererFactures, traiter(async (r
 }));
 
 // barème d'imposition de la DOT (dot_bareme_imposition) et barème de l'impôt sur la richesse (dot_bareme_richesse) :
-// fixés par l'organisme du serveur RP, affichés en lecture pour que la Direction comprenne les plafonds et taux appliqués.
+// fixés par l'organisme du serveur, affichés en lecture pour que la Direction comprenne les plafonds et taux appliqués.
 compta.get('/api/compta/dot/bareme', ...voirDot, async (_req, res) => {
   const [tranches, tranchesRichesse] = await Promise.all([
     prisma.baremeImposition.findMany({ orderBy: { seuilMin: 'asc' } }),

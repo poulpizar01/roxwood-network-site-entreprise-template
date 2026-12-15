@@ -59,7 +59,7 @@ export async function dernierReleve(iso: string) {
   // une réinitialisation enregistre un import sans colonnes : comme « aucun relevé »
   if (!r || !colonnes.length) return null;
   const auteur = r.compteId ? await prisma.compte.findUnique({ where: { id: r.compteId }, select: { nom: true, pseudo: true } }) : null;
-  // nom RP (modifiable par chacun) suivi du pseudo Discord (non modifiable sur le site) : on sait qui a importé
+  // nom en jeu (modifiable par chacun) suivi du pseudo Discord (non modifiable sur le site) : on sait qui a importé
   return { colonnes, lignes: corrigerLigneTotale(colonnes, r.lignes as string[][]), importeLe: r.importeLe, importePar: auteur ? (auteur.nom ? `${auteur.nom} (@${auteur.pseudo})` : `@${auteur.pseudo}`) : null };
 }
 // Écriture d'une semaine non figée (relevé, mouvement, prime) : verrou de la semaine pris, puis « verrouillée ? » relu dans

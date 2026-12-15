@@ -3,7 +3,7 @@
 // existe : par ID Discord, sinon (le log de vente n'en porte pas) par le nom du personnage cité dans la description ; sans
 // fiche, gardée telle quelle (pas de fiche créée automatiquement).
 // Idempotence : le socle écarte un envoi déjà traité, mais pas la reprise d'un envoi dont le marquage « traité » a échoué ;
-// idBot (empreinte du log, comme monitoring.invoice) l'assure ici — jobId n'identifie que le métier RP du vendeur.
+// idBot (empreinte du log, comme monitoring.invoice) l'assure ici — jobId n'identifie que le métier en jeu du vendeur.
 import crypto from 'node:crypto';
 import { Prisma } from '../generated/prisma/client.js';
 import type { EvenementBot } from '../socle/contrat.js';

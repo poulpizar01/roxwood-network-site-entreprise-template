@@ -69,7 +69,7 @@
     try { await api('/auth/logout', { method: 'POST' }); } finally { location.href = '/gestion/'; }
   }
 
-  // dates lisibles, heure de Paris (celle du serveur RP)
+  // dates lisibles, heure de Paris (celle du serveur)
   const date = (d, avecHeure = false) => new Date(d).toLocaleString('fr-FR', {
     timeZone: 'Europe/Paris', day: 'numeric', month: 'short', year: 'numeric', ...(avecHeure && { hour: '2-digit', minute: '2-digit' }),
   });

@@ -1,5 +1,5 @@
 // Graphique DOT sur 12 semaines (src/entreprise/stats/graphique-dot.ts) : un trou n'est pas un zéro, une semaine
-// provisoire ne tire pas les moyennes. De l'argent RP affiché : une erreur ici ne se voit pas à l'écran.
+// provisoire ne tire pas les moyennes. De l'argent du jeu affiché : une erreur ici ne se voit pas à l'écran.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pointGraphique, reperesGraphique, type ResumeSemaine } from '../src/entreprise/stats/graphique-dot.js';

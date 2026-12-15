@@ -58,7 +58,7 @@ Cherche :
 - la priorité entre grade attribué à la main et grade donné par un rôle Discord : un grade inférieur lié à un rôle porté par tous ne doit faire tomber personne ;
 - les droits obtenus de biais : une permission qui en donne une autre en pratique (lier un rôle Discord à un grade valide des comptes), un compte refusé qui efface son refus (suppression puis reconnexion) ;
 - les champs de l'entreprise qui portent un grade ou un niveau (fiche employé, salaire, rôle métier) : bornés sous celui de l'acteur comme les comptes, et jamais modifiables sur sa propre fiche ;
-- les données rattachées à un compte par un nom qu'il peut changer lui-même (nom RP) plutôt que par son identifiant Discord ;
+- les données rattachées à un compte par un nom qu'il peut changer lui-même (nom en jeu) plutôt que par son identifiant Discord ;
 - les requêtes GET qui modifient des données (marquer comme lu…) : déclenchables depuis un autre site avec FolkOS (cookie SameSite=None, Origin non contrôlé sur GET).
 ```
 
@@ -67,7 +67,7 @@ Cherche :
 ```
 Audite uniquement ce qui s'exécute ou s'affiche dans le navigateur, et ce que le serveur expose comme fichiers.
 Cherche :
-- toute donnée venant d'un utilisateur, de Discord ou du bot (nom RP, pseudo, texte saisi, contenu d'un webhook) insérée par innerHTML, insertAdjacentHTML ou dans un attribut sans socle.esc(), dans gestion/*.html, gestion/*.js, les scripts de la vitrine et socle/socle.js ;
+- toute donnée venant d'un utilisateur, de Discord ou du bot (nom en jeu, pseudo, texte saisi, contenu d'un webhook) insérée par innerHTML, insertAdjacentHTML ou dans un attribut sans socle.esc(), dans gestion/*.html, gestion/*.js, les scripts de la vitrine et socle/socle.js ;
 - les URL construites depuis une donnée (href, src) qui accepteraient javascript: ou une autre origine ;
 - la CSP (server/src/socle/security.ts) et entreprise.csp : origines trop larges ou non justifiées, ressource externe chargée sans y être déclarée, attributs onclick inopérants ;
 - les {{…}} placés dans une chaîne JavaScript (piège documenté dans CLAUDE.md) et l'échappement des valeurs de site.json dans site.ts ;
@@ -190,6 +190,6 @@ Cherche :
 - l'historique d'un montant qui change de barème ou de palier a posteriori (nouveau taux appliqué à une période déjà close, ou l'inverse) ;
 - une somme recalculée à chaque affichage à partir de lignes détaillées sans transaction : deux lectures simultanées pendant un import verraient un total différent ;
 - une donnée sensible rattachée à un compte par un nom ou un identifiant modifiable plutôt que par l'identifiant Discord (reprend le risque de l'angle 1, du point de vue du champ sensible plutôt que du grade) ;
-- un regroupement ou un classement financier indexé par un champ non garanti unique (nom RP, pseudo normalisé) : deux fiches actives avec la même valeur partageraient silencieusement la même ligne de résultat ;
+- un regroupement ou un classement financier indexé par un champ non garanti unique (nom en jeu, pseudo normalisé) : deux fiches actives avec la même valeur partageraient silencieusement la même ligne de résultat ;
 - une opération financière qui ne peut survenir qu'une fois (avoir, remboursement, clôture) sans contrainte d'unicité en base : deux requêtes presque simultanées (double clic, nouvelle tentative réseau) passeraient toutes les deux un contrôle « déjà fait » lu avant leur propre transaction.
 ```

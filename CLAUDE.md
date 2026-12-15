@@ -1,4 +1,4 @@
-# Contexte projet — Modèle de site d'entreprise RP (Roxwood Network)
+# Contexte projet — Modèle de site d'entreprise (Roxwood Network)
 
 Notes de conventions et de pièges pour un agent Claude Code travaillant sur ce dépôt **ou sur un site créé à partir de lui** (bouton « Use this template »). Le modèle frère pour les groupes illégaux est [roxwood-network-site-famille-template](https://github.com/poulpizar01/roxwood-network-site-famille-template) ; celui-ci est plus léger : il impose un **socle** (configs, sécurité, connexion, comptes, grades, déploiement) et laisse la vitrine **et** la partie gestion libres.
 

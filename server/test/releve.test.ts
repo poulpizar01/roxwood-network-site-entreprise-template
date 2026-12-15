@@ -1,5 +1,5 @@
 // Relevé Tablettes et impôt de la DOT (src/entreprise/stats/releve.ts) : CA brut, montants collés, tranche du barème.
-// De l'argent RP déclaré : une erreur ici ne se voit pas à l'écran.
+// De l'argent du jeu déclaré : une erreur ici ne se voit pas à l'écran.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { caBrutReleve, estLigneTotal, impotDot, montantReleve } from '../src/entreprise/stats/releve.js';

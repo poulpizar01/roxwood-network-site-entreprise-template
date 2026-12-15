@@ -25,7 +25,7 @@ model Compte {
   discordId    String       @unique @map("discord_id") @db.VarChar(32)
   pseudo       String       @db.VarChar(64) // pseudo Discord
   avatar       String?      @db.VarChar(128) // empreinte de l'avatar Discord
-  nom          String?      @db.VarChar(64) // nom RP
+  nom          String?      @db.VarChar(64) // nom en jeu
   gradeCle     String?      @map("grade") @db.VarChar(20) // null = sans grade
   statut       StatutCompte @default(attente)
   proprietaire Boolean      @default(false) // super-admin (ID Discord dans SUPER_ADMIN_DISCORD_IDS, revérifié à chaque connexion)

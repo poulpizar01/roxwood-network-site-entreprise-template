@@ -1,5 +1,5 @@
 // Paie (src/entreprise/paie.ts) : salaire de base + primes par palier de run et de facture, seul le palier le plus
-// haut atteint compte, jamais cumulé ; les deux primes (run, facture) s'additionnent. De l'argent RP : une erreur ici
+// haut atteint compte, jamais cumulé ; les deux primes (run, facture) s'additionnent. De l'argent du jeu : une erreur ici
 // ne se voit pas à l'écran.
 import test from 'node:test';
 import assert from 'node:assert/strict';

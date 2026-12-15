@@ -99,7 +99,7 @@ export const ajoutsNonDetenus = (acteur: DroitsAgenda, propre: readonly string[]
 export const droitsInclusDansConsultation = (consulter: readonly string[], droits: readonly string[]): boolean =>
   droits.every(cle => consulter.includes(cle));
 
-// « 2026-10-08 », « 14:30 », heure de Paris (celle du serveur RP, heure d'été comprise) → instant réel
+// « 2026-10-08 », « 14:30 », heure de Paris (celle du serveur, heure d'été comprise) → instant réel
 export function parisVersDate(jour: string, heure: string): Date {
   const [a, mo, j] = jour.split('-').map(Number), [h, mi] = heure.split(':').map(Number);
   const naif = Date.UTC(a, mo - 1, j, h, mi);

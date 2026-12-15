@@ -14,7 +14,7 @@ export const versJour = (d: Date | null | undefined): string => (d ? d.toISOStri
 export const instantFacture = (jour: string): Date => (jour === jourParis() ? new Date() : versDate(jour));
 export const jourValide = (v: unknown): v is string =>
   typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(versDate(v).getTime()) && versDate(v).toISOString().startsWith(v);
-// date du jour à Paris (heure du serveur RP), AAAA-MM-JJ
+// date du jour à Paris (heure du serveur), AAAA-MM-JJ
 export const jourParis = (instant?: string | Date): string => {
   const d = instant ? new Date(instant) : new Date();
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(Number.isNaN(d.getTime()) ? new Date() : d);

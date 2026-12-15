@@ -1,5 +1,5 @@
 // Boutique (src/entreprise/boutique.ts) : le serveur ne croit que les identifiants et les quantités du panier ; prix,
-// sous-total, frais de livraison et total sont recalculés depuis le catalogue. De l'argent RP : une erreur ici ne se voit
+// sous-total, frais de livraison et total sont recalculés depuis le catalogue. De l'argent du jeu : une erreur ici ne se voit
 // pas à l'écran.
 import test from 'node:test';
 import assert from 'node:assert/strict';

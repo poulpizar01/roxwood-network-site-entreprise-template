@@ -1,7 +1,7 @@
 {
   "name": "roxwood-site-entreprise",
   "version": "1.0.0",
-  "description": "Site d'entreprise RP (vitrine + gestion) : Express + PostgreSQL (Prisma) + Discord OAuth — socle Roxwood Network",
+  "description": "Site d'entreprise (vitrine + gestion) : Express + PostgreSQL (Prisma) + Discord OAuth — socle Roxwood Network",
   "private": true,
   "type": "module",
   "scripts": {

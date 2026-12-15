@@ -32,7 +32,7 @@ export function caBrutReleve(colonnes: string[], lignes: string[][]): number | n
   return i === -1 ? null : Math.round(lignes.filter(l => !estLigneTotal(l)).reduce((s, l) => s + montantReleve(l[i]), 0));
 }
 
-// Impôt de la DOT : taux de la tranche du bénéfice imposable, appliqué à tout ce bénéfice (barème de l'organisme RP).
+// Impôt de la DOT : taux de la tranche du bénéfice imposable, appliqué à tout ce bénéfice (barème de l'organisme du serveur).
 // Sous la première tranche, nul ou négatif : aucune tranche, 0 $ (jamais le taux de la dernière, ni un impôt négatif) ;
 // au-delà de la dernière : la dernière.
 export type Tranche = { seuilMin: number; seuilMax: number; taux: number };

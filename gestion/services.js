@@ -105,7 +105,7 @@ document.addEventListener('keydown', e => {
 });
 
 let SERVICE_EN_EDITION = null, OUVREUR_MODALE_SERVICE = null;
-// heure de Paris (celle du serveur RP), pas celle de l'ordinateur de qui corrige
+// heure de Paris (celle du serveur), pas celle de l'ordinateur de qui corrige
 const JOUR_PARIS = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' });
 const HEURE_PARIS = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 function ouvrirModaleService(id, debutIso, finIso) {
