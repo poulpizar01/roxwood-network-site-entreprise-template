@@ -9,12 +9,18 @@ function formaterArgentStats(valeur) {
 }
 function formaterDateAdmin(iso) {
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? echapper(iso || '') : d.toLocaleString('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'short', timeStyle: 'short' });
+  if (Number.isNaN(d.getTime())) return echapper(iso || '');
+  // un jour saisi sans heure est enregistré à minuit UTC : à l'heure de Paris, il s'afficherait « 01:00 » (« 02:00 » l'été)
+  const sansHeure = d.getTime() % 86400000 === 0;
+  return d.toLocaleString('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'short', ...(sansHeure ? {} : { timeStyle: 'short' }) });
 }
 // AAAA-MM-JJ -> jj/mm/aaaa (même correspondance que champDateFr, assets/js/champs-date.js)
 function formaterJourFr(iso) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || "");
-  return m ? `${m[3]}/${m[2]}/${m[1]}` : "—";
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
+  if (m) return `${m[3]}/${m[2]}/${m[1]}`;
+  // un instant se lit à Paris : tronquer son ISO UTC donnerait la veille d'un paiement reçu juste après minuit
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "—" : d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" });
 }
 
 // ---- tri des colonnes du tableau des factures ----
@@ -203,13 +209,13 @@ function peuplerFiltres() {
 function facturesFiltrees() {
   const o = ongletFactures();
   const recherche = document.getElementById("factures-recherche").value.trim().toLowerCase();
-  const debutSemaine = new Date(`${FACTURES_SEMAINE}T00:00:00Z`);
-  const finSemaine = new Date(debutSemaine.getTime() + 7 * 86400000);
+  const finSemaine = decalerSemaineFacture(FACTURES_SEMAINE, 1);
   return TRI_FACTURES.appliquer(documentsOnglet().filter(f =>
     (!FACTURES_SOURCE || o.source(f) === FACTURES_SOURCE) &&
     (!FACTURES_STATUT || o.categorie(f) === FACTURES_STATUT) &&
     (!recherche || f.clientNom.toLowerCase().includes(recherche) || f.numeroFacture.toLowerCase().includes(recherche)) &&
-    (new Date(f.dateFacture) >= debutSemaine && new Date(f.dateFacture) < finSemaine)
+    // la semaine se lit en jours de Paris, comme côté serveur (des bornes UTC rangeraient une facture de 0 h 30 dans la veille)
+    (jourParisISOFacture(new Date(f.dateFacture)) >= FACTURES_SEMAINE && jourParisISOFacture(new Date(f.dateFacture)) < finSemaine)
   ));
 }
 
@@ -796,7 +802,7 @@ async function ouvrirFactureForm(id, creation = { nature: "facture", demande: nu
   document.querySelectorAll("#formulaire-facture .champ-erreur").forEach(p => p.classList.add("cache"));
   document.getElementById("facture-dates-edition").classList.toggle("cache", !editable);
   document.getElementById("facture-dates-lecture").classList.toggle("cache", editable);
-  document.getElementById("facture-date").value = f ? f.dateFacture : jourParisISOFacture(new Date());
+  document.getElementById("facture-date").value = jourParisISOFacture(f ? new Date(f.dateFacture) : new Date());
   document.getElementById("facture-echeance").value = f?.dateEcheance || "";
   if (!editable) {
     document.getElementById("facture-lecture-date").textContent = formaterJourFr(f.dateFacture);

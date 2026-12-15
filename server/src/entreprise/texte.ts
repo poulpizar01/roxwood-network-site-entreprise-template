@@ -9,6 +9,9 @@ export const normaliserTexte = (brut: unknown): string =>
 // jour sans heure (AAAA-MM-JJ) : stocké en DATE, échangé tel quel — jamais d'heure ni de fuseau qui le décalerait
 export const versDate = (jour: string): Date => new Date(`${jour}T00:00:00Z`);
 export const versJour = (d: Date | null | undefined): string => (d ? d.toISOString().slice(0, 10) : '');
+// date d'une facture saisie : l'instant même si c'est aujourd'hui (l'heure réelle, affichée à Paris), sinon le jour seul à minuit UTC
+// (affiché sans heure : le navigateur reconnaît ce minuit pile). Les factures déjà saisies sont dans ce second cas.
+export const instantFacture = (jour: string): Date => (jour === jourParis() ? new Date() : versDate(jour));
 export const jourValide = (v: unknown): v is string =>
   typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(versDate(v).getTime()) && versDate(v).toISOString().startsWith(v);
 // date du jour à Paris (heure du serveur RP), AAAA-MM-JJ

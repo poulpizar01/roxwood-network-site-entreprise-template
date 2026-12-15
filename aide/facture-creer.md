@@ -10,7 +10,7 @@ voir-aussi: facture-suivre, facture-catalogue, devis
 ::: etapes
 **Ouvrez le formulaire** Cliquez sur [Nouvelle facture], en haut de la page.
 **Renseignez le client** Saisissez son nom. Le numéro de facture est facultatif.
-**Indiquez les dates** La date de la facture est obligatoire, au format jj/mm/aaaa. La date d'échéance est facultative.
+**Indiquez les dates** La date de la facture est obligatoire, au format jj/mm/aaaa. La date d'échéance est facultative. Une facture datée d'aujourd'hui garde l'heure à laquelle vous l'avez saisie (heure de Paris) ; une autre date s'affiche sans heure.
 **Ajoutez les articles** Cliquez sur [-Ajouter un article], puis remplissez le nom, la quantité (Qté) et le prix unitaire. La liste « Depuis le catalogue… » remplit un article en un clic.
 **Réglez la livraison et la réduction** La réduction s'applique au montant des articles, pas à la livraison.
 **Vérifiez le récapitulatif** puis cliquez sur [Ajouter].

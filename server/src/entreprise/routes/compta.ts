@@ -27,7 +27,7 @@ import { Refus, traiter } from '../refus.js';
 import { permissionSi } from '../garde.js';
 import { servicesEnSuspensSemaine } from '../services.js';
 import { caBrutReleve, estLigneTotal, indexColonne, minuscules, normaliserNom } from '../stats/releve.js';
-import { debutSemaineParis, finSemaineParis, jourDeSemaineParis, jourParis, jourValide, versDate } from '../texte.js';
+import { debutSemaineParis, finSemaineParis, instantFacture, jourDeSemaineParis, jourParis, jourValide, versDate } from '../texte.js';
 import { exigerSemainesOuvertes, semaineDe, verrouSemaine } from '../verrou-semaine.js';
 
 export const compta = Router();
@@ -417,7 +417,7 @@ compta.post('/api/compta/factures', ...gererDocuments, traiter(async (req, res) 
   const demandeId = await demandeOuNull(b.demandeId, req.compte);
   const data = {
     ...ligne, source: 'manuel', statutPaiement: 'EN_ATTENTE', compteId: req.compte.id, nature, demandeId,
-    dateFacture: versDate(dateFacture),
+    dateFacture: instantFacture(dateFacture),
     dateEcheance: dateEcheance ? versDate(dateEcheance) : null,
   };
   // facture d'un contrat client (depuis sa fiche) : les périodes couvertes sont revérifiées, contrat verrouillé, dans
@@ -454,10 +454,11 @@ compta.patch('/api/compta/factures/:id', ...gererDocuments, traiter(async (req, 
   if (!jourValide(dateFacture)) throw new Refus('La date de la facture est invalide.');
   const dateEcheance = String(b.dateEcheance ?? '').trim();
   if (dateEcheance && !jourValide(dateEcheance)) throw new Refus('La date d’échéance est invalide.');
-  const dates = { dateFacture: versDate(dateFacture), dateEcheance: dateEcheance ? versDate(dateEcheance) : null };
+  const dateChangee = dateFacture !== jourParis(f.dateFacture);
+  // jour inchangé : l'instant d'origine reste (heure réelle de la saisie ou du paiement reçu du bot), jamais ramené à minuit
+  const dates = { dateFacture: dateChangee ? instantFacture(dateFacture) : f.dateFacture, dateEcheance: dateEcheance ? versDate(dateEcheance) : null };
   // Changer la date de facture déplace la facture d'une semaine à l'autre, donc des totaux (quota, paie, DOT) : jamais vers le futur, ni pour
   // créditer sa propre fiche
-  const dateChangee = dateFacture !== jourParis(f.dateFacture);
   if (dateChangee) {
     if (dateFacture > jourParis()) throw new Refus('La date de la facture ne peut pas être dans le futur.');
     if (f.employeId !== null) await pasSaPropreLigne(req, f.employeId, false);
