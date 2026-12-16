@@ -22,7 +22,7 @@ export type Section = { titre: string; aide?: string; champs: (Champ | Champ[])[
 // `texte` : {champ}, {champ|min}, {champ|de}, **gras**, __souligné__
 export type Zone = {
   page: number; x?: number; y: number; d?: number; w?: number; h?: number; s: number;
-  police?: string; gras?: boolean; gris?: boolean; centre?: boolean; multiligne?: boolean;
+  police?: string; gras?: boolean; gris?: boolean; centre?: boolean; multiligne?: boolean; interligne?: number;
   signature?: 'employeur' | 'employe'; photo?: boolean; si?: Condition; champs: string[]; texte: string;
 };
 export type ModeleDocument = {

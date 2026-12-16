@@ -80,6 +80,7 @@ window.contratDocument = (() => {
         st.fontWeight = z.gras && !attente ? '700' : '400';
         st.color = z.gris ? '#595959' : '';
         st.textAlign = z.centre ? 'center' : '';
+        st.lineHeight = z.interligne || '';   // texte qui revient à la ligne : l'interligne du document
         el.classList.toggle('attente', attente);
         if (z.photo) {
           const src = etat.piece ?? urlPiece;
