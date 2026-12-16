@@ -296,8 +296,8 @@ compta.get('/api/compta/factures', ...voirDocuments, async (req, res) => {
 });
 
 // onglet Réglages de la Facturation : le RIB proposé sur chaque nouvelle facture (aucune facture existante n'est modifiée)
-compta.get('/api/compta/facturation/reglages', ...permission('facturation-parametrer'), (_req, res) => { res.json({ rib: ribParDefaut() }); });
-compta.put('/api/compta/facturation/reglages', ...permission('facturation-parametrer'), traiter(async (req, res) => {
+compta.get('/api/compta/facturation/reglages', ...permissionSi('facturation-parametrer'), (_req, res) => { res.json({ rib: ribParDefaut() }); });
+compta.put('/api/compta/facturation/reglages', ...permissionSi('facturation-parametrer'), traiter(async (req, res) => {
   const rib = String(body(req).rib ?? '').trim();
   if (rib.length > RIB_MAX) throw new Refus(`Le RIB est trop long (${RIB_MAX} caractères au plus).`);
   await definirReglage(CLE_RIB, rib || null);

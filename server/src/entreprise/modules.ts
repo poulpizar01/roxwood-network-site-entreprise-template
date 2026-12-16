@@ -28,8 +28,8 @@ export const MODULES: Record<string, { pages: Record<string, string>; permission
   // factures, devis, échéanciers ; le catalogue (onglet de la même page) sert aussi à la boutique
   facturation: {
     pages: { facturation: 'factures-voir|devis-voir|catalogue', 'facture-signature': 'public', echeanciers: 'factures-voir' },
-    permissions: ['factures-voir', 'factures', 'devis-voir', 'devis', 'catalogue'],
-    api: ['/api/compta/catalogue', '/api/compta/factures', '/api/echeanciers', '/api/echeances', '/api/commandes/:id/facturer'],
+    permissions: ['factures-voir', 'factures', 'devis-voir', 'devis', 'catalogue', 'facturation-parametrer'],
+    api: ['/api/compta/catalogue', '/api/compta/factures', '/api/compta/facturation', '/api/echeanciers', '/api/echeances', '/api/commandes/:id/facturer'],
   },
   contrats: {
     requiert: ['facturation'],
