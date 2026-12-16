@@ -30,7 +30,6 @@ export type ModeleDocument = {
   pages: number;   // images ./documents/<images ou type>-<n>.jpg
   images?: string;   // nouveau document d'une entreprise : nouveau nom (contrat-2027), les anciennes images restent
   polices?: { nom: string; fichier: string; poids?: string }[];   // fichiers de assets/fonts/
-  texte?: string[];   // le texte fixe de chaque page (une entrée par page), pour qui ne peut pas lire son image
   champPoste: string;   // champ « grade » dont la valeur est proposée pour la fiche une fois le document signé
   resume: { si?: Condition; texte: string }[];   // ligne sous le titre, sur la fiche : la première dont la condition tient
   sections: Section[];

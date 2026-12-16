@@ -28,8 +28,6 @@ Les clés des champs sont enregistrées avec chaque document : ne pas les renomm
 
 ## Texte des pages
 
-Les pages sont des images : sans `texte` (une entrée par page, le texte fixe des articles, retours à la ligne compris), un lecteur d’écran ne lit que les zones variables. Fourni, il s’affiche replié sous chaque page (« Lire le texte de la page n »), lisible aussi sur téléphone.
-
 ## Envoi sur Discord
 
 Le lien part dans le ticket de l’employé, sinon en message privé. Si le ticket trouvé est aussi ouvert à une autre personne (bots exclus), rien ne part sans confirmation ; le document reste enregistré.

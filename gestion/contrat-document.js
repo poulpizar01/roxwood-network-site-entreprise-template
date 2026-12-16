@@ -53,8 +53,7 @@ window.contratDocument = (() => {
       <img src="${esc(urlPage(i + 1))}" alt="Page ${i + 1} sur ${m.pages}" loading="lazy">
       ${m.zones.map((z, j) => (z.page === i + 1 ? `<${balise} class="contrat-zone${z.multiligne ? ' multiligne' : ''}${z.signature ? ' signature' : ''}" data-z="${j}"></${edition ? 'button' : 'div'}>` : '')).join('')}
     </div>
-    <div class="contrat-page-outils"><button type="button" class="btn btn-petit btn-fantome contrat-agrandir">Agrandir la page ${i + 1}</button></div>
-    ${m.texte?.[i] ? `<details class="contrat-texte"><summary>Lire le texte de la page ${i + 1}</summary><p>${esc(m.texte[i])}</p></details>` : ''}`).join('');
+    <div class="contrat-page-outils"><button type="button" class="btn btn-petit btn-fantome contrat-agrandir">Agrandir la page ${i + 1}</button></div>`).join('');
     const zones = [...conteneur.querySelectorAll('.contrat-zone')];
     let dernier = null;
 
