@@ -60,7 +60,7 @@
     const bouton = 'min-height:40px;padding:8px 14px;border:1px solid #767676;border-radius:6px;background:#fff;color:#111;font:inherit;cursor:pointer';
     fenetre.innerHTML = `<form novalidate>
       <h2 id="image-lien-titre" style="margin:0 0 12px;font:700 18px/1.3 system-ui,sans-serif;color:#111">Ajouter une image</h2>
-      <label for="image-lien-adresse" style="display:block;margin:0 0 6px;color:#111">Adresse de l’image (https://…)</label>
+      <label for="image-lien-adresse" style="display:block;margin:0 0 6px;color:#111;font:inherit;letter-spacing:normal;text-transform:none">Adresse de l’image (https://…)</label>
       <input id="image-lien-adresse" type="url" maxlength="2000" autocomplete="off" style="box-sizing:border-box;width:100%;min-height:40px;padding:8px;border:1px solid #767676;border-radius:6px;background:#fff;color:#111;font:inherit">
       <p role="alert" style="margin:8px 0 0;min-height:1.4em;color:#a30000"></p>
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">
