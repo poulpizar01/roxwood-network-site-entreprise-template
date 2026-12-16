@@ -93,6 +93,11 @@ window.contratDocument = (() => {
           el.classList.toggle('manque', !attente && z.champs.some(c => manquants.includes(c)));
           el.classList.toggle('active', z.champs.includes(etat.actif));
         }
+        // un texte d'une seule ligne (un long nom) garde sa place : jusqu'à sa zone, sinon à 40 points du bord de la page
+        if (!z.signature && !z.multiligne && !z.photo) {
+          const place = (z.w || L - (z.d ?? z.x) - 40) * unite;
+          if (el.scrollWidth > place + 1) st.fontSize = `${z.s * unite * place / el.scrollWidth}px`;
+        }
         // une signature trop large pour sa zone rétrécit au lieu d'être coupée
         if (z.signature && !attente && el.firstChild?.offsetWidth) {
           const ratio = Math.min(1, el.clientWidth * 0.94 / el.firstChild.offsetWidth);

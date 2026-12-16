@@ -104,7 +104,7 @@ contratsTravail.get('/api/rh/employes/:id/contrats', ...lire, traiter(async (req
   let ecriture = peut(req.compte, 'rh-contrats');
   if (ecriture) { try { verifierHierarchie(req.compte, e); } catch { ecriture = false; } }
   res.json({
-    installe: true, ecriture, nom: nomComplet(e), prenom: e.prenom, grade: e.gradeCle, grades: gradesDocument(), modeles: DOCUMENTS,
+    installe: true, ecriture, nom: nomComplet(e), prenom: e.prenom, grade: e.gradeCle, grades: gradesDocument(), modeles: DOCUMENTS, discord: !!e.discordId,
     piece: !!e.pieceIdentiteUrl, gererPiece: ecriture && droitsRh(req.compte).has('piece'),
     documents: docs.map(documentPublic),
     nouveau: ecriture ? await prochainDocument(req.compte, e, docs) : null,

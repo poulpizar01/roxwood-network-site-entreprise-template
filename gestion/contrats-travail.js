@@ -213,7 +213,7 @@ window.contratsTravail = (() => {
       ${ED.fichier ? '<button type="button" class="btn btn-petit btn-danger" data-ed="piece-annuler">Annuler</button>' : ''}
       <input type="file" class="cache" accept="image/png,image/jpeg,image/webp" aria-label="Choisir l’image de la pièce d’identité">` : '';
     bloc.tabIndex = -1;
-    const enJeu = ETAT.gererPiece ? '<p class="champ-aide seulement-en-jeu">Si le choix de fichier ne s’ouvre pas en jeu, ajoutez la pièce depuis le site, dans un navigateur.</p>' : '';
+    const enJeu = ETAT.gererPiece ? '<p class="champ-aide seulement-en-jeu">En jeu, ce bouton permet aussi de coller l’adresse d’une image.</p>' : '';
     bloc.innerHTML = pieceAffichee()
       ? `<img src="${pieceAffichee()}" alt="Pièce d’identité"><div><p>${ED.fichier ? 'Elle ira sur la fiche à l’enregistrement.' : 'Celle de la fiche.'}</p>${bouton}${enJeu}</div>`
       : `<div><p>Aucune pièce d’identité sur la fiche.</p>${bouton}${enJeu}</div>`;
@@ -253,7 +253,7 @@ window.contratsTravail = (() => {
     f.querySelector('[data-ed="finir"]').textContent = main ? 'Enregistrer le document signé' : 'Envoyer pour signature';
     message.classList.toggle('reste', !!m.length);
     const libelle = cle => (cle === photo()?.cle ? 'pièce d’identité' : champs.find(c => c.cle === cle).libelle.toLowerCase());
-    message.textContent = m.length ? `Reste à remplir : ${m.map(libelle).join(', ')}.` : main ? 'Une fois enregistré, le document signé ne se modifie plus.' : `${ETAT.nom} recevra le lien de signature sur Discord.`;
+    message.textContent = m.length ? `Reste à remplir : ${m.map(libelle).join(', ')}.` : main ? 'Une fois enregistré, le document signé ne se modifie plus.' : !ETAT.discord ? 'Pour envoyer le lien, reliez d’abord la fiche à son compte Discord, ou choisissez « Écrire son nom ici ».' : `${ETAT.nom} recevra le lien de signature sur Discord.`;
   }
   function voirVue(nom) {
     fenetre().querySelector('.contrat-fenetre').classList.toggle('voir-document', nom === 'document');
@@ -364,6 +364,7 @@ window.contratsTravail = (() => {
       const { ed, cle, valeur } = b.dataset;
       if (ed === 'choix') {
         ED.valeurs[cle] = valeur;
+        gestion.message('zone-message-contrat', '');
         if (cle === 'modeSig') {
           ED.valeurs.sig = valeur === 'main' ? ED.valeurs.nom || ETAT.nom : '';
           const sig = f.querySelector('[data-cle="sig"]:not(button)');
