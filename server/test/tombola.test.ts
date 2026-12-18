@@ -8,7 +8,7 @@ import { prisma } from '../src/socle/db.js';
 import { declarerParametres } from '../src/socle/parametres.js';
 import { entreprise } from '../src/entreprise/index.js';
 import {
-  ajouterParticipant, creerTombola, detailTombola, injecterTombolas, listerTombolas, modifierTombola, purgerTombolas, ressemblance, retirerParticipant, supprimerTombola, ticketsGagnes, tirer, tirerTombola, tombolasVitrine,
+  ajouterParticipant, annulerTirage, creerTombola, detailTombola, injecterTombolas, listerTombolas, modifierTombola, purgerTombolas, ressemblance, retirerParticipant, supprimerTombola, ticketsGagnes, tirer, tirerTombola, tombolasVitrine,
 } from '../src/entreprise/tombola.js';
 
 declarerParametres(entreprise.parametres);   // comme au démarrage : les classements lisent l'objectif d'équipe
@@ -87,11 +87,12 @@ test('saisie refusée : date passée, sans lot, sans ticket au tirage', async ()
   await assert.rejects(tirerTombola(await creerTombola(base)), /Aucun ticket/);
 });
 
-test('modifier garde ce qui est vendu ; retirer et supprimer effacent ; tirée, rien ne se modifie', async () => {
+test('modifier garde ce qui est vendu ; retirer et supprimer effacent ; tirée, seuls le nom et les lots se renomment', async () => {
   const base = { nom: 'zz-test modif', publique: true, lots: ['Lot'], dateTirage: '2999-01-01', prix: 100, nbTickets: 10, maxParPersonne: 5 };
   const id = await creerTombola(base);
   await ajouterParticipant(id, { nom: 'zz-test Zoé', tickets: 3, ...NORA, confirmer: true }, { compteId: 0, nom: 'Testeur' });
-  await assert.rejects(modifierTombola(id, { ...base, prix: 200 }), /prix ne change plus/);
+  await modifierTombola(id, { ...base, prix: 150 });   // après des ventes : la page le confirme, le montant de chacun suit
+  assert.equal((await detailTombola(id)).prix, 150);
   await assert.rejects(modifierTombola(id, { ...base, nbTickets: 2, maxParPersonne: 2 }), /au moins ce nombre/);
   await assert.rejects(modifierTombola(id, { ...base, maxParPersonne: 2 }), /au moins ce nombre/);
   await modifierTombola(id, { ...base, nom: 'zz-test renommée', publique: false, lots: ['A', 'B'] });
@@ -102,13 +103,37 @@ test('modifier garde ce qui est vendu ; retirer et supprimer effacent ; tirée, 
   await assert.rejects(retirerParticipant(id, 0), /introuvable/);
   await retirerParticipant(id, v.saisis[0]!.id);
   assert.equal((await detailTombola(id)).tickets, 0);
-  await modifierTombola(id, { ...base, prix: 200 });   // plus aucun ticket vendu : le prix redevient libre
   await ajouterParticipant(id, { nom: 'zz-test Zoé', tickets: 1, ...NORA, confirmer: true }, { compteId: 0, nom: 'Testeur' });
   await tirerTombola(id);
-  await assert.rejects(modifierTombola(id, { ...base, prix: 200 }), /déjà tirée/);
-  await assert.rejects(retirerParticipant(id, (await detailTombola(id)).saisis[0]!.id), /déjà tirée/);
+  // tirée : nom et libellés, autant de lots ; le reste est ignoré
+  await assert.rejects(modifierTombola(id, { ...base, lots: ['A'] }), /garde ses 2 lots/);
+  await modifierTombola(id, { ...base, nom: 'zz-test tirée', lots: ['A+', 'B+'], prix: 999, dateTirage: '2020-01-01' });
+  const tiree = await detailTombola(id);
+  assert.deepEqual([tiree.nom, tiree.lots, tiree.prix, tiree.dateTirage, tiree.gagnants![0]], ['zz-test tirée', ['A+', 'B+'], 100, '2999-01-01', 'zz-test Zoé']);
+  await assert.rejects(retirerParticipant(id, tiree.saisis[0]!.id), /déjà tirée/);
   await supprimerTombola(id);
   await assert.rejects(detailTombola(id), /introuvable/);
+});
+
+test('annuler un tirage : motif exigé, tombola de nouveau en cours, ancien tirage gardé hors du public', async () => {
+  const id = await creerTombola({ nom: 'zz-test annulée', publique: true, lots: ['Lot'], dateTirage: demain(), prix: 10 });
+  await assert.rejects(annulerTirage(id, { motif: 'Erreur de saisie' }, 'Testeur'), /pas tirée/);
+  await ajouterParticipant(id, { nom: 'zz-test Léa', idUnique: '900010', telephone: '555-0110', tickets: 2, confirmer: true }, AUTEUR);
+  await tirerTombola(id);
+  const avant = await detailTombola(id);
+  await assert.rejects(annulerTirage(id, { motif: ' ' }, 'Testeur'), /pourquoi/);
+  await assert.rejects(annulerTirage(id, { motif: 'Erreur de saisie', instantTirage: '2020-01-01T00:00:00.000Z' }, 'Testeur'), /a changé/);
+  await annulerTirage(id, { motif: 'Erreur de saisie', instantTirage: avant.instantTirage }, 'Testeur');
+  await assert.rejects(annulerTirage(id, { motif: 'Erreur de saisie', instantTirage: avant.instantTirage }, 'Testeur'), /pas tirée/);   // second clic
+  const d = await detailTombola(id);
+  assert.deepEqual([d.tireeLe, d.gagnants, d.saisis.length], [null, null, 1]);
+  assert.deepEqual(d.tiragesAnnules.map(a => [a.par, a.motif, a.gagnants, a.tickets]), [['Testeur', 'Erreur de saisie', ['zz-test Léa'], 2]]);
+  // rien de l'annulation dans ce que lisent l'accueil et la page Quota
+  const publique = (await tombolasVitrine()).find(t => t.id === id)!;
+  assert.ok(publique && !('tiragesAnnules' in publique) && !publique.tireeLe);
+  await modifierTombola(id, { nom: 'zz-test annulée', lots: ['Lot', 'Autre'], dateTirage: demain(), prix: 20 });   // tout redevient modifiable
+  await tirerTombola(id);
+  assert.equal((await detailTombola(id)).tiragesAnnules.length, 1);
 });
 
 test('jamais tirée : quittée par l’accueil après quelques jours, effacée un an après la date prévue', async () => {

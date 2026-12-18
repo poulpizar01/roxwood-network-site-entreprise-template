@@ -30,6 +30,7 @@
         <button type="button" class="btn btn-danger cache" id="bouton-supprimer">Supprimer</button>
         <button type="button" class="btn btn-fantome cache" id="bouton-modifier">Modifier</button>
         <button type="button" class="btn btn-fantome cache" id="bouton-participant"><svg class="ico" aria-hidden="true"><use href="#ico-plus"></use></svg> Ajouter un participant</button>
+        <button type="button" class="btn btn-fantome cache" id="bouton-annuler-tirage">Annuler le tirage</button>
         <button type="button" class="btn btn-or cache" id="bouton-tirer">Tirer au sort</button>
       </div>
     </div>
@@ -44,7 +45,7 @@
     <div id="tombola-contenu" aria-busy="true"></div>
   </main>
 
-  <!-- nouvelle tombola, ou modification d'une tombola non tirée : tiroir à droite, fermé par la croix (pas de bouton Annuler) -->
+  <!-- nouvelle tombola, ou modification (tirée : nom et libellés des lots seulement) : tiroir à droite, fermé par la croix (pas de bouton Annuler) -->
   <div class="modale-fond tiroir-fond cache" id="tiroir-nouvelle" data-echap>
     <div class="tiroir tiroir-tombola" role="dialog" aria-modal="true" aria-labelledby="titre-nouvelle">
       <div class="tiroir-entete">
@@ -54,6 +55,7 @@
       <form class="tiroir-form" id="form-tombola" novalidate>
         <div class="tiroir-corps">
           <div id="zone-message-nouvelle" role="status"></div>
+          <p class="champ-aide cache" id="t-aide-tiree">Tombola tirée : seuls son nom et le libellé de ses lots changent, chaque lot garde son gagnant. Pour changer le reste, annulez d’abord le tirage.</p>
           <div class="champ"><label for="t-nom">Nom</label><input type="text" id="t-nom" maxlength="60" autocomplete="off"></div>
           <div class="champ" role="group" aria-labelledby="titre-pour-qui">
             <span class="tombola-legende" id="titre-pour-qui">Pour qui ?</span>
@@ -119,6 +121,25 @@
           </div>
         </div>
         <div class="tiroir-pied tombola-pied" id="p-pied"><button type="submit" class="btn btn-or">Ajouter</button></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- annuler le tirage (permission tombola-annuler) : motif obligatoire, l'ancien tirage reste dans la fiche -->
+  <div class="modale-fond tiroir-fond cache" id="tiroir-annuler" data-echap>
+    <div class="tiroir tiroir-tombola" role="dialog" aria-modal="true" aria-labelledby="titre-annuler">
+      <div class="tiroir-entete">
+        <div class="tiroir-identite"><h2 id="titre-annuler">Annuler le tirage</h2></div>
+        <button type="button" data-fermer aria-label="Fermer"><svg class="ico" aria-hidden="true"><use href="#ico-fermer"></use></svg></button>
+      </div>
+      <form class="tiroir-form" id="form-annuler" novalidate>
+        <div class="tiroir-corps">
+          <div id="zone-message-annuler" role="status"></div>
+          <div id="a-resume" class="tombola-a-resume"></div>
+          <div class="champ"><label for="a-motif">Motif</label><textarea id="a-motif" maxlength="300" rows="3" aria-describedby="aide-motif"></textarea>
+            <p class="champ-aide" id="aide-motif">Obligatoire. Gardé dans la fiche de la tombola avec l’ancien tirage, jamais montré sur le site public.</p></div>
+        </div>
+        <div class="tiroir-pied tombola-pied"><button type="submit" class="btn btn-danger">Annuler le tirage</button></div>
       </form>
     </div>
   </div>

@@ -1,7 +1,7 @@
 ---
 titre: Organiser une tombola
 rubrique: tombola
-mots-cles: tombola, ticket, tirage, lot, gagnant, participant
+mots-cles: tombola, ticket, tirage, lot, gagnant, participant, annuler, retirage
 ---
 Une tombola est soit **tout public** (les tickets se vendent en jeu et un employé les saisit), soit réservée aux **employés** (les tickets se gagnent au quota). Ce choix ne change plus après la création. Plusieurs tombolas peuvent avoir lieu en même temps.
 
@@ -19,13 +19,24 @@ Ouvrez la tombola tout public et cliquez sur [Ajouter un participant] : nom, ID 
 
 ## Modifier, retirer, supprimer
 
-- [Modifier] change une tombola pas encore tirée, sauf « pour qui ». Dès le premier ticket vendu, le prix ne change plus, et on ne descend pas sous ce qui est déjà vendu.
+- [Modifier] change tout d'une tombola pas encore tirée, sauf « pour qui ». Le nombre de tickets et le maximum par personne ne descendent pas sous ce qui est déjà vendu. Le prix change même après des ventes : le site demande de confirmer, car le montant de chaque participant change avec lui.
+- Une fois tirée, [Modifier] ne change plus que le nom et le libellé des lots ; chaque lot garde son gagnant. Pour changer le reste, annulez d'abord le tirage.
 - La corbeille d’une ligne retire un participant et tous ses tickets, avant le tirage.
 - [Supprimer] efface la tombola, tirée ou non, avec ses participants et ses gagnants.
 
 ## Tirer au sort
 
-Cliquez sur [Tirer au sort]. Le tirage est définitif ; une personne gagne un lot au plus. Une tombola d'employés se tire une fois sa semaine terminée.
+Cliquez sur [Tirer au sort]. Une personne gagne un lot au plus. Une tombola d'employés se tire une fois sa semaine terminée.
+:::
+
+::: si tombola-annuler
+## Annuler un tirage
+
+Une erreur découverte après le tirage (participant oublié, tickets en double) : cliquez sur [Annuler le tirage] et indiquez le motif, obligatoire. La tombola repasse « en cours » : modifiez-la si besoin, puis tirez-la de nouveau.
+
+- Les participants d'une tombola tout public et leurs tickets restent ; ceux d'une tombola d'employés sont recomptés au nouveau tirage.
+- L'ancien tirage reste dans la fiche de la tombola, sous « Tirages annulés » : date, auteur, motif et gagnants.
+- Le site public n'affiche aucune annulation : il montre la tombola en cours, puis les nouveaux gagnants.
 :::
 
 ## Où voir les gagnants

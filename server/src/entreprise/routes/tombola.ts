@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { peut } from '../../socle/droits.js';
 import { body, intParam, permission } from '../../socle/http.js';
 import { traiter } from '../refus.js';
-import { ajouterParticipant, creerTombola, detailTombola, listerTombolas, modifierTombola, optionsTombola, retirerParticipant, supprimerTombola, ticketsQuota, tirerTombola } from '../tombola.js';
+import { ajouterParticipant, annulerTirage, creerTombola, detailTombola, listerTombolas, modifierTombola, optionsTombola, retirerParticipant, supprimerTombola, ticketsQuota, tirerTombola } from '../tombola.js';
 
 export const tombola = Router();
 
@@ -34,5 +34,10 @@ tombola.post('/api/tombolas/:id/participants', ...permission('tombola'), traiter
 }));
 tombola.post('/api/tombolas/:id/tirage', ...permission('tombola'), traiter(async (req, res) => {
   await tirerTombola(intParam(req, 'id'));
+  res.json({ ok: true });
+}));
+// droit à part : défaire un tirage n'est pas organiser (motif obligatoire, ancien tirage gardé dans la fiche)
+tombola.post('/api/tombolas/:id/tirage/annulation', ...permission('tombola-annuler'), traiter(async (req, res) => {
+  await annulerTirage(intParam(req, 'id'), body(req), req.compte.nom || req.compte.pseudo);
   res.json({ ok: true });
 }));

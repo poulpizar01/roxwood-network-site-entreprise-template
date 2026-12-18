@@ -874,6 +874,8 @@ model Tombola {
   palierFacture  Int?      @map("palier_facture")
   tireeLe        DateTime? @map("tiree_le") @db.Timestamptz(6)
   resultat       Json? // { participants: [{ nom, tickets, employeId? }], gagnants: [{ nom, employeId? } | null] }
+  // tirages annulés, le plus ancien d'abord : [{ tireeLe, resultat, annuleLe, par, motif }] ; jamais montrés au public
+  tiragesAnnules Json      @default("[]") @map("tirages_annules")
   creeLe         DateTime  @default(now()) @map("cree_le") @db.Timestamptz(6)
   participants   ParticipantTombola[]
 

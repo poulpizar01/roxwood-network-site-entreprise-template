@@ -58,6 +58,7 @@ const declarees: Permission[] = [
   // module « tombola » (site.json)
   { cle: 'tombola-voir', domaine: 'Tombola', libelle: 'Consulter les tombolas', description: 'Voir les tombolas, leurs participants et leurs gagnants' },
   { cle: 'tombola', domaine: 'Tombola', libelle: 'Organiser les tombolas', description: 'Créer une tombola, ajouter des participants et tirer au sort', requiert: ['tombola-voir'] },
+  { cle: 'tombola-annuler', domaine: 'Tombola', libelle: 'Annuler un tirage', description: 'Annuler le tirage d’une tombola pour la remettre en cours, avec un motif ; l’ancien tirage reste dans sa fiche', requiert: ['tombola'] },
   // module « vitrine » (site.json) — services, étiquettes et postes ouverts de la page d'accueil, chacun sa paire consulter / gérer
   { cle: 'vitrine-voir', domaine: 'Vitrine', libelle: 'Consulter les services', description: 'Voir le catalogue de services affiché sur l’accueil et ses étiquettes' },
   { cle: 'vitrine', domaine: 'Vitrine', libelle: 'Gérer les services', description: 'Créer, modifier, ordonner ou supprimer un service ou une étiquette', requiert: ['vitrine-voir'] },

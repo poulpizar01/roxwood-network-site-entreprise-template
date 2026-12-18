@@ -3,7 +3,7 @@
 const $t = id => document.getElementById(id);
 const ID_TOMBOLA = Number(new URLSearchParams(location.search).get('id')) || null;
 const LOTS_MAX = 10;
-let PEUT_ORGANISER = false, TOMBOLA = null, PUBLIQUE = true, LISTE = [], FILTRE = '';
+let PEUT_ORGANISER = false, PEUT_ANNULER = false, TOMBOLA = null, PUBLIQUE = true, LISTE = [], FILTRE = '';
 $t('tombola-filtres').classList.toggle('cache', !!ID_TOMBOLA);
 $t('tombola-retour').classList.toggle('cache', !ID_TOMBOLA);
 $t('tombola-retour').firstElementChild.insertAdjacentHTML('afterbegin', gestion.fleche('gauche'));
@@ -61,7 +61,8 @@ function dessinerDetail(t) {
   type.textContent = pastille(t.publique);
   type.className = `tombola-pastille tombola-pastille--${t.publique ? 'public' : 'employes'}`;
   $t('bouton-supprimer').classList.toggle('cache', !PEUT_ORGANISER);
-  $t('bouton-modifier').classList.toggle('cache', !(PEUT_ORGANISER && !t.tireeLe));
+  $t('bouton-modifier').classList.toggle('cache', !PEUT_ORGANISER);
+  $t('bouton-annuler-tirage').classList.toggle('cache', !(PEUT_ANNULER && t.tireeLe));
   $t('bouton-participant').classList.toggle('cache', !(PEUT_ORGANISER && t.publique && !t.tireeLe));
   $t('bouton-tirer').classList.toggle('cache', !(PEUT_ORGANISER && !t.tireeLe));
 
@@ -88,7 +89,16 @@ function dessinerDetail(t) {
       'Aucun employé actif pour le moment.');
     note = regle(t);
   }
-  $t('tombola-contenu').innerHTML = gagnants + table + (note ? `<p class="champ-aide tombola-note">${echapper(note)}</p>` : '');
+  $t('tombola-contenu').innerHTML = gagnants + table + (note ? `<p class="champ-aide tombola-note">${echapper(note)}</p>` : '') + annules(t);
+}
+
+// tirages annulés : trace interne (la gestion seulement), le plus récent en tête
+function annules(t) {
+  if (!t.tiragesAnnules?.length) return '';
+  return `<section class="tombola-annules" aria-labelledby="titre-annules"><h2 id="titre-annules">Tirages annulés</h2><ul>${t.tiragesAnnules.map(a => `<li>
+      <p><strong>Tirée le ${jour(a.tireeLe)}, annulée le ${jour(a.annuleLe)}</strong> par ${echapper(a.par || '—')} · ${pl(a.participants, 'participant')}, ${pl(a.tickets, 'ticket')}</p>
+      <p class="tombola-motif">Motif : ${echapper(a.motif)}</p>
+      <ol>${a.gagnants.map((g, i) => `<li>${i ? `${i + 1}e` : '1er'} lot : <b>${echapper(g ?? 'personne')}</b></li>`).join('')}</ol></li>`).join('')}</ul></section>`;
 }
 
 async function charger() {
@@ -194,6 +204,11 @@ async function ouvrirTombola(t) {
   $t('t-valider').textContent = t ? 'Enregistrer' : 'Ajouter';
   $t('titre-pour-qui').closest('.champ').classList.toggle('cache', !!t);
   PUBLIQUE = t ? t.publique : true; majPour();
+  // tirée : nom et libellés des lots seulement, autant de lots, dans le même ordre (chacun garde son gagnant)
+  const tiree = !!t?.tireeLe;
+  $t('t-aide-tiree').classList.toggle('cache', !tiree);
+  $t('form-tombola').classList.toggle('tombola-form--tiree', tiree);
+  if (tiree) document.querySelectorAll('[data-pour]').forEach(d => d.classList.add('cache'));
   document.querySelector('[data-publique="0"]').classList.toggle('cache', !options.employesPossible);
   $t('t-lots').replaceChildren(...(t ? t.lots : ['']).map(l => { const li = ligneLot(); li.querySelector('input').value = l; return li; })); majRangs();
   // de la semaine passée aux suivantes, la semaine en cours choisie (remplirSelect garde la valeur du select)
@@ -217,7 +232,6 @@ async function ouvrirTombola(t) {
     $t(t.publique ? 't-date-public' : 't-date-employes').value = t.dateTirage;
     if (t.publique) { $t('t-prix').value = t.prix; $t('t-nombre').value = t.nbTickets ?? ''; $t('t-max').value = t.maxParPersonne ?? ''; }
   }
-  $t('t-prix').readOnly = !!t?.tickets && t.publique;
   $t('tiroir-nouvelle').classList.remove('cache');
   $t('t-nom').focus();
 }
@@ -233,7 +247,13 @@ $t('bouton-supprimer').addEventListener('click', async () => {
 
 $t('form-tombola').addEventListener('submit', async e => {
   e.preventDefault();
-  const bouton = e.submitter; bouton.disabled = true;
+  const bouton = e.submitter;
+  // le prix suit pour les tickets déjà vendus : le montant de chaque participant change avec lui
+  const t = MODIFIE, prix = $t('t-prix').value;
+  if (t && t.publique && !t.tireeLe && t.tickets && prix !== '' && Number(prix) !== t.prix
+    && !await gestion.confirmer(`${pl(t.tickets, 'ticket')} déjà vendu${t.tickets > 1 ? 's' : ''} à ${nb(t.prix)} $. Au nouveau prix, ${nb(Number(prix))} $, le montant de chaque participant change aussi : ${nb(t.tickets * Number(prix))} $ au total au lieu de ${nb(t.tickets * t.prix)} $.`,
+      'Changer le prix du ticket ?', 'Changer le prix', { danger: false })) return;
+  bouton.disabled = true;
   try {
     const corps = {
       nom: $t('t-nom').value, publique: PUBLIQUE, lots: [...$t('t-lots').querySelectorAll('input')].map(i => i.value),
@@ -310,6 +330,32 @@ $t('form-participant').addEventListener('submit', e => { e.preventDefault(); if 
 $t('p-quand-meme').addEventListener('click', () => ajouter(true));
 
 // ---- tirage ----
+$t('bouton-annuler-tirage').addEventListener('click', () => {
+  const t = TOMBOLA;
+  gestion.message('zone-message-annuler', '');
+  $t('form-annuler').reset();
+  // les gagnants qui vont être retirés, puis ce qui se passe ensuite (texte seulement : noms saisis)
+  const ul = document.createElement('ul'), suite = document.createElement('p');
+  ul.className = 'tombola-a-annuler';
+  ul.replaceChildren(...t.lots.map((l, i) => { const li = document.createElement('li'); li.textContent = `${i ? `${i + 1}e` : '1er'} lot, ${l} : ${t.gagnants[i] ?? 'personne'}`; return li; }));
+  suite.textContent = `La tombola repasse «\u00a0en cours\u00a0» : vous pourrez la modifier, puis la tirer de nouveau.${t.publique ? ' Les participants et leurs tickets restent.' : ' Les tickets des employés seront recomptés au prochain tirage.'}`;
+  const titre = document.createElement('p'); titre.textContent = `Tirage du ${jour(t.tireeLe)} :`;
+  $t('a-resume').replaceChildren(titre, ul, suite);
+  $t('tiroir-annuler').classList.remove('cache');
+  $t('a-motif').focus();
+});
+$t('form-annuler').addEventListener('submit', async e => {
+  e.preventDefault();
+  const bouton = e.submitter; bouton.disabled = true;
+  try {
+    await socle.api(`/api/tombolas/${ID_TOMBOLA}/tirage/annulation`, { method: 'POST', body: { motif: $t('a-motif').value, instantTirage: TOMBOLA.instantTirage } });
+    fermer($t('tiroir-annuler'));
+    gestion.notifier('Tirage annulé');
+    await charger();
+  } catch (err) { gestion.message('zone-message-annuler', err.message); }
+  bouton.disabled = false;
+});
+
 $t('bouton-tirer').addEventListener('click', async () => {
   const t = TOMBOLA;
   if (!await gestion.confirmer(`${pl(t.tickets, 'ticket')}, ${pl(t.participants, 'participant')}. Tirage prévu le ${jour(t.dateTirage)}. Le tirage est définitif : aucun ticket ne pourra plus être ajouté.`,
@@ -323,6 +369,7 @@ $t('bouton-tirer').addEventListener('click', async () => {
 
 gestion.coque('tombola').then(moi => {
   PEUT_ORGANISER = socle.peut(moi, 'tombola');
+  PEUT_ANNULER = socle.peut(moi, 'tombola-annuler');
   $t('bouton-nouvelle').classList.toggle('cache', !(PEUT_ORGANISER && !ID_TOMBOLA));
   if (ID_TOMBOLA) $t('tombola-h1').textContent = 'Tombola';
   charger();

@@ -3492,6 +3492,18 @@ p.service-apercu-titre { margin-bottom: 8px; font-size: var(--fs-6); font-weight
 .tombola-carte:hover { border-color: var(--accent); }
 .tombola-carte:focus-visible { outline: 2px solid var(--accent-dark); outline-offset: 2px; }
 .tombola-carte--tiree { opacity: .8; }
+/* tombola tirée en modification : les lots se renomment, mais ne s'ajoutent, ne se retirent ni ne se déplacent */
+.tombola-form--tiree #t-lot-ajouter, .tombola-form--tiree #t-lots ~ .champ-aide, .tombola-form--tiree .service-point-poignee, .tombola-form--tiree [data-retirer] { display: none; }
+.tombola-form--tiree .tombola-lot { grid-template-columns: auto minmax(0, 1fr); padding-left: 10px; }
+.tombola-annules { margin-top: 24px; }
+.tombola-annules h2 { font-size: var(--fs-4); margin: 0 0 8px; }
+.tombola-annules > ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.tombola-annules > ul > li { padding: 12px; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); overflow-wrap: anywhere; }
+.tombola-annules p { margin: 0 0 4px; }
+.tombola-motif { color: var(--text-muted); }
+.tombola-a-resume p { margin: 0 0 6px; }
+.tombola-a-annuler { margin: 0 0 10px; padding-left: 20px; overflow-wrap: anywhere; }
+.tombola-annules ol { list-style: none; margin: 4px 0 0; padding: 0; font-size: var(--fs-2); }
 .tombola-carte-tete { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; overflow-wrap: anywhere; }
 .tombola-carte-resume { display: block; margin-top: 4px; font-size: var(--fs-2); color: var(--text-faint); overflow-wrap: anywhere; }
 .table-admin.tombola-table .tombola-droite { text-align: right; }
