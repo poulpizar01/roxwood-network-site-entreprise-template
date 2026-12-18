@@ -336,6 +336,7 @@ model CatalogueFacture {
   id          Int     @id @default(autoincrement())
   nom         String  @db.VarChar(200)
   prix        Int
+  poidsGrammes Int?   @map("poids_grammes")
   position    Int     @default(0)
   enBoutique  Boolean @default(false) @map("en_boutique")
   disponible  Boolean @default(true) // éteint : affiché grisé sur la boutique, sans « Ajouter »

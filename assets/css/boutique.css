@@ -62,6 +62,9 @@
 .panier__pied{padding:16px 20px 20px;border-top:1px solid var(--line)}
 .panier__total{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;font-weight:700;font-size:18px}
 .panier__total .prix{font-size:22px}
+.panier__poids{display:flex;justify-content:space-between;gap:10px;margin-bottom:6px;color:var(--ink2);font-size:15px;white-space:nowrap}
+.produit__prix{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px}
+.produit__poids{color:var(--ink2);font-size:14px;white-space:nowrap}
 .panier__note{margin:0 0 14px;color:var(--ink2);font-size:14px;line-height:1.45}
 .panier__pied .btn{width:100%}
 .panier__vide{padding:28px 20px;text-align:center;color:var(--ink2)}
@@ -108,7 +111,8 @@
 .identite small{display:block;color:var(--ink2)}
 .recap{margin:0 0 18px;padding:0;list-style:none;border:1px solid var(--line);border-radius:var(--radius)}
 .recap li{display:flex;justify-content:space-between;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line);font-size:15px}
-.recap li:last-child{border-bottom:0;font-weight:700;font-size:17px;background:var(--bg3)}
+.recap li:last-child,.recap .recap__total{border-bottom:0;font-weight:700;font-size:17px;background:var(--bg3)}
+.recap li.recap__poids{font-weight:400;font-size:15px;color:var(--ink2);padding-top:0}
 .recap .prix{font-size:inherit}
 .choix{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .choix label{position:relative;display:flex;flex-direction:column;gap:2px;padding:12px 14px 12px 42px;border:1px solid var(--ink2);border-radius:var(--radius);cursor:pointer;font-weight:600}

@@ -68,8 +68,9 @@ export async function definirOuverture(b: Record<string, unknown>): Promise<void
 }
 
 // ---------- calcul d'une commande (pur, testé) : le serveur ne croit que les identifiants et les quantités ----------
-type ArticleCatalogue = { id: number; nom: string; prix: number; enBoutique: boolean; disponible: boolean };
-export type LigneCommande = { articleId: number; nom: string; prix: number; quantite: number };
+type ArticleCatalogue = { id: number; nom: string; prix: number; poidsGrammes?: number | null; enBoutique: boolean; disponible: boolean };
+// poids d'une unité en grammes, figé comme le prix (null : l'article n'en a pas ; absent : commande d'avant le poids)
+export type LigneCommande = { articleId: number; nom: string; prix: number; poidsGrammes?: number | null; quantite: number };
 export const fraisLivraison = (sousTotal: number, reception: string, r: { fraisLivraison: number; livraisonOfferteDes: number | null }) =>
   reception !== 'livraison' || (r.livraisonOfferteDes !== null && sousTotal >= r.livraisonOfferteDes) ? 0 : r.fraisLivraison;
 
@@ -86,17 +87,17 @@ export function calculerCommande(demandees: unknown, catalogue: ArticleCatalogue
     if (!Number.isInteger(quantite) || quantite < 1 || quantite > QUANTITE_MAX) throw new Refus(`Quantité de « ${a.nom} » : de 1 à ${QUANTITE_MAX}.`);
     if (vus.has(id)) throw new Refus('Un même article apparaît deux fois dans le panier.');
     vus.add(id);
-    return { articleId: a.id, nom: a.nom, prix: a.prix, quantite };
+    return { articleId: a.id, nom: a.nom, prix: a.prix, poidsGrammes: a.poidsGrammes ?? null, quantite };
   });
   const sousTotal = lignes.reduce((t, l) => t + l.prix * l.quantite, 0);
   const livraison = fraisLivraison(sousTotal, reception, r);
   return { lignes, sousTotal, livraison, total: sousTotal + livraison };
 }
 
-// modification par l'équipe (pure, testée) : une ligne déjà commandée garde son nom et son prix figés ; un article ajouté
-// prend ceux du catalogue (toute prestation, vendue en ligne ou non : l'équipe ajoute ce qu'elle veut facturer)
+// modification par l'équipe (pure, testée) : une ligne déjà commandée garde son nom, son prix et son poids figés ; un article
+// ajouté prend ceux du catalogue (toute prestation, vendue en ligne ou non : l'équipe ajoute ce qu'elle veut facturer)
 export const QUANTITE_MAX_EQUIPE = 99;
-export function lignesModifiees(demandees: unknown, actuelles: LigneCommande[], catalogue: { id: number; nom: string; prix: number }[]): LigneCommande[] {
+export function lignesModifiees(demandees: unknown, actuelles: LigneCommande[], catalogue: { id: number; nom: string; prix: number; poidsGrammes?: number | null }[]): LigneCommande[] {
   if (!Array.isArray(demandees) || !demandees.length) throw new Refus('Une commande garde au moins un article : pour tout retirer, annulez-la.');
   if (demandees.length > LIGNES_MAX) throw new Refus(`${LIGNES_MAX} articles différents au plus par commande.`);
   const vus = new Set<number>();
@@ -108,7 +109,7 @@ export function lignesModifiees(demandees: unknown, actuelles: LigneCommande[], 
     if (!Number.isInteger(quantite) || quantite < 1 || quantite > QUANTITE_MAX_EQUIPE) throw new Refus(`Quantité de « ${nom} » : de 1 à ${QUANTITE_MAX_EQUIPE}.`);
     if (vus.has(id)) throw new Refus(`« ${nom} » apparaît deux fois.`);
     vus.add(id);
-    return ligne ? { ...ligne, quantite } : { articleId: a!.id, nom: a!.nom, prix: a!.prix, quantite };
+    return ligne ? { ...ligne, quantite } : { articleId: a!.id, nom: a!.nom, prix: a!.prix, poidsGrammes: a!.poidsGrammes ?? null, quantite };
   });
 }
 
@@ -120,7 +121,7 @@ export async function articlesBoutique() {
   ]);
   const photo = new Map(photos.map(p => [p.cle, p.majLe.getTime()]));
   return articles.map(a => ({
-    id: a.id, nom: a.nom, prix: a.prix, categorie: a.categorie?.nom ?? '', description: a.description, disponible: a.disponible,
+    id: a.id, nom: a.nom, prix: a.prix, poidsGrammes: a.poidsGrammes, categorie: a.categorie?.nom ?? '', description: a.description, disponible: a.disponible,
     photoMini: photo.has(`article-${a.id}`) ? `/assets/img/article-${a.id}-mini.webp?v=${photo.get(`article-${a.id}`)}` : null,   // grille : la grande (1 800 px) n'y sert à rien
   }));
 }
@@ -453,7 +454,7 @@ export async function modifierCommande(id: number, b: Record<string, unknown>, c
   const reception = b.reception === 'livraison' ? 'livraison' : b.reception === 'retrait' ? 'retrait' : null;
   if (!reception) throw new Refus('Choisissez le retrait sur place ou la livraison.');
   const livraison = reception === 'retrait' ? 0 : montant(b.livraison ?? 0, 'Frais de livraison');
-  const lignes = lignesModifiees(b.lignes, (Array.isArray(c.lignes) ? c.lignes : []) as LigneCommande[], await prisma.catalogueFacture.findMany({ select: { id: true, nom: true, prix: true } }));
+  const lignes = lignesModifiees(b.lignes, (Array.isArray(c.lignes) ? c.lignes : []) as LigneCommande[], await prisma.catalogueFacture.findMany({ select: { id: true, nom: true, prix: true, poidsGrammes: true } }));
   const sousTotal = lignes.reduce((t, l) => t + l.prix * l.quantite, 0), total = sousTotal + livraison;
   const qui = await nomCompte(compteId);
   await prisma.$transaction(async tx => {

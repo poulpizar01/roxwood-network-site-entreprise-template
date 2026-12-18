@@ -283,7 +283,16 @@ async function champsCatalogue(b: Record<string, unknown>) {
   if (!nom) throw new Refus('Donnez un nom à la prestation.');
   const prix = Math.round(Number(b.prix));
   if (!Number.isFinite(prix) || prix < 0 || prix > 2_147_483_647) throw new Refus('Le prix doit être un nombre positif.');
-  return { nom, prix, enBoutique: b.enBoutique === true, disponible: b.disponible !== false, categorieId: await categorieOuNull(b.categorieId), description: texte(b.description, 160) };
+  // poids en grammes (la page saisit des kg) ; null l'efface, absent le laisse tel quel
+  const poidsGrammes = b.poidsGrammes;
+  if (poidsGrammes != null && (typeof poidsGrammes !== 'number' || !Number.isInteger(poidsGrammes) || poidsGrammes < 1 || poidsGrammes > 2_147_483_647)) {
+    throw new Refus('Indiquez le poids en kg, au gramme près (par exemple 0,75), ou laissez le champ vide.');
+  }
+  return {
+    nom, prix, enBoutique: b.enBoutique === true, disponible: b.disponible !== false,
+    categorieId: await categorieOuNull(b.categorieId), description: texte(b.description, 160),
+    ...(poidsGrammes === undefined ? {} : { poidsGrammes }),
+  };
 }
 async function categorieOuNull(v: unknown): Promise<number | null> {
   if (v === null || v === undefined || v === '') return null;

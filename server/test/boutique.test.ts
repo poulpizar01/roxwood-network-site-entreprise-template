@@ -6,9 +6,9 @@ import assert from 'node:assert/strict';
 import { detailsClient, calculerCommande, etapesClient, fraisLivraison, lignesModifiees, messageCommande } from '../src/entreprise/boutique.js';
 
 const CATALOGUE = [
-  { id: 1, nom: 'Kit de réparation', prix: 450, enBoutique: true, disponible: true },
+  { id: 1, nom: 'Kit de réparation', prix: 450, poidsGrammes: 2500, enBoutique: true, disponible: true },
   { id: 2, nom: 'Bidon d’huile', prix: 120, enBoutique: true, disponible: false },
-  { id: 3, nom: 'Main-d’œuvre', prix: 200, enBoutique: false, disponible: true },
+  { id: 3, nom: 'Main-d’œuvre', prix: 200, poidsGrammes: null, enBoutique: false, disponible: true },
   { id: 4, nom: 'Jeu de pneus', prix: 1800, enBoutique: true, disponible: true },
 ];
 const R = { fraisLivraison: 150, livraisonOfferteDes: 2000 };
@@ -22,9 +22,10 @@ test('fraisLivraison : retrait gratuit, livraison payante sous le seuil, offerte
   assert.equal(fraisLivraison(10, 'livraison', { fraisLivraison: 0, livraisonOfferteDes: null }), 0);   // toujours offerte
 });
 
-test('calculerCommande : prix relus dans le catalogue, frais ajoutés au total', () => {
-  const c = calculerCommande([{ id: 1, quantite: 2, prix: 1 }, { id: 4, quantite: 1 }], CATALOGUE, 'livraison', R);
-  assert.deepEqual(c.lignes, [{ articleId: 1, nom: 'Kit de réparation', prix: 450, quantite: 2 }, { articleId: 4, nom: 'Jeu de pneus', prix: 1800, quantite: 1 }]);
+test('calculerCommande : prix et poids relus dans le catalogue et figés sur la ligne, frais ajoutés au total', () => {
+  // un prix ou un poids envoyé par le panier est ignoré ; un article sans poids garde null
+  const c = calculerCommande([{ id: 1, quantite: 2, prix: 1, poidsGrammes: 1 }, { id: 4, quantite: 1 }], CATALOGUE, 'livraison', R);
+  assert.deepEqual(c.lignes, [{ articleId: 1, nom: 'Kit de réparation', prix: 450, poidsGrammes: 2500, quantite: 2 }, { articleId: 4, nom: 'Jeu de pneus', prix: 1800, poidsGrammes: null, quantite: 1 }]);
   assert.equal(c.sousTotal, 2700);
   assert.equal(c.livraison, 0);   // 2 700 $ ≥ 2 000 $ : offerte
   assert.equal(c.total, 2700);
@@ -42,10 +43,12 @@ test('calculerCommande : refuse panier vide, article hors boutique, indisponible
   assert.throws(() => calculerCommande([{ id: 1, quantite: 1 }, { id: 1, quantite: 2 }], CATALOGUE, 'retrait', R), /deux fois/);
 });
 
-test('lignesModifiees : une ligne commandée garde son prix figé, un ajout prend celui du catalogue', () => {
-  const actuelles = [{ articleId: 1, nom: 'Kit de réparation', prix: 400, quantite: 2 }];   // prix d'avant une hausse
+test('lignesModifiees : une ligne commandée garde son prix et son poids figés, un ajout prend ceux du catalogue', () => {
+  const actuelles = [{ articleId: 1, nom: 'Kit de réparation', prix: 400, poidsGrammes: 2000, quantite: 2 }];   // prix et poids d'avant un changement
   const l = lignesModifiees([{ articleId: 1, quantite: 5 }, { articleId: 3, quantite: 1 }], actuelles, CATALOGUE);
-  assert.deepEqual(l, [{ articleId: 1, nom: 'Kit de réparation', prix: 400, quantite: 5 }, { articleId: 3, nom: 'Main-d’œuvre', prix: 200, quantite: 1 }]);
+  assert.deepEqual(l, [{ articleId: 1, nom: 'Kit de réparation', prix: 400, poidsGrammes: 2000, quantite: 5 }, { articleId: 3, nom: 'Main-d’œuvre', prix: 200, poidsGrammes: null, quantite: 1 }]);
+  // commande d'avant le poids : la ligne reste sans poids (aucun repris du catalogue)
+  assert.deepEqual(lignesModifiees([{ articleId: 1, quantite: 3 }], [{ articleId: 1, nom: 'Kit de réparation', prix: 400, quantite: 2 }], CATALOGUE), [{ articleId: 1, nom: 'Kit de réparation', prix: 400, quantite: 3 }]);
   // une ligne déjà commandée reste modifiable même retirée du catalogue
   assert.deepEqual(lignesModifiees([{ articleId: 1, quantite: 1 }], actuelles, []), [{ ...actuelles[0], quantite: 1 }]);
 });

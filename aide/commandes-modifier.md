@@ -15,7 +15,7 @@ Une commande « Reçue », « En préparation » ou « Prête » se modif
 **Vérifiez le nouveau total** puis cliquez sur [Enregistrer]. [-Annuler les modifications] remet la commande comme avant.
 :::
 
-- Une ligne déjà commandée garde son prix ; un article ajouté prend le prix du catalogue.
+- Une ligne déjà commandée garde son prix et son poids ; un article ajouté prend ceux du catalogue.
 - Une commande garde au moins un article : pour tout retirer, annulez-la.
 - Le client est prévenu sur Discord.
 

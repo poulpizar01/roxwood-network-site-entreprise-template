@@ -1013,6 +1013,15 @@ let CATALOGUE_INFO = { boutique: false, stockage: false };
 let PRESTATION = null;          // prestation ouverte dans la fiche (null : création)
 let PHOTO_EN_ATTENTE = null;    // photo choisie pendant la création : envoyée juste après (pas encore d'identifiant)
 const $c = id => document.getElementById(id);
+// poids d'un article : enregistré en grammes, saisi et montré en kg (« 0,75 kg »), comme le prix l'est en $
+const formaterPoidsCatalogue = grammes => `${(grammes / 1000).toLocaleString("fr-FR", { maximumFractionDigits: 3 })}\u00a0kg`;
+function lirePoidsPrestation() {
+  const saisi = $c("prestation-poids").value.trim();
+  if (!saisi) return null;
+  if (!/^\d*(?:[,.]\d{1,3})?$/.test(saisi)) return NaN;
+  const grammes = Math.round(Number(saisi.replace(",", ".")) * 1000);
+  return grammes > 0 && grammes <= 2_147_483_647 ? grammes : NaN;
+}
 function remplirSelectCatalogue() {
   const select = $c("facture-catalogue-choix");
   select.innerHTML = `<option value="">Depuis le catalogue…</option>${CATALOGUE.map(a => `<option value="${a.id}">${echapper(a.nom)} — ${formaterArgentStats(a.prix)}</option>`).join("")}`;
@@ -1028,7 +1037,7 @@ function dessinerCatalogue(focusId) {
       <span class="vitrine-carte-photo">${a.photo ? `<img src="${echapper(a.photo)}" alt="" loading="lazy">` : '<span class="vitrine-carte-sans-photo">Pas de photo</span>'}</span>
       <span class="vitrine-carte-corps">
         <button type="button" class="vitrine-carte-ouvrir" data-prestation="${a.id}">${echapper(a.nom)}</button>
-        <span class="ca-carte-prix">${formaterArgentStats(a.prix)}</span>
+        <span class="ca-carte-prix">${formaterArgentStats(a.prix)}${b && a.poidsGrammes > 0 ? `<span class="ca-carte-poids">${formaterPoidsCatalogue(a.poidsGrammes)}</span>` : ""}</span>
         ${b ? `<span class="vitrine-carte-extrait">${a.enBoutique ? echapper(a.description) || "Pas encore de description." : (SANS_FACTURES ? "Pas en vente sur la boutique." : "Sert seulement aux factures.")}</span>` : ""}
         <span class="vitrine-carte-meta">
           <span class="catalogue-puces">${pucePrestation(a)}</span>
@@ -1083,10 +1092,11 @@ function apercuPrestation() {
   const nom = $c("prestation-nom").value.trim() || "Nom de l’article", cat = categoriePrestation(), desc = $c("prestation-description").value;
   $c("prestation-ligne-dispo").classList.toggle("cache", !boutique);
   $c("prestation-compteur").textContent = `${desc.length} / 160`;
+  const poids = lirePoidsPrestation();   // comme sur la boutique : à côté du prix
   const photo = PHOTO_EN_ATTENTE ? URL.createObjectURL(PHOTO_EN_ATTENTE) : PRESTATION?.photo;
   $c("prestation-apercu").innerHTML = !boutique ? `<div class="ca-hors">${SANS_FACTURES ? "Pas sur la boutique : les clients ne voient pas cet article." : "Pas sur la boutique : cette prestation ne sert qu’aux factures."}</div>`
     : `<div class="apercu-carte${dispo ? "" : " apercu-carte--indispo"}"><div class="apercu-carte__visuel">${photo ? `<img src="${echapper(photo)}" alt="">` : ""}${cat ? `<span class="apercu-carte__cat">${echapper(cat)}</span>` : ""}</div>
-      <div class="apercu-carte__corps"><b>${echapper(nom)}</b><p>${echapper(desc) || "&nbsp;"}</p><div class="apercu-carte__pied"><span>${formaterArgentStats(Number($c("prestation-prix").value) || 0)}</span><i>${dispo ? "Ajouter" : "Indisponible"}</i></div></div></div>`;
+      <div class="apercu-carte__corps"><b>${echapper(nom)}</b><p>${echapper(desc) || "&nbsp;"}</p><div class="apercu-carte__pied"><span>${formaterArgentStats(Number($c("prestation-prix").value) || 0)}${poids > 0 ? `<small>${formaterPoidsCatalogue(poids)}</small>` : ""}</span><i>${dispo ? "Ajouter" : "Indisponible"}</i></div></div></div>`;
 }
 function photoPrestation() {
   const p = PRESTATION, photo = PHOTO_EN_ATTENTE ? URL.createObjectURL(PHOTO_EN_ATTENTE) : p?.photo;
@@ -1105,11 +1115,14 @@ function ouvrirPrestation(id) {
   const p = PRESTATION || { nom: "", prix: 0, enBoutique: SANS_FACTURES, disponible: true, categorieId: null, description: "" };
   $c("prestation-titre").textContent = PRESTATION ? p.nom : "Nouvelle prestation";
   $c("prestation-nom").value = p.nom; $c("prestation-prix").value = p.prix;
+  $c("prestation-poids").value = p.poidsGrammes == null ? "" : String(p.poidsGrammes / 1000).replace(".", ",");
   $c("prestation-boutique").checked = p.enBoutique; $c("prestation-disponible").checked = p.disponible;
   $c("prestation-description").value = p.description;
   remplirCategoriesPrestation(p.categorieId);
   document.querySelectorAll("#modale-prestation [data-boutique]").forEach(el => el.classList.toggle("cache", !CATALOGUE_INFO.boutique));
-  $c("prestation-aide-prix").textContent = SANS_FACTURES ? "Repris tels quels sur la boutique et dans les commandes." : CATALOGUE_INFO.boutique ? "Repris tels quels dans un article de facture, et sur la boutique." : "Repris tels quels dans un article de facture, toujours modifiable ensuite.";
+  $c("prestation-aide-prix").textContent = SANS_FACTURES ? "Prix et poids repris tels quels sur la boutique et dans les commandes. Poids au gramme près, par exemple 0,75 ; laissez-le vide s’il n’a pas de sens."
+    : CATALOGUE_INFO.boutique ? "Prix repris tel quel dans un article de facture et sur la boutique ; poids sur la boutique et dans les commandes, au gramme près (par exemple 0,75) ; laissez-le vide s’il n’a pas de sens."
+    : "Repris tels quels dans un article de facture, toujours modifiable ensuite.";
   $c("prestation-supprimer").classList.toggle("cache", !PRESTATION);
   $c("prestation-enregistrer").textContent = PRESTATION ? "Enregistrer" : "Ajouter";
   $c("prestation-modifie").hidden = true;
@@ -1151,6 +1164,13 @@ $c("formulaire-prestation").addEventListener("submit", async e => {
   e.preventDefault();
   const corps = { nom: $c("prestation-nom").value.trim(), prix: Math.round(Number($c("prestation-prix").value)) || 0, enBoutique: $c("prestation-boutique").checked, disponible: $c("prestation-disponible").checked, categorieId: $c("prestation-categorie").value || null, description: $c("prestation-description").value.trim() };
   if (!corps.nom) { gestion.message("zone-message-prestation", "Donnez un nom à la prestation."); $c("prestation-nom").focus(); return; }
+  const poidsGrammes = lirePoidsPrestation();
+  if (Number.isNaN(poidsGrammes)) {
+    gestion.message("zone-message-prestation", "Indiquez le poids en kg, au gramme près (par exemple 0,75), ou laissez le champ vide.");
+    $c("prestation-poids").focus();
+    return;
+  }
+  corps.poidsGrammes = poidsGrammes;
   try {
     if (PRESTATION) await socle.api(`/api/compta/catalogue/${PRESTATION.id}`, { method: "PUT", body: corps });
     else {

@@ -16,6 +16,14 @@
   const dollars = n => `${Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} $`;
   const fleche = sens => `<svg class="fleche" viewBox="0 0 24 24" aria-hidden="true"><path d="${{ gauche: 'M15 6l-6 6 6 6', sortie: 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5' }[sens]}"/></svg>`;
   const article = id => B.articles.find(a => a.id === id);
+  // poids d'une unité en grammes (null : l'article n'en a pas), montré en kg comme le prix l'est en $
+  const kg = g => `${(g / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 3 })}\u00a0kg`;
+  // poids total du panier ; vide si aucun article n'a de poids, « au moins » s'il en manque un
+  const poidsPanier = () => {
+    const lignes = [...panier].map(([id, q]) => [article(id).poidsGrammes, q]);
+    if (!lignes.some(([g]) => g > 0)) return '';
+    return `${kg(lignes.reduce((t, [g, q]) => t + (g > 0 ? g * q : 0), 0))}${lignes.some(([g]) => !(g > 0)) ? ' au moins' : ''}`;
+  };
   const sousTotal = () => [...panier].reduce((t, [id, q]) => t + article(id).prix * q, 0);
   const frais = () => (B.livraisonOfferteDes !== null && sousTotal() >= B.livraisonOfferteDes ? 0 : B.fraisLivraison);
   const texteFrais = () => (frais() ? dollars(frais()) : 'offerte');
@@ -45,7 +53,7 @@
         return `<article class="produit${a.disponible ? '' : ' produit--indispo'}">
           <div class="produit__visuel">${a.photoMini ? `<img src="${esc(a.photoMini)}" alt="" loading="lazy">` : ''}${a.categorie ? `<span class="produit__cat">${esc(a.categorie)}</span>` : ''}</div>
           <div class="produit__corps"><h3>${esc(a.nom)}</h3><p>${esc(a.description)}</p>
-          <div class="produit__pied"><span class="prix">${dollars(a.prix)}</span>${action}</div></div></article>`;
+          <div class="produit__pied"><span class="produit__prix"><span class="prix">${dollars(a.prix)}</span>${a.poidsGrammes > 0 ? `<span class="produit__poids">${kg(a.poidsGrammes)}</span>` : ''}</span>${action}</div></div></article>`;
       }).join('') : `<p class="bq-vide">Aucun article ne correspond à « ${esc(q)} ». <button type="button" class="lien" data-effacer>Effacer la recherche</button></p>`;
   }
 
@@ -56,10 +64,12 @@
     const lignes = [...panier].map(([id, q]) => {
       const a = article(id);
       return `<li class="panier__ligne"><b>${esc(a.nom)}</b><span class="prix">${dollars(a.prix * q)}</span>
-        ${quantite(a, q)}<span class="panier__unite">${dollars(a.prix)} l’unité</span></li>`;
+        ${quantite(a, q)}<span class="panier__unite">L’unité\u00a0: ${dollars(a.prix)}${a.poidsGrammes > 0 ? ` · ${kg(a.poidsGrammes)}` : ''}</span></li>`;
     }).join('');
+    const poids = poidsPanier();
     return `${tete}<ul class="panier__lignes">${lignes}</ul>
       <div class="panier__pied"><div class="panier__total"><span>Sous-total</span><span class="prix">${dollars(sousTotal())}</span></div>
+      ${poids ? `<div class="panier__poids"><span>Poids total</span><span>${poids}</span></div>` : ''}
       <p class="panier__note">${noteLivraison()} À régler à la réception${B.facturation ? ', sur facture' : ''} : rien n’est débité maintenant.</p>
       <button type="button" class="btn btn--accent btn--grand" data-commander${B.ouverte ? '' : ' disabled'}>${B.ouverte ? 'Commander' : 'Boutique fermée'}</button></div>`;
   }
@@ -71,7 +81,8 @@
     const n = nombre();
     $('#bq-barre').hidden = !n;
     document.body.classList.toggle('avec-barre', n > 0);
-    $('#bq-barre-texte').textContent = `${articles(n)} · ${dollars(n ? sousTotal() : 0)}`;
+    const poids = n ? poidsPanier() : '';
+    $('#bq-barre-texte').textContent = `${articles(n)} · ${dollars(n ? sousTotal() : 0)}${poids ? ` · ${poids}` : ''}`;
     $('#bq-fermee').hidden = B.ouverte;
     $('#bq-fermee-message').textContent = B.message || 'Vous pouvez parcourir le catalogue en attendant.';
   }
@@ -95,7 +106,7 @@
     } else if (e === 'infos') {
       const lignes = [...panier].map(([id, q]) => `<li><span>${q} × ${esc(article(id).nom)}</span><span class="prix">${dollars(article(id).prix * q)}</span></li>`).join('');
       c.innerHTML = `${frise}<div class="identite"><span class="avatar" aria-hidden="true">${esc((identite.pseudo || '?').charAt(0).toUpperCase())}</span><p>Connecté avec Discord<small>${esc(identite.pseudo)}</small></p><button type="button" class="lien" data-deconnecter>Se déconnecter</button></div>
-        <ul class="recap" aria-label="Votre commande">${lignes}<li><span id="recap-reception">Retrait sur place</span><span class="prix" id="recap-frais">gratuit</span></li><li><span>Total</span><span class="prix" id="recap-total">${dollars(sousTotal())}</span></li></ul>
+        <ul class="recap" aria-label="Votre commande">${lignes}<li><span id="recap-reception">Retrait sur place</span><span class="prix" id="recap-frais">gratuit</span></li><li class="recap__total"><span>Total</span><span class="prix" id="recap-total">${dollars(sousTotal())}</span></li>${poidsPanier() ? `<li class="recap__poids"><span>Poids total</span><span>${poidsPanier()}</span></li>` : ''}</ul>
         <form id="form-commande" novalidate>
           <div class="champ"><label for="c-nom">Nom de votre personnage</label><input id="c-nom" autocomplete="off" maxlength="80" value="${esc(dernierNom)}"></div>
           <div class="champ"><label for="c-id">ID Unique de votre personnage</label><input id="c-id" autocomplete="off" maxlength="40" value="${esc(dernierId)}">${dernierNom ? '<p class="champ-aide">Nom et ID repris de votre dernière commande.</p>' : ''}</div>

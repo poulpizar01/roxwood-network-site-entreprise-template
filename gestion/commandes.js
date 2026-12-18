@@ -15,6 +15,12 @@
   let MODE_CHOISI = 'site';
 
   const dollars = n => `${Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} $`;
+  // poids figé sur chaque ligne (grammes par unité) ; null : aucune ligne n'en a (commande d'avant le poids, ou articles sans poids)
+  const kg = g => `${(g / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 3 })}\u00a0kg`;
+  const poidsCommande = lignes => {
+    if (!lignes.some(l => l.poidsGrammes > 0)) return null;
+    return { total: lignes.reduce((t, l) => t + (l.poidsGrammes > 0 ? l.poidsGrammes * l.quantite : 0), 0), sans: lignes.filter(l => !(l.poidsGrammes > 0)).map(l => l.nom) };
+  };
   const paris = (iso, o) => new Date(iso).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', ...o });
   const heure = iso => paris(iso, { hour: '2-digit', minute: '2-digit' });
   const quand = iso => (paris(iso, { dateStyle: 'short' }) === paris(Date.now(), { dateStyle: 'short' }) ? 'Aujourd’hui' : paris(iso, { day: '2-digit', month: '2-digit' })) + `, ${heure(iso)}`;
@@ -101,7 +107,9 @@
     const modifiable = agir && ['recue', 'preparation', 'prete'].includes(c.statut) && etatFacture(c) !== 'Payée';
     const figee = agir && ['recue', 'preparation', 'prete'].includes(c.statut) && etatFacture(c) === 'Payée'
       ? `<p class="champ-aide" style="margin:8px 0 0">${c.facture ? 'Facture payée : la commande ne se modifie plus. Pour changer un article, annulez-la (un avoir rembourse le client)' : 'Commande payée : elle ne se modifie plus. Pour changer un article, annulez-la puis remboursez le client'} : le client pourra en passer une nouvelle.</p>` : '';
-    const lignes = c.lignes.map(l => `<tr><td class="q">${l.quantite} ×</td><td>${echapper(l.nom)}</td><td class="n">${dollars(l.prix * l.quantite)}</td></tr>`).join('');
+    const poids = poidsCommande(c.lignes), colPoids = v => (poids ? `<td class="n cm-poids">${v}</td>` : '');
+    const lignes = c.lignes.map(l => `<tr><td class="q">${l.quantite} ×</td><td>${echapper(l.nom)}</td>${colPoids(l.poidsGrammes > 0 ? kg(l.poidsGrammes * l.quantite) : '—')}<td class="n">${dollars(l.prix * l.quantite)}</td></tr>`).join('');
+    const sansPoids = poids?.sans.length ? `<p class="champ-aide cm-poids-aide">${poids.sans.length > 1 ? `${poids.sans.length} articles sans poids` : '1 article sans poids'} (${echapper(poids.sans.join(', '))}) : le poids total est incomplet.</p>` : '';
     const facturer = agir;   // « Traiter les commandes » suffit : la facture reprend ce que la commande a figé
     const refaire = !R.facturation || c.statut === 'annulee' || !facturer || etatAvoir(c) === 'À rembourser' ? '' : '<button type="button" class="btn btn-or" data-facturer>Facturer de nouveau</button>';
     const voir = (id, texte) => peut('factures-voir') ? `<a class="btn btn-fantome" href="/gestion/facturation.html?facture=${id}">${texte}</a>` : '';
@@ -126,7 +134,7 @@
         <p class="champ-aide" id="t-salon-aide">Le salon du client, partagé avec ses demandes. Dans Discord (mode développeur) : clic droit sur le salon → « Copier l’identifiant ».</p></div>` : '';
     const enEdition = modifiable && brouillon?.id === c.id;
     const articles = enEdition ? edition(c)
-      : `<div class="cm-bloc-titre"><h3>Articles</h3>${modifiable ? '<button type="button" class="btn btn-fantome btn-petit" data-modifier>Modifier</button>' : ''}</div><table class="cm-table" data-tableau-fixe><tbody>${lignes}${c.reception === 'livraison' ? `<tr><td class="q"></td><td>Livraison</td><td class="n">${c.livraison ? dollars(c.livraison) : 'offerte'}</td></tr>` : ''}<tr><td></td><td>Total</td><td class="n">${dollars(c.total)}</td></tr></tbody></table>${figee}`;
+      : `<div class="cm-bloc-titre"><h3>Articles</h3>${modifiable ? '<button type="button" class="btn btn-fantome btn-petit" data-modifier>Modifier</button>' : ''}</div><table class="cm-table" data-tableau-fixe><tbody>${lignes}${c.reception === 'livraison' ? `<tr><td class="q"></td><td>Livraison</td>${colPoids('')}<td class="n">${c.livraison ? dollars(c.livraison) : 'offerte'}</td></tr>` : ''}<tr><td></td><td>Total</td>${colPoids(poids ? `${kg(poids.total)}${poids.sans.length ? ' au moins' : ''}` : '')}<td class="n">${dollars(c.total)}</td></tr></tbody></table>${sansPoids}${figee}`;
     $('#t-corps').innerHTML = `
       <section class="cm-bloc"><h3>Statut</h3>${statut}</section>
       <section class="cm-bloc${enEdition ? ' cm-bloc--edition' : ''}" aria-label="Articles">${articles}</section>

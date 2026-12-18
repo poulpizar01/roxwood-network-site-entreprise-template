@@ -172,9 +172,11 @@
             <input type="file" id="prestation-photo-fichier" accept="image/png,image/jpeg,image/webp" class="cache">
           </section>
           <section class="service-fiche-bloc">
+            <div class="champ"><label for="prestation-nom">Nom</label><input type="text" id="prestation-nom" maxlength="200" required></div>
+            <!-- le poids ne sert qu'à la boutique et à ses commandes : absent sans elle -->
             <div class="champ-deux service-noms">
-              <div class="champ"><label for="prestation-nom">Nom</label><input type="text" id="prestation-nom" maxlength="200" required></div>
-              <div class="champ"><label for="prestation-prix">Prix</label><div class="champ-dollar"><input type="number" id="prestation-prix" min="0" step="1"></div></div>
+              <div class="champ"><label for="prestation-prix">Prix</label><div class="champ-dollar"><input type="number" id="prestation-prix" min="0" step="1" aria-describedby="prestation-aide-prix"></div></div>
+              <div class="champ" data-boutique><label for="prestation-poids">Poids <small>facultatif</small></label><div class="champ-kg"><input type="text" inputmode="decimal" id="prestation-poids" maxlength="14" autocomplete="off" aria-describedby="prestation-aide-prix"></div></div>
             </div>
             <p class="champ-aide" id="prestation-aide-prix">Repris tels quels dans un article de facture, et sur la boutique.</p>
           </section>

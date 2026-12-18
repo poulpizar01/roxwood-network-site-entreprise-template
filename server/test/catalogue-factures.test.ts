@@ -28,3 +28,17 @@ test('ajouter, modifier, ordre de création, supprimer', async () => {
   await supprimerArticleCatalogue(b.id);   // déjà supprimée : sans erreur
   assert.equal(await prisma.catalogueFacture.count({ where: { id: b.id } }), 0);
 });
+
+test('le poids facultatif se renseigne puis s’efface explicitement', async () => {
+  const champs = { nom: 'zz-test Poids', prix: 50 };
+  const a = await ajouterArticleCatalogue(champs);
+  assert.equal(a.poidsGrammes, null);
+  for (const poidsGrammes of [0, -1, 0.75, '750', 2_147_483_648]) {
+    await assert.rejects(() => modifierArticleCatalogue(a.id, { ...champs, poidsGrammes }), refus(400));
+  }
+  await modifierArticleCatalogue(a.id, { ...champs, poidsGrammes: 750 });
+  await modifierArticleCatalogue(a.id, { ...champs, prix: 65 });
+  assert.equal((await listerCatalogue()).find(article => article.id === a.id)?.poidsGrammes, 750);
+  await modifierArticleCatalogue(a.id, { ...champs, poidsGrammes: null });
+  assert.equal((await listerCatalogue()).find(article => article.id === a.id)?.poidsGrammes, null);
+});

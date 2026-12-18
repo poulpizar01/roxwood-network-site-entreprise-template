@@ -661,10 +661,12 @@ label.d8-switch::before { content: ""; position: absolute; inset: -1px 0; }
 .facture-fieldset { margin: 0 0 20px; padding: 16px 18px 18px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg3); }
 .facture-fieldset legend { padding: 0 6px; margin: 0 0 4px -6px; font-size: var(--fs-5); font-weight: 500; color: var(--text); }
 .facture-form-montants { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.champ-dollar, .champ-pourcentage { position: relative; }
+.champ-dollar, .champ-pourcentage, .champ-kg { position: relative; }
 .champ-dollar input, .champ-pourcentage input { padding-right: 32px; }
-.champ-dollar::after, .champ-pourcentage::after { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); color: var(--text-faint); font-size: var(--fs-3); pointer-events: none; }
+.champ-kg input { padding-right: 42px; }
+.champ-dollar::after, .champ-pourcentage::after, .champ-kg::after { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); color: var(--text-faint); font-size: var(--fs-3); pointer-events: none; }
 .champ-dollar::after { content: "$"; }
+.champ-kg::after { content: "kg"; }
 .champ-pourcentage::after { content: "%"; }
 .facture-total-apercu-bloc { padding: 14px 18px 16px; border-radius: var(--radius); background: var(--bg2); border: 1px solid var(--border); margin: 0 0 4px; }
 .facture-totaux-titre { margin: 0 0 8px; font-size: var(--fs-5); font-weight: 500; color: var(--text); }
@@ -3374,6 +3376,9 @@ p.service-apercu-titre { margin-bottom: 8px; font-size: var(--fs-6); font-weight
 .cm-table td { padding: 7px 0; border-bottom: 1px solid var(--border); }
 .cm-table .n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .cm-table .q { width: 44px; color: var(--text-faint); }
+.cm-table .cm-poids { padding-left: 12px; color: var(--text-faint); }
+.cm-table tr:last-child .cm-poids { color: var(--text); }
+.cm-poids-aide { margin: 6px 0 0; }
 .cm-table tr:last-child td { border-bottom: 0; padding-top: 10px; font-weight: 700; }
 .cm-encadre { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg3); }
 .cm-encadre p { margin: 0; font-size: var(--fs-3); }
@@ -3438,6 +3443,7 @@ p.service-apercu-titre { margin-bottom: 8px; font-size: var(--fs-6); font-weight
 /* ---------- Facturation › Catalogue : la présentation de la Vitrine (cartes, poignée, fiche avec aperçu) ; ajouts : le
    prix sur la carte et l'aperçu de la carte de la boutique ---------- */
 .ca-carte-prix { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ca-carte-poids { margin-left: 8px; font-weight: 400; font-size: var(--fs-2); color: var(--text-faint); }
 .ca-photo-vis { flex: 0 0 168px; width: 168px; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: var(--bg2); display: flex; align-items: center; justify-content: center; font-size: var(--fs-2); color: var(--text-faint); }
 .ca-photo-vis img { display: block; width: 100%; height: 100%; object-fit: cover; }
 @media (max-width: 520px) { .ca-photo-vis { flex-basis: auto; width: 100%; } }
@@ -3450,6 +3456,7 @@ p.service-apercu-titre { margin-bottom: 8px; font-size: var(--fs-6); font-weight
 .apercu-carte__corps p { margin: 4px 0 12px; font-size: 14px; line-height: 1.4; color: var(--ink2); overflow-wrap: anywhere; }
 .apercu-carte__pied { display: flex; justify-content: space-between; align-items: center; }
 .apercu-carte__pied span { font-weight: 700; }
+.apercu-carte__pied small { margin-left: 8px; font-size: 14px; font-weight: 400; color: var(--ink2); }
 .apercu-carte__pied i { font-style: normal; padding: 7px 16px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: 14px; font-weight: 600; }
 .apercu-carte--indispo .apercu-carte__visuel { filter: grayscale(1); opacity: .6; }
 .apercu-carte--indispo .apercu-carte__pied i { background: none; color: var(--ink2); padding: 0; }

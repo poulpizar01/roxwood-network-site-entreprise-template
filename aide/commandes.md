@@ -22,7 +22,7 @@ L'onglet **En cours** range les commandes en quatre colonnes : **Reçues**, **En
 Cliquez sur une carte pour ouvrir sa fiche. Elle se lit de haut en bas :
 
 - **Statut** : l'étape où en est la commande ;
-- **Articles** : ce qui a été commandé, au prix du moment de la commande, livraison comprise ;
+- **Articles** : ce qui a été commandé, au prix du moment de la commande, livraison comprise, et le poids total si les articles ont un poids (« au moins » quand l'un d'eux n'en a pas) ;
 - **Facture** ou **Paiement** : où en est le règlement ;
 - **Réception** : l'ID Unique du personnage, le retrait sur place ou la livraison, la précision laissée par le client et son salon Discord ;
 - **Notes internes** : visibles de l'équipe seulement ;
