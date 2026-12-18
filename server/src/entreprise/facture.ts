@@ -16,6 +16,7 @@ import { config } from '../socle/config.js';
 import { entierRegle } from './parametres.js';
 import { devisExpire } from './devis.js';
 import { Refus } from './refus.js';
+import { tauxCommission } from './commission.js';
 import { nomComplet } from './rh.js';
 import { salonIntrouvable } from './salon-discord.js';
 import { debutSemaineParis, finSemaineParis, instantEvenement, instantLogBot, instantParis, jourDeSemaineParis, jourParis } from './texte.js';
@@ -171,7 +172,7 @@ async function verifierDemandeur(f: { demandeId: number | null }, identite: Iden
   if (d && d.discordId !== identite.id) throw new Refus('Ce devis a été établi pour une autre personne : connectez-vous avec le compte Discord qui a envoyé la demande.', 403);
 }
 // ce qui fait d'un devis une facture : même fiche, « en attente » de paiement, datée du jour, origine gardée
-const DEVENIR_FACTURE = () => ({ nature: 'facture', statutPaiement: 'EN_ATTENTE', dateFacture: new Date(), issueDuDevis: true, devisRefuseLe: null, devisRefusePar: null, dateEcheance: null });   // la validité du devis n'est pas une échéance de paiement (gardée dans la copie figée)
+const DEVENIR_FACTURE = () => ({ nature: 'facture', statutPaiement: 'EN_ATTENTE', dateFacture: new Date(), issueDuDevis: true, devisRefuseLe: null, devisRefusePar: null, dateEcheance: null, commissionTaux: tauxCommission() });   // la validité du devis n'est pas une échéance de paiement (gardée dans la copie figée)
 const pseudoSur = (p: string) => p.replace(/[\\*_~`|>@#[\]()-]/g, c => `\\${c}`);
 
 // signature : copie figée du document + identité Discord du signataire, jeton effacé (usage unique), puis confirmation

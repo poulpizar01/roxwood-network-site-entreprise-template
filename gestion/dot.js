@@ -186,6 +186,7 @@ async function chargerDotResume() {
       carteChiffre("Bénéfice net", val(r.beneficeNet), "après impôt, primes et retraits"),
     ].join("");
 
+    afficherRegularisations(r.regularisations || []);
     afficherCompteResultat(r);
     afficherTaux(r);
     surlignerTranches();
@@ -193,6 +194,16 @@ async function chargerDotResume() {
   } catch (e) {
     gestion.message("zone-message-dot", "Le résumé de la déclaration n’a pas pu se charger (" + e.message + "). Rechargez la page.");
   }
+}
+
+// avoirs de la semaine sur une commission déjà dans une semaine validée : une ligne repliée, le détail au clic
+function afficherRegularisations(liste) {
+  const bloc = document.getElementById("dot-regularisations");
+  bloc.classList.toggle("cache", !liste.length);
+  if (!liste.length) return;
+  const total = liste.reduce((s, x) => s + x.montant, 0), n = liste.length;
+  document.getElementById("dot-regularisations-titre").textContent = `${n} régularisation${n > 1 ? "s" : ""} de commission, ${formaterArgentStats(total)}`;
+  document.getElementById("dot-regularisations-liste").innerHTML = liste.map(x => `<li><strong>${echapper(x.nom)}</strong> · ${formaterArgentStats(x.montant)} · <a href="facturation.html?facture=${x.avoirId}">${echapper(x.avoirNumero)}</a>, semaine du ${dateLongue(x.semaine)}</li>`).join("");
 }
 
 // Compte de résultat : produits, charges, impôt, affectation. Chaque ligne porte sa part du CA brut (barre fine,
@@ -205,7 +216,7 @@ function afficherCompteResultat(r) {
     { libelle: "Recettes exceptionnelles", valeur: r.caBrutRecettes, signe: "+" },
     { libelle: "Chiffre d’affaires brut", valeur: r.caBrut, type: "sous-total" },
     { groupe: "Charges déductibles" },
-    { libelle: "Salaires de la semaine", valeur: r.salairesSemaine, signe: "−" },
+    { libelle: "Salaires de la semaine", detail: r.commissionsSemaine ? `dont ${formaterArgentStats(r.commissionsSemaine)} de commissions` : "", valeur: r.salairesSemaine, signe: "−" },
     { libelle: "Dépenses déductibles", valeur: r.depensesManuelles, signe: "−" },
     { libelle: "Bénéfice imposable", valeur: r.beneficeImposable, type: "sous-total" },
     { groupe: "Impôt et affectation" },
@@ -286,6 +297,11 @@ async function chargerDotSalaries() {
     const r = await socle.api(`/api/compta/dot/salaries?semaine=${DOT_SEMAINE}`);
     DOT_SALARIES = r.agents || [];
     const verrouillee = !!r.verrouillee;
+    // colonne « Commission » seulement s'il y en a : insérée et retirée (jamais masquée), les libellés des cartes suivent les en-têtes
+    const commissions = DOT_SALARIES.some(a => a.commission);
+    let colonne = document.getElementById("dot-colonne-commission");
+    if (commissions && !colonne) document.getElementById("dot-colonne-prime").insertAdjacentHTML("beforebegin", '<th class="dot-montant" id="dot-colonne-commission">Commission</th>');
+    else if (!commissions && colonne) colonne.remove();
     corps.innerHTML = DOT_SALARIES.length
       ? DOT_SALARIES.map(a => `<tr data-employe="${a.employeId}">
             <td>${echapper(a.nom)}${a.ambigu ? ` <span class="grades-tag alerte" title="Un autre employé actif porte le même nom en jeu : vente, CA total réalisé et paie à l’heure sont comptés à 0 ici.">Nom ambigu</span>` : ""}</td>
@@ -295,15 +311,18 @@ async function chargerDotSalaries() {
             <td class="dot-montant">${formaterArgentStats(a.vente)}</td>
             <td class="dot-montant"><strong>${formaterArgentStats(a.caTotalRealise)}</strong></td>
             <td class="dot-montant">${a.heuresServiceMinutes ? `${Math.floor(a.heuresServiceMinutes / 60)}h${String(a.heuresServiceMinutes % 60).padStart(2, "0")}` : "—"}</td>
-            <td class="dot-montant" data-plafond="salaire"><strong data-valeur-plafond>${formaterArgentStats(a.salaireTotal)}</strong><span class="visuellement-cache" data-texte-plafond></span></td>
+            <td class="dot-montant" data-plafond="salaire"><strong data-valeur-plafond>${formaterArgentStats(a.salaireTotal)}</strong><span class="visuellement-cache" data-texte-plafond></span></td>${commissions ? `
+            <td class="dot-montant">${a.commission ? `<strong>${formaterArgentStats(a.commission)}</strong> <small class="dot-commission-nb">${a.commissions.length} facture${a.commissions.length > 1 ? "s" : ""}</small>` : "—"}</td>` : ""}
             <td class="dot-montant" data-plafond="prime">${verrouillee || !PEUT_GERER_DOT
               ? `<strong>${formaterArgentStats(a.prime)}</strong>`
               : `<input type="number" class="table-input dot-prime" min="0" step="1" inputmode="numeric" value="${a.prime}" data-prime-employe="${a.employeId}" aria-label="Prime de ${echapper(a.nom)}">`}<span class="visuellement-cache" data-texte-plafond></span></td>
           </tr>`).join("")
-      : `<tr><td colspan="10" class="champ-aide">Aucun employé actif : les fiches se créent dans Ressources humaines.</td></tr>`;
+      : `<tr><td colspan="11" class="champ-aide">Aucun employé actif : les fiches se créent dans Ressources humaines.</td></tr>`;
     corps.querySelectorAll("[data-prime-employe]").forEach(input => input.addEventListener("change", () => enregistrerPrimeSalarie(input)));
     // fiches de paie : une semaine verrouillée se publie, puis se coche « Payé » employé par employé
-    document.getElementById("dot-colonne-paye").hidden = !verrouillee;
+    // en-tête ajouté et retiré avec ses cellules, jamais masqué : sinon le compte des colonnes ne tombe plus juste et les cartes perdent leurs libellés
+    document.getElementById("dot-colonne-paye")?.remove();
+    if (verrouillee) document.getElementById("dot-colonne-prime").insertAdjacentHTML("afterend", '<th class="dot-col-paye" id="dot-colonne-paye">Payé</th>');
     if (verrouillee) {
       corps.querySelectorAll("tr[data-employe]").forEach(tr => {
         const a = DOT_SALARIES.find(x => String(x.employeId) === tr.dataset.employe);
@@ -341,8 +360,9 @@ document.getElementById("bouton-publier-fiches").addEventListener("click", async
 function majResumeSalaries(verrouillee) {
   const n = DOT_SALARIES.length;
   const somme = cle => DOT_SALARIES.reduce((s, a) => s + (Number(a[cle]) || 0), 0);
+  const commissions = somme("commission");
   document.getElementById("dot-salaries-resume").textContent = n
-    ? `${n} salarié${n > 1 ? "s" : ""} actif${n > 1 ? "s" : ""} : ${formaterArgentStats(somme("salaireTotal"))} de salaires et ${formaterArgentStats(somme("prime"))} de primes cette semaine.${verrouillee ? "" : " La prime se saisit dans la dernière colonne."}`
+    ? `${n} salarié${n > 1 ? "s" : ""} actif${n > 1 ? "s" : ""} : ${formaterArgentStats(somme("salaireTotal") + commissions)} de salaires${commissions ? `, dont ${formaterArgentStats(commissions)} de commissions,` : ""} et ${formaterArgentStats(somme("prime"))} de primes cette semaine.${verrouillee ? "" : " La prime se saisit dans la dernière colonne."}`
     : "Aucun salarié actif cette semaine.";
 }
 
@@ -355,7 +375,7 @@ function majAlertesPlafonds() {
   document.querySelectorAll("#corps-table-dot-salaries tr[data-employe]").forEach(tr => {
     const a = DOT_SALARIES.find(x => x.employeId === Number(tr.dataset.employe));
     if (!a) return;
-    [["salaire", a.salaireTotal, p && p.salaireMaxEmploye, p && p.salaireMaxPatron], ["prime", a.prime, p && p.primeMaxEmploye, p && p.primeMaxPatron]].forEach(([cle, v, maxE, maxP]) => {
+    [["salaire", a.salaireTotal + (a.commission || 0), p && p.salaireMaxEmploye, p && p.salaireMaxPatron], ["prime", a.prime, p && p.primeMaxEmploye, p && p.primeMaxPatron]].forEach(([cle, v, maxE, maxP]) => {
       const td = tr.querySelector(`[data-plafond="${cle}"]`);
       const cible = td.querySelector("[data-valeur-plafond], strong, input");
       const texte = td.querySelector("[data-texte-plafond]");
@@ -396,7 +416,7 @@ async function enregistrerPrimeSalarie(input) {
 document.getElementById("bouton-copier-salaries").addEventListener("click", async e => {
   if (!DOT_SALARIES.length) { gestion.notifier("Rien à copier : aucun salarié à déclarer.", "erreur"); return; }
   const nombre = v => String(Math.round(Number(v) || 0));
-  const lignes = DOT_SALARIES.map(a => [a.nom, a.grade, nombre(a.run), nombre(a.facture), nombre(a.vente), nombre(a.caTotalRealise), nombre(a.salaireTotal), nombre(a.prime)].join("\t"));
+  const lignes = DOT_SALARIES.map(a => [a.nom, a.grade, nombre(a.run), nombre(a.facture), nombre(a.vente), nombre(a.caTotalRealise), nombre(a.salaireTotal + (a.commission || 0)), nombre(a.prime)].join("\t"));
   const n = lignes.length;
   signalerCopie(e.currentTarget, await copierTexte(lignes.join("\n")), `${n} salarié${n > 1 ? "s" : ""} copié${n > 1 ? "s" : ""} ✓ Collez dans la colonne A du document DOT.`);
 });

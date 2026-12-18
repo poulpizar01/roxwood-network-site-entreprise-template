@@ -3,7 +3,7 @@ titre: Régler le RIB des factures
 rubrique: facturation
 mots-cles: rib, compte, paiement, virement, réglages, facture
 permission: facturation-parametrer
-voir-aussi: facture-creer
+voir-aussi: facture-creer, facture-commission-taux
 ---
 ::: si module:facturation
 Le RIB est le compte sur lequel le client doit verser l'argent. Il s'affiche sous les totaux de chaque facture.

@@ -159,6 +159,7 @@ async function chargerFactures() {
     if (semaine !== FACTURES_SEMAINE) return;   // une autre semaine a été demandée entre-temps : sa réponse fait foi
     FACTURES_TOUTES = r.factures;
     RIB_DEFAUT = r.ribParDefaut || "";
+    COMMISSION_TAUX = r.commission || 0;
     afficherFactures();
     // plafond du serveur atteint : la liste est coupée, jamais sans le dire
     if (r.tronque) gestion.message("zone-message-factures", "Cette semaine compte plus de 300 documents : seuls les 300 plus récents s’affichent.");
@@ -722,6 +723,7 @@ function majApercuTotalFacture() {
   document.getElementById("facture-apercu-reduction-libelle").textContent = `Réduction (${pourcentage} %)`;
   document.getElementById("facture-apercu-reduction").textContent = "-" + formaterArgentStats(reduction);
   document.getElementById("facture-total-apercu").textContent = formaterArgentStats(sousTotal + livraison - reduction);
+  dessinerCommission();
 }
 ["facture-livraison", "facture-reduction"].forEach(id => document.getElementById(id).addEventListener("input", majApercuTotalFacture));
 
@@ -739,6 +741,58 @@ function remplirRecapitulatifLecture(f) {
   document.getElementById("facture-apercu-reduction").textContent = formaterArgentStats(-f.reduction);
   document.getElementById("facture-total-apercu").textContent = formaterArgentStats(f.total);
 }
+
+// ---- commission de l'émetteur (détail interne) ----
+let COMMISSION_TAUX = 0;   // taux du réglage, pour une facture en cours de création (venu de la liste, ou des Réglages)
+let EMETTEURS = [];
+const pourcentFr = v => `${String(v).replace(".", ",")} %`;
+// `choisir` : le champ Émetteur est proposé (facture saisie à la main, toujours due, qui porte ou va porter un taux)
+async function preparerCommission(f, choisir) {
+  const champ = document.getElementById("facture-emetteur-champ"), select = document.getElementById("facture-emetteur");
+  const c = f?.commission;
+  choisir = choisir && (f ? !!c?.taux : CREATION.nature !== "devis" && COMMISSION_TAUX > 0);
+  champ.classList.toggle("cache", !choisir);
+  if (choisir) {
+    try { EMETTEURS = (await socle.api("/api/compta/facturation/emetteurs")).emetteurs; }
+    catch (e) { EMETTEURS = []; gestion.message("zone-message-modale-facture", "La liste des émetteurs n’a pas pu se charger (" + e.message + "). Rouvrez la facture."); }
+    const liste = [...EMETTEURS];
+    // fiche partie depuis : elle reste affichée sur ses anciennes factures
+    if (c?.emetteurId && !liste.some(e => e.id === c.emetteurId)) liste.push({ id: c.emetteurId, nom: c.emetteurNom, grade: "n’est plus employé" });
+    // liste habillée et avec recherche (l'effectif peut être long), comme le choix d'un employé dans Sanctions
+    remplirSelect(select, liste.map(e => ({ valeur: e.id, libelle: `${e.nom} — ${e.grade}` })), { placeholder: "Aucun émetteur", rechercher: true });
+    select.value = c?.emetteurId ? String(c.emetteurId) : "";   // après le repeuplage, qui garderait le choix de la facture d'avant
+    select.disabled = !!c?.verrouillee;
+  }
+  dessinerCommission();
+}
+function dessinerCommission() {
+  const bloc = document.getElementById("facture-commission"), f = FACTURE_COURANTE;
+  const c = f?.commission, reg = c?.regularisation;
+  const champ = document.getElementById("facture-emetteur-champ"), select = document.getElementById("facture-emetteur");
+  const saisie = !champ.classList.contains("cache");
+  const taux = c?.taux ?? (!f && saisie ? COMMISSION_TAUX : 0);
+  let html = "";
+  if (taux) {
+    const id = saisie ? Number(select.value) || null : c?.emetteurId ?? null;
+    const nom = id === null ? null : id === c?.emetteurId ? c.emetteurNom : EMETTEURS.find(e => e.id === id)?.nom;
+    // en cours de saisie, le montant suit les articles et la réduction ; sinon celui du serveur (figé si la semaine l'est)
+    const sousTotal = articlesFactureValides().reduce((s, a) => s + a.quantity * a.unitPrice, 0);
+    const reduction = Math.round(sousTotal * (Number(document.getElementById("facture-reduction").value) || 0) / 100);
+    const montant = saisie && !c?.verrouillee ? Math.round((sousTotal - reduction) * Math.round(taux * 10) / 1000) : c?.montant ?? 0;
+    const annulee = c?.annulee;
+    const valeur = id === null ? "Aucune" : annulee ? "Annulée" : formaterArgentStats(montant);
+    const note = id === null ? `Aucun émetteur choisi.${saisie && !c?.verrouillee ? ` Choisissez-en un pour lui verser ${pourcentFr(taux)} (taux de cette facture).` : ""}`
+      : c?.verrouillee ? `Semaine du ${jourCourtFacture(c.semaine)} validée : figée dans sa fiche de paie.`
+      : annulee ? "Facture annulée : la commission n’est plus comptée dans sa paie."
+      : "Interne : n’apparaît pas sur la facture. Comptée dans sa paie de la semaine de la facture.";
+    const trace = c?.trace && id === c.emetteurId ? ` ${c.emetteurId ? "Émetteur choisi" : "Émetteur retiré"} par ${echapper(c.trace.par)} le ${echapper(jourHeureFr(c.trace.le))}.` : "";
+    html = `<div class="facture-commission-tete"><span>Commission${nom ? ` de ${echapper(nom)}` : ""} · ${pourcentFr(taux)}</span><strong class="${id === null || annulee ? "sans" : ""}">${valeur}</strong></div><p>${note}${trace}</p>`;
+  }
+  if (reg) html += `<p class="facture-commission-regularisation">${gestion.ico("alerte")} <span>À régulariser : ${echapper(reg.nom)} a touché ${formaterArgentStats(reg.montant)} de commission sur la facture ${echapper(reg.factureNumero)}, semaine du ${jourCourtFacture(reg.semaine)} déjà validée. La fiche de paie ne change pas.</span></p>`;
+  bloc.innerHTML = html;
+  bloc.classList.toggle("cache", !html);
+}
+document.getElementById("facture-emetteur").addEventListener("change", dessinerCommission);
 
 champDateFr(document.getElementById("facture-date"));
 champDateFr(document.getElementById("facture-echeance"));
@@ -830,6 +884,7 @@ async function ouvrirFactureForm(id, creation = { nature: "facture", demande: nu
   // le pourcentage d'origine en rouvrant la facture
   document.getElementById("facture-reduction").value = f && f.sousTotal ? Math.round((f.reduction / f.sousTotal) * 100) : 0;
   if (editable) majApercuTotalFacture(); else remplirRecapitulatifLecture(f);
+  await preparerCommission(f, editable && !devis && !f?.avoirEmis);
 
   dessinerPiedFacture(f, editable);
 
@@ -868,6 +923,8 @@ document.getElementById("formulaire-facture").addEventListener("submit", async (
     livraison: document.getElementById("facture-livraison").value,
     reductionPourcentage: document.getElementById("facture-reduction").value,
   };
+  const emetteur = document.getElementById("facture-emetteur");
+  if (!document.getElementById("facture-emetteur-champ").classList.contains("cache") && !emetteur.disabled) corps.emetteurId = Number(emetteur.value) || null;
   if (!document.getElementById("facture-rib-edition").classList.contains("cache")) corps.rib = document.getElementById("facture-rib").value.trim();
   try {
     if (FACTURE_COURANTE) {
@@ -972,7 +1029,7 @@ const SOUS_TITRES = {
   factures: "Commande Discord et facture constatée en jeu (reçues du bot), et saisie à la main.",
   devis: "Devis saisis à la main ou établis depuis une demande, avec l’accord du client.",
   catalogue: "Les prestations proposées dans les factures et les devis (et, avec la boutique, ses articles en vente).",
-  reglages: "Le RIB proposé sur chaque nouvelle facture.",
+  reglages: "Le RIB proposé sur chaque nouvelle facture, et la commission de qui l’émet.",
 };
 function choisirOnglet(nom) {
   document.getElementById("facturation-sous-titre").textContent = SOUS_TITRES[nom];
@@ -992,17 +1049,36 @@ function choisirOnglet(nom) {
 
 // ---- Réglages : le RIB proposé sur chaque nouvelle facture ----
 let RIB_DEFAUT = "";   // dernier RIB par défaut connu (venu de la liste, ou de l'onglet Réglages)
+function afficherReglagesFacturation(r) {
+  RIB_DEFAUT = r.rib; COMMISSION_TAUX = r.commission;
+  document.getElementById("reglages-rib").value = RIB_DEFAUT;
+  document.getElementById("reglages-commission").value = COMMISSION_TAUX;
+}
 async function chargerReglagesFacturation() {
   gestion.message("zone-message-reglages-facturation", "");
-  try { RIB_DEFAUT = (await socle.api("/api/compta/facturation/reglages")).rib; document.getElementById("reglages-rib").value = RIB_DEFAUT; }
+  // le taux change des salaires : sans « Gérer la paie », il se lit seulement (le serveur le refuse de toute façon)
+  const paie = !!MOI && socle.peut(MOI, "paie");
+  document.getElementById("reglages-commission").readOnly = !paie;
+  document.getElementById("reglages-commission-droit").classList.toggle("cache", paie);
+  try { afficherReglagesFacturation(await socle.api("/api/compta/facturation/reglages")); }
   catch (e) { gestion.message("zone-message-reglages-facturation", `Impossible de charger les réglages : ${String(e.message).replace(/[.]+$/, "")}. Rechargez la page.`); }
 }
 document.getElementById("formulaire-reglages-facturation").addEventListener("submit", async (ev) => {
   ev.preventDefault();
   gestion.message("zone-message-reglages-facturation", "");
+  const corps = { rib: document.getElementById("reglages-rib").value };
+  const champ = document.getElementById("reglages-commission");
+  if (!champ.readOnly) {
+    const taux = champ.value === "" ? NaN : Number(champ.value);
+    if (!(taux >= 0 && taux <= 100)) { gestion.message("zone-message-reglages-facturation", "La commission doit être un pourcentage entre 0 et 100, au dixième près."); champ.focus(); return; }
+    if (taux !== COMMISSION_TAUX) {
+      const ok = await gestion.confirmer(`Les nouvelles factures prendront ${pourcentFr(taux)} au lieu de ${pourcentFr(COMMISSION_TAUX)}. Les factures déjà émises gardent leur taux.`, "Changer la commission ?", `Appliquer ${pourcentFr(taux)}`, { danger: false });
+      if (!ok) return;
+    }
+    corps.commission = taux;
+  }
   try {
-    RIB_DEFAUT = (await socle.api("/api/compta/facturation/reglages", { method: "PUT", body: { rib: document.getElementById("reglages-rib").value } })).rib;
-    document.getElementById("reglages-rib").value = RIB_DEFAUT;
+    afficherReglagesFacturation(await socle.api("/api/compta/facturation/reglages", { method: "PUT", body: corps }));
     gestion.notifier("Réglages enregistrés ✓");
   } catch (e) { gestion.message("zone-message-reglages-facturation", e.message); }
 });

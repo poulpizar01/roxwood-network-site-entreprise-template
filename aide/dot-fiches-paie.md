@@ -4,7 +4,7 @@ rubrique: dot
 mots-cles: dot, fiche de paie, publier, payé, prime, salariés, tableau, copier
 permission: compta
 ---
-Le tableau des salariés de l'onglet **Déclaration DOT** donne, pour chaque employé actif : run, facture, vente, CA total réalisé, heures, salaire et prime. Il se lit sur la semaine affichée.
+Le tableau des salariés de l'onglet **Déclaration DOT** donne, pour chaque employé actif : run, facture, vente, CA total réalisé, heures, salaire et prime, et la commission quand il y en a (voir « Payer les commissions et régulariser après un avoir »). Il se lit sur la semaine affichée. La copie vers le document de la DOT ajoute la commission à la colonne Salaire, et le plafond de salaire porte sur ce total.
 
 ## Saisir les primes
 
@@ -31,5 +31,5 @@ Vérifiez les salaires et les primes avant de publier : la publication est défi
 Une fois la semaine verrouillée, une colonne **Payé** apparaît. Cochez la case de chaque salarié quand sa paie est réglée. Cette case se coche et se décoche à part de la publication.
 
 ::: info
-Le salarié lit sa fiche dans « Mon compte » : salaire et prime s'y affichent avec leur somme, qui est ce qu'il touche.
+Le salarié lit sa fiche dans « Mon compte » : salaire, commission et prime s'y affichent avec leur somme, qui est ce qu'il touche.
 :::

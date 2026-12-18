@@ -6,12 +6,13 @@ import { Prisma } from '../../generated/prisma/client.js';
 import { Router, type Request as RequeteExpress, type RequestHandler } from 'express';
 import { prisma } from '../../socle/db.js';
 import { body, intParam, permission, valide } from '../../socle/http.js';
-import { auDessusDe, peut } from '../../socle/droits.js';
+import { auDessusDe, gradeDe, peut } from '../../socle/droits.js';
 import { definirReglage } from '../../socle/reglages.js';
 import {
   ALIAS_NOM_SALARIES, CLE_SOLDE_BANCAIRE, TYPES_ECRITURE, construireEtVerrouiller, corrigerLigneTotale, dernierReleve, ecrituresBrutes,
   ecrireSemaine, enregistrerReleve, estVerrouillee, graphiqueDot, marquerFichePaiePayee, publierFichesPaie, refuserSiVerrouillee, resumeDot, salariesDot, semaineCourante, semaineDate, semaineDemandee,
 } from '../dot.js';
+import { CLE_COMMISSION, detailCommission, lireTaux, regularisationsSemaine, tauxCommission, tracerEmetteur, verifierEmetteur } from '../commission.js';
 import { verifierFacturationContrat } from '../contrats.js';
 import { lierEcheancesAFacture, planPaiementDeFacture } from '../echeanciers.js';
 import { ErreurDiscord } from '../../socle/discord.js';
@@ -192,8 +193,8 @@ const STATUTS_PAYES = ['PAID', 'PAYEE'];   // valeurs de statutPaiement valant �
 // le jeton de signature est un secret d'accès, la copie figée est lue par la page de signature seulement : jamais renvoyés
 // ni l'ID Discord du signataire ni les identifiants internes du bot (idBot, ticket, salon, ID Discord du joueur) : aucune page ne les lit
 const DETAILS_INTERNES = ['ticketId', 'channelId', 'playerDiscord', 'discordId', 'jobId', 'sentAt'];
-function sansSecrets<T extends { signatureJeton?: unknown; signatureDocumentFige?: unknown; signatureDiscordId?: unknown; idBot?: unknown; details?: unknown }>(f: T) {
-  const { signatureJeton: _jeton, signatureDocumentFige: _fige, signatureDiscordId: _sid, idBot: _bot, details, ...reste } = f;
+function sansSecrets<T extends { emetteurJournal?: unknown; commissionTaux?: unknown; signatureJeton?: unknown; signatureDocumentFige?: unknown; signatureDiscordId?: unknown; idBot?: unknown; details?: unknown }>(f: T) {
+  const { emetteurJournal: _journal, commissionTaux: _taux, signatureJeton: _jeton, signatureDocumentFige: _fige, signatureDiscordId: _sid, idBot: _bot, details, ...reste } = f;
   const d = details && typeof details === 'object' && !Array.isArray(details) ? Object.fromEntries(Object.entries(details as Record<string, unknown>).filter(([k]) => !DETAILS_INTERNES.includes(k))) : details;
   return { ...reste, details: d };
 }
@@ -292,17 +293,27 @@ compta.get('/api/compta/factures', ...voirDocuments, async (req, res) => {
   const plans = ids.length ? await prisma.echeancier.findMany({ where: { factureId: { in: ids } }, select: { id: true, factureId: true } }) : [];
   const planDe = new Map(plans.map(p => [p.factureId, p.id]));
   const contexte = await contexteFactures(factures);
-  res.json({ ribParDefaut: ribParDefaut(), tronque: factures.length >= TAILLE, factures: (await avecAuteurs(factures)).map(f => ({ ...sansSecrets(f), avoirEmis: avoirsDe.has(f.id), planPaiementId: planDe.get(f.id) ?? null, ...contexte(f), signature: resumeSignature(f) })) });
+  res.json({ ribParDefaut: ribParDefaut(), commission: tauxCommission() / 10, tronque: factures.length >= TAILLE, factures: (await avecAuteurs(factures)).map(f => ({ ...sansSecrets(f), avoirEmis: avoirsDe.has(f.id), planPaiementId: planDe.get(f.id) ?? null, ...contexte(f), signature: resumeSignature(f) })) });
 });
 
 // onglet Réglages de la Facturation : le RIB proposé sur chaque nouvelle facture (aucune facture existante n'est modifiée)
-compta.get('/api/compta/facturation/reglages', ...permissionSi('facturation-parametrer'), (_req, res) => { res.json({ rib: ribParDefaut() }); });
+compta.get('/api/compta/facturation/reglages', ...permissionSi('facturation-parametrer'), (_req, res) => { res.json({ rib: ribParDefaut(), commission: tauxCommission() / 10 }); });
 compta.put('/api/compta/facturation/reglages', ...permissionSi('facturation-parametrer'), traiter(async (req, res) => {
-  const rib = String(body(req).rib ?? '').trim();
+  const b = body(req);
+  const rib = String(b.rib ?? '').trim();
   if (rib.length > RIB_MAX) throw new Refus(`Le RIB est trop long (${RIB_MAX} caractères au plus).`);
+  // le taux change ce que touchent les employés : le changer demande aussi « Gérer la paie » (le RIB seul reste permis sans)
+  const taux = b.commission === undefined ? tauxCommission() : lireTaux(b.commission);
+  if (taux !== tauxCommission() && !peut(req.compte, 'paie')) throw new Refus('Changer la commission demande aussi la permission « Gérer la paie ».', 403);
   await definirReglage(CLE_RIB, rib || null);
-  res.json({ ok: true, rib });
+  await definirReglage(CLE_COMMISSION, taux ? String(taux) : null);
+  res.json({ ok: true, rib, commission: taux / 10 });
 }));
+// les fiches que l'on peut choisir comme émetteur d'une facture (sans exiger l'accès aux Ressources humaines)
+compta.get('/api/compta/facturation/emetteurs', ...gererFactures, async (_req, res) => {
+  const fiches = await prisma.employe.findMany({ where: { statut: 'actif' }, orderBy: [{ prenom: 'asc' }, { nom: 'asc' }], select: { id: true, prenom: true, nom: true, gradeCle: true } });
+  res.json({ emetteurs: fiches.map(f => ({ id: f.id, nom: `${f.prenom} ${f.nom}`, grade: gradeDe(f.gradeCle)?.libelle ?? f.gradeCle })) });
+});
 
 // classement de la semaine : déclaré avant /:id pour ne pas être avalé par elle. Le quota d'un grade se règle page Paie.
 // Consultation : page Quota (gestion/quota.html, onglets Quota facture et Classements), permission rh-voir comme Run.
@@ -337,7 +348,7 @@ compta.get('/api/compta/factures/:id', ...voirDocuments, async (req, res) => {
   if (!f || !naturesVisibles(req).includes(f.nature)) { res.status(404).json({ error: 'Facture introuvable.' }); return; }
   const avoir = await prisma.facture.findFirst({ where: { avoirDeId: f.id }, select: { id: true } });
   const contexte = await contexteFactures([f]);
-  res.json({ ...sansSecrets((await avecAuteurs([f]))[0]), avoirEmis: !!avoir, ...contexte(f), signature: resumeSignature(f) });
+  res.json({ ...sansSecrets((await avecAuteurs([f]))[0]), commission: await detailCommission(f), avoirEmis: !!avoir, ...contexte(f), signature: resumeSignature(f) });
 });
 
 // envoyer le lien de signature dans le salon du contrat
@@ -431,6 +442,11 @@ compta.post('/api/compta/factures', ...gererDocuments, traiter(async (req, res) 
     // sans RIB dans la requête, celui du réglage ; envoyé vide : volontairement aucun
     rib: b.rib === undefined ? ribParDefaut() : lireRib(b.rib),
   };
+  // émetteur facultatif (commission.ts) : une facture seulement (un devis le reçoit une fois transformé) ; le taux est figé ici
+  const emetteur = b.emetteurId ?? null;
+  const taux = nature === 'facture' ? tauxCommission() : null;
+  if (emetteur !== null && !taux) throw new Refus('Aucune commission à verser : un devis reçoit son émetteur une fois transformé en facture, et le taux se règle dans les Réglages.', 409);
+  const commission = { commissionTaux: taux, ...(emetteur === null ? {} : { emetteurId: await verifierEmetteur(emetteur), emetteurJournal: tracerEmetteur(null, req.compte.id, emetteur as number) }) };
   // facture d'un contrat client (depuis sa fiche) : les périodes couvertes sont revérifiées, contrat verrouillé, dans
   // la même transaction que la création (jamais deux factures pour une même période)
   const contratId = b.contratId === undefined || b.contratId === null ? null : Number(b.contratId);
@@ -440,10 +456,10 @@ compta.post('/api/compta/factures', ...gererDocuments, traiter(async (req, res) 
   // d'abord, puis la semaine (même ordre que facturerEcheances : jamais d'interblocage)
   const ouverte = (tx: Prisma.TransactionClient) => nature === 'facture' ? exigerSemainesOuvertes(tx, [data.dateFacture], 'La déclaration de cette semaine est verrouillée : datez la facture dans une semaine encore ouverte.') : Promise.resolve();
   const f = await prisma.$transaction(async tx => {
-    if (contratId === null) { await ouverte(tx); return tx.facture.create({ data }); }
+    if (contratId === null) { await ouverte(tx); return tx.facture.create({ data: { ...data, ...commission } }); }
     const p = await verifierFacturationContrat(tx, contratId, b.periodeDebut, b.periodeFin);
     await ouverte(tx);
-    const creee = await tx.facture.create({ data: { ...data, contratId, periodeDebut: p.debut, periodeFin: p.fin } });
+    const creee = await tx.facture.create({ data: { ...data, ...commission, contratId, periodeDebut: p.debut, periodeFin: p.fin } });
     await lierEcheancesAFacture(tx, contratId, p.debut, p.fin, creee.id, creee.total);   // l'échéancier suit la facture
     return creee;
   });
@@ -486,13 +502,21 @@ compta.patch('/api/compta/factures/:id', ...gererDocuments, traiter(async (req, 
   // un devis modifié n'est plus celui que le client a reçu : le lien d'accord envoyé ne sert plus (à renvoyer)
   const data = f.source === 'manuel' && !f.avoirDeId && !aUnAvoir && !montantsFiges
     ? { ...dates, ...construireLigneFacture(b), ...(f.nature === 'devis' ? { signatureJeton: null, signatureExpireLe: null } : {}) } : dates;
+  // changement d'émetteur : facture saisie à la main et toujours due, qui porte un taux (les montants figés ne l'empêchent pas)
+  const change = b.emetteurId !== undefined && (b.emetteurId ?? null) !== f.emetteurId;
+  let emetteur = {};
+  if (change) {
+    if (f.source !== 'manuel' || f.nature !== 'facture' || f.avoirDeId || aUnAvoir || !f.commissionTaux) throw new Refus('Cette facture ne porte pas de commission : son émetteur ne se choisit pas.', 409);
+    const id = b.emetteurId === null ? null : await verifierEmetteur(b.emetteurId);
+    emetteur = { emetteurId: id, emetteurJournal: tracerEmetteur(f.emetteurJournal, req.compte.id, id) };
+  }
   await prisma.$transaction(async tx => {
     // une facture (pas un devis) dont la date ou les montants changent : ni son ancienne ni sa nouvelle semaine ne doit être figée
     // (verrou posé et état relu dans cette transaction : une validation de la DOT ne se glisse pas entre les deux)
-    if (f.nature === 'facture' && (dateChangee || data !== dates)) {
+    if (f.nature === 'facture' && (dateChangee || data !== dates || change)) {
       await exigerSemainesOuvertes(tx, [f.dateFacture, dates.dateFacture], 'La déclaration de l’ancienne ou de la nouvelle semaine est verrouillée : cette facture ne peut plus changer.');
     }
-    await tx.facture.update({ where: { id: f.id }, data });
+    await tx.facture.update({ where: { id: f.id }, data: { ...data, ...emetteur } });
   });
   res.json({ ok: true });
 }));
@@ -673,12 +697,13 @@ compta.put('/api/compta/dot/salaries/:employeId/prime', ...gerer, traiter(async 
 compta.get('/api/compta/dot/resume', ...voirDot, async (req, res) => {
   const semaine = semaineDemandee(req.query.semaine);
   const declaree = await prisma.declarationDot.findUnique({ where: { semaine: semaineDate(semaine) } });
+  const regularisations = await regularisationsSemaine(semaine);
   if (declaree) {
-    res.json({ ...(declaree.resume as object), semaine, verrouillee: true, verrouilleeLe: declaree.figeeLe, verrouilleeAuto: declaree.statut === 'auto' });
+    res.json({ ...(declaree.resume as object), regularisations, semaine, verrouillee: true, verrouilleeLe: declaree.figeeLe, verrouilleeAuto: declaree.statut === 'auto' });
     return;
   }
   const resume = await resumeDot(semaine);
-  res.json({ ...resume, verrouillee: false, enAttenteVerrouillage: semaine < semaineCourante() });
+  res.json({ ...resume, regularisations, verrouillee: false, enAttenteVerrouillage: semaine < semaineCourante() });
 });
 
 // « Valider la déclaration » : fige la semaine demandée (la semaine en cours par défaut) — résumé, salariés et

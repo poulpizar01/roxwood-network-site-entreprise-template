@@ -7,6 +7,7 @@
 //   (aucune information de paiement partiel ne nous parvient du bot).
 // La reprise des contrats d'avant les échéanciers (reprendreContratsExistants) ne modifie, ne crée ni ne supprime
 // aucune facture : elle ne fait que relier les périodes déjà facturées à leur facture.
+import { tauxCommission } from './commission.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { prisma } from '../socle/db.js';
 import { debutPeriode, indexPeriode, periode, type Periodicite } from './contrats-periodes.js';
@@ -302,7 +303,7 @@ export async function facturerEcheances(echeancierId: number, ids: number[], com
       const f = await tx.facture.create({
         data: {
           source: 'manuel', clientNom: e.partenaire, sousTotal: x.montant, livraison: 0, reduction: 0, total: x.montant,
-          statutPaiement: 'EN_ATTENTE', compteId, dateFacture: new Date(), rib: ribParDefaut(),
+          statutPaiement: 'EN_ATTENTE', compteId, dateFacture: new Date(), rib: ribParDefaut(), commissionTaux: tauxCommission(),
           contratId: e.contratId, periodeDebut: x.periodeDebut, periodeFin: x.periodeFin,
         },
       });

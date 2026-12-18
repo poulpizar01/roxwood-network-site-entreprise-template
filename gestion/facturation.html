@@ -102,6 +102,11 @@
           <input type="text" id="reglages-rib" maxlength="60" autocomplete="off">
           <p class="champ-aide">Proposé sur chaque nouvelle facture, y compris celles créées automatiquement par un contrat. Vide : aucun RIB n’est affiché. Les factures déjà créées ne changent pas.</p>
         </div>
+        <div class="champ" style="max-width:520px;margin:0 0 18px;">
+          <label for="reglages-commission">Commission de l’émetteur</label>
+          <div class="champ-pourcentage" style="max-width:160px;"><input type="number" id="reglages-commission" min="0" max="100" step="0.1" value="0" aria-describedby="reglages-commission-aide"></div>
+          <p class="champ-aide" id="reglages-commission-aide">Part des articles d’une facture saisie à la main, après réduction et hors livraison, versée à l’employé choisi comme émetteur. Le taux est figé sur chaque facture à son émission. À 0 %, aucune commission n’est versée.<span class="cache" id="reglages-commission-droit"> Le changer demande aussi la permission « Gérer la paie ».</span></p>
+        </div>
         <button type="submit" class="btn btn-or" id="bouton-enregistrer-reglages-facturation">Enregistrer</button>
       </form>
     </section>
@@ -282,6 +287,13 @@
           </div>
         </div>
 
+        <!-- commission (commission.ts) : facture saisie à la main et qui porte un taux ; jamais sur le document du client -->
+        <div class="champ cache" id="facture-emetteur-champ">
+          <label for="facture-emetteur">Émetteur <small>facultatif</small></label>
+          <select id="facture-emetteur" aria-describedby="facture-emetteur-aide"></select>
+          <p class="champ-aide" id="facture-emetteur-aide">Employé qui touche la commission de cette facture. Il peut être différent de vous.</p>
+        </div>
+
         <div class="champ" id="facture-rib-edition">
           <label for="facture-rib">RIB pour le paiement <small>facultatif</small></label>
           <input type="text" id="facture-rib" maxlength="60" autocomplete="off">
@@ -325,6 +337,8 @@
           <div class="cache" id="facture-apercu-reduction-ligne"><span id="facture-apercu-reduction-libelle">Réduction</span><span id="facture-apercu-reduction">-0 $</span></div>
           <div class="total"><span>Total</span><span id="facture-total-apercu">0 $</span></div>
         </div>
+        <!-- encadré interne : ce que la facture verse à l'émetteur, à part du total payé par le client -->
+        <div class="facture-commission cache" id="facture-commission" role="status"></div>
       </div>
       <div class="tiroir-pied" id="facture-pied"></div>
     </form>

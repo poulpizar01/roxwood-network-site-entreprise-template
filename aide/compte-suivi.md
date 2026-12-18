@@ -12,7 +12,7 @@ La page Mon compte montre, à gauche, ce que vous pouvez consulter. Chaque bloc 
 :::
 
 ::: si module:dot
-- **Mes fiches de paie** affiche une ligne par semaine publiée par la comptabilité : salaire, prime éventuelle et total, plus les heures de service. L'étiquette **Payée** ou **À régler** indique si la fiche est réglée. Une fiche n'apparaît qu'après sa publication : si votre semaine manque, la comptabilité ne l'a pas encore publiée.
+- **Mes fiches de paie** affiche une ligne par semaine publiée par la comptabilité : salaire, commission et prime éventuelles, et total, plus les heures de service. L'étiquette **Payée** ou **À régler** indique si la fiche est réglée. Une fiche n'apparaît qu'après sa publication : si votre semaine manque, la comptabilité ne l'a pas encore publiée.
 :::
 
 - **Mes sanctions** liste les sanctions reçues, avec leur date et leur note.

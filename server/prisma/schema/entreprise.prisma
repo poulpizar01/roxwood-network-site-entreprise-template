@@ -197,6 +197,12 @@ model Facture {
   issueDuDevis   Boolean   @default(false) @map("issue_du_devis")
   devisRefuseLe  DateTime? @map("devis_refuse_le") @db.Timestamptz(6)
   devisRefusePar String?   @map("devis_refuse_par") @db.VarChar(100) // pseudo Discord du client qui a refusé en ligne ; null : refusé à la main par l'équipe
+  // commission (commission.ts) : émetteur choisi à la main (fiche RH, sans relation Prisma), taux figé à l'émission en dixièmes de
+  // pour cent (null : facture sans commission), trace des changements d'émetteur [{ le, compteId, emetteurId }]. Le montant n'est pas
+  // stocké : il se déduit des montants de la facture, donc suit leur correction et n'est compté qu'une fois.
+  emetteurId      Int?  @map("emetteur_id")
+  commissionTaux  Int?  @map("commission_taux")
+  emetteurJournal Json? @map("emetteur_journal")
   majLe          DateTime  @default(now()) @updatedAt @map("maj_le") @db.Timestamptz(6)
   // signature par le client (accusé de lecture prouvé par sa connexion Discord) : lien à usage unique valable 7 jours,
   // jeton effacé une fois signée ; copie figée du document au moment de la signature (jamais rejouée si la facture
@@ -210,6 +216,7 @@ model Facture {
   echeances      Echeance[]   @relation("EcheanceFacturee") // échéances de contrat qu'elle règle (une facture peut couvrir plusieurs périodes)
   planPaiement   Echeancier?  @relation("FacturePaiement") // règlement en plusieurs fois de cette facture
 
+  @@index([emetteurId])
   @@index([source, dateFacture(sort: Desc)])
   @@index([dateFacture(sort: Desc)])
   @@index([compteId])
