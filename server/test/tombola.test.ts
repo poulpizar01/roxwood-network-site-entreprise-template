@@ -1,5 +1,5 @@
 // ENTREPRISE — tombolas (tombola.ts) : tickets au palier, tirage (un lot au plus par personne, poids des tickets), ressemblance
-// avec un employé, limites de tickets, tirage définitif et section de l'accueil échappée. Base réelle, lignes « zz-test » retirées.
+// avec un employé (ID Unique d'abord), modification d'un participant, limites de tickets, tirage définitif et section de l'accueil échappée. Base réelle, lignes « zz-test » retirées.
 import nodeTest, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { moduleActif } from '../src/socle/site.js';
@@ -8,7 +8,7 @@ import { prisma } from '../src/socle/db.js';
 import { declarerParametres } from '../src/socle/parametres.js';
 import { entreprise } from '../src/entreprise/index.js';
 import {
-  ajouterParticipant, annulerTirage, creerTombola, detailTombola, injecterTombolas, listerTombolas, modifierTombola, purgerTombolas, ressemblance, retirerParticipant, supprimerTombola, ticketsGagnes, tirer, tirerTombola, tombolasVitrine,
+  ajouterParticipant, annulerTirage, creerTombola, detailTombola, injecterTombolas, listerTombolas, modifierParticipant, modifierTombola, purgerTombolas, employeProche, ressemblance, retirerParticipant, supprimerTombola, ticketsGagnes, tirer, tirerTombola, tombolasVitrine,
 } from '../src/entreprise/tombola.js';
 
 declarerParametres(entreprise.parametres);   // comme au démarrage : les classements lisent l'objectif d'équipe
@@ -41,6 +41,15 @@ test('ressemblance : casse, accents et ordre prénom/nom ignorés', () => {
   assert.equal(ressemblance('Elodie Martinez', fiches), null);
 });
 
+test('employé : une fiche à vrai ID Unique se compare par lui seul, une fiche à ID provisoire par le nom', () => {
+  const fiches = [{ prenom: 'Marc', nom: 'Olsen', idUnique: '112', idProvisoire: false }, { prenom: 'Léa', nom: 'Roux', idUnique: 'PROV-B12', idProvisoire: true }];
+  assert.deepEqual(employeProche('Quelqu’un', '112', fiches), { nom: 'Marc Olsen', par: 'id' });
+  assert.deepEqual(employeProche('Quelqu’un', '0112', fiches), { nom: 'Marc Olsen', par: 'id' });   // zéros de tête ignorés
+  assert.equal(employeProche('marc OLSEN', '113', fiches), null);   // homonyme, autre ID : une autre personne
+  assert.deepEqual(employeProche('roux léa', '114', fiches), { nom: 'Léa Roux', par: 'nom' });
+  assert.equal(employeProche('Léa Rousse', '114', fiches), null);
+});
+
 const demain = () => new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
 const AUTEUR = { compteId: 1, nom: 'zz-test' };
 
@@ -69,6 +78,35 @@ test('tout public : limites, même personne sur une ligne, tirage définitif, ac
   await assert.rejects(tirerTombola(id), /déjà tirée/);
   await assert.rejects(ajouterParticipant(id, { nom: 'Trop tard', idUnique: '900003', telephone: '555-0103', tickets: 1 }, AUTEUR), /déjà tirée/);
   assert.deepEqual((await detailTombola(id)).gagnants, ['Nora Vidal']);
+});
+
+test('modifier un participant : identité et total de tickets, dans les limites, ligne périmée refusée', async () => {
+  const id = await creerTombola({ nom: 'zz-test modif', publique: true, lots: ['x'], dateTirage: demain(), prix: 50, nbTickets: 10, maxParPersonne: 6 });
+  await ajouterParticipant(id, { nom: 'zz-test Ana', idUnique: '900020', telephone: '555-0120', tickets: 3, confirmer: true }, AUTEUR);
+  await ajouterParticipant(id, { nom: 'zz-test Bob', idUnique: '900021', telephone: '555-0121', tickets: 2, confirmer: true }, AUTEUR);
+  const ligne = async (idUnique: string) => (await detailTombola(id)).saisis.find(p => p.idUnique === idUnique)!;
+  const modifier = async (idUnique: string, champs: Record<string, unknown>) => {
+    const p = await ligne(idUnique);
+    const avant = { nom: p.nom, idUnique: p.idUnique, telephone: p.telephone, tickets: p.tickets };
+    return modifierParticipant(id, p.id, { ...avant, ...champs, avant, confirmer: true });
+  };
+  await modifier('900020', { nom: 'zz-test Anna', idUnique: '900022', telephone: '555-0199', tickets: 5 });
+  const a = await ligne('900022');
+  assert.deepEqual([a.nom, a.telephone, a.tickets, a.saisiPar], ['zz-test Anna', '555-0199', 5, 'zz-test']);
+  await modifier('900022', { tickets: 1 });   // un total plus bas
+  assert.equal((await ligne('900022')).tickets, 1);
+  await assert.rejects(modifier('900022', { tickets: 0 }), /Nombre de tickets/);
+  await assert.rejects(modifier('900022', { tickets: 7 }), /6 tickets par personne/);
+  await assert.rejects(modifier('900022', { idUnique: '900021' }), /déjà celui de zz-test Bob/);
+  await modifier('900022', { tickets: 6 });
+  await assert.rejects(modifier('900021', { tickets: 5 }), /reste que 4/);   // 10 - 6 pour les autres
+  // la page affichait une ligne qui a changé depuis (autre saisie, double envoi) : refusé
+  const b = await ligne('900021');
+  const avant = { nom: b.nom, idUnique: b.idUnique, telephone: b.telephone, tickets: b.tickets - 1 };
+  await assert.rejects(modifierParticipant(id, b.id, { ...avant, tickets: 3, avant, confirmer: true }), /vient d’être modifiée/);
+  assert.deepEqual([(await detailTombola(id)).tickets], [8]);
+  await tirerTombola(id);
+  await assert.rejects(modifier('900021', { tickets: 1 }), /déjà tirée/);
 });
 
 test('saisie refusée : date passée, sans lot, sans ticket au tirage', async () => {

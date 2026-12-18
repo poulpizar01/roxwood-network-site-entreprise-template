@@ -69,14 +69,12 @@ function dessinerDetail(t) {
   const gagnants = t.tireeLe ? `<div class="tombola-gagnants"><strong>Tirée le ${jour(t.tireeLe)}</strong><ol>${t.lots.map((l, i) => `<li><span>${i ? `${i + 1}e` : '1er'} lot : ${echapper(l)}</span><b>${echapper(t.gagnants[i] ?? 'personne')}</b></li>`).join('')}</ol></div>` : '';
   let table, note = '';
   if (t.publique) {
-    const gerer = PEUT_ORGANISER && !t.tireeLe, reste = !t.nbTickets || t.tickets < t.nbTickets;
-    const encore = (p, i) => (!reste ? '' : t.maxParPersonne && p.tickets >= t.maxParPersonne ? '<span class="champ-aide">Maximum atteint</span>'
-      : `<button type="button" class="btn btn-petit btn-fantome" data-encore="${i}" aria-label="Ajouter des tickets à ${echapper(p.nom)}">${gestion.ico('plus')} Tickets</button>`);
-    const actions = (p, i) => `<span class="tombola-ligne-actions">${encore(p, i)}<button type="button" class="actions-icone actions-icone--erreur" data-retirer-participant="${i}" aria-label="Retirer ${echapper(p.nom)}">${gestion.ico('trash')}</button></span>`;
+    const gerer = PEUT_ORGANISER && !t.tireeLe;
+    const actions = (p, i) => `<span class="tombola-ligne-actions"><button type="button" class="actions-icone" data-modifier-participant="${i}" aria-label="Modifier ${echapper(p.nom)}">${gestion.ico('pencil')}</button><button type="button" class="actions-icone actions-icone--erreur" data-retirer-participant="${i}" aria-label="Retirer ${echapper(p.nom)}">${gestion.ico('trash')}</button></span>`;
     table = tableau([['Participant'], ['ID Unique'], ['Téléphone'], ['Saisi par'], ['Tickets', 1], ['Montant', 1], ...(gerer ? [['', 1]] : [])],
       t.saisis.map((p, i) => [echapper(p.nom), echapper(p.idUnique || '—'), echapper(p.telephone || '—'), echapper(p.saisiPar || '—'), nb(p.tickets), `${nb(p.tickets * t.prix)} $`, ...(gerer ? [actions(p, i)] : [])]),
       [pl(t.participants, 'participant'), '', '', '', nb(t.tickets), `${nb(t.tickets * t.prix)} $`, ...(gerer ? [''] : [])], 'Aucun participant pour le moment.');
-    if (!t.tireeLe) note = 'Un employé ne peut pas participer à une tombola tout public : le site compare le nom saisi aux fiches des employés et demande une confirmation en cas de ressemblance.';
+    if (!t.tireeLe) note = 'Un employé ne peut pas participer à une tombola tout public : le site compare l’ID Unique saisi à ceux des fiches d’employés actives (le nom, pour une fiche qui n’a pas encore son vrai ID Unique) et demande une confirmation s’il correspond.';
   } else if (t.tireeLe) {
     table = tableau([['Employé'], ['Tickets', 1]], t.employes.map(e => [echapper(e.nom), nb(e.tickets)]),
       [pl(t.participants, 'participant'), nb(t.tickets)], 'Aucun participant.');
@@ -270,23 +268,46 @@ $t('form-tombola').addEventListener('submit', async e => {
 });
 
 // ---- participants ----
-function ressemblance(nom) {
-  $t('p-ressemblance').classList.toggle('cache', !nom);
-  $t('p-pied').classList.toggle('cache', !!nom);
-  if (nom) $t('p-ressemblance-texte').textContent = `« ${nom} » correspond à une fiche d’employé active. Les employés ne peuvent pas participer à une tombola tout public.`;
+let EDITE = null;   // le participant en cours de modification ; null : un ajout
+function ressemblance(r) {
+  $t('p-ressemblance').classList.toggle('cache', !r);
+  $t('p-pied').classList.toggle('cache', !!r);
+  if (!r) return;
+  $t('p-ressemblance').dataset.par = r.par;
+  $t('p-ressemblance-titre').textContent = r.par === 'id' ? 'Cet ID Unique est celui d’un employé' : 'Ce nom ressemble à celui d’un employé';
+  $t('p-ressemblance-texte').textContent = `${r.par === 'id' ? `L’ID Unique ${$t('p-id').value.trim()} est celui de ${r.nom}, employé actif.`
+    : `«\u00a0${$t('p-nom').value.trim()}\u00a0» ressemble à ${r.nom}, employé actif dont la fiche n’a pas encore son vrai ID Unique.`} Les employés ne peuvent pas participer à une tombola tout public.`;
 }
-// nouveau participant, ou (avec sa ligne) des tickets de plus pour quelqu'un qui en a déjà
+const ticketsEtMontant = n => `${pl(n, 'ticket')}, ${nb(n * TOMBOLA.prix)} $`;
+function bilan() {
+  const v = $t('p-tickets').value.trim();
+  $t('p-bilan-apres').textContent = `Après : ${/^\d+$/.test(v) && Number(v) >= 1 ? ticketsEtMontant(Number(v)) : '—'}`;
+}
+// ce que le champ des tickets accepte pour cette ligne : son TOTAL, dans le maximum par personne et les tickets restants
+function aideTotal(p) {
+  const t = TOMBOLA, restants = t.nbTickets ? t.nbTickets - t.tickets : null;
+  const limite = Math.min(t.maxParPersonne || Infinity, restants === null ? Infinity : restants + p.tickets);
+  const details = [t.maxParPersonne && `${t.maxParPersonne} au plus par personne`, restants !== null && `${pl(restants, 'ticket')} restant${restants > 1 ? 's' : ''}`].filter(Boolean);
+  return `Son total, pas un ajout${Number.isFinite(limite) ? ` : de 1 à ${nb(limite)}` : ''}${details.length ? ` (${details.join(', ')})` : ''}. Pour lui retirer tous ses tickets, retirez-le de la liste.`;
+}
+// sans ligne : un nouveau participant (ses tickets s'ajoutent à sa ligne si son ID Unique y est déjà) ; avec : sa modification
 function ouvrirParticipant(p) {
+  EDITE = p ?? null;
   gestion.message('zone-message-participant', '');
   $t('form-participant').reset(); ressemblance(null);
-  $t('titre-participant').textContent = p ? 'Ajouter des tickets' : 'Ajouter un participant';
-  $t('p-nom').value = p?.nom ?? ''; $t('p-id').value = p?.idUnique ?? ''; $t('p-tel').value = p?.telephone ?? '';
-  $t('p-nom').readOnly = !!p; $t('p-id').readOnly = !!p?.idUnique;
-  const max = TOMBOLA?.maxParPersonne;
-  $t('p-deja').classList.toggle('cache', !p);
-  if (p) $t('p-deja').textContent = `Déjà ${pl(p.tickets, 'ticket')}${max ? ` : ${max - p.tickets} de plus au maximum` : ''}.`;
+  $t('titre-participant').textContent = p ? 'Modifier le participant' : 'Ajouter un participant';
+  $t('p-valider').textContent = p ? 'Enregistrer' : 'Ajouter';
+  $t('p-quand-meme').textContent = p ? 'Enregistrer quand même' : 'Ajouter quand même';
+  $t('p-nom').value = p?.nom ?? ''; $t('p-id').value = p?.idUnique ?? ''; $t('p-tel').value = p?.telephone ?? ''; $t('p-tickets').value = p?.tickets ?? 1;
+  for (const id of ['p-contexte', 'p-deja', 'p-bilan']) $t(id).classList.toggle('cache', !p);
+  if (p) {
+    $t('p-contexte').textContent = `Saisi par ${p.saisiPar || '—'}`;
+    $t('p-deja').textContent = aideTotal(p);
+    $t('p-bilan-avant').textContent = `Avant : ${ticketsEtMontant(p.tickets)}`;
+    bilan();
+  }
   $t('tiroir-participant').classList.remove('cache');
-  $t(!p ? 'p-nom' : !p.idUnique ? 'p-id' : 'p-tickets').focus();
+  $t(p ? 'p-tickets' : 'p-nom').focus();
 }
 $t('bouton-participant').addEventListener('click', () => ouvrirParticipant());
 $t('tombola-contenu').addEventListener('click', async e => {
@@ -299,30 +320,42 @@ $t('tombola-contenu').addEventListener('click', async e => {
     await charger();
     return;
   }
-  const b = e.target.closest('[data-encore]');
-  if (b) ouvrirParticipant(TOMBOLA.saisis[Number(b.dataset.encore)]);
+  const b = e.target.closest('[data-modifier-participant]');
+  if (b) ouvrirParticipant(TOMBOLA.saisis[Number(b.dataset.modifierParticipant)]);
 });
 for (const id of ['p-nom', 'p-id']) $t(id).addEventListener('input', () => ressemblance(null));
-$t('p-modifier').addEventListener('click', () => { ressemblance(null); $t('p-nom').focus(); $t('p-nom').select(); });
+$t('p-tickets').addEventListener('input', () => { if (EDITE) bilan(); });
+$t('p-corriger').addEventListener('click', () => {
+  const champ = $t($t('p-ressemblance').dataset.par === 'id' ? 'p-id' : 'p-nom');
+  ressemblance(null); champ.focus(); champ.select();
+});
 const simplifier = v => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().replace(/\s+/g, ' ');
 const boutonsAjout = occupe => document.querySelectorAll('#p-pied [type=submit], #p-quand-meme').forEach(b => { b.disabled = occupe; });
 async function ajouter(confirmer) {
   gestion.message('zone-message-participant', '');
   boutonsAjout(true);
-  const nom = $t('p-nom').value, idUnique = $t('p-id').value;
-  // tickets que la page connaît à cette personne : le serveur refuse s'il en a d'autres (saisie déjà passée)
+  const nom = $t('p-nom').value, idUnique = $t('p-id').value, champs = { nom, idUnique, telephone: $t('p-tel').value, tickets: $t('p-tickets').value, confirmer };
+  // ajout : tickets que la page connaît à cette personne ; modification : la ligne telle qu'affichée. Le serveur refuse
+  // si elle a changé entre-temps (saisie déjà passée, double envoi)
   const deja = TOMBOLA.saisis.find(p => (p.idUnique ? p.idUnique === idUnique.trim() : simplifier(p.nom) === simplifier(nom)))?.tickets ?? 0;
+  const p = EDITE;
   try {
-    const r = await socle.api(`/api/tombolas/${ID_TOMBOLA}/participants`, { method: 'POST', body: { nom, idUnique, telephone: $t('p-tel').value, tickets: $t('p-tickets').value, deja, confirmer } });
+    const r = p
+      ? await socle.api(`/api/tombolas/${ID_TOMBOLA}/participants/${p.id}`, { method: 'PUT', body: { ...champs, avant: { nom: p.nom, idUnique: p.idUnique, telephone: p.telephone, tickets: p.tickets } } })
+      : await socle.api(`/api/tombolas/${ID_TOMBOLA}/participants`, { method: 'POST', body: { ...champs, deja } });
     boutonsAjout(false);
-    if (r.ressemblance) { ressemblance(r.ressemblance); $t('p-modifier').focus(); return; }
+    if (r.ressemblance) { ressemblance(r.ressemblance); $t('p-corriger').focus(); return; }
     fermer($t('tiroir-participant'));
-    gestion.notifier($t('p-nom').readOnly ? 'Tickets ajoutés' : 'Participant ajouté');
+    gestion.notifier(p ? 'Participant modifié' : deja ? 'Tickets ajoutés' : 'Participant ajouté');
     await charger();
   } catch (e) {
     gestion.message('zone-message-participant', e.message);
-    // coupure (status 0) : la saisie est peut-être passée ; on garde `deja` d'avant pour que le serveur refuse un doublon
-    if (e.status !== 0) await charger();   // sinon la liste (et `deja`) repart de ce que le site a réellement enregistré
+    // coupure (status 0) : la saisie est peut-être passée ; on garde ce que la page savait pour que le serveur refuse un doublon
+    if (e.status !== 0) {
+      await charger();   // sinon la liste repart de ce que le site a réellement enregistré
+      const ligne = p && TOMBOLA.saisis.find(x => x.id === p.id);
+      if (ligne) { EDITE = ligne; $t('p-deja').textContent = aideTotal(ligne); $t('p-bilan-avant').textContent = `Avant : ${ticketsEtMontant(ligne.tickets)}`; }
+    }
     boutonsAjout(false);
   }
 }

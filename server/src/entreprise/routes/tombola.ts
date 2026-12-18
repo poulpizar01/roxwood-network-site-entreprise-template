@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { peut } from '../../socle/droits.js';
 import { body, intParam, permission } from '../../socle/http.js';
 import { traiter } from '../refus.js';
-import { ajouterParticipant, annulerTirage, creerTombola, detailTombola, listerTombolas, modifierTombola, optionsTombola, retirerParticipant, supprimerTombola, ticketsQuota, tirerTombola } from '../tombola.js';
+import { ajouterParticipant, annulerTirage, creerTombola, detailTombola, listerTombolas, modifierParticipant, modifierTombola, optionsTombola, retirerParticipant, supprimerTombola, ticketsQuota, tirerTombola } from '../tombola.js';
 
 export const tombola = Router();
 
@@ -28,6 +28,9 @@ tombola.delete('/api/tombolas/:id', ...permission('tombola'), traiter(async (req
 tombola.delete('/api/tombolas/:id/participants/:participant', ...permission('tombola'), traiter(async (req, res) => {
   await retirerParticipant(intParam(req, 'id'), intParam(req, 'participant'));
   res.json({ ok: true });
+}));
+tombola.put('/api/tombolas/:id/participants/:participant', ...permission('tombola'), traiter(async (req, res) => {
+  res.json(await modifierParticipant(intParam(req, 'id'), intParam(req, 'participant'), body(req)));
 }));
 tombola.post('/api/tombolas/:id/participants', ...permission('tombola'), traiter(async (req, res) => {
   res.json(await ajouterParticipant(intParam(req, 'id'), body(req), { compteId: req.compte.id, nom: req.compte.nom || req.compte.pseudo }));

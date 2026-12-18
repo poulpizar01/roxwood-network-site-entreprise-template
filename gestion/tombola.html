@@ -98,7 +98,7 @@
     </div>
   </div>
 
-  <!-- ajouter un participant (tombola tout public) -->
+  <!-- ajouter ou modifier un participant (tombola tout public) -->
   <div class="modale-fond tiroir-fond cache" id="tiroir-participant" data-echap>
     <div class="tiroir tiroir-tombola" role="dialog" aria-modal="true" aria-labelledby="titre-participant">
       <div class="tiroir-entete">
@@ -108,19 +108,20 @@
       <form class="tiroir-form" id="form-participant" novalidate>
         <div class="tiroir-corps">
           <div id="zone-message-participant" role="status"></div>
+          <p class="champ-aide cache" id="p-contexte"></p>
           <div class="champ"><label for="p-nom">Nom du participant</label><input type="text" id="p-nom" maxlength="80" autocomplete="off"></div>
           <div class="champ-deux">
             <div class="champ"><label for="p-id">ID Unique</label><input type="text" id="p-id" inputmode="numeric" maxlength="12" autocomplete="off"></div>
             <div class="champ"><label for="p-tel">Téléphone</label><input type="tel" id="p-tel" maxlength="20" autocomplete="off"></div>
           </div>
-          <div class="champ"><label for="p-tickets">Nombre de tickets</label><input type="number" id="p-tickets" min="1" step="1" value="1" aria-describedby="p-deja"><p class="champ-aide cache" id="p-deja"></p></div>
+          <div class="champ"><label for="p-tickets">Nombre de tickets</label><input type="number" id="p-tickets" min="1" step="1" value="1" aria-describedby="p-deja"><p class="champ-aide cache" id="p-deja"></p><p class="tombola-bilan cache" id="p-bilan" aria-live="polite"><span id="p-bilan-avant"></span><strong id="p-bilan-apres"></strong></p></div>
           <div class="tombola-ressemblance cache" id="p-ressemblance" role="alert">
-            <strong>Ce nom ressemble à celui d’un employé</strong>
+            <strong id="p-ressemblance-titre">Ce nom ressemble à celui d’un employé</strong>
             <p id="p-ressemblance-texte"></p>
-            <div class="tombola-choix"><button type="button" class="btn btn-petit btn-or" id="p-modifier">Modifier le nom</button><span class="tombola-espace"></span><button type="button" class="btn btn-petit btn-danger" id="p-quand-meme">Ajouter quand même</button></div>
+            <div class="tombola-choix"><button type="button" class="btn btn-petit btn-or" id="p-corriger">Corriger la saisie</button><span class="tombola-espace"></span><button type="button" class="btn btn-petit btn-danger" id="p-quand-meme">Ajouter quand même</button></div>
           </div>
         </div>
-        <div class="tiroir-pied tombola-pied" id="p-pied"><button type="submit" class="btn btn-or">Ajouter</button></div>
+        <div class="tiroir-pied tombola-pied" id="p-pied"><button type="submit" class="btn btn-or" id="p-valider">Ajouter</button></div>
       </form>
     </div>
   </div>

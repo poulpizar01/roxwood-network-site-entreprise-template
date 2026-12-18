@@ -49,6 +49,19 @@ export function ressemblance(nom: string, fiches: { prenom: string; nom: string 
   return f ? `${f.prenom} ${f.nom}` : null;
 }
 
+// le participant est-il un employé actif ? Une fiche qui a son vrai ID Unique se compare SEULEMENT par lui (un homonyme
+// au même nom mais à l'ID différent est une autre personne) ; une fiche à ID provisoire (PROV-…), par le nom
+const idCompare = (v: string) => v.trim().toLowerCase().replace(/^0+(?=\d)/, '');
+export type Proche = { nom: string; par: 'id' | 'nom' };
+export function employeProche(nom: string, idUnique: string, fiches: { prenom: string; nom: string; idUnique: string; idProvisoire: boolean }[]): Proche | null {
+  const parId = fiches.find(f => !f.idProvisoire && idCompare(f.idUnique) === idCompare(idUnique));
+  if (parId) return { nom: `${parId.prenom} ${parId.nom}`, par: 'id' };
+  const parNom = ressemblance(nom, fiches.filter(f => f.idProvisoire));
+  return parNom ? { nom: parNom, par: 'nom' } : null;
+}
+const procheActif = async (nom: string, idUnique: string) =>
+  employeProche(nom, idUnique, await prisma.employe.findMany({ where: { statut: 'actif' }, select: { prenom: true, nom: true, idUnique: true, idProvisoire: true } }));
+
 // ---------- saisie ----------
 const entierEntre = (v: unknown, min: number, max: number, quoi: string): number => {
   const n = Number(v);
@@ -174,7 +187,8 @@ export async function supprimerTombola(id: number): Promise<void> {
   viderCacheAccueil();
 }
 
-export async function ajouterParticipant(id: number, b: Record<string, unknown>, auteur: { compteId: number; nom: string }): Promise<{ ressemblance?: string }> {
+// nom, ID Unique et téléphone d'un participant, à l'ajout comme à la modification
+function lireParticipant(b: Record<string, unknown>) {
   const nom = String(b.nom ?? '').trim().replace(/\s+/g, ' ');
   if (!nom || nom.length > PARTICIPANT_MAX) throw new Refus(`Indiquez le nom du participant (${PARTICIPANT_MAX} caractères au plus).`);
   const tickets = entierEntre(b.tickets, 1, 100_000, 'Nombre de tickets');
@@ -182,10 +196,13 @@ export async function ajouterParticipant(id: number, b: Record<string, unknown>,
   if (!/^\d{1,12}$/.test(idUnique)) throw new Refus('Indiquez l’ID Unique du participant : des chiffres, par exemple 42.');
   const telephone = String(b.telephone ?? '').trim();
   if (!/^[\d ().+-]{3,20}$/.test(telephone)) throw new Refus('Indiquez le numéro de téléphone du participant (20 caractères au plus).');
+  return { nom, tickets, idUnique, telephone };
+}
+
+export async function ajouterParticipant(id: number, b: Record<string, unknown>, auteur: { compteId: number; nom: string }): Promise<{ ressemblance?: Proche }> {
+  const { nom, tickets, idUnique, telephone } = lireParticipant(b);
   if (b.confirmer !== true) {
-    const fiches = await prisma.employe.findMany({ where: { statut: 'actif' }, select: { prenom: true, nom: true, idUnique: true } });
-    const parId = fiches.find(f => f.idUnique === idUnique);
-    const proche = parId ? `${parId.prenom} ${parId.nom}` : ressemblance(nom, fiches);
+    const proche = await procheActif(nom, idUnique);
     if (proche) return { ressemblance: proche };
   }
   await prisma.$transaction(async tx => {
@@ -206,6 +223,36 @@ export async function ajouterParticipant(id: number, b: Record<string, unknown>,
       create: { tombolaId: id, cle, nom, idUnique, telephone, tickets, compteId: auteur.compteId, saisiPar: auteur.nom },
       update: { cle, idUnique, telephone, tickets: deja + tickets, compteId: auteur.compteId, saisiPar: auteur.nom },
     });
+  });
+  viderCacheAccueil();
+  return {};
+}
+
+// tout se corrige sur une ligne : nom, ID Unique, téléphone, et le TOTAL de ses tickets (1 au moins : pour 0, on le retire).
+// `avant` : la ligne telle que la page l'affichait ; si elle a changé entre-temps (autre saisie, double envoi), on refuse.
+export async function modifierParticipant(id: number, participantId: number, b: Record<string, unknown>): Promise<{ ressemblance?: Proche }> {
+  const { nom, tickets, idUnique, telephone } = lireParticipant(b);
+  const avant = (b.avant && typeof b.avant === 'object' ? b.avant : {}) as Record<string, unknown>;
+  const actuelle = await prisma.participantTombola.findFirst({ where: { id: participantId, tombolaId: id }, select: { idUnique: true, nom: true } });
+  // le contrôle « employé » ne se refait que si l'identité change : une ligne déjà confirmée ne redemande rien pour ses tickets
+  if (b.confirmer !== true && actuelle && (idCompare(actuelle.idUnique) !== idCompare(idUnique) || clePersonne(actuelle.nom) !== clePersonne(nom))) {
+    const proche = await procheActif(nom, idUnique);
+    if (proche) return { ressemblance: proche };
+  }
+  await prisma.$transaction(async tx => {
+    const t = await ouverte(tx, id);
+    if (!t.publique) throw new Refus('Les tickets d’une tombola d’employés viennent du quota.', 409);
+    const p = t.participants.find(x => x.id === participantId);
+    if (!p) throw new Refus('Ce participant n’est plus dans la tombola : rechargez la page.', 404);
+    if (avant.nom !== p.nom || avant.idUnique !== p.idUnique || avant.telephone !== p.telephone || Number(avant.tickets) !== p.tickets)
+      throw new Refus(`La ligne de ${p.nom} vient d’être modifiée (${p.tickets} ticket${p.tickets > 1 ? 's' : ''}) : vérifiez la liste, puis recommencez.`, 409);
+    const cle = `#${idUnique}`, autres = t.participants.filter(x => x.id !== p.id);
+    const double = autres.find(x => x.cle === cle) ?? autres.find(x => !x.idUnique && clePersonne(x.nom) === clePersonne(nom));
+    if (double) throw new Refus(double.idUnique ? `L’ID Unique ${idUnique} est déjà celui de ${double.nom} dans cette tombola.` : `${double.nom} est déjà dans la liste, sans ID Unique : complétez plutôt sa ligne.`, 409);
+    if (t.maxParPersonne && tickets > t.maxParPersonne) throw new Refus(`Pas plus de ${t.maxParPersonne} tickets par personne.`, 409);
+    const restants = t.nbTickets === null ? Infinity : t.nbTickets - autres.reduce((s, x) => s + x.tickets, 0);
+    if (tickets > restants) throw new Refus(`Il ne reste que ${restants} ticket${restants > 1 ? 's' : ''} : ${restants} au plus pour ${nom}.`, 409);
+    await tx.participantTombola.update({ where: { id: p.id }, data: { cle, nom, idUnique, telephone, tickets } });
   });
   viderCacheAccueil();
   return {};
