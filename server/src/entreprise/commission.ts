@@ -35,9 +35,9 @@ export type Commission = { factureId: number; montant: number };
 
 /** Commissions dues pour la semaine AAAA-MM-JJ, par fiche : factures saisies à la main, ni devis, ni avoir, ni annulées (une
  *  facture annulée par un avoir passe « annulée »). Une facture non réglée compte, comme dans le chiffre d'affaires. */
-export async function commissionsSemaine(iso: string): Promise<Map<number, Commission[]>> {
+export async function commissionsSemaine(iso: string, db: Prisma.TransactionClient = prisma): Promise<Map<number, Commission[]>> {
   const debut = debutSemaineParis(iso);
-  const factures = await prisma.facture.findMany({
+  const factures = await db.facture.findMany({
     where: { source: 'manuel', nature: 'facture', avoirDeId: null, statutPaiement: { not: 'ANNULEE' }, emetteurId: { not: null }, commissionTaux: { gt: 0 }, dateFacture: { gte: debut, lt: finSemaineParis(debut) } },
     orderBy: { id: 'asc' },
     select: { id: true, emetteurId: true, sousTotal: true, reduction: true, commissionTaux: true },

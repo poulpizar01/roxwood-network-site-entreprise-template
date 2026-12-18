@@ -504,10 +504,10 @@ export async function recevoirFactureMonitoring(e: EvenementBot): Promise<void> 
 // Une commande du bot annulée (details.status = CANCELLED) ne compte plus non plus, ni l'avoir émis avant son annulation (sinon
 // le montant serait déduit deux fois). debut/fin (facultatifs) bornent la recherche des exclusions à la période de l'appelant,
 // qui filtre lui-même dateFacture : sans eux, toute la table est relue.
-export async function facturesComptees(debut?: Date, fin?: Date): Promise<Prisma.FactureWhereInput> {
+export async function facturesComptees(debut?: Date, fin?: Date, db: Prisma.TransactionClient = prisma): Promise<Prisma.FactureWhereInput> {
   const plage = (col: 'f.date_facture' | 'a.date_facture') => debut && fin ? Prisma.sql`AND ${Prisma.raw(col)} >= ${debut} AND ${Prisma.raw(col)} < ${fin}` : Prisma.empty;
   // seules les annulées SANS avoir sont écartées : la liste reste courte, quel que soit le nombre d'avoirs de l'historique
-  const exclues = await prisma.$queryRaw<{ id: number }[]>`SELECT f.id FROM factures f WHERE f.statut_paiement = 'ANNULEE' AND NOT EXISTS (SELECT 1 FROM factures a WHERE a.avoir_de_id = f.id) ${plage('f.date_facture')}
+  const exclues = await db.$queryRaw<{ id: number }[]>`SELECT f.id FROM factures f WHERE f.statut_paiement = 'ANNULEE' AND NOT EXISTS (SELECT 1 FROM factures a WHERE a.avoir_de_id = f.id) ${plage('f.date_facture')}
     UNION SELECT f.id FROM factures f WHERE f.source = 'order' AND f.details ->> 'status' = 'CANCELLED' ${plage('f.date_facture')}
     UNION SELECT a.id FROM factures a JOIN factures f ON f.id = a.avoir_de_id WHERE f.source = 'order' AND f.details ->> 'status' = 'CANCELLED' ${plage('a.date_facture')}`;
   // un devis ne compte nulle part : seule la facture qu'il deviendra compte (nature « facture »)

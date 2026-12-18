@@ -71,8 +71,8 @@ export const enregistrerReleve = (iso: string, colonnes: string[], lignes: strin
   ecrireSemaine(iso, tx => tx.importCompta.create({ data: { type: 'tablettes', semaine: semaineDate(iso), colonnes, lignes, compteId } }));
 
 // ---------- mouvements (recette | depense | retrait) d'une semaine, bruts (table) ----------
-export async function ecrituresBrutes(iso: string) {
-  const e = await prisma.ecritureDot.findMany({ where: { semaine: semaineDate(iso) }, orderBy: { id: 'desc' } });
+export async function ecrituresBrutes(iso: string, db: Prisma.TransactionClient = prisma) {
+  const e = await db.ecritureDot.findMany({ where: { semaine: semaineDate(iso) }, orderBy: { id: 'desc' } });
   return e.map(x => ({ id: x.id, type: x.type, date_ecriture: x.dateEcriture, justificatif: x.justificatif, montant: x.montant }));
 }
 
@@ -207,21 +207,21 @@ export async function resumeDot(iso: string, salariesPrecalcules?: Awaited<Retur
 // Empreinte de tout ce qui nourrit le résumé et le tableau des salariés d'une semaine : mouvements, dernier relevé, primes,
 // ventes, factures comptées (nombre, dernier id, total) et services (nombre, dernière modification : une fin ou une
 // correction change `majLe`). Comparée avant et après le calcul d'une déclaration à figer (construireEtVerrouiller).
-export async function empreinteSemaine(iso: string): Promise<string> {
+export async function empreinteSemaine(iso: string, db: Prisma.TransactionClient = prisma): Promise<string> {
   const { debut, fin } = plageSemaine(iso);
   return JSON.stringify([
-    await ecrituresBrutes(iso),
-    (await prisma.importCompta.findFirst({ where: { type: 'tablettes', semaine: semaineDate(iso) }, orderBy: [{ importeLe: 'desc' }, { id: 'desc' }], select: { id: true } }))?.id ?? null,
-    await prisma.primeEmployeSemaine.findMany({ where: { semaine: semaineDate(iso) }, orderBy: { employeId: 'asc' }, select: { employeId: true, montant: true } }),
-    await prisma.run.aggregate({ where: { creeLe: { gte: debut, lt: fin } }, _count: { _all: true }, _max: { id: true } }),
-    await prisma.facture.aggregate({ where: { dateFacture: { gte: debut, lt: fin }, ...await facturesComptees(debut, fin) }, _count: { _all: true }, _max: { id: true }, _sum: { total: true } }),
-    await prisma.service.aggregate({ where: { debut: { gte: debut, lt: fin } }, _count: { _all: true }, _max: { majLe: true } }),
+    await ecrituresBrutes(iso, db),
+    (await db.importCompta.findFirst({ where: { type: 'tablettes', semaine: semaineDate(iso) }, orderBy: [{ importeLe: 'desc' }, { id: 'desc' }], select: { id: true } }))?.id ?? null,
+    await db.primeEmployeSemaine.findMany({ where: { semaine: semaineDate(iso) }, orderBy: { employeId: 'asc' }, select: { employeId: true, montant: true } }),
+    await db.run.aggregate({ where: { creeLe: { gte: debut, lt: fin } }, _count: { _all: true }, _max: { id: true } }),
+    await db.facture.aggregate({ where: { dateFacture: { gte: debut, lt: fin }, ...await facturesComptees(debut, fin, db) }, _count: { _all: true }, _max: { id: true }, _sum: { total: true } }),
+    await db.service.aggregate({ where: { debut: { gte: debut, lt: fin } }, _count: { _all: true }, _max: { majLe: true } }),
     // un émetteur changé ne bouge ni le nombre ni le total des factures
-    [...await commissionsSemaine(iso)],
+    [...await commissionsSemaine(iso, db)],
     // fiches (grade, statut, dates) et barèmes de paie (rémunérations, paliers communs, quotas) : une promotion ou un
     // changement de barème pendant le calcul changerait la paie figée
-    await prisma.employe.findMany({ orderBy: { id: 'asc' }, select: { id: true, gradeCle: true, statut: true, dateArrivee: true, dateDepart: true } }),
-    await paieGrades(),
+    await db.employe.findMany({ orderBy: { id: 'asc' }, select: { id: true, gradeCle: true, statut: true, dateArrivee: true, dateDepart: true } }),
+    await paieGrades(db),
   ]);
 }
 
@@ -232,7 +232,7 @@ export async function construireEtVerrouiller(iso: string, compteId: number | nu
   if (await estVerrouillee(iso)) throw new Refus('Cette semaine est déjà verrouillée.', 409);
   // lectures successives, sans transaction : si une saisie arrive pendant le calcul, le résumé ne correspondrait plus à ce qui
   // est figé avec lui — on recommence (trois essais), l'empreinte d'avant et d'après devant être identique
-  const empreinte = () => empreinteSemaine(iso);
+  const empreinte = (db?: Prisma.TransactionClient) => empreinteSemaine(iso, db);
   let avant = '', salaries: Awaited<ReturnType<typeof salariesDot>>, resume: Awaited<ReturnType<typeof resumeDot>>, ecritures: Awaited<ReturnType<typeof ecrituresBrutes>>;
   for (let essai = 0; ; essai++) {
     avant = await empreinte();
@@ -247,7 +247,8 @@ export async function construireEtVerrouiller(iso: string, compteId: number | nu
     await prisma.$transaction(async tx => {
       if (await verrouSemaine(tx, iso)) throw new Refus('Cette semaine est déjà verrouillée.', 409);
       // saisie arrivée (et validée) avant que nous prenions le verrou : le résumé calculé serait périmé
-      if (await empreinte() !== avant) throw new Refus('Des saisies ont eu lieu pendant le calcul : réessayez dans un instant.', 409);
+      // relue par la transaction elle-même : une seconde connexion, prise en gardant le verrou, pourrait manquer au pool
+      if (await empreinte(tx) !== avant) throw new Refus('Des saisies ont eu lieu pendant le calcul : réessayez dans un instant.', 409);
       await tx.declarationDot.create({ data: { semaine: semaineDate(iso), statut, compteId, resume, salaries, ecritures } });
     });
   } catch (e) {

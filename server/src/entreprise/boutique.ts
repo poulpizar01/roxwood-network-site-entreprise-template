@@ -357,6 +357,7 @@ export async function annulerCommande(id: number, motifBrut: unknown, compteId: 
 // facture de la commande (articles et livraison figés), envoyée dans le salon du client ; « Facturer de nouveau » après
 // une annulation rétablie : la précédente reste dans Facturation, annulée
 export async function facturerCommande(id: number, compteId: number) {
+  const qui = await nomCompte(compteId);   // lu avant la transaction : une seconde connexion, prise en la tenant, pourrait manquer au pool
   const { facture, c } = await prisma.$transaction(async tx => {
     // commande lue sous verrou de ligne : une annulation ou une modification simultanée passe avant ou après, jamais au milieu
     await tx.$executeRaw`SELECT id FROM commandes WHERE id = ${id} FOR UPDATE`;
@@ -379,7 +380,7 @@ export async function facturerCommande(id: number, compteId: number) {
       },
     });
     const numero = `F-${f.dateFacture.getFullYear()}-${String(f.id).padStart(3, '0')}`;
-    await tx.commande.update({ where: { id }, data: { factureId: f.id, payeeLe: null, journal: avecJournal(c, `Facturée (${numero}) par ${await nomCompte(compteId)}`) } });
+    await tx.commande.update({ where: { id }, data: { factureId: f.id, payeeLe: null, journal: avecJournal(c, `Facturée (${numero}) par ${qui}`) } });
     return { c, facture: await tx.facture.update({ where: { id: f.id }, data: { numeroFacture: numero } }) };
   });
   // la facture existe même si le message ne part pas : « Envoyer sur Discord » reste possible depuis Facturation
@@ -403,10 +404,11 @@ export async function marquerRembourse(id: number, compteId: number): Promise<st
   }
   const avoir = c.factureId ? await prisma.facture.findFirst({ where: { avoirDeId: c.factureId } }) : null;
   if (!avoir || avoir.statutPaiement !== 'A_REMBOURSER') throw new Refus('Rien à rembourser sur cette commande : rechargez la page.', 409);
+  const qui = await nomCompte(compteId);
   await prisma.$transaction(async tx => {
     const { count } = await tx.facture.updateMany({ where: { id: avoir.id, statutPaiement: 'A_REMBOURSER' }, data: { statutPaiement: 'PAYEE' } });
     if (!count) throw new Refus('Ce remboursement vient d’être confirmé par quelqu’un d’autre.', 409);
-    await tx.commande.update({ where: { id }, data: { journal: avecJournal(c, `Remboursement confirmé par ${await nomCompte(compteId)}`) } });
+    await tx.commande.update({ where: { id }, data: { journal: avecJournal(c, `Remboursement confirmé par ${qui}`) } });
   });
   return aviser(c, `Le remboursement de la commande n° ${numeroCommande(id)} (${(-avoir.total).toLocaleString('fr-FR')} $) est confirmé.`);
 }

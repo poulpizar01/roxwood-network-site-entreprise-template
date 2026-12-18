@@ -49,8 +49,8 @@ export function verifierAdminPaliers(acteur: Pick<Compte, 'gradeCle' | 'propriet
 const CLE_PRIMES_VITRINE = 'paie.primes_vitrine';
 
 // Paliers communs d'un domaine, du plus bas au plus haut.
-export async function paliersCommuns(): Promise<Record<DomainePalier, Palier[]>> {
-  const lignes = await prisma.palierPrime.findMany({ orderBy: { seuil: 'asc' } });
+export async function paliersCommuns(db: Prisma.TransactionClient = prisma): Promise<Record<DomainePalier, Palier[]>> {
+  const lignes = await db.palierPrime.findMany({ orderBy: { seuil: 'asc' } });
   const de = (d: DomainePalier) => lignes.filter(l => l.domaine === d).map(l => ({ seuil: l.seuil, prime: l.prime }));
   return { run: de('run'), facture: de('facture') };
 }
@@ -97,8 +97,8 @@ export const primesSurVitrine = (): boolean => reglage(CLE_PRIMES_VITRINE) !== '
 
 // Configuration de paie de chaque grade du site (page Paie) : salaire, taux horaire, quotas ; les paliers sont ceux de
 // tous. Un grade sans ligne de rémunération a les valeurs par défaut (pas de salaire, pas de prime).
-export async function paieGrades() {
-  const [remu, paliers, quotas] = await Promise.all([prisma.remunerationGrade.findMany(), paliersCommuns(), quotasParDomaine()]);
+export async function paieGrades(db: Prisma.TransactionClient = prisma) {
+  const [remu, paliers, quotas] = await Promise.all([db.remunerationGrade.findMany(), paliersCommuns(db), quotasParDomaine(db)]);
   const remuParGrade = new Map(remu.map(r => [r.gradeCle, r]));
   return tousLesGrades().map(g => {
     const r = remuParGrade.get(g.cle);
