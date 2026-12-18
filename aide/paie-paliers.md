@@ -20,7 +20,11 @@ Dans chaque liste, seul le palier le plus haut atteint compte : les paliers ne s
 
 ## Quota des grades
 
-Le quota d'un grade est l'un de ces paliers. Il se choisit dans la fiche du grade, onglet **Grades**. La page Quota affiche pour chacun la prime déjà gagnée et le prochain palier.
+Le quota d'un grade est l'un de ces paliers. Il se choisit dans la fiche du grade, onglet **Grades**.
+
+::: si module:quota
+La page Quota affiche pour chacun la prime déjà gagnée et le prochain palier.
+:::
 
 ## Sur la vitrine
 

@@ -5,6 +5,8 @@ mots-cles: tombola, ticket, tirage, lot, gagnant, participant, annuler, retirage
 ---
 Une tombola est soit **tout public** (les tickets se vendent en jeu et un employé les saisit), soit réservée aux **employés** (les tickets se gagnent au quota). Ce choix ne change plus après la création. Plusieurs tombolas peuvent avoir lieu en même temps.
 
+Au-dessus de la liste, [-Toutes], [-En cours] et [-Tirées] filtrent les tombolas affichées.
+
 ::: si tombola
 ## Créer une tombola
 
@@ -15,7 +17,7 @@ Cliquez sur [Nouvelle tombola], donnez un nom, choisissez pour qui, puis la date
 
 ## Ajouter un participant
 
-Ouvrez la tombola tout public et cliquez sur [Ajouter un participant] : nom, ID Unique, téléphone et nombre de tickets. Pour quelqu'un qui en a déjà, le bouton [Tickets] de sa ligne en ajoute, jusqu'au maximum par personne. L'ID Unique reconnaît la personne d'un achat à l'autre. Si le nom ou l'ID Unique correspond à un employé, le site demande une confirmation : les employés ne participent pas à une tombola tout public.
+Ouvrez la tombola tout public et cliquez sur [Ajouter un participant] : nom, ID Unique, téléphone et nombre de tickets. Pour quelqu'un qui en a déjà, le bouton [-Tickets] de sa ligne en ajoute, jusqu'au maximum par personne (la ligne affiche alors « Maximum atteint »). L'ID Unique reconnaît la personne d'un achat à l'autre. Si le nom ou l'ID Unique correspond à un employé, le site demande une confirmation : les employés ne participent pas à une tombola tout public.
 
 ## Modifier, retirer, supprimer
 
