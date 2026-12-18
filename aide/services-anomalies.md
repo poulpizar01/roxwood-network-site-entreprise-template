@@ -3,7 +3,11 @@ titre: Corriger ou ignorer une anomalie de service
 rubrique: services
 mots-cles: anomalie, service, corriger, ignorer, heures, paie, bot
 ---
-La page **Anomalies** liste les prises et fins de service mal reçues du bot. Tant qu'une ligne n'est pas corrigée ou ignorée, ses heures ne comptent pas dans la paie à l'heure de la DOT.
+La page **Anomalies** liste les prises et fins de service mal reçues du bot. Tant qu'une ligne n'est pas corrigée ou ignorée, ses heures de service ne sont pas comptées.
+
+::: si module:dot
+Ces heures manquent alors aussi dans la paie à l'heure de la DOT.
+:::
 
 ## Lire la liste
 

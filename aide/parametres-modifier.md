@@ -8,7 +8,7 @@ La page Paramètres regroupe les liens et réglages du site. Ils sont rangés pa
 ## Modifier un onglet
 
 ::: etapes
-**Choisissez l'onglet.** Les onglets dépendent de votre site, par exemple **Discord**, **Quota** et **Contrats**.
+**Choisissez l'onglet.** Les onglets dépendent de votre site, par exemple **Discord** et **Quota**.
 **Changez les valeurs.** Le texte « Modifications non enregistrées » apparaît en bas de page dès que vous touchez à un champ.
 **Cliquez sur** [Enregistrer]. Seul l'onglet affiché est enregistré.
 :::
@@ -25,8 +25,14 @@ Sans bot relié, le champ attend l'identifiant Discord. Dans Discord, activez le
 
 - **Liens** : une adresse complète (https://…). Un lien laissé vide masque son bouton sur le site public.
 - **Nom de l'unité vendue** (onglet Quota) : au pluriel (« cartons »), repris dans Quota, Paie et sur la vitrine. Vide : « unités ».
-- **Objectifs de l'onglet Quota** : le total que toute l'équipe vise chaque semaine, pour le run et pour les factures. Avec 0, aucun objectif n’est affiché.
-- **Jours autorisés de l'onglet Contrats** : cliquez sur les jours (Lun à Dim) où un client peut modifier la liste de ses bénéficiaires. Aucun jour coché : il ne peut jamais la modifier.
+
+::: si module:quota
+**Objectifs de l'onglet Quota** : le total que toute l'équipe vise chaque semaine, pour le run et, si le site tient la facturation, pour les factures. Avec 0, aucun objectif n’est affiché.
+:::
+
+::: si module:contrats
+**Jours autorisés de l'onglet Contrats** : cliquez sur les jours (Lun à Dim) où un client peut modifier la liste de ses bénéficiaires. Aucun jour coché : il ne peut jamais la modifier.
+:::
 
 ::: info
 Dans l'onglet **Discord**, un message en haut de page indique si le bot est relié et si des prises de service ont été reçues.
