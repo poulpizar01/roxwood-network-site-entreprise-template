@@ -1253,6 +1253,9 @@ addEventListener('scroll', ev => { if (SELECT_OUVERT && SELECT_OUVERT.flottant.c
 function ameliorerSelect(select, pastille, portee, rechercher) {
   if (!select || select.dataset.ameliore) return;
   select.dataset.ameliore = '1';
+  // un <select> réhabillé (remplirSelect) garde son élément : les écouteurs d'avant partent, sinon l'ancien ouvre et le nouveau referme
+  select.d8Ecouteurs?.abort();
+  const { signal } = select.d8Ecouteurs = new AbortController();
   const enveloppe = document.createElement('span');
   enveloppe.className = 'd8-select-enveloppe';
   select.parentNode.insertBefore(enveloppe, select);
@@ -1266,7 +1269,7 @@ function ameliorerSelect(select, pastille, portee, rechercher) {
     enveloppe.appendChild(pastilleCourante);
     const majPastille = () => { pastilleCourante.style.background = pastille(select.value); };
     majPastille();
-    select.addEventListener('change', majPastille);
+    select.addEventListener('change', majPastille, { signal });
   }
   const flottant = document.createElement('div');
   flottant.className = 'd8-select-flottant cache';
@@ -1293,8 +1296,10 @@ function ameliorerSelect(select, pastille, portee, rechercher) {
   }
 
   function rendreOptions(filtre = '') {
-    const f = filtre.trim().toLowerCase();
-    const options = Array.from(select.options).filter(o => !f || o.textContent.toLowerCase().includes(f));
+    // sans tenir compte des accents ni des majuscules : « lea » trouve « Léa »
+    const simple = t => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+    const f = simple(filtre.trim());
+    const options = Array.from(select.options).filter(o => !f || simple(o.textContent).includes(f));
     zoneOptions.innerHTML = options.length ? options.map(o => `
       <div class="d8-select-option ${o.value === select.value ? 'selectionnee' : ''}${o.disabled ? ' desactivee' : ''}" data-valeur="${echapper(o.value)}"${o.disabled ? ' aria-disabled="true"' : ''}>
         ${pastille ? `<span class="d8-select-pastille" style="background:${pastille(o.value)};"></span>` : ''}
@@ -1352,19 +1357,20 @@ function ameliorerSelect(select, pastille, portee, rechercher) {
     ev.preventDefault();
     select.focus();
     if (SELECT_OUVERT && SELECT_OUVERT.select === select) fermerSelectOuvert(); else ouvrir();
-  });
+  }, { signal });
   select.addEventListener('blur', () => {
     if (!SELECT_OUVERT || SELECT_OUVERT.select !== select) return;
     // le focus peut partir vers le champ de recherche du même menu (flottant) : la liste ne se ferme pas pour ça
     setTimeout(() => { if (SELECT_OUVERT && SELECT_OUVERT.select === select && !flottant.contains(document.activeElement)) fermerSelectOuvert(); }, 120);
-  });
+  }, { signal });
   // En interaction clavier, le select natif reste responsable du choix et de son annonce.
   select.addEventListener('keydown', ev => {
     if (SELECT_OUVERT?.select === select && ev.key !== 'Escape') fermerSelectOuvert();
-  });
+  }, { signal });
 }
 // à appeler avant de recréer des <select> habillés : retire les listes flottantes de l'affichage précédent
 function nettoyerSelectsPortee(portee) {
+  if (SELECT_OUVERT?.flottant.dataset.portee === portee) fermerSelectOuvert();   // sinon une liste retirée resterait « ouverte »
   document.querySelectorAll(`.d8-select-flottant[data-portee="${portee}"]`).forEach(el => el.remove());
 }
 
