@@ -315,7 +315,7 @@ function actionsFacture(f) {
   else if (!["PAID", "PAYEE", "ANNULEE", "A_REMBOURSER"].includes(f.statutPaiement) && !f.avoirDeId && !f.avoirEmis && f.source !== "boutique") {
     items.push(`<button type="button" class="btn btn-fantome" data-exige="factures" data-facture-plusieurs-fois="${f.id}">${gestion.ico("coins")} Payer en plusieurs fois</button>`);
   }
-  // facture d'un contrat avec salon : envoi direct ; sinon l'identifiant du salon est demandé (jamais mémorisé)
+  // salon du contrat ou du client : envoi direct ; sinon son identifiant est demandé (jamais mémorisé)
   if (f.signable && !f.signature?.signeeLe && f.statutPaiement !== "ANNULEE") items.push(`<button type="button" class="btn btn-fantome" data-exige="factures" data-facture-signature="${f.id}">${gestion.ico("pencil")} ${f.signature?.lienEnvoye ? "Renvoyer le lien de confirmation" : "Envoyer le lien de confirmation"}</button>`);
   if (f.statutPaiement !== "ANNULEE") items.push(`<button type="button" class="btn btn-fantome" data-exige="factures" data-facture-discord="${f.id}">${gestion.ico("sync")} Envoyer sur Discord</button>`);
   if (["PAID", "PAYEE"].includes(f.statutPaiement) && !f.avoirDeId && !f.avoirEmis && f.source !== "boutique") {   // boutique : l’avoir naît de l’annulation de la commande
@@ -397,8 +397,8 @@ document.getElementById("facture-pied").addEventListener("click", ev => {
 const SALON_ID_VALIDE = /^\d{15,22}$/;
 
 // Fenêtre dédiée (pas gestion.confirmer, qui n'a pas de champ de saisie) : demande l'identifiant du salon où envoyer une
-// facture sans salon connu. Même recette que gestion.confirmer (focus piégé, Échap annule, focus rendu à l'origine).
-function demanderSalonDiscord({ titre = "Envoyer sur Discord", texte = "Cette facture n’est liée à aucun salon : indiquez l’identifiant du salon Discord où l’envoyer." } = {}) {
+// envoi sans salon utilisable. Même recette que gestion.confirmer (focus piégé, Échap annule, focus rendu à l'origine).
+function demanderSalonDiscord({ titre, texte }) {
   return new Promise(resolve => {
     const avant = document.activeElement;
     const fond = document.createElement("div");
@@ -443,26 +443,16 @@ function demanderSalonDiscord({ titre = "Envoyer sur Discord", texte = "Cette fa
   });
 }
 
-// Envoi sur Discord : salon du contrat directement si la facture en a un (f.salonDiscord), sinon l'identifiant est
-// demandé d'abord — jamais stocké, redemandé à chaque envoi.
-async function envoyerFactureDiscord(id) {
+// Envoi sur Discord : le serveur trouve le salon (contrat, demande, client, rouvert au besoin) ; il ne le demande que s'il
+// n'en a aucun d'utilisable (actionFactureLigne)
+function envoyerFactureDiscord(id) {
   const f = FACTURES_TOUTES.find(x => x.id === id) || (FACTURE_COURANTE?.id === id ? FACTURE_COURANTE : null);
-  let salonId;
-  if (!f?.salonDiscord) {
-    salonId = await demanderSalonDiscord(estDevis(f) ? { texte: "Ce devis n’est lié à aucun salon : indiquez l’identifiant du salon Discord où l’envoyer." } : undefined);
-    if (!salonId) return;
-  }
-  actionFactureLigne(id, "discord", { libelle: estDevis(f) ? "Devis envoyé sur Discord" : "Facture envoyée sur Discord", confirmation: null, corps: salonId ? { salonId } : undefined });
+  actionFactureLigne(id, "discord", { libelle: estDevis(f) ? "Devis envoyé sur Discord" : "Facture envoyée sur Discord", confirmation: null });
 }
-// Demander l'accord du client : un lien personnel, dans le salon de la demande ou du client (demandé s'il n'y en a pas, jamais mémorisé)
-async function demanderAccordDevis(f, { sansConfirmer = false } = {}) {
-  let salonId;
-  if (!f.salonDiscord) {
-    salonId = await demanderSalonDiscord({ titre: "Demander l’accord du client", texte: "Ce devis n’est lié à aucun salon : indiquez l’identifiant du salon Discord où envoyer le lien d’accord." });
-    if (!salonId) return;
-  }
+// Demander l'accord du client : un lien personnel, dans le salon de la demande ou du client
+function demanderAccordDevis(f, { sansConfirmer = false } = {}) {
   const validite = f.dateEcheance ? `jusqu’au ${formaterJourFr(f.dateEcheance)}` : "7 jours";
-  actionFactureLigne(f.id, "signature", { libelle: "Demande d’accord envoyée", corps: salonId ? { salonId } : undefined,
+  return actionFactureLigne(f.id, "signature", { libelle: "Demande d’accord envoyée",
     confirmation: sansConfirmer ? null : { texte: `Un lien personnel, valable ${validite}, est envoyé dans le salon Discord du client. Il y relit le devis, se connecte avec Discord, puis donne son accord ou le refuse ; un nouveau lien remplace l’ancien.`, titre: "Demander l’accord du client ?", bouton: "Envoyer le lien" } });
 }
 
@@ -475,6 +465,12 @@ async function actionFactureLigne(id, route, { libelle, confirmation, corps }) {
     await chargerFactures();
     if (FACTURE_COURANTE?.id === id) await ouvrirFactureForm(id);
   } catch (e) {
+    // aucun salon utilisable : son identifiant est demandé (jamais mémorisé), puis l'envoi repart
+    if (e.data?.salonRequis) {
+      const salonId = await demanderSalonDiscord({ titre: route === "signature" ? "Demander l’accord du client" : "Envoyer sur Discord", texte: e.message });
+      if (salonId) await actionFactureLigne(id, route, { libelle, corps: { salonId } });
+      return;
+    }
     gestion.message("zone-message-modale-facture", "Action impossible : " + e.message);
   }
 }

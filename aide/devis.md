@@ -15,7 +15,7 @@ Un devis se saisit comme une facture, mais **ne compte ni dans le chiffre d'affa
 Cliquez sur [Nouveau devis] (ou **Établir un devis** depuis une demande).
 
 ::: etapes
-**Choisissez le client** Tapez son nom ou son pseudo Discord et prenez-le dans la liste, ou gardez un nom seul, sans compte Discord. « Nouveau client Discord » demande son identifiant.
+**Choisissez le client** Tapez son nom ou son pseudo Discord et prenez-le dans la liste, ou gardez un nom seul, sans compte Discord. « Nouveau client Discord » demande son identifiant. La liste ne propose que les clients venus de ce que vous pouvez consulter : commandes, demandes, devis ou factures.
 **Ajoutez les articles** Tapez quelques lettres dans « Article du catalogue ou ligne libre », puis Entrée : la quantité, puis Entrée pour revenir à la recherche. Prix et poids restent modifiables. [-Livraison] et [-Réduction] s'ajoutent au besoin.
 **Choisissez la validité** Sans limite, 7, 15 ou 30 jours, ou une autre date. « modifier » ouvre la date et le numéro ; sans numéro saisi, le site en attribue un.
 **Créez** [Créer et demander l'accord] envoie aussitôt le lien au client (s'il a un compte Discord) ; [-Créer seulement] garde le devis. La fiche reste ouverte.
@@ -28,7 +28,7 @@ Cliquez sur [Nouveau devis] (ou **Établir un devis** depuis une demande).
 Les boutons du devis sont dans [-Actions], en bas de sa fiche.
 
 ::: etapes
-**Envoyez-le** [-Envoyer sur Discord] poste le devis dans le salon du client. Sans salon connu, le site demande son identifiant.
+**Envoyez-le** [-Envoyer sur Discord] poste le devis dans le salon du client, rouvert au besoin. S'il n'y en a aucun d'utilisable, le site demande l'identifiant d'un salon.
 **Demandez l'accord** [-Demander l'accord du client] envoie un lien personnel. Le client y relit le devis, se connecte avec Discord, puis clique sur « Donner mon accord » ou « Refuser le devis ». Sans date de validité, le lien reste valable 7 jours ; un nouveau lien remplace l'ancien.
 **La suite** Au bon pour accord, la même fiche passe en facture « En attente », datée du jour, et garde son numéro — ou devient une commande, selon le réglage (voir plus bas). Une copie du devis lu par le client est conservée.
 :::

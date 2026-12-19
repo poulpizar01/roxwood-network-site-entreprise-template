@@ -6,6 +6,9 @@ import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import '../src/entreprise/index.js';   // d'abord : charge les routes dans l'ordre voulu (sinon dépendance circulaire)
 import { prisma } from '../src/socle/db.js';
+import { botDiscordConfigure } from '../src/socle/discord.js';
+import { declarerParametres } from '../src/socle/parametres.js';
+import { entreprise } from '../src/entreprise/index.js';
 import { moduleActif } from '../src/socle/site.js';
 import { chargerReglages, definirReglage, reglage } from '../src/socle/reglages.js';
 import { CLES, CLE_SUITE_ACCORD, lignesDeDevis } from '../src/entreprise/boutique.js';
@@ -15,7 +18,7 @@ import { MODULES } from '../src/entreprise/modules.js';
 import { purgerDevis } from '../src/entreprise/purge.js';
 import {
   commanderDevis, contenuMessageFacture, envoyerLienSignature, facturesComptees, infoLienSignature, refuserDevis, refuserDevisEnLigne, remettreDevisEnAttente,
-  signerFacture, transformerDevis,
+  envoyerFactureManuel, SalonRequis, signerFacture, transformerDevis,
 } from '../src/entreprise/facture.js';
 
 const DISCORD = '990000000000000901', AUTRE = '990000000000000902';
@@ -210,3 +213,24 @@ test('un devis établi pour un client Discord ne reçoit de réponse que de lui 
   assert.deepEqual(await signerFacture(j, client), {});
   assert.equal((await prisma.facture.findUniqueOrThrow({ where: { id: f.id } })).nature, 'facture');
 }));
+
+// ---------- salon du client à l'envoi (bot simulé) ----------
+test('envoi à un client Discord : salon demandé s’il n’y en a aucun d’utilisable, saisi accepté, puis recréé par le site', { skip: (!botDiscordConfigure() && 'bot Discord non configuré') || (!moduleActif('boutique') && 'module boutique éteint') }, async () => {
+  declarerParametres(entreprise.parametres);
+  await chargerReglages();
+  const cle = 'site.demandes_categorie_discord', avant = reglage(cle);
+  const d = await devis({ details: { discordId: AUTRE, discordPseudo: 'zz-test-autre' } });
+  try {
+    await definirReglage(cle, null);
+    // salon connu mais supprimé sur Discord, et aucune catégorie pour le recréer
+    await prisma.salonClient.upsert({ where: { discordId: AUTRE }, create: { discordId: AUTRE, salonId: '999999999999999991' }, update: { salonId: '999999999999999991' } });
+    await assert.rejects(envoyerFactureManuel(d.id, ''), SalonRequis);
+    await assert.rejects(envoyerLienSignature(d.id), SalonRequis);
+    assert.equal((await prisma.facture.findUniqueOrThrow({ where: { id: d.id } })).signatureJeton, null, 'rien n’est parti : aucun lien annoncé');
+    await envoyerFactureManuel(d.id, '900000000000000202');
+    await envoyerLienSignature(d.id, '900000000000000202');
+    await definirReglage(cle, '900000000000000101');
+    await envoyerFactureManuel(d.id, '');
+    assert.notEqual((await prisma.salonClient.findUniqueOrThrow({ where: { discordId: AUTRE } })).salonId, '999999999999999991');
+  } finally { await definirReglage(cle, avant); }
+});

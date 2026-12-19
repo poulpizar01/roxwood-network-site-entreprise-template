@@ -3,7 +3,7 @@
 // mouvements, salariés, résumé, verrouillage) vit dans ../dot.ts, partagé avec la tâche planifiée de verrouillage
 // automatique (verrouillage-dot.ts).
 import { Prisma } from '../../generated/prisma/client.js';
-import { Router, type Request as RequeteExpress, type RequestHandler } from 'express';
+import { Router, type Request as RequeteExpress, type RequestHandler, type Response as ReponseExpress } from 'express';
 import { prisma } from '../../socle/db.js';
 import { body, intParam, permission, valide } from '../../socle/http.js';
 import { auDessusDe, gradeDe, peut } from '../../socle/droits.js';
@@ -12,7 +12,7 @@ import {
   ALIAS_NOM_SALARIES, CLE_SOLDE_BANCAIRE, TYPES_ECRITURE, construireEtVerrouiller, corrigerLigneTotale, dernierReleve, ecrituresBrutes,
   ecrireSemaine, enregistrerReleve, estVerrouillee, graphiqueDot, marquerFichePaiePayee, publierFichesPaie, refuserSiVerrouillee, resumeDot, salariesDot, semaineCourante, semaineDate, semaineDemandee,
 } from '../dot.js';
-import { CLE_SUITE_ACCORD, clientDeDetails, clientDesigne, clientsConnus, numeroCommande, raisonSansCommande, suiteAccord, verifierClient, type ClientDiscord } from '../boutique.js';
+import { CLE_SUITE_ACCORD, clientDeDetails, clientDesigne, clientsConnus, numeroCommande, pseudoClient, raisonSansCommande, suiteAccord, verifierClient, type ClientDiscord, type CompteDroits } from '../boutique.js';
 import { CLE_COMMISSION, detailCommission, lireTaux, regularisationsSemaine, tauxCommission, tracerEmetteur, verifierEmetteur } from '../commission.js';
 import { regularisationsRecrutement, sansRecruteurSemaine } from '../prime-recrutement.js';
 import { verifierFacturationContrat } from '../contrats.js';
@@ -25,7 +25,7 @@ import { changerImage, lireImage, retirerOuNettoyer } from './apparence.js';
 import { storage } from '../../socle/storage.js';
 import { moduleActif } from '../../socle/site.js';
 import { paliersCommuns } from '../paie.js';
-import { ajouterArticleCatalogue, ajouterCategorieCatalogue, listeCategoriesCatalogue, renommerCategorieCatalogue, supprimerCategorieCatalogue, ordonnerCatalogue, classementFactures, contratsAvecSalon, CLE_RIB, devisExpire, lireRib, RIB_MAX, ribParDefaut, commanderDevis, envoyerFactureManuel, envoyerLienSignature, factureSignable, infoLienSignature, listerCatalogue, refuserDevis, refuserDevisEnLigne, remettreDevisEnAttente, resumeSignature, signerFacture, transformerDevis, modifierArticleCatalogue, supprimerArticleCatalogue } from '../facture.js';
+import { ajouterArticleCatalogue, ajouterCategorieCatalogue, listeCategoriesCatalogue, renommerCategorieCatalogue, supprimerCategorieCatalogue, ordonnerCatalogue, classementFactures, contratsAvecSalon, CLE_RIB, devisExpire, lireRib, RIB_MAX, ribParDefaut, commanderDevis, envoyerFactureManuel, envoyerLienSignature, SalonRequis, factureSignable, infoLienSignature, listerCatalogue, refuserDevis, refuserDevisEnLigne, remettreDevisEnAttente, resumeSignature, signerFacture, transformerDevis, modifierArticleCatalogue, supprimerArticleCatalogue } from '../facture.js';
 import { Refus, traiter } from '../refus.js';
 import { absente, permissionSi } from '../garde.js';
 import { permissionsInactives } from '../modules.js';
@@ -218,22 +218,25 @@ async function avecAuteurs<T extends { compteId: number | null }>(lignes: T[]) {
 async function contexteFactures(factures: { id: number; contratId: number | null; demandeId: number | null; statutPaiement: string }[]) {
   const ids = (cle: 'contratId' | 'demandeId') => [...new Set(factures.map(f => f[cle]).filter((id): id is number => id !== null))];
   const devisCommandes = factures.filter(f => f.statutPaiement === 'COMMANDE').map(f => f.id);
-  const [avecSalon, demandes, commandes] = await Promise.all([
+  const clients = factures.flatMap(f => clientDeDetails((f as { details?: unknown }).details)?.discordId ?? []);
+  const [avecSalon, salonsClients, demandes, commandes] = await Promise.all([
     contratsAvecSalon(ids('contratId')),
+    clients.length ? prisma.salonClient.findMany({ where: { discordId: { in: clients } }, select: { discordId: true } }) : [],
     ids('demandeId').length ? prisma.demande.findMany({ where: { id: { in: ids('demandeId') } }, select: { id: true, nom: true, salonDiscordId: true } }) : [],
     devisCommandes.length ? prisma.commande.findMany({ where: { devisId: { in: devisCommandes } }, select: { id: true, devisId: true, creeLe: true, saisieParId: true } }) : [],
   ]);
   const auteurs = await prisma.compte.findMany({ where: { id: { in: commandes.flatMap(c => c.saisieParId ?? []) } }, select: { id: true, nom: true, pseudo: true } });
   const parId = new Map(demandes.map(d => [d.id, d]));
+  const clientsAvecSalon = new Set(salonsClients.map(s => s.discordId));
   return (f: { id: number; details?: unknown; contratId: number | null; demandeId: number | null; nature: string; statutPaiement: string; dateEcheance: Date | null; source: string; clientNom: string; avoirDeId: number | null }) => {
     const d = f.demandeId !== null ? parId.get(f.demandeId) : undefined;
     const duContrat = f.contratId !== null && avecSalon.has(f.contratId);
     return {
       demandeNom: d?.nom ?? null,
       expire: devisExpire(f),
-      salonDiscord: duContrat || !!d?.salonDiscordId || !!clientDeDetails(f.details),
+      salonDiscord: duContrat || !!d?.salonDiscordId || clientsAvecSalon.has(clientDeDetails(f.details)?.discordId ?? ''),
       // client Discord choisi à la saisie : le pseudo seul, jamais l'identifiant
-      clientDiscord: clientDeDetails(f.details)?.pseudoDiscord ?? null,
+      clientDiscord: pseudoClient(f.details),
       commande: (() => {
         const c = commandes.find(x => x.devisId === f.id), a = c && auteurs.find(x => x.id === c.saisieParId);
         return c ? { id: c.id, numero: numeroCommande(c.id), le: c.creeLe, par: a ? a.nom || `@${a.pseudo}` : null } : null;
@@ -328,7 +331,8 @@ compta.put('/api/compta/facturation/reglages', ...permissionSi('facturation-para
   res.json({ ok: true, rib, commission: taux / 10, suiteAccord: suite, sansCommande: raisonSansCommande() });
 }));
 // clients Discord proposés à la saisie d'un devis ou d'une facture (les mêmes que « Nouvelle commande »)
-compta.get('/api/compta/clients', ...lUneDe('factures', 'devis'), traiter(async (_req, res) => { res.json({ clients: await clientsConnus() }); }));
+// sans l'ID Unique : seule la saisie d'une commande s'en sert (/api/commandes/clients)
+compta.get('/api/compta/clients', ...lUneDe('factures', 'devis'), traiter(async (req, res) => { res.json({ clients: (await clientsConnus(req.compte)).map(({ idUnique: _i, ...c }) => c) }); }));
 compta.post('/api/compta/clients/verifier', ...lUneDe('factures', 'devis'), traiter(async (req, res) => { res.json({ pseudo: (await verifierClient(body(req).discordId)).pseudo }); }));
 // les fiches que l'on peut choisir comme émetteur d'une facture (sans exiger l'accès aux Ressources humaines)
 compta.get('/api/compta/facturation/emetteurs', ...gererFactures, async (_req, res) => {
@@ -371,26 +375,28 @@ compta.get('/api/compta/factures/:id', ...voirDocuments, async (req, res) => {
   res.json({ ...champsPage((await avecAuteurs([f]))[0]), commission: await detailCommission(f), avoirEmis: !!avoir, ...contexte(f), signature: resumeSignature(f) });
 });
 
-// envoyer le lien de signature dans le salon du contrat
+// un salon à saisir se signale à la page (salonRequis), qui ouvre sa fenêtre ; un échec de Discord garde son message
+function echecEnvoi(res: ReponseExpress, e: unknown): void {
+  if (e instanceof SalonRequis) { res.status(e.status).json({ error: e.message, salonRequis: true }); return; }
+  if (e instanceof Refus) throw e;
+  // statut 0 (Discord injoignable) : pas un statut HTTP
+  throw new Refus(e instanceof ErreurDiscord ? e.message : 'Envoi à Discord impossible.', e instanceof ErreurDiscord && e.statut ? e.statut : 502);
+}
+
+// envoyer le lien de signature (salon du contrat ; devis : voir envoyerLienSignature)
 compta.post('/api/compta/factures/:id/signature', ...gererDocuments, traiter(async (req, res) => {
   exigerDroitSur(req, (await documentOu404(req)).nature);
   try { await envoyerLienSignature(intParam(req, 'id'), String(body(req).salonId ?? '')); }
-  catch (e) {
-    if (e instanceof Refus) throw e;
-    throw new Refus(e instanceof ErreurDiscord ? e.message : 'Envoi à Discord impossible.', e instanceof ErreurDiscord ? e.statut : 502);
-  }
+  catch (e) { echecEnvoi(res, e); return; }
   res.json({ ok: true });
 }));
 
-// envoyer la facture sur Discord : salon de son contrat par défaut ; sans contrat, le salon donné à la main (salonId,
-// demandé par la page faute de salon à en déduire)
+// envoyer la facture sur Discord : salon du contrat, de la demande ou du client ; salonId, saisi à la main, sert quand la
+// page l'a demandé faute de salon utilisable (réponse salonRequis)
 compta.post('/api/compta/factures/:id/discord', ...gererDocuments, traiter(async (req, res) => {
   exigerDroitSur(req, (await documentOu404(req)).nature);
   try { await envoyerFactureManuel(intParam(req, 'id'), String(body(req).salonId ?? '')); }
-  catch (e) {
-    if (e instanceof Refus) throw e;
-    throw new Refus(e instanceof ErreurDiscord ? e.message : 'Envoi à Discord impossible.', e instanceof ErreurDiscord ? e.statut : 502);
-  }
+  catch (e) { echecEnvoi(res, e); return; }
   res.json({ ok: true });
 }));
 
@@ -436,8 +442,8 @@ function construireLigneFacture(b: Record<string, unknown>, client: ClientDiscor
 }
 
 // client Discord d'un document saisi : choisi dans la liste ou vérifié ; null : nom seul
-async function clientDocument(v: unknown): Promise<ClientDiscord | null> {
-  return v && typeof v === 'object' ? clientDesigne(v as { ref?: unknown; discordId?: unknown }) : null;
+async function clientDocument(v: unknown, compte: CompteDroits): Promise<ClientDiscord | null> {
+  return v && typeof v === 'object' ? clientDesigne(v as { ref?: unknown; discordId?: unknown }, compte) : null;
 }
 
 // demande d'origine d'un devis ou d'une facture : elle doit exister, et la lier exige aussi le droit de gérer les demandes
@@ -453,7 +459,7 @@ async function demandeOuNull(v: unknown, compte: Parameters<typeof peut>[0]): Pr
 compta.post('/api/compta/factures', ...gererDocuments, traiter(async (req, res) => {
   const b = body(req);
   exigerDroitSur(req, b.nature === 'devis' ? 'devis' : 'facture');   // avant toute validation : un refus de droit ne dépend pas du contenu
-  const ligne = construireLigneFacture(b, await clientDocument(b.client), b.nature === 'devis');
+  const ligne = construireLigneFacture(b, await clientDocument(b.client, req.compte), b.nature === 'devis');
   // date de la facture : obligatoire à la saisie (la gestion la pré-remplit avec aujourd'hui) ; échéance facultative,
   // jamais déduite
   const dateFacture = String(b.dateFacture ?? '').trim();
@@ -538,7 +544,7 @@ compta.patch('/api/compta/factures/:id', ...gererDocuments, traiter(async (req, 
   const garde = clientDeDetails(f.details), ancienClient = garde && { discordId: garde.discordId, pseudo: garde.pseudoDiscord };
   // un devis modifié n'est plus celui que le client a reçu : le lien d'accord envoyé ne sert plus (à renvoyer)
   const data = f.source === 'manuel' && !f.avoirDeId && !aUnAvoir && !montantsFiges
-    ? { ...dates, ...construireLigneFacture(b, b.client === undefined ? ancienClient : await clientDocument(b.client), f.nature === 'devis'), ...(f.nature === 'devis' ? { signatureJeton: null, signatureExpireLe: null } : {}) } : dates;
+    ? { ...dates, ...construireLigneFacture(b, b.client === undefined ? ancienClient : await clientDocument(b.client, req.compte), f.nature === 'devis'), ...(f.nature === 'devis' ? { signatureJeton: null, signatureExpireLe: null } : {}) } : dates;
   // changement d'émetteur : facture saisie à la main et toujours due, qui porte un taux (les montants figés ne l'empêchent pas)
   const change = b.emetteurId !== undefined && (b.emetteurId ?? null) !== f.emetteurId;
   let emetteur = {};

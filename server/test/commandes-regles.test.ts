@@ -14,7 +14,7 @@ import { chargerGrades } from '../src/socle/droits.js';
 import { declarerParametres } from '../src/socle/parametres.js';
 import { chargerReglages, definirReglage, reglage } from '../src/socle/reglages.js';
 import { entreprise } from '../src/entreprise/index.js';
-import { annulerCommande, annulerParClient, CLES, changerStatut, creerCommande, creerCommandeEquipe, facturerCommande, marquerRembourse, modifierCommande } from '../src/entreprise/boutique.js';
+import { annulerCommande, annulerParClient, CLES, changerStatut, clientDesigne, clientsConnus, creerCommande, creerCommandeEquipe, facturerCommande, marquerRembourse, modifierCommande } from '../src/entreprise/boutique.js';
 import { CLE_COMMISSION, commissionsSemaine } from '../src/entreprise/commission.js';
 import { semaineDe } from '../src/entreprise/verrou-semaine.js';
 import { facturesComptees } from '../src/entreprise/facture.js';
@@ -93,6 +93,7 @@ test('le prix est figé sur la commande à l’envoi : un prix changé ensuite n
     const f = await facturerCommande(c.id, 0);
     const facture = await prisma.facture.findUniqueOrThrow({ where: { id: f.id } });
     assert.equal(facture.total, 200);
+    assert.equal((facture.details as { discordPseudo?: string }).discordPseudo, NOM, 'le pseudo suit : la gestion n’a jamais l’identifiant à sa place');
     assert.deepEqual((facture.details as { articles: { unitPrice: number }[] }).articles.map(a => a.unitPrice), [100]);
   } finally { await prisma.catalogueFacture.update({ where: { id: kit }, data: { prix: 100 } }); await termine(c.id); }
 });
@@ -122,6 +123,46 @@ test('une facture payée bloque la modification de la commande (PAYEE comme PAID
     assert.equal((await prisma.facture.findUniqueOrThrow({ where: { id: f.id } })).total, 200);
     await termine(c.id);
   }
+});
+
+test('une facture passée « Payée » pendant la modification n’est pas réécrite, et la commande ne change pas', async () => {
+  const c = await commander();
+  const f = await facturerCommande(c.id, 0);
+  let modification: Promise<unknown> = Promise.resolve();
+  // la ligne de la commande est tenue : la modification lit la facture « en attente », puis attend pour écrire
+  await prisma.$transaction(async tx => {
+    await tx.$executeRaw`SELECT id FROM commandes WHERE id = ${c.id} FOR UPDATE`;
+    modification = modifierCommande(c.id, { reception: 'retrait', lignes: [{ articleId: kit, quantite: 9 }] }, 0).then(() => 'réécrite', e => e);
+    await new Promise(r => setTimeout(r, 500));
+    await prisma.facture.update({ where: { id: f.id }, data: { statutPaiement: 'PAYEE' } });
+  });
+  assert.ok(refus(409)(await modification));
+  assert.equal((await prisma.facture.findUniqueOrThrow({ where: { id: f.id } })).total, 200);
+  assert.equal((await prisma.commande.findUniqueOrThrow({ where: { id: c.id } })).total, 200);
+  await termine(c.id);
+});
+
+test('commande née d’un devis : la réduction suit le taux du devis, même après être tombée à zéro', async () => {
+  const devis = await prisma.facture.create({ data: { source: 'manuel', nature: 'devis', clientNom: `${NOM} devis`, sousTotal: 1000, reduction: 100, total: 900, statutPaiement: 'COMMANDE' } });
+  const c = await prisma.commande.create({ data: { origine: 'devis', devisId: devis.id, nom: `${NOM} devis`, reception: 'retrait', lignes: [{ articleId: -1, nom: 'Pose', prix: 1000, quantite: 1 }], sousTotal: 1000, reduction: 100, total: 900, journal: [] } });
+  const modifier = async (prix: number) => {
+    await modifierCommande(c.id, { reception: 'retrait', lignes: [{ articleId: -1, nom: 'Pose', prix, quantite: 1 }] }, 0);
+    return (await prisma.commande.findUniqueOrThrow({ where: { id: c.id } })).total;
+  };
+  assert.equal(await modifier(4), 4);
+  assert.equal(await modifier(1000), 900);
+  await termine(c.id);
+});
+
+test('clients proposés : chaque source suit sa permission « consulter », la désignation par référence aussi', async () => {
+  const c = await commander(D.client, 1);
+  const compte = (gradeCle: string) => ({ gradeCle, proprietaire: false }) as Parameters<typeof clientsConnus>[0];
+  const avec = compte(GRADES.voir.cle), sans = compte('zz-test-aucun');
+  assert.ok((await clientsConnus(avec)).some(k => k.ref === `c${c.id}`));
+  assert.deepEqual(await clientsConnus(sans), []);
+  assert.equal((await clientDesigne({ ref: `c${c.id}` }, avec)).discordId, D.client);
+  await assert.rejects(clientDesigne({ ref: `c${c.id}` }, sans), refus(409));
+  await termine(c.id);
 });
 
 // ---------- annulation et remboursement ----------

@@ -3,7 +3,7 @@
 // pas à l'écran.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { detailsClient, calculerCommande, etapesClient, fraisLivraison, lignesModifiees, memeSaisie, messageCommande } from '../src/entreprise/boutique.js';
+import { detailsClient, calculerCommande, etapesClient, fraisLivraison, lignesModifiees, memeSaisie, messageCommande, pseudoClient, reductionProportionnelle } from '../src/entreprise/boutique.js';
 
 const CATALOGUE = [
   { id: 1, nom: 'Kit de réparation', prix: 450, poidsGrammes: 2500, enBoutique: true, disponible: true },
@@ -107,4 +107,19 @@ test('memeSaisie : un envoi rejoué est reconnu, un formulaire corrigé ne passe
     assert.equal(memeSaisie(commande, { ...envoi, ...corrige }, null), false, JSON.stringify(corrige));
   }
   assert.equal(memeSaisie(commande, envoi, '990000000000000001'), false);
+});
+
+test('réduction d’une commande modifiée : au taux du devis, sans dérive, et elle revient après un petit montant', () => {
+  const devis = { sousTotal: 1000, reduction: 100 };
+  assert.equal(reductionProportionnelle(4, devis), 0);
+  assert.equal(reductionProportionnelle(1000, devis), 100);
+  assert.equal(reductionProportionnelle(1000, { sousTotal: 0, reduction: 0 }), 0);
+});
+
+test('pseudoClient : jamais l’identifiant Discord à la place d’un pseudo manquant', () => {
+  const discordId = '990000000000000001';
+  assert.equal(pseudoClient({ discordId }), null);
+  assert.equal(pseudoClient({ discordId, discordPseudo: discordId }), null);
+  assert.equal(pseudoClient({ discordId, discordPseudo: 'jean' }), 'jean');
+  assert.equal(pseudoClient({}), null);
 });

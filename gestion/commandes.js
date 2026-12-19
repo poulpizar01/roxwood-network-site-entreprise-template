@@ -345,7 +345,9 @@
       <p class="cm-ed-erreur" role="alert" id="ed-erreur"${b.erreur ? '' : ' hidden'}>${echapper(b.erreur || '')}</p>
       <div class="cm-ed-actions"><button type="button" class="btn btn-or" data-ed-enregistrer>Enregistrer</button><button type="button" class="btn btn-fantome" data-ed-abandon>Annuler les modifications</button></div>`;
   }
-  const totalBrouillon = () => brouillon.lignes.reduce((t, l) => t + totalLigne(l), 0) - (courante?.sousTotal ? Math.round(brouillon.lignes.reduce((t, l) => t + totalLigne(l), 0) * (courante.reduction || 0) / courante.sousTotal) : 0) + (brouillon.reception === 'livraison' ? Math.max(0, Math.round(Number(brouillon.frais)) || 0) : 0);
+  // même taux que le serveur : celui du devis d'origine, à défaut celui de la commande
+  const tauxReduction = () => (courante?.devis?.sousTotal ? courante.devis : courante);
+  const totalBrouillon = () => brouillon.lignes.reduce((t, l) => t + totalLigne(l), 0) - (tauxReduction()?.sousTotal ? Math.round(brouillon.lignes.reduce((t, l) => t + totalLigne(l), 0) * (tauxReduction().reduction || 0) / tauxReduction().sousTotal) : 0) + (brouillon.reception === 'livraison' ? Math.max(0, Math.round(Number(brouillon.frais)) || 0) : 0);
   // redessine la fiche ou le formulaire en gardant le défilement, puis habille la liste d'ajout (composant commun)
   function redessiner(focus) {
     const haut = $('#t-corps').scrollTop;

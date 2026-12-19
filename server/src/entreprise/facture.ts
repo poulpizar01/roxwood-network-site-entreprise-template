@@ -10,8 +10,9 @@ import { Prisma } from '../generated/prisma/client.js';
 import type { EvenementBot } from '../socle/contrat.js';
 import { prisma } from '../socle/db.js';
 import { reglage } from '../socle/reglages.js';
+import { moduleActif } from '../socle/site.js';
 import { gradeDe, tousLesGrades } from '../socle/droits.js';
-import { ID_DISCORD, posterMessage } from '../socle/discord.js';
+import { ErreurDiscord, ID_DISCORD, posterMessage } from '../socle/discord.js';
 import type { IdentiteVerifiee } from '../socle/routes/discord-leger.js';
 import { config } from '../socle/config.js';
 import { devisExpire } from './devis.js';
@@ -78,20 +79,64 @@ export async function envoyerFactureSurDiscord(factureId: number): Promise<boole
   }
 }
 
-// envoi manuel (bouton de la fiche de facture) : salon du contrat par défaut ; à défaut, le salon donné à la main
+// aucun salon utilisable pour ce document : la page ouvre alors la saisie de son identifiant (réponse « salonRequis »)
+export class SalonRequis extends Refus {}
+
+type DocumentEnvoye = { contratId: number | null; demandeId: number | null; details?: unknown };
+// salon du client Discord, vérifié et recréé au besoin (salon-dossier.ts) ; null : il ne peut pas y en avoir (bot absent,
+// catégorie non réglée ou refusée par Discord). Une panne de Discord se dit comme telle : un salon saisi n'y changerait rien.
+async function salonDuClient(client: { discordId: string; pseudoDiscord: string }): Promise<string | null> {
+  // sans « demandes » ni « boutique », pas de réglage de catégorie (parametres.ts) : seul un salon déjà connu peut servir
+  if (!moduleActif('demandes') && !moduleActif('boutique')) return (await prisma.salonClient.findUnique({ where: { discordId: client.discordId } }))?.salonId ?? null;
+  try { return await salonClient(client.discordId, client.pseudoDiscord); }
+  catch (e) {
+    if (!(e instanceof ErreurDiscord)) throw e;
+    if (e.statut === 0 || e.statut === 429 || e.statut >= 500) throw new Refus('Discord ne répond pas pour le moment : réessayez dans un instant.', 502);
+    return null;
+  }
+}
+
+// poste là où le document peut partir. Salon du contrat : le seul, et le seul à porter le repère « introuvable ». Sans lui :
+// le salon donné à la main (il doit pouvoir remplacer un salon supprimé) ; sinon celui de la demande, puis celui du client.
+// Un salon que Discord ne connaît plus (404) passe au suivant ; plus aucun : SalonRequis.
+async function posterDocument(f: DocumentEnvoye, salonManuel: string, content: string, quoi: string): Promise<void> {
+  const duContrat = await salonDuContrat(f.contratId);
+  if (duContrat) {
+    try { await posterMessage(duContrat, { content }); }
+    catch (e) {
+      if (salonIntrouvable(e)) await marquerSalon(f.contratId!, true);
+      throw e;
+    }
+    return marquerSalon(f.contratId!, false);
+  }
+  const saisi = salonManuel.trim();
+  if (saisi && !ID_DISCORD.test(saisi)) throw new SalonRequis(`Identifiant invalide : indiquez l’identifiant du salon Discord où envoyer ${quoi} (15 à 22 chiffres).`);
+  const demande = saisi || f.demandeId === null ? null : await prisma.demande.findUnique({ where: { id: f.demandeId }, select: { salonDiscordId: true, discordId: true, pseudoDiscord: true } });
+  const client = clientDeDetails(f.details) ?? demande;
+  const sources = saisi ? [async () => saisi] : [
+    async () => demande?.salonDiscordId ?? null,
+    async () => (client ? salonDuClient(client) : null),
+  ];
+  let disparu = false;
+  for (const source of sources) {
+    const salon = await source();
+    if (!salon) continue;
+    try { await posterMessage(salon, { content }); return; }
+    catch (e) {
+      if (!salonIntrouvable(e)) throw e;
+      disparu = true;
+    }
+  }
+  throw new SalonRequis(disparu
+    ? `Ce salon est introuvable sur Discord (supprimé, ou invisible au bot) : indiquez l’identifiant du salon où envoyer ${quoi}.`
+    : `Indiquez l’identifiant du salon Discord où envoyer ${quoi}.`);
+}
+
+// envoi manuel (bouton de la fiche de facture)
 export async function envoyerFactureManuel(factureId: number, salonManuel: string): Promise<void> {
   const f = await prisma.facture.findUnique({ where: { id: factureId } });
   if (!f) throw new Refus('Facture introuvable.', 404);
-  const { salon: connu, contratId } = await salonDuDocument(f);
-  const salon = connu ?? salonManuel.trim();
-  if (!connu && !ID_DISCORD.test(salon)) throw new Refus(`Indiquez l’identifiant du salon Discord où envoyer ${f.nature === 'devis' ? 'le devis' : 'la facture'}.`);
-  try {
-    await posterMessage(salon, { content: contenuMessageFacture(f) });
-    if (connu && contratId) await marquerSalon(contratId, false);
-  } catch (e) {
-    if (connu && contratId && salonIntrouvable(e)) await marquerSalon(contratId, true);
-    throw e;
-  }
+  await posterDocument(f, salonManuel, contenuMessageFacture(f), f.nature === 'devis' ? 'le devis' : 'la facture');
 }
 
 // contrats (parmi ceux donnés) qui ont un salon : pour afficher « Envoyer sur Discord » sans demander de salon, sans un
@@ -142,15 +187,8 @@ export async function envoyerLienSignature(factureId: number, salonManuel = ''):
   if (f.statutPaiement === 'ANNULEE') throw new Refus('Une facture annulée ne se signe pas.', 409);
   if (f.signatureSigneeLe) throw new Refus('Cette facture est déjà signée.', 409);
   if (devis && f.statutPaiement === 'COMMANDE') throw new Refus('Ce devis est devenu une commande : la suite se gère dans Commandes.', 409);
-  const { salon: connu, contratId } = await salonDuDocument(f);
-  let salon = connu;
-  const client = clientDeDetails(f.details);
-  if (!salon && client) salon = await salonClient(client.discordId, client.pseudoDiscord).catch(() => null);
-  if (!salon && devis) {
-    salon = salonManuel.trim();
-    if (!ID_DISCORD.test(salon)) throw new Refus('Indiquez l’identifiant du salon Discord où envoyer le lien.');
-  }
-  if (!salon || (!devis && !contratId)) throw new Refus('Aucun salon Discord n’est renseigné sur le contrat de cette facture : le lien y est envoyé.', 404);
+  // une facture ne se signe que depuis le salon de son contrat ; un devis suit les salons possibles (posterDocument)
+  if (!devis && !(await salonDuContrat(f.contratId))) throw new Refus('Aucun salon Discord n’est renseigné sur le contrat de cette facture : le lien y est envoyé.', 404);
   const jeton = crypto.randomBytes(24).toString('hex');
   const fin = devis && f.dateEcheance ? new Date(instantParis(jourParis(f.dateEcheance), '23:59').getTime() + 59_000) : new Date(Date.now() + VALIDITE_LIEN_MS);
   await prisma.facture.update({ where: { id: factureId }, data: { signatureJeton: jeton, signatureExpireLe: fin } });
@@ -159,11 +197,10 @@ export async function envoyerLienSignature(factureId: number, salonManuel = ''):
   const content = devis
     ? `Devis ${numero} — merci de le relire et de donner votre accord, ou de le refuser, en ligne (connexion Discord, lien valable ${f.dateEcheance ? `jusqu’au ${jourFr(f.dateEcheance)}` : '7 jours'}) : ${lien}`
     : `Facture ${numero} — merci de la relire et de confirmer votre lecture en ligne (connexion Discord, lien valable 7 jours) : ${lien}`;
-  try {
-    await posterMessage(salon, { content });
-    if (connu && contratId) await marquerSalon(contratId, false);
-  } catch (e) {
-    if (connu && contratId && salonIntrouvable(e)) await marquerSalon(contratId, true);
+  try { await posterDocument(f, salonManuel, content, 'le lien'); }
+  catch (e) {
+    // aucun salon : rien n'est parti, le lien d'avant (ou aucun) reste, la fiche n'annonce pas un envoi qui n'a pas eu lieu
+    if (e instanceof SalonRequis) await prisma.facture.updateMany({ where: { id: factureId, signatureJeton: jeton }, data: { signatureJeton: f.signatureJeton, signatureExpireLe: f.signatureExpireLe } });
     throw e;
   }
 }

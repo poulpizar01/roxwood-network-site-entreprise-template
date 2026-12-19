@@ -67,9 +67,9 @@ boutique.get('/api/commandes', ...voir, traiter(async (req, res) => {
   res.json({ commandes: await listerCommandes(), reglages: reglagesBoutique(), catalogue, ...(gere ? { emetteurs: await emetteursPossibles(), commission: commissionPourcent() } : {}) });
 }));
 // « Nouvelle commande » : saisie par l'équipe, mêmes règles de prix que la boutique
-boutique.get('/api/commandes/clients', ...gerer, traiter(async (_req, res) => { res.json({ clients: await clientsConnus() }); }));
+boutique.get('/api/commandes/clients', ...gerer, traiter(async (req, res) => { res.json({ clients: await clientsConnus(req.compte) }); }));
 boutique.post('/api/commandes/clients/verifier', ...gerer, traiter(async (req, res) => { res.json({ pseudo: (await verifierClient(body(req).discordId)).pseudo }); }));
-boutique.post('/api/commandes', ...gerer, traiter(async (req, res) => { const r = await creerCommandeEquipe(body(req), req.compte.id); res.status(r.existante ? 200 : 201).json(r); }));
+boutique.post('/api/commandes', ...gerer, traiter(async (req, res) => { const r = await creerCommandeEquipe(body(req), req.compte.id, req.compte); res.status(r.existante ? 200 : 201).json(r); }));
 boutique.put('/api/commandes/ouverture', ...gerer, traiter(async (req, res) => { await definirOuverture(body(req)); res.json({ reglages: reglagesBoutique() }); }));
 boutique.put('/api/commandes/reglages', ...parametrer, traiter(async (req, res) => { await definirReglagesBoutique(body(req)); res.json({ reglages: reglagesBoutique() }); }));
 boutique.post('/api/commandes/:id/statut', ...gerer, traiter(async (req, res) => { res.json({ ok: true, avertissement: await changerStatut(intParam(req, 'id'), body(req).statut, req.compte.id) }); }));
