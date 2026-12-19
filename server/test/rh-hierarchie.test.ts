@@ -12,8 +12,8 @@ import '../src/entreprise/index.js';   // d'abord : charge les routes dans l'ord
 import { rh } from '../src/entreprise/routes/rh.js';
 import { services } from '../src/entreprise/routes/services.js';
 
-const GRADES = { sup: 'zz-test-sup', acteur: 'zz-test-act', bas: 'zz-test-bas', riche: 'zz-test-riche', sansVoir: 'zz-test-sv' };
-const D = { acteur: '990000000000000101', sup: '990000000000000102', bas: '990000000000000103', riche: '990000000000000104', sansVoir: '990000000000000105' };
+const GRADES = { sup: 'zz-test-sup', acteur: 'zz-test-act', bas: 'zz-test-bas', riche: 'zz-test-riche', sansVoir: 'zz-test-sv', admin: 'zz-test-adm' };
+const D = { acteur: '990000000000000101', sup: '990000000000000102', bas: '990000000000000103', riche: '990000000000000104', sansVoir: '990000000000000105', admin: '990000000000000106' };
 let srv: ReturnType<ReturnType<typeof express>['listen']>, url = '';
 let ficheSup = 0, ficheBas = 0, sanctionSup = 0, typeId = 0;
 
@@ -24,6 +24,7 @@ before(async () => {
     { cle: GRADES.bas, libelle: 'Test bas', position: 901, permissions: [] },
     { cle: GRADES.riche, libelle: 'Test riche', position: 902, permissions: ['webhooks'] },   // sous l'acteur, avec un droit qu'il n'a pas
     { cle: GRADES.sansVoir, libelle: 'Test sans voir', position: 898, permissions: ['rh-modifier'] },
+    { cle: GRADES.admin, libelle: 'Test admin', position: 897, permissions: ['admin'] },
   ] });
   await chargerGrades();
   const acteur = await prisma.compte.create({ data: { discordId: D.acteur, pseudo: 'zz-test-acteur', statut: 'valide', gradeCle: GRADES.acteur } });
@@ -125,6 +126,16 @@ test('relier ou réactiver une fiche exige de détenir les permissions de son gr
   assert.equal((await prisma.employe.findUniqueOrThrow({ where: { id: partie.id } })).statut, 'inactif');
   // ce qui ne donne le grade à personne reste permis
   assert.equal((await appeler('PATCH', `/api/rh/employes/${active.id}`, { prenom: 'Autre' })).status, 200);
+});
+
+test('Administrateur : il ne se réactive pas lui-même, ni par le bouton ni par le champ Statut', async () => {
+  const { id } = await prisma.compte.create({ data: { discordId: D.admin, pseudo: 'zz-test-admin', statut: 'valide', gradeCle: GRADES.admin } });
+  const fiche = await prisma.employe.create({ data: { idUnique: 'zz-test-7', idUniqueNormalise: 'zz-test-7', prenom: 'Test', nom: 'Admin', gradeCle: GRADES.bas, discordId: D.admin, statut: 'inactif', dateDepart: new Date() } });
+  for (const [methode, chemin, corps] of [['POST', `/api/rh/employes/${fiche.id}/reactiver`, undefined], ['PATCH', `/api/rh/employes/${fiche.id}`, { statut: 'actif' }]] as const) {
+    const r = await fetch(url + chemin, { method: methode, headers: { 'content-type': 'application/json', 'x-compte': String(id) }, body: corps && JSON.stringify(corps) });
+    assert.equal(r.status, 403, `${methode} ${chemin}`);
+  }
+  assert.equal((await prisma.employe.findUniqueOrThrow({ where: { id: fiche.id } })).statut, 'inactif');
 });
 
 test('corriger ou ignorer une anomalie exige rh-voir avec rh-modifier', async () => {

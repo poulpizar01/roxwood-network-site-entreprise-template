@@ -31,9 +31,25 @@ Dernière section de [`.env.example`](../.env.example). *À compléter : chaque 
 
 **Bot** : inviter sur le serveur de l'entreprise (OAuth2 → URL Generator, scope `bot`) avec ces droits :
 - aucun pour le socle (lecture des rôles et des membres) ;
-- *à compléter : chaque droit ajouté par le site, avec ce qui s'en sert.*
+- pour l'exemple fourni (retirer les lignes des modules éteints) :
 
-**Salons et catégories utilisés** : *à compléter, ou « aucun ».* Ils se choisissent ensuite dans Gestion → Paramètres, pas dans le `.env`.
+| Droit | Ce qui s'en sert |
+|---|---|
+| Voir les salons | tous les envois ci-dessous ; recherche des tickets (agenda, contrats de travail) |
+| Gérer les salons | ouvrir le salon d'un client (modules `demandes`, `boutique`, `facturation`) ou d'une candidature (`recrutement`) |
+| Gérer les rôles (dans un salon : « Gérer les permissions ») | donner à ce salon les droits de sa catégorie et y ajouter la personne |
+| Envoyer des messages | factures, devis et liens (`facturation`), commandes (`boutique`), suivi des candidatures, agenda, contrats de travail |
+
+Discord ne laisse un bot accorder dans un salon que les droits qu'il a lui-même : donner aussi au bot chaque droit que les catégories ci-dessous accordent ou refusent (lire l'historique, joindre des fichiers…). Une catégorie ou un salon privé doit en plus autoriser le bot. Sans ces droits, les dossiers sont enregistrés mais aucun salon ne s'ouvre ni aucun message ne part (la cause est dans `docker logs <SITE_ID>-app`). Les messages privés (agenda, contrats de travail, sans ticket) ne demandent aucun droit, mais la personne doit les accepter.
+
+**Salons et catégories utilisés** : ils se choisissent dans la gestion, pas dans le `.env`. Retirer ceux des modules éteints.
+
+| Réglage (clé) | Où | Module |
+|---|---|---|
+| Catégorie des salons clients (`demandes_categorie_discord`) | Paramètres → Discord | `demandes` ou `boutique` (sert aussi aux liens de devis de `facturation`) |
+| Catégorie des salons de candidature (`candidatures_categorie_discord`) | Paramètres → Discord | `recrutement` |
+| Catégories des tickets (`agenda_categories_tickets`) | Paramètres → Discord | agenda (toujours) et contrats de travail ; vide : message privé seulement |
+| Salon d'un contrat (à la main) | fiche du contrat | `contrats` |
 
 ## 4. Ordinateur en jeu (FolkOS)
 
@@ -81,7 +97,7 @@ Ordre commun (super-admin, grades, employés) : [`server/README.md`](../server/R
 
 - [ ] Liste commune de [`server/README.md`](../server/README.md) cochée
 - [ ] Adresses de retour Discord déclarées (section 3)
-- [ ] Bot invité avec les droits de la section 3
+- [ ] Bot invité avec les droits de la section 3, et autorisé sur les catégories et salons utilisés
 - [ ] Ordinateur en jeu : `BASE_URL` sous `*.fbfa.fr`, scope `discord`, `/auth/folkos` déclaré (si utilisé)
 - [ ] Réglages et abonnements de la section 5 faits
 - [ ] Vérifications de la section 6 au résultat attendu

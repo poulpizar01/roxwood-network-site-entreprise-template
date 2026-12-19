@@ -285,7 +285,7 @@ export function lireChamps(b: Record<string, unknown>, existante: Employe | null
 //
 // Seule exception : un Administrateur (permission `admin`) peut, avec `ficheAdmin`, créer et modifier SA fiche (identité,
 // grade jamais au-dessus du sien). Réservé aux routes de la fiche : sanctions, contrat de travail, service, pièce
-// d'identité, suppression et départ gardent la règle stricte (ils n'appellent pas avec `ficheAdmin`).
+// d'identité, suppression, départ et réactivation gardent la règle stricte (ils n'appellent pas avec `ficheAdmin`).
 export const saFicheEnAdmin = (acteur: Compte, e: Pick<Employe, 'discordId'> | null): boolean =>
   !acteur.proprietaire && estAdmin(acteur) && !!e?.discordId && e.discordId === acteur.discordId;
 

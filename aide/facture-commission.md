@@ -6,10 +6,10 @@ permission: factures
 voir-aussi: facture-creer, facture-commission-taux, dot-commissions
 ---
 ::: si module:facturation
-Un employé peut toucher un pourcentage d'une facture saisie à la main : c'est son **émetteur**. La commission se calcule sur les articles après réduction, **hors livraison**. Elle n'apparaît jamais sur la facture du client.
+Un employé peut toucher un pourcentage d'une facture saisie à la main ou d'une commande de la boutique : c'est son **émetteur**. La commission se calcule sur les articles après réduction, **hors livraison**. Elle n'apparaît jamais sur la facture du client.
 
 ::: etapes
-**Ouvrez la facture** Créez-la, ou ouvrez une facture saisie à la main.
+**Ouvrez la facture** Créez-la, ou ouvrez une facture saisie à la main ou issue d'une commande.
 **Choisissez l'émetteur** Dans « Émetteur », qui peut rester vide. Ce peut être une autre personne que vous.
 **Enregistrez** L'encadré « Commission » donne le montant.
 :::

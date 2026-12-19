@@ -22,7 +22,7 @@ Cliquez sur une ligne de la liste pour ouvrir la fiche. L'onglet **Profil** se m
 Les grades au-dessus du vôtre sont grisés dans la liste. La fiche d'un grade égal ou supérieur au vôtre, comme la vôtre, s'ouvre en lecture seule.
 
 ::: si admin
-**Administrateur : votre propre fiche.** Vous pouvez l'ajouter ([Ajouter un membre], avec votre ID Discord) et la modifier : identité, téléphone, RIB, et un grade **égal ou inférieur au vôtre**, jamais au-dessus. Le grade de votre fiche devient celui de votre compte : en choisir un plus bas vous retire des droits, et seul un supérieur pourra vous les rendre (une confirmation vous le rappelle). Votre départ, la suppression de la fiche, les sanctions, le service et la pièce d'identité restent à un supérieur.
+**Administrateur : votre propre fiche.** Vous pouvez l'ajouter ([Ajouter un membre], avec votre ID Discord) et la modifier : identité, téléphone, RIB, et un grade **égal ou inférieur au vôtre**, jamais au-dessus. Le grade de votre fiche devient celui de votre compte : en choisir un plus bas vous retire des droits, et seul un supérieur pourra vous les rendre (une confirmation vous le rappelle). Votre départ, votre réactivation, la suppression de la fiche, les sanctions, le service et la pièce d'identité restent à un supérieur.
 :::
 :::
 

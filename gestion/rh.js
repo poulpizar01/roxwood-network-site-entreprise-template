@@ -213,10 +213,8 @@ async function ouvrirFicheEmploye(id, preremplissage) {
 function dessinerPiedFiche(f, peutEcrire) {
   // comme Demandes et Candidatures : les actions variables sur leur ligne, puis Supprimer et Enregistrer groupés à gauche sur la dernière ligne (même place quel que soit le nombre d'actions)
   const actions = [], fin = [];
-  if (f && f.modifiable !== false && f.propreFicheAdmin) {
-    // sa propre fiche en Administrateur : la réintégration seulement (départ, service et suppression restent à un supérieur)
-    if (f.statut !== 'actif' && aDroitRh('reactiver')) actions.push(`<button type="button" class="btn btn-fantome" data-pied-statut="reactiver">${gestion.ico('sync')} Réactiver</button>`);
-  } else if (f && f.modifiable !== false) {
+  // sa propre fiche en Administrateur : aucune action de pied (départ, réintégration, service et suppression restent à un supérieur)
+  if (f && f.modifiable !== false && !f.propreFicheAdmin) {
     if (f.enServiceDepuis && aDroitRh('modifier')) actions.push(`<button type="button" class="btn btn-fantome" data-pied-service>${gestion.ico('clock')} Terminer son service</button>`);
     if (f.statut === 'actif' && aDroitRh('desactiver')) actions.push(`<button type="button" class="btn btn-fantome" data-pied-statut="desactiver">${gestion.ico('lock')} Désactiver (départ)</button>`);
     if (f.statut !== 'actif' && aDroitRh('reactiver')) actions.push(`<button type="button" class="btn btn-fantome" data-pied-statut="reactiver">${gestion.ico('sync')} Réactiver</button>`);

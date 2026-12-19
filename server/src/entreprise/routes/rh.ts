@@ -235,6 +235,7 @@ rh.patch('/api/rh/employes/:id', ...voir, exiger('modifier', 'Vous n’avez pas 
   const sienne = saFicheEnAdmin(req.compte, existante);
   if (sienne) {
     if (champs.statut === 'inactif') throw new Refus('Votre propre départ est décidé par un supérieur.', 403);
+    if (champs.statut === 'actif' && existante.statut !== 'actif') throw new Refus('Votre propre réactivation est décidée par un supérieur.', 403);
     if (champs.discordId !== undefined && champs.discordId !== existante.discordId) throw new Refus('Vous ne pouvez pas changer l’ID Discord de votre propre fiche.', 403);
   }
   verifierHierarchie(req.compte, existante, champs.gradeCle ?? (donne ? existante.gradeCle : undefined), true);
@@ -266,7 +267,7 @@ function gradeExistePourReactivation(gradeCle: string) {
 async function changerStatut(req: Request, res: Response, statut: 'actif' | 'inactif') {
   const e: Employe | null = await prisma.employe.findUnique({ where: { id: intParam(req, 'id') } });
   if (!e) throw new Refus('Employé introuvable.', 404);
-  verifierHierarchie(req.compte, e, undefined, statut === 'actif');   // se réintégrer : permis à un Administrateur ; son départ, non
+  verifierHierarchie(req.compte, e);   // son départ comme sa réactivation : un supérieur, Administrateur compris
   if (e.statut === statut) { res.json({ ok: true, inchange: true }); return; }
   let dateDepart: Date | null = null;
   if (statut === 'inactif') {
@@ -277,7 +278,7 @@ async function changerStatut(req: Request, res: Response, statut: 'actif' | 'ina
     if (e.dateArrivee && dateDepart < e.dateArrivee) throw new Refus('La date de départ ne peut pas précéder la date d’arrivée.');
   } else {   // réactiver redonne le grade de la fiche
     gradeExistePourReactivation(e.gradeCle);
-    verifierHierarchie(req.compte, e, e.gradeCle, true);
+    verifierHierarchie(req.compte, e, e.gradeCle);
     await verifierDroitsDuCompte(req.compte, e.discordId, e.gradeCle);
   }
   await prisma.$transaction(async tx => {
