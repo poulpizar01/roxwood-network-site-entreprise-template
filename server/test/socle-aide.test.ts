@@ -190,3 +190,17 @@ test('« si module: » suit site.json : module éteint, passage et intertitre re
   assert.match(a.html, /Variante/);
   assert.deepEqual(a.intertitres, []);
 });
+
+test('article dont il ne reste rien (module éteint, tout réservé) : absent de l’index, de la recherche et de « Voir aussi »', () => {
+  _chargerArticlesDepuis({
+    vide: '---\ntitre: Fantôme\nrubrique: accueil\n---\n::: si module:zz-absent\nTexte.\n:::',
+    reserve: '---\ntitre: Fantôme réservé\nrubrique: accueil\n---\n::: si parametres\nTexte.\n:::',
+    plein: '---\ntitre: Plein\nrubrique: accueil\nvoir-aussi: vide, reserve\n---\nTexte.',
+  });
+  assert.equal(articleAide(VALIDE, 'vide'), null);
+  assert.equal(articleAide(VALIDE, 'reserve'), null);
+  assert.ok(articleAide(PROPRIETAIRE, 'reserve'));
+  assert.deepEqual(indexAide(VALIDE).map(a => a.slug), ['plein']);
+  assert.deepEqual(chercherAide(VALIDE, 'fantome'), []);
+  assert.deepEqual(articleAide(VALIDE, 'plein')!.voirAussi, []);
+});

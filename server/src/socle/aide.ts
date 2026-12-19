@@ -272,7 +272,8 @@ function accesNiveau(compte: Compte | null, niveau: NiveauPage | undefined): boo
   if (!compte || compte.statut !== 'valide') return false;
   return niveau.split('|').some(cle => peut(compte, cle));
 }
-const accesArticle = (compte: Compte | null, a: Article): boolean => !pagesEteintes.has(a.rubrique) && accesNiveau(compte, a.permission ?? niveauPage[a.rubrique]);
+// un article dont il ne reste rien (module éteint, passages tous réservés) n'existe pas pour ce lecteur : ni liste, ni recherche
+const accesArticle = (compte: Compte | null, a: Article): boolean => !pagesEteintes.has(a.rubrique) && accesNiveau(compte, a.permission ?? niveauPage[a.rubrique]) && filtrerChunks(compte, a.chunks).length > 0;
 
 // « si module:x » / « si sans-module:x » : le passage suit les modules de site.json, pas les droits du lecteur
 const condition = /^(sans-)?module:([a-z-]+)$/;

@@ -50,6 +50,8 @@ Texte ordinaire, avec :
 Un « si » ne s'imbrique pas dans un autre « si » (perdrait sa propre permission) : si le besoin se présente,
 corriger `rendreCorps` plutôt que de le contourner.
 
+Un article dont il ne reste rien pour un lecteur (module éteint, tous ses passages réservés) n’apparaît ni dans la liste, ni dans la recherche, ni dans « Voir aussi ».
+
 ### Légende d'un schéma : `[cle]` facultative, `Libellé` toujours une phrase lisible
 
 ```
