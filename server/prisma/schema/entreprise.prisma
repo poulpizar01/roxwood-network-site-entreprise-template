@@ -258,6 +258,7 @@ model Run {
 
   @@index([creeLe(sort: Desc)])
   @@index([employeId])
+  @@index([produitId])
   @@map("runs")
 }
 

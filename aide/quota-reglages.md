@@ -12,7 +12,7 @@ Un produit porte le même nom que l'item dans le jeu (majuscules et accents igno
 
 Quand le jeu envoie un item qui n'est pas dans la liste, ses ventes comptent quand même, et l'onglet propose de l'ajouter.
 
-Retirer ou renommer un produit ne détache pas ses ventes passées. Une semaine validée dans la DOT ne change pas.
+Retirer ou renommer un produit ne détache pas ses ventes passées. Ajouté de nouveau sous le même nom, un produit retiré les reprend. Une semaine validée dans la DOT ne change pas.
 
 ## L'objectif de l'équipe
 

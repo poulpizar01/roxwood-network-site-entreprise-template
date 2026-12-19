@@ -32,7 +32,7 @@ export const PARAMETRES: GroupeParametres[] = [
 ];
 
 // jours (minuscules) où un client peut modifier sa liste de bénéficiaires ; vide = jamais. Réglé dans Contrats, onglet
-// Réglages (routes/contrats.ts) ; la clé garde son nom du temps de Paramètres (réglage déjà enregistré)
+// Réglages (routes/contrats.ts)
 export const CLE_JOURS_ACCES = 'site.contrats_jours_acces';
 export const joursAccesContrats = (): string[] => reglage(CLE_JOURS_ACCES)?.split(',').filter(Boolean) ?? [];
 

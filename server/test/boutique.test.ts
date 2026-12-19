@@ -3,7 +3,7 @@
 // pas à l'écran.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { detailsClient, calculerCommande, etapesClient, fraisLivraison, lignesModifiees, messageCommande } from '../src/entreprise/boutique.js';
+import { detailsClient, calculerCommande, etapesClient, fraisLivraison, lignesModifiees, memeSaisie, messageCommande } from '../src/entreprise/boutique.js';
 
 const CATALOGUE = [
   { id: 1, nom: 'Kit de réparation', prix: 450, poidsGrammes: 2500, enBoutique: true, disponible: true },
@@ -96,4 +96,15 @@ test('detailsClient : ni discordId ni clé interne dans les détails de facture 
   const r = detailsClient({ articles: [{ name: 'a' }], reception: 'retrait', commandeId: 4, discordId: '1', playerDiscord: '2' });
   assert.deepEqual(Object.keys(r).sort(), ['articles', 'commandeId', 'reception']);
   assert.deepEqual(detailsClient(null), { articles: undefined, reception: undefined, commandeId: undefined });
+});
+
+test('memeSaisie : un envoi rejoué est reconnu, un formulaire corrigé ne passe pas pour un double envoi', () => {
+  const envoi = { nom: 'Jean ', idUnique: '', reception: 'retrait', precision: '', notes: '', lignes: [{ articleId: 1, quantite: 2 }, { libre: true, nom: 'Pose', prix: 50, quantite: 1 }] };
+  const commande = { discordId: null, nom: 'Jean', idUnique: '', reception: 'retrait', precision: '', notes: '', lignes: lignesModifiees(envoi.lignes, [], CATALOGUE) };
+  assert.equal(memeSaisie(commande, envoi, null), true);
+  const [kit, pose] = envoi.lignes;
+  for (const corrige of [{ nom: 'Jeanne' }, { reception: 'livraison' }, { notes: 'x' }, { lignes: [kit] }, { lignes: [{ ...kit, quantite: 20 }, pose] }, { lignes: [kit, { ...pose, prix: 500 }] }]) {
+    assert.equal(memeSaisie(commande, { ...envoi, ...corrige }, null), false, JSON.stringify(corrige));
+  }
+  assert.equal(memeSaisie(commande, envoi, '990000000000000001'), false);
 });

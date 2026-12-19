@@ -10,7 +10,7 @@ import { Refus } from './refus.js';
 import { nomComplet } from './rh.js';
 import { normaliser } from './services-duty.js';
 import { debutSemaineParis, finSemaineParis, instantParis, jourParis, jourValide, versDate } from './texte.js';
-import { exigerSemainesOuvertes, semaineDe, verrouSemaine } from './verrou-semaine.js';
+import { exigerSemainesOuvertes, verrouSemaine } from './verrou-semaine.js';
 
 // ce qui compte dans un quota, une prime, un classement et la DOT : ni supprimé, ni « hors quota »
 export const runsComptes = { supprimeeLe: null, horsQuota: false };
@@ -37,7 +37,7 @@ export function resumeVentes(produits: Produit[], lot: { produitId: number | nul
   return { unites, produits: [...parNom.values()].sort((a, b) => Number(b.compte) - Number(a.compte) || b.quantite - a.quantite) };
 }
 
-// ---------- objectifs de toute l'équipe (mêmes réglages qu'avant, quand ils étaient dans Paramètres) ----------
+// ---------- objectifs de toute l'équipe ----------
 export type Objectif = 'run_objectif_hebdo' | 'facture_objectif_hebdo';
 export const objectifEquipe = (cle: Objectif): number => {
   const n = Number(reglage(`site.${cle}`) ?? 0);
@@ -70,11 +70,28 @@ const objectifSaisi = (v: unknown, nom: string): number => {
   return n;
 };
 
-// ventes des semaines encore ouvertes parmi celles données (chaque semaine verrouillée par la DOT reste telle quelle)
-async function ouvertes<T extends { creeLe: Date }>(tx: Prisma.TransactionClient, ventes: T[]): Promise<T[]> {
-  const figees = new Set<string>();
-  for (const s of [...new Set(ventes.map(v => semaineDe(v.creeLe)))].sort()) if (await verrouSemaine(tx, s)) figees.add(s);
-  return ventes.filter(v => !figees.has(semaineDe(v.creeLe)));
+// Les réglages des produits prennent ce verrou seuls ; toute écriture d'une vente qui lit les produits le partage (avant
+// son verrou de semaine) : aucune vente n'est classée d'après l'ancien réglage pendant qu'il change.
+export const verrouProduits = (tx: Prisma.TransactionClient) => tx.$executeRaw`SELECT pg_advisory_xact_lock_shared(hashtext('produits-run'))`;
+
+// Aligne « hors quota » sur le réglage de chaque produit, sur les semaines ouvertes seulement (une semaine verrouillée
+// par la DOT reste telle quelle). Seules les semaines à corriger sont verrouillées, toutes ensemble et dans l'ordre.
+async function alignerHorsQuota(tx: Prisma.TransactionClient) {
+  const aCorriger = await tx.$queryRaw<{ semaine: string }[]>`
+    SELECT DISTINCT to_char(date_trunc('week', r.cree_le AT TIME ZONE 'Europe/Paris'), 'YYYY-MM-DD') AS semaine
+    FROM runs r JOIN produits_run p ON p.id = r.produit_id
+    WHERE NOT p.retire AND r.hors_quota = p.compte AND NOT EXISTS (
+      SELECT 1 FROM compta_dot_declarations d WHERE d.semaine = date_trunc('week', r.cree_le AT TIME ZONE 'Europe/Paris')::date)`;
+  const plages: Prisma.RunWhereInput[] = [];
+  for (const s of aCorriger.map(l => l.semaine).sort()) {
+    if (await verrouSemaine(tx, s)) continue;
+    const debut = debutSemaineParis(s);
+    plages.push({ creeLe: { gte: debut, lt: finSemaineParis(debut) } });
+  }
+  if (!plages.length) return;
+  for (const p of (await produitsRun(tx)).filter(x => !x.retire)) {
+    await tx.run.updateMany({ where: { produitId: p.id, horsQuota: p.compte, OR: plages }, data: { horsQuota: !p.compte } });
+  }
 }
 
 export async function enregistrerReglagesRun(corps: Record<string, unknown>): Promise<void> {
@@ -92,25 +109,27 @@ export async function enregistrerReglagesRun(corps: Record<string, unknown>): Pr
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('produits-run'))`;
     const avant = (await produitsRun(tx)).filter(p => !p.retire);
     for (const p of avant) if (!saisis.some(s => s.id === p.id)) await tx.produitRun.update({ where: { id: p.id }, data: { retire: true } });
+    const retires = (await produitsRun(tx)).filter(p => p.retire);
     for (const s of saisis) {
+      const data = { nom: s.nom, compte: s.compte };
       const ancien = avant.find(p => p.id === s.id);
-      if (!ancien) { await tx.produitRun.create({ data: { nom: s.nom, compte: s.compte } }); continue; }
-      await tx.produitRun.update({ where: { id: ancien.id }, data: { nom: s.nom, compte: s.compte } });
-      if (ancien.compte === s.compte) continue;
-      const liees = await ouvertes(tx, await tx.run.findMany({ where: { produitId: ancien.id }, select: { id: true, creeLe: true } }));
-      await tx.run.updateMany({ where: { id: { in: liees.map(v => v.id) } }, data: { horsQuota: !s.compte } });
+      if (ancien) { await tx.produitRun.update({ where: { id: ancien.id }, data }); continue; }
+      // un nom déjà retiré reprend son produit : ses ventes passées et les suivantes comptent pareil
+      const memes = retires.filter(p => normaliser(p.nom) === normaliser(s.nom));
+      const repris = memes.pop();
+      if (!repris) { await tx.produitRun.create({ data }); continue; }
+      await tx.produitRun.update({ where: { id: repris.id }, data: { ...data, retire: false } });
+      if (memes.length) await tx.run.updateMany({ where: { produitId: { in: memes.map(p => p.id) } }, data: { produitId: repris.id } });
     }
-    // les ventes déjà reçues sous ce nom rejoignent leur produit ; « hors quota » seulement sur les semaines ouvertes
+    // les ventes déjà reçues sous ce nom rejoignent leur produit, libellé par libellé (jamais l'historique chargé)
     const produits = await produitsRun(tx);
-    const orphelines = (await tx.run.findMany({ where: { produitId: null, itemLabel: { not: '' } }, select: { id: true, creeLe: true, itemLabel: true } }))
-      .flatMap(v => { const p = produitDeLItem(produits, v.itemLabel); return p ? [{ ...v, p }] : []; });
-    const aCompter = new Set((await ouvertes(tx, orphelines)).map(v => v.id));
-    for (const p of produits) {
-      const miennes = orphelines.filter(v => v.p.id === p.id);
-      if (!miennes.length) continue;
-      await tx.run.updateMany({ where: { id: { in: miennes.map(v => v.id) } }, data: { produitId: p.id } });
-      if (!p.compte) await tx.run.updateMany({ where: { id: { in: miennes.filter(v => aCompter.has(v.id)).map(v => v.id) } }, data: { horsQuota: true } });
+    const libelles = new Map<number, string[]>();
+    for (const { itemLabel } of await tx.run.groupBy({ by: ['itemLabel'], where: { produitId: null, itemLabel: { not: '' } } })) {
+      const p = produitDeLItem(produits, itemLabel);
+      if (p) libelles.set(p.id, [...(libelles.get(p.id) ?? []), itemLabel]);
     }
+    for (const [id, noms] of libelles) await tx.run.updateMany({ where: { produitId: null, itemLabel: { in: noms } }, data: { produitId: id } });
+    await alignerHorsQuota(tx);
   }, { timeout: 30_000 });
   await definirReglage('site.run_objectif_hebdo', String(run));
   if (facture !== null) await definirReglage('site.facture_objectif_hebdo', String(facture));
@@ -187,8 +206,15 @@ export async function ajouterVente(acteur: Compte, c: Record<string, unknown>): 
   if (!/^[\w-]{8,60}$/.test(cle)) throw new Refus('Envoi invalide : rechargez la page.');
   const quantite = lireQuantite(c.quantite), jour = lireJour(c.jour), motif = lireMotif(c.motif), creeLe = instantVente(jour);
   await prisma.$transaction(async tx => {
+    await verrouProduits(tx);
     await exigerSemainesOuvertes(tx, [creeLe], MESSAGE_FIGEE);
-    if (await tx.run.findUnique({ where: { cleSaisie: cle }, select: { id: true } })) return;   // double envoi
+    const deja = await tx.run.findUnique({ where: { cleSaisie: cle } });
+    if (deja) {
+      // même clé, même contenu : double envoi. Contenu corrigé après une réponse perdue : le dire, pas « ajoutée »
+      if (deja.employeId === Number(c.employeId) && deja.quantite === quantite && jourParis(deja.creeLe) === jour
+        && deja.motif === motif && deja.produitId === (Number(c.produitId) || null)) return;
+      throw new Refus(`Cette vente est déjà enregistrée, avec ${deja.quantite} unité${deja.quantite > 1 ? 's' : ''} le ${jourParis(deja.creeLe).split('-').reverse().join('/')} : ouvrez-la pour la corriger.`, 409);
+    }
     const fiche = await ficheActive(tx, c.employeId);
     exigerDroit(acteur, fiche);
     const p = produitChoisi(await produitsRun(tx), c.produitId);
@@ -198,7 +224,7 @@ export async function ajouterVente(acteur: Compte, c: Record<string, unknown>): 
       produitId: p?.id ?? null, itemLabel: p?.nom ?? '', horsQuota: p ? !p.compte : false,
       journal: [trace(acteur, 'ajoutée')] as unknown as Prisma.InputJsonValue,
     } });
-  });
+  }, { timeout: 30_000 });   // peut attendre un enregistrement des produits
 }
 
 // une vente sous le verrou : deux corrections simultanées se suivent, et chacune relit la ligne
@@ -208,7 +234,7 @@ async function surVente(id: number, f: (tx: Prisma.TransactionClient, v: NonNull
     const v = await tx.run.findUnique({ where: { id } });
     if (!v) throw new Refus('Vente introuvable.', 404);
     await f(tx, v);
-  });
+  }, { timeout: 30_000 });
 }
 async function exigerDroitSurVente(tx: Prisma.TransactionClient, acteur: Compte, employeId: number | null) {
   if (employeId === null) return;
@@ -219,6 +245,7 @@ async function exigerDroitSurVente(tx: Prisma.TransactionClient, acteur: Compte,
 export async function modifierVente(acteur: Compte, id: number, c: Record<string, unknown>): Promise<void> {
   await surVente(id, async (tx, v) => {
     if (v.supprimeeLe) throw new Refus('Cette vente est supprimée : rétablissez-la d’abord.', 409);
+    await verrouProduits(tx);
     const produits = await produitsRun(tx);
     await exigerDroitSurVente(tx, acteur, v.employeId);
 

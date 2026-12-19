@@ -100,6 +100,7 @@ test('saisie à la main : double envoi, saisies invalides, correction, suppressi
   await assert.rejects(ajouterVente(compte.resp!, saisie({ produitId: null })), /produit/);
   await Promise.all([ajouterVente(compte.resp!, saisie()), ajouterVente(compte.resp!, saisie())]);
   assert.equal((await ligne()).unites, 305, 'une seule vente ajoutée');
+  await assert.rejects(ajouterVente(compte.resp!, saisie({ quantite: 600 })), /déjà enregistrée, avec 60 unités/);
   const main = (await detail()).ventes.find(v => v.manuelle)!;
   await modifierVente(compte.resp!, main.id, saisie({ quantite: 10 }));
   assert.equal((await ligne()).unites, 255);
@@ -141,6 +142,24 @@ test('semaine validée : ni ajout, ni correction, ni suppression ; un réglage n
   await enregistrerReglagesRun({ produits: [{ id: vin, nom: 'zz Vin rouge', compte: false }, { id: jus, nom: 'zz Jus' }] });
   assert.equal((await ligne('2023-05-15')).unites, 8, 'semaine validée : inchangée');
   assert.equal((await ligne()).unites, 45, 'semaine ouverte : le vin sort du quota');
+});
+
+test('produit retiré puis recréé : même produit, ses ventes des semaines ouvertes suivent le nouveau réglage', async () => {
+  const autre = { id: jus, nom: 'zz Jus' };
+  await enregistrerReglagesRun({ produits: [autre] });
+  await enregistrerReglagesRun({ produits: [autre, { nom: 'ZZ VIN ROUGE' }] });
+  assert.equal((await lireReglagesRun()).produits.find(p => p.nom === 'ZZ VIN ROUGE')!.id, vin);
+  assert.ok((await ligne()).unites > 45, 'semaine ouverte : le vin recompte');
+  assert.equal((await ligne('2023-05-15')).unites, 8, 'semaine validée : inchangée');
+});
+
+test('vente reçue pendant l’enregistrement des produits : elle attend et prend le nouveau réglage', async () => {
+  const produits = (compte: boolean) => [{ id: vin, nom: 'ZZ VIN ROUGE', compte }, { id: jus, nom: 'zz Jus' }];
+  const avant = (await ligne()).unites;
+  await Promise.all([enregistrerReglagesRun({ produits: produits(false) }), recevoirRun(log('zz Vin rouge', 3, '2023-05-12T10:00:00.000Z'))]);
+  const sansVin = (await ligne()).unites;
+  assert.ok(sansVin < avant);
+  assert.equal((await prisma.run.count({ where: { produitId: vin, horsQuota: false, creeLe: { gte: new Date('2023-05-08'), lt: new Date('2023-05-14') } } })), 0);
 });
 
 test('compte supprimé : ses corrections restent, sans son nom', async () => {

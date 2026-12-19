@@ -325,6 +325,30 @@ export function annoncerCommande(c: { id: number; discordId: string | null; pseu
   });
 }
 
+// vrai si l'envoi porte ce que la commande a enregistré. Le prix d'une ligne du catalogue ne se compare pas (il est relu
+// par le serveur, et a pu changer entre-temps) ; une ligne libre se compare en entier.
+export function memeSaisie(c: { discordId: string | null; nom: string; idUnique: string; reception: string; precision: string; notes: string; lignes: unknown }, b: Record<string, unknown>, discordId: string | null): boolean {
+  const saisies = Array.isArray(b.lignes) ? b.lignes as Record<string, unknown>[] : [];
+  const lignes = c.lignes as LigneCommande[];
+  return c.discordId === discordId && c.nom === texte(b.nom, 80) && c.idUnique === texte(b.idUnique, 40) && c.reception === b.reception
+    && c.precision === texte(b.precision, 500) && c.notes === texte(b.notes, 2000) && saisies.length === lignes.length
+    && lignes.every((l, i) => {
+      const s = saisies[i] ?? {};
+      if (Number(s.quantite) !== l.quantite) return false;
+      if (l.articleId > 0) return Number(s.articleId) === l.articleId;
+      return s.libre === true && texte(s.nom, 200) === l.nom && Number(s.prix) === l.prix && (Number(s.poidsGrammes) || null) === (l.poidsGrammes ?? null);
+    });
+}
+// clé déjà vue : double envoi (même contenu), ou formulaire corrigé après une réponse perdue (refusé, jamais « enregistré »)
+async function saisieDejaRecue(cleSaisie: string, b: Record<string, unknown>): Promise<{ id: number; existante: boolean } | null> {
+  const c = await prisma.commande.findUnique({ where: { cleSaisie } });
+  if (!c) return null;
+  // sans appel à Discord : un identifiant collé se compare tel quel
+  const discordId = b.client !== 'discord' ? null : b.ref ? (await clientDesigne(b)).discordId : String(b.discordId ?? '').trim();
+  if (!memeSaisie(c, b, discordId)) throw new Refus(`Cette commande est déjà enregistrée (n° ${numeroCommande(c.id)}), avec un autre contenu : fermez ce formulaire, rechargez la page et ouvrez-la pour la corriger.`, 409);
+  return { id: c.id, existante: true };
+}
+
 // saisie boutique fermée comprise. La clé de saisie, tirée à l'ouverture du formulaire, fait qu'un double clic ou un
 // envoi rejoué renvoie la commande déjà créée.
 export async function creerCommandeEquipe(b: Record<string, unknown>, compteId: number): Promise<{ id: number; existante: boolean; avertissement?: string }> {
@@ -332,8 +356,8 @@ export async function creerCommandeEquipe(b: Record<string, unknown>, compteId: 
   if (r.mode !== 'site') throw new Refus('Les commandes arrivent par le bot Discord : la saisie depuis la gestion est fermée.', 409);
   const cleSaisie = String(b.cle ?? '');
   if (!/^[\w-]{8,64}$/.test(cleSaisie)) throw new Refus('Saisie incomplète : fermez le formulaire et recommencez.');
-  const deja = await prisma.commande.findUnique({ where: { cleSaisie }, select: { id: true } });
-  if (deja) return { id: deja.id, existante: true };
+  const deja = await saisieDejaRecue(cleSaisie, b);
+  if (deja) return deja;
   const client = await clientChoisi(b);
   const nom = texte(b.nom, 80);
   if (!nom) throw new Refus(client ? 'Indiquez le nom du personnage.' : 'Indiquez le nom du client.');
@@ -354,7 +378,9 @@ export async function creerCommandeEquipe(b: Record<string, unknown>, compteId: 
     });
   } catch (e) {
     if (!(e instanceof Prisma.PrismaClientKnownRequestError) || e.code !== 'P2002') throw e;
-    return { id: (await prisma.commande.findUniqueOrThrow({ where: { cleSaisie }, select: { id: true } })).id, existante: true };
+    const simultanee = await saisieDejaRecue(cleSaisie, b);
+    if (!simultanee) throw e;
+    return simultanee;
   }
   if (client) enArrierePlan('boutique', async () => {
     const salon = await salonClient(client.discordId, client.pseudo);

@@ -12,7 +12,7 @@ import { gradeDe, tousLesGrades } from '../socle/droits.js';
 import { nomComplet } from './rh.js';
 import { normaliser } from './services-duty.js';
 import { debutSemaineParis, finSemaineParis, instantLogBot, jourDeSemaineParis } from './texte.js';
-import { objectifEquipe, produitDeLItem, produitsRun, resumeVentes } from './ventes.js';
+import { objectifEquipe, produitDeLItem, produitsRun, resumeVentes, verrouProduits } from './ventes.js';
 import { semaineDe, verrouSemaine } from './verrou-semaine.js';
 
 const texte = (v: unknown, max: number) => String(v ?? '').trim().slice(0, max);
@@ -76,6 +76,7 @@ export async function recevoirRun(e: EvenementBot): Promise<void> {
   // semaine verrouillée par la DOT : la vente est abandonnée, ni ajoutée à cette semaine ni déplacée dans une autre
   // (un 500 ferait réessayer le bot pour rien) ; contrôle refait sous le verrou de la semaine (verrou-semaine.ts)
   const enregistree = await prisma.$transaction(async tx => {
+    await verrouProduits(tx);
     if (await verrouSemaine(tx, semaineDe(creeLe))) return false;
     const item = texte(parsed.itemLabel, 120), produit = produitDeLItem(await produitsRun(tx), item);
     await tx.run.create({
@@ -88,7 +89,7 @@ export async function recevoirRun(e: EvenementBot): Promise<void> {
       },
     });
     return true;
-  }).catch(err => { if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') return true; throw err; });   // déjà enregistrée
+  }, { timeout: 30_000 }).catch(err => { if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') return true; throw err; });   // déjà enregistrée
   if (!enregistree) console.warn('[run] événement monitoring.sale ignoré : semaine verrouillée');
 }
 
