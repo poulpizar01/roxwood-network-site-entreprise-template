@@ -24,10 +24,11 @@ export function lireTaux(v: unknown): number {
 export const montantCommission = (f: { sousTotal: number; reduction: number; commissionTaux: number | null }): number =>
   Math.round(Math.max(0, f.sousTotal - f.reduction) * (f.commissionTaux ?? 0) / 1000);
 
-/** Fiche que l'on peut choisir comme émetteur : active. */
+/** Fiche que l'on peut choisir comme émetteur : active et reliée à Discord (comme toute écriture qui verse). */
 export async function verifierEmetteur(id: unknown): Promise<number> {
-  const e = Number.isInteger(id) ? await prisma.employe.findUnique({ where: { id: id as number }, select: { statut: true } }) : null;
+  const e = Number.isInteger(id) ? await prisma.employe.findUnique({ where: { id: id as number }, select: { statut: true, discordId: true } }) : null;
   if (e?.statut !== 'actif') throw new Refus('Cet émetteur n’est pas un employé actif : rechargez la page et choisissez-en un autre.', 409);
+  if (!e.discordId) throw new Refus('Reliez d’abord la fiche à son compte Discord.', 409);
   return id as number;
 }
 

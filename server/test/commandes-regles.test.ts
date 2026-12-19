@@ -298,7 +298,7 @@ test('facture d’une commande saisie : sans Discord, taux figé, commission due
   const avant = reglage(CLE_COMMISSION);
   await definirReglage(CLE_COMMISSION, '50');
   try {
-    const fiche = await prisma.employe.create({ data: { idUnique: 'zzcm', idUniqueNormalise: 'zz-test-cm', prenom: 'Zz', nom: `${NOM} fiche`, gradeCle: GRADES.voir.cle } });
+    const fiche = await prisma.employe.create({ data: { idUnique: 'zzcm', idUniqueNormalise: 'zz-test-cm', prenom: 'Zz', nom: `${NOM} fiche`, gradeCle: GRADES.voir.cle, discordId: '990000000000000077' } });
     const { id: commandeId } = await creerCommandeEquipe(saisie(`zz-test-f-${Date.now()}`), comptes.gerer!);
     const r = await facturerCommande(commandeId, comptes.gerer!, fiche.id);
     assert.deepEqual([r.envoyee, 'sansDiscord' in r], [false, true]);

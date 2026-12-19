@@ -16,7 +16,7 @@ import { definirReglage, reglage } from '../src/socle/reglages.js';
 import { entreprise } from '../src/entreprise/index.js';
 import { CLE_COMMISSION, lireTaux, montantCommission } from '../src/entreprise/commission.js';
 import { construireEtVerrouiller, fichesPaiePubliees, publierFichesPaie, resumeDot, salariesDot } from '../src/entreprise/dot.js';
-import { transformerDevis } from '../src/entreprise/facture.js';
+import { recevoirFactureCommande, transformerDevis } from '../src/entreprise/facture.js';
 import { jourParis, versDate } from '../src/entreprise/texte.js';
 import { semaineDe } from '../src/entreprise/verrou-semaine.js';
 import { compta } from '../src/entreprise/routes/compta.js';
@@ -30,7 +30,7 @@ const PROFILS = {
 };
 const G_BAS = 'zz-test-cb';
 const ids: Record<string, number> = {};
-let srv: ReturnType<ReturnType<typeof express>['listen']>, url = '', lea = 0, hugo = 0, tauxAvant: string | null = null;
+let srv: ReturnType<ReturnType<typeof express>['listen']>, url = '', lea = 0, hugo = 0, sansLien = 0, chef = 0, tauxAvant: string | null = null;
 const cles = () => [...Object.values(PROFILS).map(p => p.cle), G_BAS];
 
 async function nettoyer() {
@@ -55,9 +55,11 @@ before(async () => {
   ] });
   await chargerGrades();
   for (const [nom, p] of Object.entries(PROFILS)) ids[nom] = (await prisma.compte.create({ data: { discordId: p.discord, pseudo: `${CLIENT}-${nom}`, statut: 'valide', gradeCle: p.cle } })).id;
-  const fiche = async (suffixe: string) => (await prisma.employe.create({ data: { idUnique: `${CLIENT}-${suffixe}`, idUniqueNormalise: `${CLIENT}-${suffixe}`, prenom: 'Zz', nom: suffixe, gradeCle: G_BAS } })).id;
+  const fiche = async (suffixe: string, discordId: string | null = `99000000000000131${suffixe.length}`, gradeCle = G_BAS) => (await prisma.employe.create({ data: { discordId, idUnique: `${CLIENT}-${suffixe}`, idUniqueNormalise: `${CLIENT}-${suffixe}`, prenom: 'Zz', nom: suffixe, gradeCle } })).id;
   lea = await fiche('lea');
   hugo = await fiche('hugo');
+  sansLien = await fiche('sanslien', null);
+  chef = await fiche('direction', undefined, PROFILS.gest.cle);   // même grade que « gest » : pas sous lui
   const app = express();
   app.use(express.json());
   app.use((req, _res, next) => { (req as unknown as { session: unknown }).session = { compteId: ids[String(req.get('x-profil'))] }; next(); });
@@ -116,6 +118,37 @@ test('taux figé ; correction du montant et de l’émetteur ; annulation et sup
   assert.equal((await appeler('DELETE', `/api/compta/factures/${id}`)).status, 200);
   assert.equal(await du(S1, hugo), 0);
   assert.equal(await regler(5), 200);
+});
+
+test('émetteur : jamais une fiche sans ID Discord, et celui d’un grade égal ou supérieur ne se retire pas', async () => {
+  assert.equal((await appeler('POST', '/api/compta/factures', corps({ emetteurId: sansLien }))).status, 409);
+  const id = await creer({ emetteurId: chef });
+  for (const emetteurId of [hugo, null]) assert.equal((await appeler('PATCH', `/api/compta/factures/${id}`, corps({ emetteurId }))).status, 403);
+  assert.equal((await appeler('PATCH', `/api/compta/factures/${id}`, corps({ emetteurId: chef }))).status, 200, 'émetteur inchangé : la facture se corrige');
+  assert.equal((await prisma.facture.findUniqueOrThrow({ where: { id } })).emetteurId, chef);
+  await prisma.facture.delete({ where: { id } });
+});
+
+test('date d’une facture créditée : seulement à une fiche reliée et sous son grade', async () => {
+  for (const [employeId, attendu] of [[chef, 403], [sansLien, 409], [lea, 200]]) {
+    const f = await prisma.facture.create({ data: { source: 'monitoring', clientNom: CLIENT, total: 100, statutPaiement: 'PAID', employeId, dateFacture: new Date('2024-08-06T10:00:00Z') } });
+    assert.equal((await appeler('PATCH', `/api/compta/factures/${f.id}`, { dateFacture: '2024-08-07' })).status, attendu);
+    await prisma.facture.delete({ where: { id: f.id } });
+  }
+});
+
+test('commande du bot renvoyée après un avoir : montants et statut gardés, le net reste nul', async () => {
+  const orderId = `${CLIENT}-commande`;
+  const envoi = (statut: string, total: number, ilYA: number) => recevoirFactureCommande({ guildId: '', eventType: 'order.updated', sentAt: new Date(Date.now() - ilYA).toISOString(),
+    payload: { orderId, customerId: CLIENT, subtotal: total, total, paymentStatus: statut, status: 'DONE', items: [] } });
+  await envoi('PAID', 1000, 60_000);
+  const { id } = await prisma.facture.findUniqueOrThrow({ where: { idBot: orderId } });
+  assert.equal((await appeler('POST', `/api/compta/factures/${id}/avoir`)).status, 201);
+  await envoi('UNPAID', 1200, 0);
+  const f = await prisma.facture.findUniqueOrThrow({ where: { id } });
+  assert.deepEqual([f.total, f.sousTotal, f.statutPaiement], [1000, 1000, 'PAID']);
+  const net = await prisma.facture.aggregate({ where: { OR: [{ id }, { avoirDeId: id }] }, _sum: { total: true } });
+  assert.equal(net._sum.total, 0);
 });
 
 test('devis : pas d’émetteur avant la transformation, taux figé à la transformation', async () => {

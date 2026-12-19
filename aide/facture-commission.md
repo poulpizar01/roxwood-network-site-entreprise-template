@@ -14,6 +14,8 @@ Un employé peut toucher un pourcentage d'une facture saisie à la main : c'est 
 **Enregistrez** L'encadré « Commission » donne le montant.
 :::
 
+La fiche de l'émetteur doit être reliée à son compte Discord. Vous ne pouvez pas retirer ni remplacer l'émetteur d'un grade égal ou supérieur au vôtre.
+
 Le champ n'apparaît que si la commission n'est pas à 0 %. Pour un devis, choisissez l'émetteur une fois le devis transformé en facture.
 
 Le taux est celui du jour où la facture est émise : le changer ensuite ne touche pas les factures existantes. Si vous corrigez le montant ou l'émetteur, la commission est recalculée. Une facture annulée ou supprimée n'en verse plus. Elle est payée avec la semaine de la date de facture, et figée quand cette semaine est validée.

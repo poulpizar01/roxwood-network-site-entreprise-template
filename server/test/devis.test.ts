@@ -11,6 +11,7 @@ import { chargerReglages, definirReglage, reglage } from '../src/socle/reglages.
 import { CLES, CLE_SUITE_ACCORD, lignesDeDevis } from '../src/entreprise/boutique.js';
 import { supprimerDemande } from '../src/entreprise/demandes.js';
 import { devisExpire } from '../src/entreprise/devis.js';
+import { MODULES } from '../src/entreprise/modules.js';
 import { purgerDevis } from '../src/entreprise/purge.js';
 import {
   commanderDevis, contenuMessageFacture, envoyerLienSignature, facturesComptees, infoLienSignature, refuserDevis, refuserDevisEnLigne, remettreDevisEnAttente,
@@ -144,6 +145,22 @@ test('purge : un devis refusé ou expiré depuis plus de 30 jours disparaît ; a
   const restent = new Set((await prisma.facture.findMany({ where: { id: { in: [ancienRefus.id, recentRefus.id, ancienExpire.id, recentExpire.id, sansDate.id, factureIssue.id] } }, select: { id: true } })).map(f => f.id));
   assert.deepEqual([ancienRefus.id, ancienExpire.id].filter(i => restent.has(i)), [], 'refusé et expiré depuis plus de 30 jours : effacés');
   assert.deepEqual([recentRefus.id, recentExpire.id, sansDate.id, factureIssue.id].filter(i => !restent.has(i)), [], 'récents, sans date et facture issue d’un devis : gardés');
+});
+
+test('lien public et copie figée : de details, les seuls articles affichés, ni ID ni pseudo Discord', async () => {
+  const { f, j } = await avecLien({ details: { discordId: DISCORD, discordPseudo: 'zz-test-client', articles: [{ name: 'a', quantity: 1, unitPrice: 2050, articleId: 7, weightGrams: 10 }] } });
+  const attendu = { articles: [{ name: 'a', quantity: 1, unitPrice: 2050 }] };
+  const publique = await infoLienSignature(j);
+  assert.deepEqual(publique.details, attendu);
+  assert.doesNotMatch(JSON.stringify(publique), new RegExp(`${DISCORD}|zz-test-client`));
+  await signerFacture(j, client);
+  const apres = await prisma.facture.findUniqueOrThrow({ where: { id: f.id } });
+  assert.deepEqual((apres.signatureDocumentFige as { details: unknown }).details, attendu);
+  assert.equal((apres.details as { discordId: string }).discordId, DISCORD, 'la fiche, elle, garde son client');
+});
+
+test('les clients Discord proposés à la saisie ferment avec le module « facturation »', () => {
+  assert.ok(MODULES.facturation.api!.includes('/api/compta/clients'));
 });
 
 // ---------- devis → commande ----------

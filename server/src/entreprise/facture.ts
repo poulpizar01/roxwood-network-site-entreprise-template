@@ -118,10 +118,15 @@ export const lireRib = (v: unknown): string => String(v ?? '').trim().slice(0, R
 
 // champs figés au moment de la signature : ceux de l'aperçu de la facture (facturation.js, rendreDocumentFacture) ; une
 // correction après coup (date, statut) ne change pas rétroactivement ce que le client a lu
+// de details, seulement ce que le document affiche (liste blanche) : ni ID ni pseudo Discord du client sur la page publique
+const detailsDocument = (d: Prisma.JsonValue | null): Prisma.InputJsonValue | typeof Prisma.JsonNull => {
+  const articles = (d as { articles?: unknown } | null)?.articles;
+  return Array.isArray(articles) ? { articles: (articles as Article[]).map(a => ({ name: a?.name, quantity: a?.quantity, unitPrice: a?.unitPrice })) as Prisma.InputJsonValue } : Prisma.JsonNull;
+};
 export const champsDocument = (f: { nature: string; numeroFacture: string; clientNom: string; sousTotal: number; livraison: number; reduction: number; total: number; statutPaiement: string; rib: string; dateFacture: Date; dateEcheance: Date | null; details: Prisma.JsonValue | null; source: string }) => ({
   nature: f.nature, numeroFacture: f.numeroFacture, clientNom: f.clientNom, sousTotal: f.sousTotal, livraison: f.livraison,
   reduction: f.reduction, total: f.total, statutPaiement: f.statutPaiement, rib: f.rib, dateFacture: f.dateFacture,
-  dateEcheance: f.dateEcheance, details: (f.details ?? Prisma.JsonNull) as Prisma.InputJsonValue, source: f.source,
+  dateEcheance: f.dateEcheance, details: detailsDocument(f.details) as Prisma.InputJsonValue, source: f.source,
 });
 
 // lien envoyé dans le salon du contrat : un nouveau jeton à chaque envoi (un renvoi invalide le précédent non signé).
@@ -455,12 +460,19 @@ export async function recevoirFactureCommande(e: EvenementBot): Promise<void> {
   // pas le remplacer. Lecture et écriture sous un verrou par commande : deux livraisons simultanées ne se croisent pas.
   await prisma.$transaction(async tx => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'order:' + idBot}))`;
-    const existante = await tx.facture.findUnique({ where: { idBot }, select: { details: true, dateFacture: true } });
+    const existante = await tx.facture.findUnique({ where: { idBot }, select: { id: true, details: true, dateFacture: true } });
     const dernier = Date.parse(String((existante?.details as Record<string, unknown> | null)?.sentAt ?? ''));
     if (Number.isFinite(dernier) && dernier >= Date.parse(e.sentAt)) return;
     // semaine figée par la DOT (celle de la facture existante, ou de la date à créer) : un renvoi ne change plus ni montant ni statut
     const dateFacture = existante?.dateFacture ?? instantEvenement(p, e.sentAt);
     if (await verrouSemaine(tx, semaineDe(dateFacture))) { console.warn('[facture] événement order.updated ignoré : semaine verrouillée'); return; }
+    // un avoir a déjà repris ses montants : les réécrire fausserait le net. Seul details suit (dont status : une annulation
+    // écarte alors la facture et son avoir), montants et statut restent
+    if (existante && await tx.facture.findUnique({ where: { avoirDeId: existante.id }, select: { id: true } })) {
+      await tx.facture.update({ where: { id: existante.id }, data: { details: data.details } });
+      console.warn(`[facture] order.updated reçu pour la facture n° ${existante.id}, qui a un avoir : montants et statut gardés, à vérifier`);
+      return;
+    }
     await tx.facture.upsert({ where: { idBot }, create: { idBot, dateFacture, ...data }, update: data });
   });
 }

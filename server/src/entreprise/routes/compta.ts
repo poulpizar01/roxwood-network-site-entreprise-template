@@ -27,7 +27,8 @@ import { moduleActif } from '../../socle/site.js';
 import { paliersCommuns } from '../paie.js';
 import { ajouterArticleCatalogue, ajouterCategorieCatalogue, listeCategoriesCatalogue, renommerCategorieCatalogue, supprimerCategorieCatalogue, ordonnerCatalogue, classementFactures, contratsAvecSalon, CLE_RIB, devisExpire, lireRib, RIB_MAX, ribParDefaut, commanderDevis, envoyerFactureManuel, envoyerLienSignature, factureSignable, infoLienSignature, listerCatalogue, refuserDevis, refuserDevisEnLigne, remettreDevisEnAttente, resumeSignature, signerFacture, transformerDevis, modifierArticleCatalogue, supprimerArticleCatalogue } from '../facture.js';
 import { Refus, traiter } from '../refus.js';
-import { permissionSi } from '../garde.js';
+import { absente, permissionSi } from '../garde.js';
+import { permissionsInactives } from '../modules.js';
 import { servicesEnSuspensSemaine } from '../services.js';
 import { caBrutReleve, estLigneTotal, indexColonne, minuscules, normaliserNom } from '../stats/releve.js';
 import { debutSemaineParis, finSemaineParis, instantFacture, jourDeSemaineParis, jourParis, jourValide, versDate } from '../texte.js';
@@ -38,9 +39,11 @@ const gerer = permissionSi('compta');
 const gererFactures = permissionSi('factures');
 const gererCatalogue = permissionSi('catalogue');
 // l'une des permissions suffit : la page Facturation réunit factures, devis et catalogue, chacun avec ses propres droits ;
-// chaque route resserre ensuite selon le document visé (droitSur)
+// chaque route resserre ensuite selon le document visé (exigerDroitSur)
 function lUneDe(...cles: string[]): RequestHandler[] {
   for (const c of cles) permissionSi(c);   // même contrôle au démarrage qu'une garde simple : une clé inconnue fait échouer
+  // modules de toutes ces permissions éteints : la route n'existe pas, même oubliée dans « api » (modules.ts)
+  if (cles.every(c => permissionsInactives.has(c))) return [absente];
   return [...valide, (req, res, next) => { if (cles.some(c => peut(req.compte, c))) next(); else res.status(403).json({ error: 'interdit', permission: cles[0] }); }];
 }
 const voirDocuments = lUneDe('factures-voir', 'devis-voir');
@@ -192,13 +195,14 @@ const SOURCES_FACTURE = ['order', 'monitoring', 'manuel', 'boutique'];
 const STATUTS_PAYES = ['PAID', 'PAYEE'];   // valeurs de statutPaiement valant « payée », bot ou saisie manuelle
 
 // nom affiché de l'auteur d'une saisie manuelle (même règle que dernierReleve)
-// le jeton de signature est un secret d'accès, la copie figée est lue par la page de signature seulement : jamais renvoyés
-// ni l'ID Discord du signataire ni les identifiants internes du bot (idBot, ticket, salon, ID Discord du joueur) : aucune page ne les lit
+// liste et fiche : seuls les champs que lisent les pages partent (liste blanche : un champ ajouté à la table reste privé —
+// jeton de signature, copie figée, identifiants internes), et de details, pas ceux du bot ni les ID Discord
+const CHAMPS_PAGE = ['id', 'source', 'nature', 'numeroFacture', 'clientNom', 'sousTotal', 'livraison', 'reduction', 'total', 'statutPaiement', 'rib', 'dateFacture', 'dateEcheance',
+  'contratId', 'periodeDebut', 'periodeFin', 'demandeId', 'commandeId', 'avoirDeId', 'issueDuDevis', 'devisRefuseLe', 'devisRefusePar', 'saisiePar', 'details'];
 const DETAILS_INTERNES = ['ticketId', 'channelId', 'playerDiscord', 'discordId', 'discordPseudo', 'jobId', 'sentAt'];
-function sansSecrets<T extends { emetteurJournal?: unknown; commissionTaux?: unknown; signatureJeton?: unknown; signatureDocumentFige?: unknown; signatureDiscordId?: unknown; idBot?: unknown; details?: unknown }>(f: T) {
-  const { emetteurJournal: _journal, commissionTaux: _taux, signatureJeton: _jeton, signatureDocumentFige: _fige, signatureDiscordId: _sid, idBot: _bot, details, ...reste } = f;
-  const d = details && typeof details === 'object' && !Array.isArray(details) ? Object.fromEntries(Object.entries(details as Record<string, unknown>).filter(([k]) => !DETAILS_INTERNES.includes(k))) : details;
-  return { ...reste, details: d };
+function champsPage(f: Record<string, unknown>) {
+  const d = f.details;
+  return Object.fromEntries(CHAMPS_PAGE.map(c => [c, c === 'details' && d && typeof d === 'object' && !Array.isArray(d) ? Object.fromEntries(Object.entries(d).filter(([k]) => !DETAILS_INTERNES.includes(k))) : f[c]]));
 }
 
 async function avecAuteurs<T extends { compteId: number | null }>(lignes: T[]) {
@@ -304,7 +308,7 @@ compta.get('/api/compta/factures', ...voirDocuments, async (req, res) => {
   const plans = ids.length ? await prisma.echeancier.findMany({ where: { factureId: { in: ids } }, select: { id: true, factureId: true } }) : [];
   const planDe = new Map(plans.map(p => [p.factureId, p.id]));
   const contexte = await contexteFactures(factures);
-  res.json({ ribParDefaut: ribParDefaut(), commission: tauxCommission() / 10, sansCommande: raisonSansCommande(), tronque: factures.length >= TAILLE, factures: (await avecAuteurs(factures)).map(f => ({ ...sansSecrets(f), avoirEmis: avoirsDe.has(f.id), planPaiementId: planDe.get(f.id) ?? null, ...contexte(f), signature: resumeSignature(f) })) });
+  res.json({ ribParDefaut: ribParDefaut(), commission: tauxCommission() / 10, sansCommande: raisonSansCommande(), tronque: factures.length >= TAILLE, factures: (await avecAuteurs(factures)).map(f => ({ ...champsPage(f), avoirEmis: avoirsDe.has(f.id), planPaiementId: planDe.get(f.id) ?? null, ...contexte(f), signature: resumeSignature(f) })) });
 });
 
 // onglet Réglages de la Facturation : le RIB proposé sur chaque nouvelle facture (aucune facture existante n'est modifiée)
@@ -364,7 +368,7 @@ compta.get('/api/compta/factures/:id', ...voirDocuments, async (req, res) => {
   if (!f || !naturesVisibles(req).includes(f.nature)) { res.status(404).json({ error: 'Facture introuvable.' }); return; }
   const avoir = await prisma.facture.findFirst({ where: { avoirDeId: f.id }, select: { id: true } });
   const contexte = await contexteFactures([f]);
-  res.json({ ...sansSecrets((await avecAuteurs([f]))[0]), commission: await detailCommission(f), avoirEmis: !!avoir, ...contexte(f), signature: resumeSignature(f) });
+  res.json({ ...champsPage((await avecAuteurs([f]))[0]), commission: await detailCommission(f), avoirEmis: !!avoir, ...contexte(f), signature: resumeSignature(f) });
 });
 
 // envoyer le lien de signature dans le salon du contrat
@@ -480,15 +484,20 @@ compta.post('/api/compta/factures', ...gererDocuments, traiter(async (req, res) 
   // d'abord, puis la semaine (même ordre que facturerEcheances : jamais d'interblocage)
   const ouverte = (tx: Prisma.TransactionClient) => nature === 'facture' ? exigerSemainesOuvertes(tx, [data.dateFacture], 'La déclaration de cette semaine est verrouillée : datez la facture dans une semaine encore ouverte.') : Promise.resolve();
   const f = await prisma.$transaction(async tx => {
-    if (contratId === null) { await ouverte(tx); return tx.facture.create({ data: { ...data, ...commission } }); }
+    if (contratId === null) {
+      await ouverte(tx);
+      const creee = await tx.facture.create({ data: { ...data, ...commission } });
+      // un devis sans numéro reçoit le sien (gardé quand il devient une facture), dans la même transaction : jamais un devis sans
+      // numéro après une erreur, que l'on recréerait en double
+      if (nature === 'devis' && !creee.numeroFacture) await tx.facture.update({ where: { id: creee.id }, data: { numeroFacture: `D-${creee.dateFacture.getFullYear()}-${String(creee.id).padStart(3, '0')}` } });
+      return creee;
+    }
     const p = await verifierFacturationContrat(tx, contratId, b.periodeDebut, b.periodeFin);
     await ouverte(tx);
     const creee = await tx.facture.create({ data: { ...data, ...commission, contratId, periodeDebut: p.debut, periodeFin: p.fin } });
     await lierEcheancesAFacture(tx, contratId, p.debut, p.fin, creee.id, creee.total);   // l'échéancier suit la facture
     return creee;
   });
-  // un devis sans numéro reçoit le sien (gardé quand il devient une facture)
-  if (nature === 'devis' && !f.numeroFacture) await prisma.facture.update({ where: { id: f.id }, data: { numeroFacture: `D-${f.dateFacture.getFullYear()}-${String(f.id).padStart(3, '0')}` } });
   res.status(201).json({ id: f.id });
 }));
 
@@ -515,7 +524,7 @@ compta.patch('/api/compta/factures/:id', ...gererDocuments, traiter(async (req, 
   // créditer sa propre fiche
   if (dateChangee) {
     if (dateFacture > jourParis()) throw new Refus('La date de la facture ne peut pas être dans le futur.');
-    if (f.employeId !== null) await pasSaPropreLigne(req, f.employeId, false);
+    if (f.employeId !== null) await pasSaPropreLigne(req, f.employeId);   // déplace aussi le palier de prime de la fiche créditée
   }
   // seule une facture saisie à la main, et qui n'est pas elle-même un avoir (il reprend tels quels les montants qu'il
   // annule), a ses montants et articles modifiables ; les autres (bot, avoir) ne modifient que leurs dates
@@ -535,6 +544,9 @@ compta.patch('/api/compta/factures/:id', ...gererDocuments, traiter(async (req, 
   let emetteur = {};
   if (change) {
     if (!['manuel', 'boutique'].includes(f.source) || f.nature !== 'facture' || f.avoirDeId || aUnAvoir || !f.commissionTaux) throw new Refus('Cette facture ne porte pas de commission : son émetteur ne se choisit pas.', 409);
+    // retirer ou remplacer l'émetteur : le sien ou celui d'une fiche sous son grade (sinon sa commission passerait à un autre)
+    const ancien = f.emetteurId === null || req.compte.proprietaire ? null : await prisma.employe.findUnique({ where: { id: f.emetteurId }, select: { discordId: true, gradeCle: true } });
+    if (ancien && ancien.discordId !== req.compte.discordId && !auDessusDe(req.compte, ancien.gradeCle)) throw new Refus('L’émetteur actuel est d’un grade égal ou supérieur au vôtre : lui seul ou un supérieur peut le changer.', 403);
     const id = b.emetteurId === null ? null : await verifierEmetteur(b.emetteurId);
     emetteur = { emetteurId: id, emetteurJournal: tracerEmetteur(f.emetteurJournal, req.compte.id, id) };
   }
@@ -688,15 +700,14 @@ compta.post('/api/compta/dot/publier', ...gerer, traiter(async (req, res) => {
 }));
 
 // ni sa propre prime ni son propre « payé » (hors super-admin) : sinon un salarié qui a « compta » se verserait ce qu'il veut
-// Fiche sans ID Discord : l'auto-attribution ne se détecte pas, refusée aussi (exigerLien) — sauf pour un simple changement
-// de date de facture, qui ne verse rien à la fiche.
-async function pasSaPropreLigne(req: RequeteExpress, employeId: number, exigerLien = true): Promise<void> {
+// Fiche sans ID Discord : l'auto-attribution ne se détecte pas, refusée aussi.
+async function pasSaPropreLigne(req: RequeteExpress, employeId: number): Promise<void> {
   if (req.compte.proprietaire) return;
   const e = await prisma.employe.findUnique({ where: { id: employeId }, select: { discordId: true, gradeCle: true } });
-  if (exigerLien && !e?.discordId) throw new Refus('Reliez d’abord la fiche à son compte Discord.', 409);
-  if (e?.discordId && e.discordId === req.compte.discordId) throw new Refus('Votre propre ligne de paie est réglée par un autre gestionnaire.', 403);
+  if (!e?.discordId) throw new Refus('Reliez d’abord la fiche à son compte Discord.', 409);
+  if (e.discordId === req.compte.discordId) throw new Refus('Votre propre ligne de paie est réglée par un autre gestionnaire.', 403);
   // comme verifierHierarchie (rh.ts) : jamais la ligne d'un grade égal ou supérieur au sien
-  if (exigerLien && e && !auDessusDe(req.compte, e.gradeCle)) throw new Refus('Cette fiche est d’un grade égal ou supérieur au vôtre.', 403);
+  if (!auDessusDe(req.compte, e.gradeCle)) throw new Refus('Cette fiche est d’un grade égal ou supérieur au vôtre.', 403);
 }
 
 compta.put('/api/compta/dot/salaries/:employeId/paye', ...gerer, traiter(async (req, res) => {
