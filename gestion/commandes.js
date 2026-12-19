@@ -276,6 +276,8 @@
   // ---- lignes d'articles, communes à « Modifier » et à « Nouvelle commande » : brouillon local, envoyé en une fois ----
   let brouillon = null;   // { id, lignes, reception, frais, erreur } : modification d'une commande
   const saisieActive = () => (courante ? brouillon : neuf);
+  // choix à la souris (client, article, retrait, réception) : aucune frappe, la protection de fermeture ne les voit pas
+  const modifie = () => $('#tiroir').setAttribute('data-saisie', '');
   const poidsSaisi = g => (g > 0 ? String(g / 1000).replace('.', ',') : '');
   // ligne libre (articleId négatif, ou absent tant qu'elle n'est pas enregistrée) : tout se saisit
   const estLibre = l => l.libre || l.articleId < 0;
@@ -356,7 +358,12 @@
     brouillon = { id: c.id, lignes: c.lignes.map(l => ({ ...l, poids: poidsSaisi(l.poidsGrammes) })), reception: c.reception, frais: c.reception === 'livraison' ? c.livraison : (R?.fraisLivraison ?? 0), erreur: '' };
     redessiner('[data-quantite]');
   }
-  function finirEdition() { brouillon = null; redessiner('[data-modifier]'); }
+  function finirEdition() {
+    brouillon = null;
+    // modification abandonnée : il ne reste à protéger qu'une note ou un salon tapés et non enregistrés
+    if (($('#t-note-ok')?.disabled ?? true) && ($('#t-salon-ok')?.disabled ?? true)) $('#tiroir').removeAttribute('data-saisie');
+    redessiner('[data-modifier]');
+  }
   async function enregistrerEdition() {
     const b = brouillon, c = courante;
     const frais = Number(b.frais);
@@ -417,6 +424,7 @@
   }
   function choisirClient(client) {
     neuf.client = client;
+    modifie();
     erreurNeuve('');
     const connu = CLIENTS.find(x => x.ref && x.ref === client?.ref);
     // client connu : repris de sa dernière commande, modifiables ; un pseudo n'est pas un nom de personnage
@@ -426,8 +434,11 @@
   }
   function formulaire() {
     const livraison = neuf.reception === 'livraison';
+    // client inchangé : son bloc est gardé tel quel, avec le nom ou l'identifiant tapés et pas encore choisis
+    const ancien = $('#t-corps [data-bloc-client]');
+    const garde = ancien?.neuf === neuf && ancien.client === neuf.client ? ancien : null;
     $('#t-corps').innerHTML = `
-      <section class="cm-bloc"><h3>Client</h3>${blocClient()}</section>
+      <section class="cm-bloc" data-bloc-client><h3>Client</h3>${garde ? '' : blocClient()}</section>
       <section class="cm-bloc" aria-label="Articles"><h3>Articles</h3>
         <ul class="cm-edition">${lignesSaisies(neuf.lignes, false)}</ul>${ajoutsHtml()}
         <p class="champ-aide" style="margin:8px 0 0">Tout le catalogue, au prix et au poids du catalogue ; une ligne libre pour le reste (nom, prix et poids saisis). De 1 à 9 999 unités par ligne.</p>
@@ -440,6 +451,8 @@
       <section class="cm-bloc"><h3>Notes internes <small style="text-transform:none;letter-spacing:0;font-weight:400">facultatif</small></h3>
         <div class="cm-note"><textarea id="nc-notes" rows="1" maxlength="2000" aria-label="Notes internes" data-neuf="notes" placeholder="Visibles de l’équipe seulement">${echapper(neuf.notes)}</textarea></div></section>
       <section class="cm-bloc"><h3>Récapitulatif</h3><div id="nc-recap">${recapitulatif()}</div></section>`;
+    if (garde) { $('#t-corps [data-bloc-client]').replaceWith(garde); return; }
+    Object.assign($('#t-corps [data-bloc-client]'), { neuf, client: neuf.client });
     champClient($('#nc-client'), {
       client: neuf.client, connus: () => CLIENTS, changer: choisirClient, verifier: '/api/commandes/clients/verifier',
       meta: lie() ? 'Commande suivie aussi dans « Mes commandes ».' : 'Sans compte Discord : suivie dans la gestion seulement, prévenez le client en jeu.',
@@ -448,8 +461,12 @@
   async function creer() {
     const n = neuf, bouton = $('[data-creer]');
     if (bouton.disabled) return;
+    // un identifiant Discord tapé mais pas vérifié ne doit pas se perdre au profit du seul nom
+    const idSaisi = $('#nc-client #nd-nouveau-id')?.value.trim();
+    const saisi = idSaisi ? '' : $('#nc-client #nd-client-recherche')?.value.trim();
+    if (!n.client && saisi) choisirClient({ nom: saisi, pseudo: null });   // nom tapé sans choisir de proposition : client au nom seul
     const disc = lie();
-    const probleme = !n.client ? 'Choisissez le client.'
+    const probleme = !n.client ? (idSaisi ? 'Cliquez « Vérifier et choisir » pour l’identifiant Discord, ou effacez-le.' : 'Indiquez le client : choisissez-le dans la liste ou tapez son nom.')
       : !n.nom.trim() ? 'Indiquez le nom du personnage.'
       : verifierLignes(n.lignes);
     erreurNeuve(probleme);
@@ -490,6 +507,7 @@
     const a = CATALOGUE.find(x => x.id === Number(e.target.value));
     if (!a) return;
     b.lignes.push({ articleId: a.id, nom: a.nom, prix: a.prix, poidsGrammes: a.poidsGrammes, quantite: 1 });
+    modifie();
     redessiner(`[data-quantite="${b.lignes.length - 1}"]`);
   });
 
@@ -563,14 +581,14 @@
   });
 
   document.addEventListener('click', e => {
-    const t = e.target.closest('[data-mode],[data-enregistrer-reglages],#t-corps [data-statut],[data-ouvrir],[data-fermer],[data-facturer],[data-annuler],[data-onglet],[data-rouvrir],[data-rembourser],[data-paiement],[data-salon],[data-modifier],[data-retirer],[data-reception],[data-ed-enregistrer],[data-ed-abandon],#t-note-ok,#t-salon-ok,#nouvelle-commande,[data-creer],[data-libre],[data-saisir-id],[data-liste],[data-verifier]');
+    const t = e.target.closest('[data-mode],[data-enregistrer-reglages],#t-corps [data-statut],[data-ouvrir],[data-fermer],[data-facturer],[data-annuler],[data-onglet],[data-rouvrir],[data-rembourser],[data-paiement],[data-salon],[data-modifier],[data-retirer],[data-reception],[data-ed-enregistrer],[data-ed-abandon],#t-note-ok,#t-salon-ok,#nouvelle-commande,[data-creer],[data-libre]');
     if (!t) { if (e.target.id === 'tiroir') fermer(); return; }
     const d = t.dataset;
     if (d.mode) { MODE_CHOISI = d.mode; afficherMode(); }
     else if ('enregistrerReglages' in d) enregistrerReglages();
     else if (t.id === 'nouvelle-commande') nouvelle();
     else if ('creer' in d) creer();
-    else if ('libre' in d && saisieActive()) { const b = saisieActive(); b.lignes.push({ libre: true, nom: '', prix: '', poids: '', quantite: 1 }); redessiner(`#nc-l-nom-${b.lignes.length - 1}`); }
+    else if ('libre' in d && saisieActive()) { const b = saisieActive(); b.lignes.push({ libre: true, nom: '', prix: '', poids: '', quantite: 1 }); modifie(); redessiner(`#nc-l-nom-${b.lignes.length - 1}`); }
     else if (d.statut && courante) changer(courante, d.statut);
     else if (d.ouvrir) ouvrir(Number(d.ouvrir));
     else if ('fermer' in d) fermer();
@@ -581,8 +599,8 @@
     else if (d.paiement) payer(courante, d.paiement === 'true');
     else if ('salon' in d) creerSalon(courante);
     else if ('modifier' in d) commencerEdition(courante);
-    else if (d.retirer && saisieActive()) { saisieActive().lignes.splice(Number(d.retirer), 1); redessiner('[data-quantite]'); }
-    else if (d.reception && saisieActive()) { saisieActive().reception = d.reception; redessiner(`[data-reception="${d.reception}"]`); }
+    else if (d.retirer && saisieActive()) { const { lignes } = saisieActive(); lignes.splice(Number(d.retirer), 1); modifie(); redessiner(lignes.length ? '[data-quantite]' : '#ed-ajout'); }
+    else if (d.reception && saisieActive()) { if (saisieActive().reception !== d.reception) modifie(); saisieActive().reception = d.reception; redessiner(`[data-reception="${d.reception}"]`); }
     else if ('edEnregistrer' in d) enregistrerEdition();
     else if ('edAbandon' in d) finirEdition();
     else if (t.id === 't-salon-ok') definirSalon(courante);

@@ -127,11 +127,16 @@ function ficheVente(v, liste) {
   const cle = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;   // un double envoi n'ajoute qu'une vente
   const revenir = async message => {
     gestion.notifier(message);
+    oublierSaisie($v('tiroir-ventes'));   // enregistré : un refus plus tard ne doit pas réveiller cette saisie
     await chargerRun();
     if (depuis) await fichePersonne(depuis.id, v && `[data-vente="${v.id}"]`);
     else fermerPanneau();
   };
-  const refuser = (champ, texte) => { $v('v-erreur').textContent = texte; $v('v-erreur').hidden = false; $v(champ)?.focus(); };
+  const refuser = (champ, texte) => {
+    $v('v-erreur').textContent = texte; $v('v-erreur').hidden = false; $v(champ)?.focus();
+    // l'envoi a mis la saisie de côté (gestion.js) : refusée, elle reste à protéger
+    if ($v('tiroir-ventes').hasAttribute('data-saisie-envoyee')) $v('tiroir-ventes').setAttribute('data-saisie', '');
+  };
   let enCours = false;
   const envoyer = async (appel, message) => {
     if (enCours) return;
@@ -158,7 +163,12 @@ function ficheVente(v, liste) {
   };
 
   CLIC = async t => {
-    if (t('[data-retour]')) fichePersonne(depuis.id, v && `[data-vente="${v.id}"]`);
+    if (t('[data-retour]')) {
+      const fond = $v('tiroir-ventes');
+      if (fond.hasAttribute('data-saisie') && !await gestion.confirmer('Ce que vous avez saisi dans cette fiche n’est pas enregistré.', 'Revenir sans enregistrer ?', 'Revenir sans enregistrer')) return;
+      oublierSaisie(fond);
+      fichePersonne(depuis.id, v && `[data-vente="${v.id}"]`);
+    }
     if (t('[data-retablir]')) envoyer(() => socle.api(`/api/run/ventes/${v.id}/retablir`, { method: 'POST', body: {} }), 'Vente rétablie');
     if (t('[data-supprimer]') && await gestion.confirmer(`${nbVente(v.quantite)} ${v.produit} ne compteront plus pour ${cible?.nomComplet ?? 'cette personne'}. Vous pourrez la rétablir.`, 'Supprimer cette vente ?', 'Supprimer la vente')) {
       envoyer(() => socle.api(`/api/run/ventes/${v.id}`, { method: 'DELETE' }), 'Vente supprimée');

@@ -26,7 +26,7 @@ function ndChoisirClient(client) {
   dessinerClient();
   if (!FACTURE_COURANTE) dessinerPiedFacture(null, true, false);   // « demander l'accord » n'a de sens qu'avec un compte Discord
   else majSaisie();
-  if (!client) nd("nd-client-recherche").focus();
+  nd(client ? "nd-article" : "nd-client-recherche").focus();   // le bouton ou la proposition choisie disparaît avec le redessin
 }
 function dessinerClient() {
   const c = ND_CLIENT, demande = CREATION.demande;
@@ -205,6 +205,8 @@ function corpsSaisie() {
     ND_DETAIL = true; ndValidite();
     nd("erreur-facture-date").classList.remove("cache");
     nd("facture-date").focus();
+    // ce refus n'écrit pas par gestion.message : la saisie mise de côté à l'envoi est remise sous protection ici
+    if (nd("modale-facture-form").hasAttribute("data-saisie-envoyee")) ndModifie();
     return null;
   }
   const saisi = nd("nd-client-recherche")?.value.trim();

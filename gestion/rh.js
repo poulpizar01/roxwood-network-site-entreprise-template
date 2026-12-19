@@ -246,17 +246,19 @@ function choisirOngletFiche(nom) {
   if (nom === 'activite') { chargerJournal(); chargerRecrutement(); }
 }
 // ---- prime de recrutement de la fiche (rh-creer) : qui l'a recrutée, corriger ou renoncer ----
-let RECRUTEMENT = null;
+let RECRUTEMENT = null, RECRUTEMENT_FICHE = null;
 async function chargerRecrutement() {
   const id = FICHE_OUVERTE, bloc = $rh('employe-recrutement');
-  bloc.classList.add('cache');
+  // relu pour la même fiche (après enregistrement), le bloc reste affiché : le masquer ferait perdre le focus au bouton
+  if (id !== RECRUTEMENT_FICHE) bloc.classList.add('cache');
   gestion.message('zone-message-recruteur', '');
   if (!id || !aDroitRh('creer')) return;
   let r;
-  try { r = await socle.api(`/api/rh/employes/${id}/recrutement`); } catch { return; }
+  try { r = await socle.api(`/api/rh/employes/${id}/recrutement`); } catch { bloc.classList.add('cache'); return; }
   const p = r.recrutement;
-  if (id !== FICHE_OUVERTE || !p) return;
-  RECRUTEMENT = p;
+  if (id !== FICHE_OUVERTE) return;
+  if (!p) { bloc.classList.add('cache'); return; }
+  RECRUTEMENT = p; RECRUTEMENT_FICHE = id;
   const montant = `${p.montant.toLocaleString('fr-FR')}\u00a0$`;
   const semaine = new Date(`${p.semaine}T12:00:00Z`).toLocaleDateString('fr-FR', { timeZone: 'UTC', day: 'numeric', month: 'long' });
   $rh('employe-recrutement-etat').textContent = p.sansPrime ? `Sans prime${p.motif ? ` : ${p.motif}` : ''}.`
