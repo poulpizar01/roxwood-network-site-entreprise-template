@@ -26,10 +26,11 @@ export const minuscules = (c: unknown[]) => c.map(x => String(x).trim().toLowerC
 export const indexColonne = (colonnes: string[], alias: string[]) => { for (const a of alias) { const i = colonnes.indexOf(a); if (i !== -1) return i; } return -1; };
 
 // CA brut : colonne « Total entreprise » du relevé (« total » en repli), additionnée ligne par ligne — jamais la ligne
-// récap « TOTAL » (comptée deux fois, et fausse dès qu'un membre est retiré du relevé). null : pas de colonne.
+// récap « TOTAL » (comptée deux fois, et fausse dès qu'un membre est retiré du relevé). Chaque ligne est arrondie avant la somme, comme
+// le « CA total réalisé » de chaque salarié (dot.ts) : avec des centimes, les deux ne s'écartent pas. null : pas de colonne.
 export function caBrutReleve(colonnes: string[], lignes: string[][]): number | null {
   const i = indexColonne(minuscules(colonnes), ['total entreprise', 'total']);
-  return i === -1 ? null : Math.round(lignes.filter(l => !estLigneTotal(l)).reduce((s, l) => s + montantReleve(l[i]), 0));
+  return i === -1 ? null : lignes.filter(l => !estLigneTotal(l)).reduce((s, l) => s + Math.round(montantReleve(l[i])), 0);
 }
 
 // Impôt de la DOT : taux de la tranche du bénéfice imposable, appliqué à tout ce bénéfice (barème de l'organisme du serveur).

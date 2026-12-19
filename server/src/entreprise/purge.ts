@@ -12,7 +12,8 @@ const ABSENCES_REFUSEES_JOURS = 30, DEVIS_CLOS_JOURS = 30;
 const AGENDA_JOURS = 365, CANDIDATURES_JOURS = 365, SERVICES_JOURS = 365, DEMANDES_JOURS = 365, AVIS_REFUSES_JOURS = 365, RELEVES_GARDES = 20;
 
 // devis refusés (pseudo Discord de qui a refusé compris) ou expirés : 30 jours après le refus ou la date de validité. Un devis
-// accepté est devenu une facture (nature « facture »), jamais touché ; un devis en attente sans date n'expire pas, il reste.
+// accepté est devenu une facture (nature « facture »), jamais touché, ou une commande (purgerCommandes) ; un devis en attente
+// sans date n'expire pas, il reste.
 export async function purgerDevis(): Promise<number> {
   const avant = new Date(Date.now() - DEVIS_CLOS_JOURS * JOUR);
   const { count } = await prisma.facture.deleteMany({ where: { nature: 'devis', OR: [
@@ -28,6 +29,17 @@ async function purgerDemandes(limite: Date): Promise<{ count: number }> {
     const ids = (await tx.demande.findMany({ where: { statut: { in: ['traitee', 'refusee'] }, creeLe: { lt: limite } }, select: { id: true } })).map(d => d.id);
     await tx.facture.updateMany({ where: { demandeId: { in: ids } }, data: { demandeId: null } });
     return tx.demande.deleteMany({ where: { id: { in: ids } } });
+  });
+}
+
+// commandes terminées ou annulées envoyées avant `limite` ; leurs factures restent (comptabilité). Le devis dont une commande est
+// née (nom et identité Discord du client, copie signée) part avec elle, comme tout devis « COMMANDE » resté sans commande.
+export async function purgerCommandes(limite: Date): Promise<{ count: number; devis: number }> {
+  return prisma.$transaction(async tx => {
+    const { count } = await tx.commande.deleteMany({ where: { statut: { in: ['terminee', 'annulee'] }, creeLe: { lt: limite } } });
+    const devis = await tx.$executeRaw`DELETE FROM factures f WHERE f.nature = 'devis' AND f.statut_paiement = 'COMMANDE'
+      AND NOT EXISTS (SELECT 1 FROM commandes c WHERE c.devis_id = f.id)`;
+    return { count, devis };
   });
 }
 
@@ -54,8 +66,8 @@ async function purger(): Promise<void> {
     prisma.service.deleteMany({ where: { fin: { lt: avant(SERVICES_JOURS) } } }),
     // demandes traitées ou refusées : un an après leur réception (confidentialite.html) ; une demande ouverte reste
     purgerDemandes(avant(DEMANDES_JOURS)),
-    // commandes terminées ou annulées : un an après leur envoi (confidentialite.html) ; leurs factures restent (comptabilité)
-    prisma.commande.deleteMany({ where: { statut: { in: ['terminee', 'annulee'] }, creeLe: { lt: avant(DEMANDES_JOURS) } } }),
+    // commandes terminées ou annulées : un an après leur envoi (confidentialite.html), leur devis d'origine avec elles
+    purgerCommandes(avant(DEMANDES_JOURS)),
     // avis refusés (jamais publiés : pseudo et ID Discord de leur auteur) : un an après leur dépôt (confidentialite.html)
     prisma.avis.deleteMany({ where: { statut: 'refuse', creeLe: { lt: avant(AVIS_REFUSES_JOURS) } } }),
     // salon Discord d'un client (son ID Discord y est gardé) : effacé quand plus aucune commande, demande ni contrat ne s'y rapporte
@@ -71,7 +83,7 @@ async function purger(): Promise<void> {
   const gardes = await prisma.importCompta.findMany({ where: { type: 'tablettes' }, orderBy: [{ importeLe: 'desc' }, { id: 'desc' }], take: RELEVES_GARDES, select: { id: true } });
   const verrouillees = (await prisma.declarationDot.findMany({ select: { semaine: true } })).map(d => d.semaine);
   const releves = gardes.length < RELEVES_GARDES ? { count: 0 } : await prisma.importCompta.deleteMany({ where: { type: 'tablettes', id: { notIn: gardes.map(g => g.id) }, semaine: { in: verrouillees } } });
-  const effaces = { contratsTravail, tombolas, devis, pieces, piecesCandidatures: recrutement.pieces, candidaturesSite: recrutement.candidatures, agenda: agenda.count, absencesRefusees: absencesRefusees.count, candidatures: candidatures.count, services: services.count, demandes: demandes.count, commandes: commandes.count, avisRefuses: avisRefuses.count, salons, releves: releves.count };
+  const effaces = { contratsTravail, tombolas, devis: devis + commandes.devis, pieces, piecesCandidatures: recrutement.pieces, candidaturesSite: recrutement.candidatures, agenda: agenda.count, absencesRefusees: absencesRefusees.count, candidatures: candidatures.count, services: services.count, demandes: demandes.count, commandes: commandes.count, avisRefuses: avisRefuses.count, salons, releves: releves.count };
   if (Object.values(effaces).some(Boolean)) console.log('[purge] effacés :', JSON.stringify(effaces));
 }
 

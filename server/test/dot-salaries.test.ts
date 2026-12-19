@@ -5,7 +5,8 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import '../src/entreprise/index.js';   // d'abord : charge les modules dans l'ordre voulu (sinon dépendance circulaire)
 import { prisma } from '../src/socle/db.js';
-import { salariesDot } from '../src/entreprise/dot.js';
+import { salariesDot, salariesDotPartage } from '../src/entreprise/dot.js';
+import { caBrutReleve, montantReleve } from '../src/entreprise/stats/releve.js';
 import { servicesEnSuspensSemaine } from '../src/entreprise/services.js';
 
 const SEMAINE = '2026-11-02';   // lundi, semaine du 2 au 8 novembre
@@ -54,4 +55,16 @@ test('servicesEnSuspensSemaine : ouverts et en anomalie de la semaine, d’une f
     { serviceId: 'zz-test-sans-fiche', employeNom: 'x', employeId: null, debut: dans },                                          // sans fiche : non
   ] });
   assert.deepEqual(await servicesEnSuspensSemaine(SEMAINE), { ouverts: 1, anomalies: 1 });
+});
+
+test('salariesDotPartage : les ouvertures simultanées d’une même semaine partagent un seul calcul', async () => {
+  const a = salariesDotPartage(SEMAINE), b = salariesDotPartage(SEMAINE);
+  assert.equal(a, b);
+  assert.ok((await a).agents.some(x => x.nom === 'Test actif'));
+  assert.notEqual(salariesDotPartage('2026-10-26'), a, 'une autre semaine a son propre calcul');
+});
+
+test('CA brut : somme des lignes arrondies, comme le CA total réalisé de chaque salarié', () => {
+  const lignes = [['A', '10,50'], ['B', '10,50'], ['C', '10,50']];
+  assert.equal(caBrutReleve(['Nom', 'Total entreprise'], lignes), lignes.reduce((s, l) => s + Math.round(montantReleve(l[1])), 0));   // 33, pas 32
 });

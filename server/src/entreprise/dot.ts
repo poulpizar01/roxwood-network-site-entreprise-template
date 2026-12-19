@@ -167,6 +167,17 @@ export async function salariesDot(iso: string) {
   return { agents, tabletteTrouvee: !!releve };
 }
 
+// « Mon compte » : le même calcul de toute l'équipe sert, 15 s durant, à tous ceux qui ouvrent la page (un calcul en cours est
+// repris, pas relancé) : après une annonce de paie, un calcul par employé viderait le pool de connexions de la base
+const PARTAGE_MS = 15_000;
+let partage: { iso: string; le: number; calcul: ReturnType<typeof salariesDot> } | undefined;
+export function salariesDotPartage(iso: string): ReturnType<typeof salariesDot> {
+  if (partage && partage.iso === iso && Date.now() - partage.le < PARTAGE_MS) return partage.calcul;
+  const entree = partage = { iso, le: Date.now(), calcul: salariesDot(iso) };
+  entree.calcul.catch(() => { if (partage === entree) partage = undefined; });   // un échec n'est pas gardé
+  return entree.calcul;
+}
+
 // ---------- résumé d'une semaine ----------
 // CA brut (relevé Tablettes + recettes exceptionnelles) − dépenses déductibles = bénéfice imposable →
 // impôts (taux du bénéfice + taux de la richesse, un seul impôt combiné) → bénéfice après impôts → primes → bénéfice

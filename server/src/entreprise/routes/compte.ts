@@ -3,7 +3,7 @@
 import { Router } from 'express';
 import { body, valide } from '../../socle/http.js';
 import { moduleActif } from '../../socle/site.js';
-import { estVerrouillee, fichesPaiePubliees, salariesDot, semaineCourante } from '../dot.js';
+import { estVerrouillee, fichesPaiePubliees, salariesDot, salariesDotPartage, semaineCourante } from '../dot.js';
 import { prisma } from '../../socle/db.js';
 import { nomsDesFiches, primeRecrutement } from '../prime-recrutement.js';
 import { versDate } from '../texte.js';
@@ -30,14 +30,14 @@ compte.get('/api/moi/fiches-paie', ...valide, async (req, res) => {
   res.json({ fiches: fiches.map(f => ({ ...f, recrues: f.recrutements?.map(l => noms.get(l.employeId) ?? 'Fiche supprimée') })) });
 });
 
-// « Ma paie de la semaine » : ma seule ligne du tableau des salariés, calculée en direct (ou figée si déjà validée)
+// « Ma paie de la semaine » : ma seule ligne du tableau des salariés, calculée en direct (à 15 s près) ou figée si déjà validée
 compte.get('/api/moi/paie', ...valide, async (req, res) => {
   const fiche = moduleActif('dot') ? await maFiche(req.compte.discordId) : null;
   if (!fiche) { res.json({ paie: null }); return; }
   const semaine = semaineCourante(), verrouillee = await estVerrouillee(semaine);
   const agents = verrouillee
     ? ((await prisma.declarationDot.findUnique({ where: { semaine: versDate(semaine) }, select: { salaries: true } }))?.salaries as { agents?: Awaited<ReturnType<typeof salariesDot>>['agents'] } | undefined)?.agents ?? []
-    : (await salariesDot(semaine)).agents;
+    : (await salariesDotPartage(semaine)).agents;
   const a = agents.find(x => x.employeId === fiche.id);
   if (!a) { res.json({ paie: null }); return; }
   const noms = await nomsDesFiches((a.recrutements ?? []).map(l => l.employeId));
