@@ -977,11 +977,10 @@ img.admin-avatar { object-fit: cover; padding: 0; }
 }
 .evitement:focus { top: 12px; }
 main.admin-contenu:focus { outline: none; }
-/* la bulle de messagerie (fixe, en bas à droite) ne recouvre jamais la dernière ligne ni ses actions */
-.admin-contenu:not(.admin-contenu--pleine) { padding-bottom: 88px; }   /* bulle : 56 px + 24 px du bord, et 8 px d'air */
-/* page dont la dernière ligne est à gauche (« Mon profil ») : la bulle, à droite, ne peut pas la recouvrir ; la réserve ne
-   ferait que défiler sur du vide */
-.admin-contenu.admin-contenu--sans-reserve { padding-bottom: 24px; }
+/* Aucun élément flottant dans le modèle : pas de réserve en bas (la page défilerait vers du vide). Un site qui en ajoute un
+   pose body.avec-flottant par son script, avec --reserve-flottant à sa taille ; --sans-reserve écarte une page dont la
+   dernière ligne ne peut pas passer dessous (« Mon profil »). */
+body.avec-flottant .admin-contenu:not(.admin-contenu--pleine):not(.admin-contenu--sans-reserve) { padding-bottom: var(--reserve-flottant, 88px); }
 
 /* pages seules (connexion, attente, accès refusé) : carte centrée sur le fond de l'espace agents */
 .page-seule { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px 16px; }
@@ -1520,7 +1519,6 @@ small { font-size: max(var(--fs-1), 0.85em); }   /* jamais sous 12 px (le <small
 
 /* liste : colonnes triables, nom cliquable (= ouvrir la fiche) */
 .contrats-liste .comptes-entete, .contrats-liste .comptes-ligne { grid-template-columns: minmax(0, 1.6fr) minmax(130px, 0.9fr) minmax(130px, 0.9fr) 44px; }
-.sanctions-liste .comptes-entete, .sanctions-liste .comptes-ligne { grid-template-columns: minmax(0, 1.4fr) minmax(120px, 0.8fr) minmax(110px, 0.7fr) minmax(0, 1.2fr) minmax(110px, 0.8fr) 44px; }
 /* Sanctions : type en pastille teintée de sa couleur (bordure et point : pas de color-mix, navigateur en jeu ancien),
    rang dans l'historique de l'employé sous son nom, rouge dès la 3e */
 .sanction-type {
@@ -1549,7 +1547,7 @@ small { font-size: max(var(--fs-1), 0.85em); }   /* jamais sous 12 px (le <small
    cellule de grille (rh.js, comptes.html) — et le même en-tête se retrouve visuellement différent d'une page à l'autre. */
 .tri-colonne {
   display: inline-flex; align-items: center; gap: 6px; justify-self: start; margin-left: -8px; padding: 6px 8px; border: 0; border-radius: 6px;
-  background: none; color: var(--text-faint); font-family: inherit; font-size: var(--fs-1); font-weight: 500; text-transform: uppercase;
+  background: none; color: var(--text-faint); font-family: inherit; font-size: var(--fs-2); font-weight: 500; text-transform: uppercase;
   letter-spacing: 0.5px; cursor: pointer;
 }
 .tri-colonne:hover { color: var(--text); background: rgba({{couleur_rvb}}, 0.08); }
@@ -1828,13 +1826,6 @@ small { font-size: max(var(--fs-1), 0.85em); }   /* jamais sous 12 px (le <small
   .contrats-liste .comptes-ligne > .rh-cellule:nth-of-type(1) { grid-area: montant; }
   .contrats-liste .comptes-ligne > .rh-cellule:nth-of-type(2) { grid-area: date; }
   .contrats-liste .comptes-ligne > .comptes-menu { grid-area: menu; }
-  .sanctions-liste .comptes-ligne { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; grid-template-areas: "id id menu" "type date date" "note note note" "auteur auteur auteur"; }
-  .sanctions-liste .comptes-ligne > .comptes-identite { grid-area: id; }
-  .sanctions-liste .comptes-ligne > .rh-cellule:nth-of-type(1) { grid-area: type; }
-  .sanctions-liste .comptes-ligne > .rh-cellule:nth-of-type(2) { grid-area: date; }
-  .sanctions-liste .comptes-ligne > .rh-cellule:nth-of-type(3) { grid-area: note; }
-  .sanctions-liste .comptes-ligne > .rh-cellule:nth-of-type(4) { grid-area: auteur; }
-  .sanctions-liste .comptes-ligne > .comptes-menu { grid-area: menu; }
   .services-liste .comptes-ligne { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; grid-template-areas: "id id menu" "debut fin fin" "cause cause cause"; }
   .services-liste .comptes-ligne > .comptes-identite { grid-area: id; }
   .services-liste .comptes-ligne > .rh-cellule:nth-of-type(1) { grid-area: debut; }
@@ -2550,6 +2541,10 @@ button.ligne-liste:focus-visible { background: rgba({{couleur_rvb}}, 0.07); outl
 .liste-factures .ligne-cellule--montant { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--text); font-weight: 500; }
 .liste-entete-droite { display: flex; justify-content: flex-end; }
 .liste-employes { --cols: minmax(0, 1.6fr) minmax(110px, 0.8fr) minmax(130px, 1fr) 100px 20px; }
+.liste-sanctions { --cols: minmax(0, 1.4fr) minmax(120px, 0.8fr) minmax(110px, 0.7fr) minmax(0, 1.2fr) minmax(110px, 0.8fr) 44px; }
+.liste-webhooks { --cols: minmax(0, 1.5fr) minmax(130px, 0.7fr) minmax(170px, 1fr) 128px; }
+.liste-webhooks .ligne-nom span { overflow-wrap: anywhere; }
+.liste-webhooks .ligne-actions { justify-self: end; }
 
 /* ---- tiroir (fiche d'un contrat) : à droite, toute la hauteur ; bandeau et pied fixes, seul le corps défile ---- */
 .tiroir-fond { justify-content: flex-end; align-items: stretch; padding: 0; }
@@ -2887,8 +2882,8 @@ button.ligne-liste:focus-visible { background: rgba({{couleur_rvb}}, 0.07); outl
 .aide-pas:first-child::before { display: none; }
 .aide-pas.att::before { background: linear-gradient(90deg, var(--ok), var(--alerte)); }
 .aide-pas.fut::before { background: var(--border); }
-.aide-pas .pt { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--ok); color: #06170f; position: relative; z-index: 1; }
-.aide-pas.att .pt { background: var(--alerte); color: #1a1200; }
+.aide-pas .pt { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--ok); color: #fff; position: relative; z-index: 1; }
+.aide-pas.att .pt { background: var(--alerte); }
 .aide-pas.fut .pt { background: var(--bg3); color: var(--text-faint); border: 1px solid var(--border); }
 .aide-pas .pt .ico { width: 17px; height: 17px; }
 .aide-pas b { font-size: 13px; }
@@ -3040,6 +3035,7 @@ a.aide-pas:hover b, a.aide-pas:focus-visible b { text-decoration: underline; }
 
 /* commandes d'écriture masquées pour qui n'a que la permission « voir » (classes posées par la coque, gestion.js) */
 body.sans-factures [data-exige="factures"] { display: none !important; }
+body.sans-facturation-parametrer [data-exige="facturation-parametrer"] { display: none !important; }
 body.sans-factures-voir [data-exige="factures-voir"] { display: none !important; }
 body.sans-devis [data-exige="devis"] { display: none !important; }
 body.sans-devis-voir [data-exige="devis-voir"] { display: none !important; }
@@ -3075,10 +3071,10 @@ button.echeancier-ligne-ouvrir:hover, button.echeancier-ligne-ouvrir:focus-visib
 .echeancier-ligne-note { color: var(--text-faint); font-size: var(--fs-2); }
 .echeancier-ligne-montant { font-variant-numeric: tabular-nums; white-space: nowrap; margin-left: auto; }
 .echeancier-type { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 999px; font-size: var(--fs-1); font-weight: 500; background: var(--bg3); color: var(--text-muted); }
-.echeancier-type--paiement { background: var(--accent-soft); color: var(--accent-clair); }
+.echeancier-type--paiement { background: var(--accent-soft); color: var(--accent-dark); }
 
 /* lien d'appoint dans une phrase (ex. « Ce n'est pas vous ? ») : un bouton qui se lit comme un lien */
-.lien-discret { min-height: 24px; background: none; border: 0; padding: 0; font: inherit; color: var(--accent-clair); text-decoration: underline; cursor: pointer; }
+.lien-discret { min-height: 24px; background: none; border: 0; padding: 0; font: inherit; color: var(--accent-dark); text-decoration: underline; cursor: pointer; }
 
 /* ---- Vitrine (vitrine.html) : un service = une carte (photo, nom, extrait) ; son nom ouvre la fiche, et toute la
    carte avec lui (::after), sauf les flèches d'ordre posées au-dessus ---- */
@@ -3099,8 +3095,8 @@ ol.vitrine-grille { margin: 0; padding: 0; list-style: none; }
   justify-content: center; border: 0; border-radius: 999px; background: none; color: var(--text-faint); font-size: var(--fs-5);
   cursor: grab;
 }
-.vitrine-carte-poignee:hover { color: var(--accent-clair); background: rgba({{couleur_rvb}}, 0.12); }
-.vitrine-carte-poignee:focus-visible { outline: 2px solid var(--accent-clair); outline-offset: -2px; }
+.vitrine-carte-poignee:hover { color: var(--accent-dark); background: rgba({{couleur_rvb}}, 0.12); }
+.vitrine-carte-poignee:focus-visible { outline: 2px solid var(--accent-dark); outline-offset: -2px; }
 .vitrine-carte--masquee .vitrine-carte-photo img { filter: grayscale(1); opacity: .45; }
 .vitrine-carte.squelette { height: 292px; cursor: default; }
 /* proportion portée par l'image elle-même : sur son conteneur, une photo en hauteur l'étirerait (min-height: auto) */
@@ -3154,8 +3150,8 @@ ol.vitrine-grille { margin: 0; padding: 0; list-style: none; }
   flex: 0 0 auto; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center;
   border: 0; border-radius: var(--radius-sm); background: none; color: var(--text-faint); font-size: var(--fs-5); cursor: grab;
 }
-.service-point-poignee:hover { color: var(--accent-clair); background: rgba({{couleur_rvb}}, 0.12); }
-.service-point-poignee:focus-visible { outline: 2px solid var(--accent-clair); outline-offset: -2px; }
+.service-point-poignee:hover { color: var(--accent-dark); background: rgba({{couleur_rvb}}, 0.12); }
+.service-point-poignee:focus-visible { outline: 2px solid var(--accent-dark); outline-offset: -2px; }
 /* Vitrine → Présentation : une information = poignée, libellé, valeur, corbeille ; sous 560 px la valeur passe sous le libellé */
 .presentation-form { max-width: 760px; margin-top: 20px; }
 .presentation-info { grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.3fr) auto; }

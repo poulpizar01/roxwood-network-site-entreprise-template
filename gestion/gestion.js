@@ -135,7 +135,7 @@ const memoCoque = {
 
 // Permissions « agir » dont les commandes se masquent pour qui n'a que la lecture (data-exige, voir dessiner())
 // et les lectures qui ouvrent un onglet d'une page partagée (Facturation : factures-voir, devis-voir)
-const DROITS_ECRITURE = ['factures', 'factures-voir', 'devis', 'devis-voir', 'catalogue', 'contrats', 'contrats-parametrer', 'compta', 'paie', 'commandes', 'commandes-parametrer', 'ventes', 'quota-parametrer'];
+const DROITS_ECRITURE = ['factures', 'factures-voir', 'devis', 'devis-voir', 'catalogue', 'facturation-parametrer', 'contrats', 'contrats-parametrer', 'compta', 'paie', 'commandes', 'commandes-parametrer', 'ventes', 'quota-parametrer'];
 
 // « En service » : un indicateur (bas du menu sur écran large, barre du haut sur téléphone) qui ouvre la liste dans un
 // panneau. Pas dans le menu lui-même : une liste qui bouge seule n'a rien à faire dans la navigation (et l'Accueil a

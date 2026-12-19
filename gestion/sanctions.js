@@ -57,17 +57,17 @@ function ligneSanction(s) {
     ? `<button type="button" role="menuitem" class="danger" data-retirer-sanction="${s.id}" data-employe-sanction="${s.employeId}">${gestion.ico('trash')} Retirer la sanction</button>`
     : '';
   const rang = RANG_SANCTION.get(s.id) || 1;
-  return `<div class="comptes-ligne">
-    <span class="comptes-identite"><span class="admin-avatar" aria-hidden="true">${echapper(initiales(s.employeNom))}</span>
-      <span class="comptes-nom"><strong>${echapper(s.employeNom)}</strong><small class="sanction-rang${rang >= 3 ? ' sanction-rang--alerte' : ''}">${rangTexte(rang)}</small></span></span>
-    <span class="rh-cellule" data-libelle="Type">${pastilleType(s.type)}</span>
-    <span class="rh-cellule" data-libelle="Date">${dateHeure(s.creeLe)}</span>
-    <span class="rh-cellule" data-libelle="Note">${s.note ? echapper(s.note) : '—'}</span>
-    <span class="rh-cellule" data-libelle="Ajoutée par">${echapper(s.auteurNom) || 'Compte supprimé'}</span>
-    ${actions ? `<div class="comptes-menu">
+  return `<div class="ligne-liste">
+    <span class="ligne-identite"><span class="admin-avatar" aria-hidden="true">${echapper(initiales(s.employeNom))}</span>
+      <span class="ligne-nom"><strong>${echapper(s.employeNom)}</strong><small class="sanction-rang${rang >= 3 ? ' sanction-rang--alerte' : ''}">${rangTexte(rang)}</small></span></span>
+    <span class="ligne-cellule" data-libelle="Type">${pastilleType(s.type)}</span>
+    <span class="ligne-cellule" data-libelle="Date">${dateHeure(s.creeLe)}</span>
+    <span class="ligne-cellule" data-libelle="Note">${s.note ? echapper(s.note) : '—'}</span>
+    <span class="ligne-cellule" data-libelle="Ajoutée par">${echapper(s.auteurNom) || 'Compte supprimé'}</span>
+    ${actions ? `<div class="comptes-menu ligne-actions">
       <button type="button" class="comptes-menu-bouton" aria-haspopup="menu" aria-expanded="false" aria-label="Actions pour ${echapper(s.employeNom)}">${gestion.ico('points')}</button>
       <div class="comptes-menu-liste cache" role="menu">${actions}</div>
-    </div>` : '<span></span>'}
+    </div>` : '<span class="ligne-actions"></span>'}
   </div>`;
 }
 function afficherSanctions() {
@@ -79,7 +79,7 @@ function afficherSanctions() {
     ? `Aucune sanction enregistrée.${PEUT_SANCTIONNER ? ' « Ajouter une sanction » l’inscrit dans l’historique de l’employé, qui la voit dans Mon compte.' : ''}`
     : 'Aucune sanction pour ces critères.';
   $s('rh-sanctions-liste').innerHTML = filtrees.length
-    ? `<div class="comptes-entete entete-tri">${entete}<span></span></div>${filtrees.map(ligneSanction).join('')}`
+    ? `<div class="liste-entete entete-tri">${entete}<span></span></div>${filtrees.map(ligneSanction).join('')}`
     : `<p class="comptes-vide">${vide}</p>`;
 }
 // rang de chaque sanction dans l'historique de son employé (la plus ancienne est la 1re)
@@ -93,6 +93,8 @@ function calculerRangs() {
   });
 }
 $s('recherche-sanctions').addEventListener('input', afficherSanctions);
+// cartes plutôt que colonnes quand la place réellement disponible manque (menu, barre de défilement)
+gestion.listeEnCartes($s('rh-sanctions-liste'), 780);
 
 // ---- menu « ⋯ » par ligne (même recette que Contrats/RH/Comptes) ----
 let MENU_SANCTION_OUVERT = null;

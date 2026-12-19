@@ -74,11 +74,11 @@
 @media (max-width:1023px){
   .bq-grille{grid-template-columns:minmax(0,1fr)}
   .bq-grille > .panier{display:none}
-  /* barre du panier : présente seulement quand le panier n'est pas vide ; sa hauteur est réservée sous le contenu */
+  /* barre du panier : présente seulement quand le panier n'est pas vide ; sa hauteur est réservée sous la page */
   .bq-barre{position:fixed;left:12px;right:12px;bottom:12px;z-index:15;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:6px 6px 6px 20px;border-radius:999px;background:var(--ink);color:var(--bg2);box-shadow:0 10px 30px rgba(0,0,0,.25);border:0;font:600 16px var(--body);cursor:pointer;text-align:left}
   .bq-barre[hidden]{display:none}
   .bq-barre .btn{pointer-events:none}
-  body.avec-barre main{padding-bottom:72px}
+  body.avec-barre{padding-bottom:80px}   /* sur body : le pied et la signature suivent main */
   .bq-recherche{flex:1 1 100%}
 }
 @media (max-width:480px){.bq-produits{grid-template-columns:minmax(0,1fr)}.produit{flex-direction:row}.produit__visuel{flex:0 0 112px;aspect-ratio:auto}.produit__cat{display:none}.produit__corps{padding:14px}.produit__pied{flex-wrap:wrap}}

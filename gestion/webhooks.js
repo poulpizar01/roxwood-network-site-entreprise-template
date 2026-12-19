@@ -51,7 +51,7 @@ function menuAbonnement(a) {
     `<button type="button" role="menuitem" data-action="voir-evenements">${gestion.ico('sync')} Voir les événements reçus</button>`,
     `<button type="button" role="menuitem" class="danger" data-action="retirer">${gestion.ico('trash')} Retirer l’abonnement</button>`,
   ].join('');
-  return `<div class="comptes-menu">
+  return `<div class="comptes-menu ligne-actions">
     <button type="button" class="comptes-menu-bouton" aria-haspopup="menu" aria-expanded="false" aria-label="Actions pour ${echapper(a.libelle)}">${gestion.ico('points')}</button>
     <div class="comptes-menu-liste cache" role="menu">${items}</div>
   </div>`;
@@ -61,15 +61,15 @@ function ligneAbonnement(a) {
   const dernier = a.dernierRecuLe ? dateHeure(a.dernierRecuLe) : 'Aucun pour l’instant';
   const echecs = a.echecs > 0 ? `<button type="button" data-voir-echecs>${a.echecs} échec${a.echecs > 1 ? 's' : ''} à regarder</button>` : '';
   const action = a.etat === 'non_configure'
-    ? `<button type="button" class="btn btn-or btn-petit" data-configurer>Configurer</button>`
+    ? `<button type="button" class="btn btn-or btn-petit ligne-actions" data-configurer>Configurer</button>`
     : a.etat === 'non_declare'
-      ? `<button type="button" class="btn btn-danger btn-petit" data-action="retirer" aria-label="Retirer l’abonnement ${echapper(a.type)}">Retirer</button>`
+      ? `<button type="button" class="btn btn-danger btn-petit ligne-actions" data-action="retirer" aria-label="Retirer l’abonnement ${echapper(a.type)}">Retirer</button>`
       : menuAbonnement(a);
-  return `<div class="comptes-ligne" data-type="${echapper(a.type)}">
-    <div class="comptes-identite"><div><div class="comptes-nom"><strong>${echapper(a.libelle)}</strong></div>
+  return `<div class="ligne-liste" data-type="${echapper(a.type)}">
+    <div class="ligne-identite"><div class="ligne-nom"><strong>${echapper(a.libelle)}</strong>
       <span class="webhooks-role">${echapper(a.description)}</span><span class="webhooks-code">${echapper(a.type)}</span></div></div>
-    <span class="puce ${classe}">${libelleEtat}</span>
-    <span class="webhooks-dernier">${echapper(dernier)}${echecs}</span>
+    <span class="ligne-cellule" data-libelle="État"><span class="puce ${classe}">${libelleEtat}</span></span>
+    <span class="ligne-cellule" data-libelle="Dernier événement reçu"><span class="webhooks-dernier">${echapper(dernier)}${echecs}</span></span>
     ${action}
   </div>`;
 }
@@ -326,4 +326,6 @@ const fermerTiroir = () => {
 document.getElementById('fermer-tiroir-webhook').addEventListener('click', fermerTiroir);
 document.getElementById('tiroir-webhook').addEventListener('click', e => { if (e.target.id === 'tiroir-webhook') fermerTiroir(); });
 
+// cartes plutôt que colonnes quand la place réellement disponible manque (menu, barre de défilement)
+gestion.listeEnCartes(document.getElementById('abonnements'), 720);
 gestion.coque('webhooks').then(m => { moi = m; return chargerAbonnements(); });

@@ -19,7 +19,7 @@
    commandes dessous : elles ne sautent plus d’une semaine à l’autre */
 .agenda-titre { flex: 1 1 200px; min-width: 0; }
 .agenda-commandes { flex: 0 0 auto; margin-top: 6px; }   /* calées en haut, face au titre : un titre de période sur deux lignes ne les fait plus descendre */
-.agenda-periode { margin: 2px 0 0; font-family: var(--display); font-size: var(--fs-6); color: var(--accent-clair); }
+.agenda-periode { margin: 2px 0 0; font-family: var(--display); font-size: var(--fs-6); color: var(--accent-dark); }
 .agenda-commandes { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 
 .agenda-vues, .agenda-navigation {
@@ -39,14 +39,14 @@
 .agenda-vue-bouton, .agenda-vue-bouton:hover { border-radius: var(--radius-sm); }
 .agenda-aujourdhui-bouton { padding: 0 12px; min-width: 9.5em; white-space: nowrap; }   /* « Sem. du 28 sept. », le plus long : les boutons voisins ne bougent pas */
 /* hors de la période actuelle, le bouton y ramène : doré, comme une action */
-.agenda-aujourdhui-bouton:not(.sur-periode-actuelle) { color: var(--accent-clair); }
+.agenda-aujourdhui-bouton:not(.sur-periode-actuelle) { color: var(--accent-dark); }
 .agenda-fleche { display: inline-flex; align-items: center; justify-content: center; width: 36px; }
 .agenda-fleche .ico { width: 18px; height: 18px; }
 .agenda-fleche--avant .ico { transform: rotate(90deg); }
 .agenda-fleche--apres .ico { transform: rotate(-90deg); }
 .agenda-ajouter { gap: 8px; }
 .agenda-ajouter .ico { width: 16px; height: 16px; }
-:is(.agenda-vue-bouton, .agenda-aujourdhui-bouton, .agenda-fleche):focus-visible { outline: 2px solid var(--accent-clair); outline-offset: 1px; }
+:is(.agenda-vue-bouton, .agenda-aujourdhui-bouton, .agenda-fleche):focus-visible { outline: 2px solid var(--accent-dark); outline-offset: 1px; }
 
 /* légende et fenêtre de gestion des types (nom, couleur) : gestion.css (réutilisées par Sanctions) */
 
@@ -87,7 +87,7 @@
   display: inline-flex; align-items: center; justify-content: center; min-width: 36px; height: 36px; padding: 0 6px; border-radius: 999px;
   font-family: var(--display); font-size: var(--fs-7); line-height: 1; color: var(--text); transition: background var(--transition);
 }
-.aujourdhui > .agenda-jour-nom { color: var(--accent-clair); }
+.aujourdhui > .agenda-jour-nom { color: var(--accent-dark); }
 .aujourdhui > .agenda-jour-num { background: var(--accent); color: var(--on-accent); }
 
 .agenda-horaire-corps { position: relative; display: grid; grid-template-columns: var(--gouttiere) repeat(var(--agenda-jours), minmax(0, 1fr)); }
@@ -103,9 +103,9 @@
 .agenda-case { display: block; width: 100%; height: var(--agenda-heure); padding: 0; border: 0; background: none; cursor: pointer; position: relative; }
 .agenda-case:hover { background: rgba({{couleur_rvb}}, 0.07); }
 .agenda-case:hover::after {
-  content: "+"; position: absolute; left: 8px; top: 4px; font-size: var(--fs-5); line-height: 1; color: var(--accent-clair);
+  content: "+"; position: absolute; left: 8px; top: 4px; font-size: var(--fs-5); line-height: 1; color: var(--accent-dark);
 }
-.agenda-case:focus-visible { outline: 2px solid var(--accent-clair); outline-offset: -2px; }
+.agenda-case:focus-visible { outline: 2px solid var(--accent-dark); outline-offset: -2px; }
 
 .agenda-evenement {
   position: absolute; z-index: 1; overflow: hidden; padding: 5px 8px 5px 10px;
@@ -160,10 +160,10 @@
 .agenda-mois-evenement:hover, .agenda-mois-evenement:focus-visible { background: var(--vis-fond-fort); outline: none; }
 .agenda-mois-evenement:focus-visible { box-shadow: 0 0 0 2px var(--vis); }
 .agenda-mois-heure { color: var(--text); font-variant-numeric: tabular-nums; }
-.agenda-mois-plus { align-self: flex-start; min-height: 24px; padding: 0 4px; border: 0; background: none; font: inherit; font-size: var(--fs-1); color: var(--accent-clair); cursor: pointer; }
+.agenda-mois-plus { align-self: flex-start; min-height: 24px; padding: 0 4px; border: 0; background: none; font: inherit; font-size: var(--fs-1); color: var(--accent-dark); cursor: pointer; }
 .agenda-mois-ajouter {
   position: absolute; top: 6px; right: 6px; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px;
-  border: 0; border-radius: 999px; background: rgba({{couleur_rvb}}, 0.14); color: var(--accent-clair); cursor: pointer; opacity: 0; transition: opacity var(--transition);
+  border: 0; border-radius: 999px; background: rgba({{couleur_rvb}}, 0.14); color: var(--accent-dark); cursor: pointer; opacity: 0; transition: opacity var(--transition);
 }
 .agenda-mois-ajouter .ico { width: 15px; height: 15px; }
 .agenda-mois-case:hover .agenda-mois-ajouter, .agenda-mois-ajouter:focus-visible { opacity: 1; }
@@ -175,7 +175,7 @@
   border: 1px solid transparent; border-radius: 14px; background: none; color: var(--text-muted); font: inherit; cursor: pointer;
 }
 .agenda-bandeau-jour .agenda-jour-num { min-width: 0; height: auto; padding: 0; font-size: var(--fs-7); background: none; }
-.agenda-bandeau-jour.aujourdhui .agenda-jour-num { background: none; color: var(--accent-clair); }
+.agenda-bandeau-jour.aujourdhui .agenda-jour-num { background: none; color: var(--accent-dark); }
 .agenda-bandeau-jour.actif { border-color: var(--accent); background: rgba({{couleur_rvb}}, 0.12); }
 .agenda-bandeau-jour.actif .agenda-jour-nom { color: var(--text); }
 .agenda-points { display: flex; gap: 3px; height: 6px; }
@@ -200,7 +200,7 @@
   display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-bottom: 22px; padding: 16px 18px;
   border: 1px solid rgba({{couleur_rvb}}, 0.35); border-radius: var(--radius); background: rgba({{couleur_rvb}}, 0.07);
 }
-.planning-prochaine-entete { font-size: var(--fs-2); color: var(--accent-clair); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.planning-prochaine-entete { font-size: var(--fs-2); color: var(--accent-dark); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
 .planning-prochaine-titre { font-size: var(--fs-5); color: var(--text); }
 .planning-prochaine-detail { font-size: var(--fs-3); color: var(--text-muted); }
 .planning-prochaine .btn { margin-top: 6px; }
@@ -214,7 +214,7 @@
 }
 .planning-item[role=listitem] { cursor: default; }
 .planning-item:hover, .planning-item:focus-visible { border-color: rgba({{couleur_rvb}}, 0.5); }
-.planning-item:focus-visible { outline: 2px solid var(--accent-clair); outline-offset: 1px; }
+.planning-item:focus-visible { outline: 2px solid var(--accent-dark); outline-offset: 1px; }
 .planning-heure { flex: 0 0 auto; min-width: 48px; font-size: var(--fs-2); color: var(--text-faint); font-variant-numeric: tabular-nums; }
 .planning-corps { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .planning-corps strong { color: var(--text); overflow-wrap: anywhere; }
@@ -305,12 +305,12 @@
   padding: 5px; border: 0; border-radius: 50%; background: transparent; color: var(--text-faint); cursor: pointer;
 }
 .agenda-invite-puce button:hover { background: rgba({{couleur_rvb}}, 0.14); color: var(--text); }
-.agenda-invite-puce button:focus-visible { outline: 2px solid var(--accent-clair); outline-offset: 1px; }
+.agenda-invite-puce button:focus-visible { outline: 2px solid var(--accent-dark); outline-offset: 1px; }
 .agenda-invite-puce svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
 /* présence (corrigée après coup) : un bouton texte, pas le rond d'icône générique ci-dessus */
 .agenda-invite-puce .agenda-invite-presence {
   width: auto; height: 26px; padding: 0 9px; border-radius: 999px; font-size: var(--fs-2); font-weight: 600;
-  background: rgba({{couleur_rvb}}, 0.12); color: var(--accent-clair);
+  background: rgba({{couleur_rvb}}, 0.12); color: var(--accent-dark);
 }
 .agenda-invite-absent .agenda-invite-presence { background: var(--erreur-soft); color: var(--erreur); }
 .agenda-invite-absent { opacity: 0.75; }
@@ -331,14 +331,14 @@
 .evenement-sorte span { color: var(--text-muted); font-size: var(--fs-2); }
 .evenement-sorte:hover { border-color: rgba({{couleur_rvb}}, 0.5); }
 .evenement-sorte.actif { border-color: var(--accent); background: rgba({{couleur_rvb}}, 0.1); }
-.evenement-sorte.actif strong { color: var(--accent-clair); font-weight: 600; }
-.evenement-sorte:focus-visible { outline: 2px solid var(--accent-clair); outline-offset: 2px; }
+.evenement-sorte.actif strong { color: var(--accent-dark); font-weight: 600; }
+.evenement-sorte:focus-visible { outline: 2px solid var(--accent-dark); outline-offset: 2px; }
 @media (max-width: 480px) { .evenement-sortes { grid-template-columns: 1fr; } }
 
 /* ---- Plus d'options : réglages rares repliés à la création (type, partage, note), toujours ouverts en modification ---- */
 .plus-options-bouton {
   display: flex; align-items: center; gap: 8px; width: 100%; min-height: 24px; margin: 4px 0 16px; padding: 0; border: 0; background: none;
-  color: var(--accent-clair); font: inherit; font-size: var(--fs-3); font-weight: 500; cursor: pointer;
+  color: var(--accent-dark); font: inherit; font-size: var(--fs-3); font-weight: 500; cursor: pointer;
 }
 .plus-options-bouton small { color: var(--text-faint); font-weight: 400; }
 .plus-options-bouton .ico { width: 13px; height: 13px; flex: 0 0 auto; transition: transform 0.15s; }
@@ -369,7 +369,7 @@
 }
 .agenda-touche kbd {
   min-width: 20px; padding: 1px 6px; border-radius: 5px; font: 600 12px/1.4 var(--body); text-align: center;
-  color: var(--accent-clair); border: 1px solid rgba({{couleur_rvb}}, 0.55); border-bottom-width: 2px; background: rgba({{couleur_rvb}}, 0.08);
+  color: var(--accent-dark); border: 1px solid rgba({{couleur_rvb}}, 0.55); border-bottom-width: 2px; background: rgba({{couleur_rvb}}, 0.08);
 }
 @media (hover: hover) {
   .agenda-aujourdhui-bouton:hover + .agenda-touche, .agenda-aujourdhui-bouton:focus-visible + .agenda-touche { opacity: 1; transform: translate(-50%, 0); }
