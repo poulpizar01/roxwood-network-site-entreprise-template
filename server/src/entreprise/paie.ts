@@ -3,10 +3,10 @@
 // (permission « paie »). Paliers de prime COMMUNS à tous les grades (table paliers_prime, onglet Primes) ; le quota d'un
 // grade est le seuil d'un de ces paliers (runs_quota_grades / factures_quota_grades). Simulateur : chiffres saisis à la main, ou repris des vraies tables run/facture
 // d'un employé sur une semaine (routes/paie.ts).
+import { runsComptes } from './ventes.js';
 import { prisma } from '../socle/db.js';
 import { estAdmin, tousLesGrades } from '../socle/droits.js';
 import type { Compte, Prisma } from '../generated/prisma/client.js';
-import { parametre } from '../socle/parametres.js';
 import { definirReglage, reglage } from '../socle/reglages.js';
 import { facturesComptees } from './facture.js';
 import { CLE_GRADE_ARRIVEE } from './recrutement-mode.js';
@@ -80,8 +80,8 @@ async function quotasParDomaine(db: Prisma.TransactionClient = prisma): Promise<
   return { run: new Map(run.map(l => [l.gradeCle, l.quota])), facture: new Map(facture.map(l => [l.gradeCle, l.quota])) };
 }
 
-// Unité vendue (« cartons », réglée dans Paramètres → Quota) : au pluriel, « unités » tant qu'elle n'est pas réglée.
-export const uniteRun = (): string => parametre('unite_run').trim() || 'unités';
+// Les produits (page Quota) disent ce qui se vend : les totaux se comptent en « unités ».
+export const uniteRun = (): string => 'unités';
 
 // Prix moyen d'une unité vendue : total des ventes reçues du bot ÷ quantité, sur les 4 dernières semaines ; null sans vente.
 export function prixMoyenUnite(totalPrice: number, quantite: number): number | null {
@@ -89,7 +89,7 @@ export function prixMoyenUnite(totalPrice: number, quantite: number): number | n
 }
 export async function prixMoyenRecent(): Promise<number | null> {
   const depuis = new Date(Date.now() - 28 * 86_400_000);
-  const s = await prisma.run.aggregate({ where: { creeLe: { gte: depuis } }, _sum: { totalPrice: true, quantite: true } });
+  const s = await prisma.run.aggregate({ where: { creeLe: { gte: depuis }, ...runsComptes, manuelle: false }, _sum: { totalPrice: true, quantite: true } });   // sans montant : une vente à la main fausserait la moyenne
   return prixMoyenUnite(s._sum.totalPrice ?? 0, s._sum.quantite ?? 0);
 }
 
@@ -199,7 +199,7 @@ export async function statsEmployeSemaine(employeId: number, semaineDemandee?: s
   const fin = finSemaineParis(debut);
   const comptees = await facturesComptees();
   const [runs, factures] = await Promise.all([
-    prisma.run.aggregate({ where: { employeId, creeLe: { gte: debut, lt: fin } }, _sum: { quantite: true } }),
+    prisma.run.aggregate({ where: { employeId, creeLe: { gte: debut, lt: fin }, ...runsComptes }, _sum: { quantite: true } }),
     prisma.facture.aggregate({ where: { employeId, dateFacture: { gte: debut, lt: fin }, ...comptees }, _sum: { total: true } }),
   ]);
   return { debutSemaine: jourDeSemaineParis(debut), runs: runs._sum.quantite ?? 0, factures: factures._sum.total ?? 0 };

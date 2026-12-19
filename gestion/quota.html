@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="/tombola.css">
   <script src="/socle/socle.js"></script>
   <script src="/gestion/gestion.js"></script>
+  <script src="/assets/js/champs-date.js"></script>
   <title>Quota — {{nom}}</title>
 </head>
 <body class="page-agents">
@@ -20,7 +21,7 @@
        crédité à l'employé qui a enregistré le paiement en jeu — webhook monitoring.invoice uniquement ; une commande
        boutique ou une facture saisie depuis le site n'a pas d'employé à créditer), cumulés depuis lundi (heure de
        Paris) et comparés à l'objectif de chacun (réglé dans la fiche du grade, page Grades) et de toute l'équipe
-       (Paramètres → Quota). Permission : rh-voir.
+       (onglet Réglages, avec la liste des produits). Permission : rh-voir ; ventes à la main : « ventes ».
        Serveur : entreprise/routes/run.ts (run), entreprise/routes/compta.ts (factures, /api/compta/factures/classement). -->
   <main class="admin-contenu">
     <section id="panneau-run">
@@ -46,6 +47,7 @@
           <span class="run-stat-titre">Run</span>
           <p class="run-stat-chiffre"><span id="run-stat-total">—</span><span id="run-stat-libelle">unités vendues cette semaine</span></p>
           <div class="run-barre" id="run-barre-equipe"><div class="run-barre-remplie"></div></div>
+          <p class="run-detail" id="run-detail-equipe"></p>
         </div>
         <div class="run-stat" data-module="facturation">
           <span class="run-stat-titre">Facturation</span>
@@ -54,7 +56,7 @@
         </div>
         <div class="run-stat">
           <span class="run-stat-titre">Temps en service</span>
-          <p class="run-stat-chiffre"><span id="service-stat-total">—</span><span id="service-stat-libelle">en service cette semaine</span></p>
+          <p class="run-stat-chiffre"><span id="service-stat-total">—</span><span id="service-stat-libelle">cette semaine</span></p>
         </div>
       </div>
 
@@ -62,9 +64,11 @@
         <button type="button" class="run-onglet actif" role="tab" aria-selected="true" aria-controls="run-panneau-quota" data-run-onglet="quota-run"><svg class="ico" aria-hidden="true"><use href="#ico-chart"></use></svg> Quota run</button>
         <button type="button" class="run-onglet" role="tab" aria-selected="false" aria-controls="facture-panneau-quota" data-run-onglet="quota-facture" data-module="facturation"><svg class="ico" aria-hidden="true"><use href="#ico-chart"></use></svg> Quota facture</button>
         <button type="button" class="run-onglet" role="tab" aria-selected="false" aria-controls="run-panneau-classement" data-run-onglet="classement"><svg class="ico" aria-hidden="true"><use href="#ico-star"></use></svg> Classements</button>
+        <button type="button" class="run-onglet run-onglet--reglages" role="tab" aria-selected="false" aria-controls="run-panneau-reglages" data-run-onglet="reglages" data-exige="quota-parametrer"><svg class="ico" aria-hidden="true"><use href="#ico-gear"></use></svg> Réglages</button>
       </div>
 
       <div id="run-panneau-quota" role="tabpanel">
+        <p class="quota-info cache" id="run-verrou"><svg class="ico" aria-hidden="true"><use href="#ico-lock"></use></svg><span>Cette semaine est validée dans la DOT : ses ventes ne changent plus. Une erreur se rattrape par une prime sur la semaine en cours, dans la DOT.</span></p>
         <div class="run-filtres">
           <div class="comptes-recherche run-recherche">
             <svg class="ico" aria-hidden="true"><use href="#ico-search"></use></svg>
@@ -74,6 +78,7 @@
             <button type="button" class="comptes-filtre actif" data-run-filtre="tous" aria-pressed="true">Tous</button>
             <button type="button" class="comptes-filtre" data-run-filtre="non-atteint" aria-pressed="false">Quota non atteint</button>
           </div>
+          <button type="button" class="btn btn-or cache" id="vente-ajouter" data-exige="ventes">Ajouter une vente</button>
         </div>
         <div class="carte-table">
           <table class="table-admin" id="run-table">
@@ -114,9 +119,42 @@
           </section>
         </div>
       </div>
+      <div id="run-panneau-reglages" class="cache" role="tabpanel" data-exige="quota-parametrer">
+        <form id="f-reglages" novalidate>
+          <div class="rg-colonnes">
+            <section class="accueil-panneau rg-produits" aria-labelledby="t-produits">
+              <h2 class="rg-titre" id="t-produits">Ce qui se vend en run</h2>
+              <p class="comptes-aide">Un produit par item, avec le même nom que dans le jeu.</p>
+              <div id="rg-liste"></div>
+              <button type="button" class="rg-ajouter" id="rg-nouveau"><svg class="ico" aria-hidden="true"><use href="#ico-plus"></use></svg>Ajouter un produit</button>
+            </section>
+            <section class="accueil-panneau rg-objectif" aria-labelledby="t-objectif">
+              <h2 class="rg-titre" id="t-objectif">Objectif de l’équipe</h2>
+              <p class="comptes-aide">Par semaine. Vide : pas d’objectif.</p>
+              <div class="champ"><label for="o-run">Run</label><div class="champ-unites"><input type="text" id="o-run" inputmode="numeric" aria-label="Run, en unités"></div></div>
+              <div class="champ" data-module="facturation"><label for="o-fact">Facturation</label><div class="champ-dollar"><input type="text" id="o-fact" inputmode="numeric"></div></div>
+              <p class="comptes-aide" style="margin:0">Le quota de chaque grade et les primes se règlent dans Paie.</p>
+            </section>
+          </div>
+          <p class="champ-erreur" id="rg-erreur" role="alert" hidden></p>
+          <div class="rh-reglages-pied"><p class="comptes-aide" id="rg-etat"></p><button class="btn btn-or">Enregistrer</button></div>
+        </form>
+      </div>
     </section>
   </main>
 
+  <!-- les ventes d'une personne, puis une vente : un seul panneau, qui change de contenu -->
+  <div class="modale-fond tiroir-fond cache" id="tiroir-ventes" data-echap>
+    <div class="tiroir" role="dialog" aria-modal="true" aria-labelledby="tv-titre">
+      <div class="tiroir-entete">
+        <div class="tiroir-identite"><h2 id="tv-titre"></h2><p class="tiroir-sous-titre" id="tv-sous"></p></div>
+        <button type="button" data-fermer aria-label="Fermer"><svg class="ico" aria-hidden="true"><use href="#ico-fermer"></use></svg></button>
+      </div>
+      <form class="tiroir-form" id="tv-form" novalidate><div class="tiroir-corps" id="tv-corps"></div><div class="tiroir-pied pied-centre cache" id="tv-pied"></div></form>
+    </div>
+  </div>
+
   <script src="/gestion/quota.js"></script>
+  <script src="/gestion/quota-ventes.js"></script>
 </body>
 </html>

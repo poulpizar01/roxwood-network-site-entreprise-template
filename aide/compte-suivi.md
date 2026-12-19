@@ -8,7 +8,7 @@ La page Mon compte montre, à gauche, ce que vous pouvez consulter. Chaque bloc 
 ## Les blocs
 
 ::: si module:quota
-- **Mon quota de run** indique ce que vous avez vendu en jeu cette semaine, dans l'unité choisie par l'entreprise, avec une barre de progression vers l'objectif de votre grade. Sans objectif pour votre grade, la page l'écrit.
+- **Mon quota de run** indique ce que vous avez vendu en jeu cette semaine, avec le détail par produit quand l'entreprise en suit, et une barre de progression vers l'objectif de votre grade. Sans objectif pour votre grade, la page l'écrit.
 :::
 
 ::: si module:dot

@@ -29,18 +29,6 @@ export const PARAMETRES: GroupeParametres[] = [
     { cle: 'agenda_categories_tickets', type: 'ids-discord', discord: 'categorie', libelle: 'Catégories des tickets',
       aide: 'Les catégories où le bot de tickets les ouvre : le site y cherche le ticket de la personne (le bot doit pouvoir y voir les salons et écrire). Vide : message privé seulement.' },
   ] },
-  // Quota : les paliers (seuils et primes) et le quota de chaque grade se règlent page Paie ; ici, le nom de l'unité
-  // vendue et l'objectif de toute l'équipe, comparé au total de la semaine (page Quota).
-  { onglet: 'Quota', titre: 'Run', reglages: [
-    { cle: 'unite_run', type: 'texte', max: 30, libelle: 'Nom de l’unité vendue',
-      aide: 'Au pluriel (« cartons », « bidons »…), repris dans Quota, Paie et sur la vitrine. Vide : « unités ».' },
-    ...(moduleActif('quota') ? [{ cle: 'run_objectif_hebdo', type: 'entier' as const, min: 0, max: 1000000, defaut: 0, libelle: 'Objectif hebdomadaire (unités vendues)',
-      aide: 'Total d’unités que toute l’équipe vise à vendre chaque semaine. 0 = pas d’objectif affiché.' }] : []),
-  ] },
-  ...(moduleActif('quota') && moduleActif('facturation') ? [{ onglet: 'Quota', titre: 'Factures', reglages: [
-    { cle: 'facture_objectif_hebdo', type: 'entier', min: 0, max: 1000000, defaut: 0, libelle: 'Objectif hebdomadaire ($)',
-      aide: 'Montant que toute l’équipe vise à facturer chaque semaine. 0 = pas d’objectif affiché.' },
-  ] as GroupeParametres['reglages'] }] : []),
   // accès client aux contrats (lien à jeton, gestion/contrat-client.html) : jours où le client peut modifier sa
   // liste de bénéficiaires (entreprise/contrats.ts, joursAccesContrats)
   ...(moduleActif('contrats') ? [{ onglet: 'Contrats', titre: 'Accès client', intro: 'Jours où un client peut modifier la liste des bénéficiaires de son contrat, depuis son lien d’accès.', reglages: [

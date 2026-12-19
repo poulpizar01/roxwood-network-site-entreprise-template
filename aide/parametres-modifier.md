@@ -1,14 +1,14 @@
 ---
 titre: Modifier les réglages du site
 rubrique: parametres
-mots-cles: paramètres, réglages, discord, salon, catégorie, quota, objectif, jours, contrats
+mots-cles: paramètres, réglages, discord, salon, catégorie, jours, contrats
 ---
 La page Paramètres regroupe les liens et réglages du site. Ils sont rangés par onglet, et chaque réglage s'applique dès l'enregistrement.
 
 ## Modifier un onglet
 
 ::: etapes
-**Choisissez l'onglet.** Les onglets dépendent de votre site, par exemple **Discord** et **Quota**.
+**Choisissez l'onglet.** Les onglets dépendent de votre site, par exemple **Discord** et **Contrats**.
 **Changez les valeurs.** Le texte « Modifications non enregistrées » apparaît en bas de page dès que vous touchez à un champ.
 **Cliquez sur** [Enregistrer]. Seul l'onglet affiché est enregistré.
 :::
@@ -24,10 +24,9 @@ Sans bot relié, le champ attend l'identifiant Discord. Dans Discord, activez le
 ## Les autres types de réglages
 
 - **Liens** : une adresse complète (https://…). Un lien laissé vide masque son bouton sur le site public.
-- **Nom de l'unité vendue** (onglet Quota) : au pluriel (« cartons »), repris dans Quota, Paie et sur la vitrine. Vide : « unités ».
 
 ::: si module:quota
-**Objectifs de l'onglet Quota** : le total que toute l'équipe vise chaque semaine, pour le run et, si le site tient la facturation, pour les factures. Avec 0, aucun objectif n’est affiché.
+Les objectifs de l'équipe et les produits vendus en run se règlent dans la page {chemin:Quota}, onglet **Réglages**.
 :::
 
 ::: si module:contrats

@@ -1,6 +1,6 @@
 /* GESTION — Quota : run (unités vendues en jeu) et factures (montant facturé depuis le site), cumulés depuis lundi
    (heure de Paris), comparés à l'objectif de chacun (réglé dans la fiche de son grade, page Grades) et à l'objectif
-   de toute l'équipe (Paramètres → Quota). Trois onglets : Quota run et Quota facture (tout le monde, recherche par
+   de toute l'équipe (onglet Réglages). Les ventes d'une personne et la saisie à la main : quota-ventes.js. Trois onglets : Quota run et Quota facture (tout le monde, recherche par
    nom ou prénom — une entreprise peut compter une centaine d'employés, d'où un tableau dense plutôt que des cartes
    aérées) et Classements (top 5 de la semaine, run et factures côte à côte). Droits revérifiés par le serveur
    (entreprise/routes/run.ts, entreprise/routes/compta.ts) : l'interface ne fait que masquer ce qui serait de toute
@@ -8,7 +8,7 @@
 
 const $run = id => document.getElementById(id);
 const formaterMontant = n => `${Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} $`;
-let EMPLOYES_RUN = [], EMPLOYES_FACTURE = [], MOI_ID_RUN = null;
+let EMPLOYES_RUN = [], EMPLOYES_FACTURE = [], MOI_ID_RUN = null, RUN = null;
 let AVEC_FACTURES = true;   // module « facturation » (site.json) : sans lui, le run seul
 // tickets des tombolas d'employés (module « tombola ») : la place prise la dernière fois est réservée, la page ne saute pas
 const HAUTEUR_TOMBOLAS = 'quota.tombolas';
@@ -37,7 +37,10 @@ const creerTriQuota = valeurDe => gestion.creerTri({
 const TRI_RUN = creerTriQuota(e => e.unites);
 const TRI_FACTURE = creerTriQuota(e => e.montant);
 function majEnteteQuota(triId, tri) {
-  $run(triId).innerHTML = `<th data-titre>${tri.bouton('nom', 'Personne')}</th><th>${tri.bouton('grade', 'Grade')}</th><th>${tri.bouton('service', 'En service')}</th><th>${tri.bouton('progression', 'Progression')}</th>`;
+  // tableau du run : le grade se lit sous le nom, la prime a sa colonne
+  $run(triId).innerHTML = triId === 'run-entete'
+    ? `<th data-titre>${tri.bouton('nom', 'Personne')}</th><th>${tri.bouton('service', 'En service')}</th><th>${tri.bouton('progression', 'Progression')}</th><th>Prime</th><th class="col-actions" aria-label="Actions"></th>`
+    : `<th data-titre>${tri.bouton('nom', 'Personne')}</th><th>${tri.bouton('grade', 'Grade')}</th><th>${tri.bouton('service', 'En service')}</th><th>${tri.bouton('progression', 'Progression')}</th>`;
 }
 function brancherTriQuota(tableId, tri, triId, redessiner) {
   $run(tableId).addEventListener('click', e => {
@@ -137,6 +140,34 @@ function ligneQuota(e, moiId, valeur, quota, formatValeur, formatSeuil, paliers)
   </tr>`;
 }
 
+// détail par produit (vide tant qu'aucun produit n'existe) ; ce qui ne compte pas dans le quota est dit
+const detailProduits = produits => (produits || []).map(p => p.compte ? `${echapper(p.nom)} ${formaterQuantite(p.quantite)}`
+  : `<span class="run-hors-quota">${echapper(p.nom)} ${formaterQuantite(p.quantite)}, hors quota</span>`).join(' · ');
+
+// ligne du run : cliquable (les ventes de la personne), avec un bouton au bout pour le clavier. id 0 : vendeur non reconnu
+function ligneRun(e, moiId) {
+  const { etat, pourcentage, largeur } = etatEtLargeur(e.unites, e.quota);
+  const progression = e.quota > 0
+    ? `<div class="run-barre run-etat-${etat}" role="progressbar" aria-valuenow="${pourcentage}" aria-valuemin="0" aria-valuemax="100" aria-label="Objectif de ${echapper(e.nomComplet)}"><div class="run-barre-remplie run-etat-${etat}" style="width:${largeur}%"></div></div><span class="run-progression-texte">${unitesRun(e.unites)} sur ${formaterQuantite(e.quota)}</span>`
+    : `<span class="run-progression-texte run-sans-objectif">${unitesRun(e.unites)}${e.id ? ' · pas d’objectif pour ce grade' : ''}</span>`;
+  const haut = PALIERS_RUN.filter(p => e.unites >= p.seuil).sort((a, b) => b.seuil - a.seuil)[0];
+  const suivant = PALIERS_RUN.find(p => p.seuil > e.unites);
+  const prime = e.id && PALIERS_RUN.length
+    ? `<span class="quota-prime">${formaterMontant(haut ? haut.prime : 0)}${suivant ? `<small>${formaterMontant(suivant.prime)} à ${formaterQuantite(suivant.seuil)}</small>` : ''}</span>` : '—';
+  return `<tr data-etat="${e.id ? etat : 'gris'}" data-personne="${e.id}" class="quota-ligne">
+    <td><span class="run-personne">
+      <span class="admin-avatar" aria-hidden="true">${e.id ? echapper(initiales(e.nomComplet)) : '?'}</span>
+      <span class="run-nom"><span>${echapper(e.nomComplet)}${e.id && e.id === moiId ? '<span class="admin-service-vous">vous</span>' : ''}<small>${echapper(e.gradeLibelle)}</small></span></span>
+    </span></td>
+    <td class="quota-cellule-service">${e.id ? celluleService(e) : '—'}</td>
+    <td class="run-cellule-progression">${progression}<span class="run-detail">${detailProduits(e.produits)}</span></td>
+    <td>${prime}</td>
+    <td class="col-actions quota-cellule-ouvrir"><button type="button" class="quota-ouvrir ligne-chevron" aria-label="Ventes de ${echapper(e.nomComplet)}">${gestion.fleche('droite')}</button></td>
+  </tr>`;
+}
+// la ligne « Vendeur non reconnu » : ses ventes comptent pour l'équipe, on les attribue depuis son panneau
+const ligneSansVendeur = () => (RUN?.sansVendeur ? { id: 0, nomComplet: 'Vendeur non reconnu', gradeLibelle: 'À attribuer', quota: 0, ...RUN.sansVendeur } : null);
+
 // filtre « Tous » / « Quota non atteint » (même recette que le filtre Actifs/Anciens/Tous de RH, gestion/rh.js) : deux
 // pastilles, jamais une seule qu'il faudrait repousser pour revenir en arrière — on voit toujours quel choix est actif.
 // « Quota non atteint » ne garde que ceux qui ont un objectif pour leur grade ET ne l'ont pas atteint : un grade sans
@@ -151,9 +182,11 @@ function afficherTableauQuota(corpsId, rechercheId, groupeFiltreId, tri, liste, 
   const videMessage = !liste.length ? videTexte
     : recherche ? 'Personne ne correspond à cette recherche.'
     : 'Tout le monde a atteint son quota (ou n’en a pas).';
+  const run = groupeFiltreId === 'run', inconnu = run && !filtreActif && ligneSansVendeur();
+  if (inconnu && (!recherche || inconnu.nomComplet.toLowerCase().includes(recherche))) filtree.push(inconnu);
   corps.innerHTML = filtree.length
-    ? filtree.map(e => ligneQuota(e, moiId, valeurDe(e), e.quota, formatValeur, formatSeuil, groupeFiltreId === 'run' ? PALIERS_RUN : PALIERS_FACTURE)).join('')
-    : `<tr><td colspan="4" class="run-vide">${videMessage}</td></tr>`;
+    ? filtree.map(e => run ? ligneRun(e, moiId) : ligneQuota(e, moiId, valeurDe(e), e.quota, formatValeur, formatSeuil, PALIERS_FACTURE)).join('')
+    : `<tr><td colspan="${run ? 5 : 4}" class="run-vide">${videMessage}</td></tr>`;
 }
 
 const afficherQuotaRun = moiId => afficherTableauQuota('run-quota-corps', 'run-recherche', 'run', TRI_RUN, EMPLOYES_RUN, moiId,
@@ -228,6 +261,7 @@ async function chargerRun() {
       socle.api(`/api/run?semaine=${RUN_SEMAINE}`),
       AVEC_FACTURES ? socle.api(`/api/compta/factures/classement?semaine=${RUN_SEMAINE}`) : { montantSemaine: 0, objectifEquipe: 0, employes: [], classement: [] },
     ]);
+    RUN = run;
     UNITE_RUN = run.unite; PALIERS_RUN = run.paliers || []; PALIERS_FACTURE = factures.paliers || [];
     RUN_SEMAINE = run.debutSemaine; // le serveur ramène une semaine future demandée à la semaine en cours
     majNavSemaine();
@@ -241,7 +275,7 @@ async function chargerRun() {
     });
     $run('service-stat-total').textContent = run.minutesServiceEquipe ? formaterDuree(run.minutesServiceEquipe) : '0 h';
     const enService = EMPLOYES_RUN.filter(e => e.enService).length;
-    $run('service-stat-libelle').textContent = `en service cette semaine${enService ? `, ${enService} en ce moment` : ''}`;
+    $run('service-stat-libelle').textContent = `cette semaine${enService ? ` · ${enService} en service` : ''}`;
     $run('run-stat-total').textContent = formaterQuantite(run.uniteSemaine);
     const accord = run.unite === 'unités' ? 'e' : '';   // « unités vendues », « colis vendus » (comme tombola.ts)
     $run('run-stat-libelle').textContent = run.objectifEquipe > 0
@@ -252,6 +286,9 @@ async function chargerRun() {
       ? `/ ${formaterMontant(factures.objectifEquipe)} visés cette semaine`
       : 'facturés cette semaine';
     majBarreEquipe('run-barre-equipe', run.uniteSemaine, run.objectifEquipe);
+    $run('run-detail-equipe').innerHTML = detailProduits(run.detailEquipe);
+    $run('run-verrou').classList.toggle('cache', !run.figee);
+    $run('vente-ajouter').classList.toggle('cache', !run.peutGerer || run.figee);
     majBarreEquipe('facture-barre-equipe', factures.montantSemaine, factures.objectifEquipe);
     afficherQuotaRun(MOI_ID_RUN);
     afficherQuotaFacture(MOI_ID_RUN);
@@ -289,6 +326,8 @@ document.querySelectorAll('.run-onglet').forEach(btn => {
     $run('run-panneau-quota').classList.toggle('cache', nom !== 'quota-run');
     $run('facture-panneau-quota').classList.toggle('cache', nom !== 'quota-facture');
     $run('run-panneau-classement').classList.toggle('cache', nom !== 'classement');
+    $run('run-panneau-reglages').classList.toggle('cache', nom !== 'reglages');
+    if (nom === 'reglages') ouvrirReglages();
   });
 });
 

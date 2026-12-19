@@ -36,7 +36,3 @@ Le bloc **Prime de recrutement**, en haut de l'onglet, fixe le montant versé pa
 ## Sur la vitrine
 
 Le bloc **Sur la vitrine** règle ce que voient les candidats sous les postes ouverts : les paliers de run qui versent une prime, le quota du grade d'arrivée et une estimation des ventes de chaque palier. Le prix moyen vient des ventes reçues du bot sur les 4 dernières semaines ; il n'y a rien à saisir. Désactivez **Afficher les primes sur la vitrine** pour tout masquer. Les salaires ne sont jamais montrés.
-
-## Nom de l'unité
-
-Le nom de l'unité vendue (« cartons », « bidons »…) se règle dans {chemin:Paramètres}, onglet **Quota**. Il est repris dans Quota, Paie et sur la vitrine.

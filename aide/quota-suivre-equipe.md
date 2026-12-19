@@ -13,7 +13,7 @@ En haut, des blocs résument la semaine de toute l'équipe : **Run** (unités ve
 
 ::: etapes
 **Choisissez la semaine.** Utilisez les flèches, ou cliquez sur [Cette semaine]. Le raccourci {T} y revient aussi.
-**Ouvrez un onglet.** Chaque onglet de quota affiche un tableau avec **Personne**, **Grade**, **En service** et **Progression**.
+**Ouvrez un onglet.** **Quota run** affiche **Personne**, **En service**, **Progression** (avec le détail par produit) et **Prime** ; **Quota facture** affiche **Personne**, **Grade**, **En service** et **Progression**.
 **Cherchez une personne.** Tapez un nom ou un prénom dans le champ de recherche.
 **Filtrez.** Cliquez sur **Quota non atteint** pour ne garder que ceux qui n'ont pas atteint leur objectif. **Tous** rétablit la liste.
 :::
@@ -25,5 +25,5 @@ La barre est rouge à zéro, orange en cours et verte une fois l'objectif attein
 La colonne **En service** donne les heures de la semaine. Un point vert signale une personne en service en ce moment. Un lien « à traiter » mène à la page {chemin:Ressources humaines›Anomalies} quand des heures restent à corriger.
 
 ::: info
-Les objectifs se règlent dans la fiche de chaque grade (page Grades) et, pour l'équipe, dans les Paramètres.
+Le quota de chaque grade se règle dans la page Paie ; l'objectif de l'équipe et les produits, dans l'onglet **Réglages** de la page Quota.
 :::

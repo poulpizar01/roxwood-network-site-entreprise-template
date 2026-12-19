@@ -9,10 +9,10 @@ import { Prisma } from '../generated/prisma/client.js';
 import type { EvenementBot } from '../socle/contrat.js';
 import { prisma } from '../socle/db.js';
 import { gradeDe, tousLesGrades } from '../socle/droits.js';
-import { entierRegle } from './parametres.js';
 import { nomComplet } from './rh.js';
 import { normaliser } from './services-duty.js';
 import { debutSemaineParis, finSemaineParis, instantLogBot, jourDeSemaineParis } from './texte.js';
+import { objectifEquipe, produitDeLItem, produitsRun, resumeVentes } from './ventes.js';
 import { semaineDe, verrouSemaine } from './verrou-semaine.js';
 
 const texte = (v: unknown, max: number) => String(v ?? '').trim().slice(0, max);
@@ -77,11 +77,13 @@ export async function recevoirRun(e: EvenementBot): Promise<void> {
   // (un 500 ferait réessayer le bot pour rien) ; contrôle refait sous le verrou de la semaine (verrou-semaine.ts)
   const enregistree = await prisma.$transaction(async tx => {
     if (await verrouSemaine(tx, semaineDe(creeLe))) return false;
+    const item = texte(parsed.itemLabel, 120), produit = produitDeLItem(await produitsRun(tx), item);
     await tx.run.create({
       data: {
+        produitId: produit?.id ?? null, horsQuota: produit ? !produit.compte : false,
         idBot, creeLe,
         jobId: texte(p.jobId, 100), vendeurNom: nom, vendeurDiscordId: discordId || null, employeId: employe?.id ?? null,
-        itemLabel: texte(parsed.itemLabel, 120), quantite, totalPrice,
+        itemLabel: item, quantite, totalPrice,
         companyShare, description: texte(p.description, 500),
       },
     });
@@ -104,45 +106,50 @@ export async function monQuota(employeId: number) {
   if (!employe) return null;
   const debut = debutSemaineParis();
   const fin = finSemaineParis(debut);
-  const [somme, quotas] = await Promise.all([
-    prisma.run.aggregate({ where: { employeId, creeLe: { gte: debut, lt: fin } }, _sum: { quantite: true } }),
+  const [ventes, produits, quotas] = await Promise.all([
+    prisma.run.findMany({ where: { employeId, supprimeeLe: null, creeLe: { gte: debut, lt: fin } }, select: { produitId: true, itemLabel: true, horsQuota: true, quantite: true } }),
+    produitsRun(),
     quotasRun(),
   ]);
-  return { unites: somme._sum.quantite ?? 0, quota: quotas.find(q => q.cle === employe.gradeCle)?.quota ?? 0 };
+  return { ...resumeVentes(produits, ventes), quota: quotas.find(q => q.cle === employe.gradeCle)?.quota ?? 0 };
 }
 
 // Cumul des unités vendues (quantite) d'une semaine (la semaine en cours par défaut, ou une semaine passée choisie
 // par son lundi — jamais une semaine future : on reste sur la semaine en cours), comparé à l'objectif de chacun ;
-// objectifEquipe : réglage de toute l'équipe (Paramètres → Run), comparé au total de l'entreprise sur cette semaine.
+// objectifEquipe : réglage de toute l'équipe (page Quota, onglet Réglages), comparé au total de l'entreprise sur cette semaine.
 export async function classementRuns(semaineDemandee?: string) {
   const semaineCourante = debutSemaineParis();
   const debut = semaineDemandee ? debutSemaineParis(semaineDemandee) : semaineCourante;
   if (debut > semaineCourante) debut.setTime(semaineCourante.getTime());
   const fin = finSemaineParis(debut);
-  const [employes, sommes, total, quotas] = await Promise.all([
+  const [employes, groupes, produits, quotas] = await Promise.all([
     prisma.employe.findMany({ where: { statut: 'actif' } }),
-    prisma.run.groupBy({ by: ['employeId'], where: { creeLe: { gte: debut, lt: fin }, employeId: { not: null } }, _sum: { quantite: true } }),
-    // total de l'entreprise, y compris les ventes non rattachées à une fiche (pas seulement la somme des employés)
-    prisma.run.aggregate({ where: { creeLe: { gte: debut, lt: fin } }, _sum: { quantite: true } }),
+    prisma.run.groupBy({ by: ['employeId', 'produitId', 'itemLabel', 'horsQuota'], where: { creeLe: { gte: debut, lt: fin }, supprimeeLe: null }, _sum: { quantite: true } }),
+    produitsRun(),
     quotasRun(),
   ]);
   const quotaParGrade = new Map(quotas.map(q => [q.cle, q.quota]));
-  const sommeParEmploye = new Map(sommes.map(s => [s.employeId as number, s._sum.quantite ?? 0]));
+  const ventes = groupes.map(g => ({ ...g, quantite: g._sum.quantite ?? 0 }));
+  const parEmploye = new Map<number | null, typeof ventes>();
+  for (const v of ventes) { const l = parEmploye.get(v.employeId); if (l) l.push(v); else parEmploye.set(v.employeId, [v]); }
   const lignes = employes
     .map(e => {
-      const unites = sommeParEmploye.get(e.id) ?? 0;
+      const resume = resumeVentes(produits, parEmploye.get(e.id) ?? []);
       const quota = quotaParGrade.get(e.gradeCle) ?? 0;
       const g = gradeDe(e.gradeCle);
-      return { id: e.id, nomComplet: nomComplet(e), grade: e.gradeCle, gradeLibelle: g?.libelle ?? e.gradeCle, position: g?.position ?? Number.MAX_SAFE_INTEGER, unites, quota };
+      return { id: e.id, nomComplet: nomComplet(e), grade: e.gradeCle, gradeLibelle: g?.libelle ?? e.gradeCle, position: g?.position ?? Number.MAX_SAFE_INTEGER, discordId: e.discordId, ...resume, quota };
     })
     .sort((a, b) => a.position - b.position || a.nomComplet.localeCompare(b.nomComplet, 'fr'));
   const classement = [...lignes].filter(l => l.unites > 0).sort((a, b) => b.unites - a.unites).slice(0, 5);
   return {
     debutSemaine: jourDeSemaineParis(debut),
     semaineCourante: jourDeSemaineParis(semaineCourante),
-    uniteSemaine: total._sum.quantite ?? 0,
-    objectifEquipe: entierRegle('run_objectif_hebdo'),
-    employes: lignes.map(({ position, ...l }) => l),
-    classement: classement.map(({ position, ...l }) => l),
+    // total de l'entreprise, y compris les ventes non rattachées à une fiche (pas seulement la somme des employés)
+    uniteSemaine: resumeVentes(produits, ventes).unites,
+    detailEquipe: resumeVentes(produits, ventes).produits,
+    sansVendeur: parEmploye.has(null) ? resumeVentes(produits, parEmploye.get(null)!) : null,
+    objectifEquipe: objectifEquipe('run_objectif_hebdo'),
+    employes: lignes.map(({ position, discordId, ...l }) => l),
+    classement: classement.map(({ position, discordId, produits, ...l }) => l),
   };
 }

@@ -51,6 +51,7 @@
           <h2 class="compta-titre" id="titre-run">Mon quota de run</h2>
           <p class="champ-aide" id="run-periode">Unités vendues en jeu cette semaine.</p>
           <div id="run-barre-conteneur"></div>
+          <div class="compte-paie-groupe" id="run-produits" hidden></div>
         </section>
         <section class="accueil-panneau compte-panneau" aria-labelledby="titre-paie-semaine" id="section-paie-semaine" hidden>
           <div class="compte-paie-tete"><h2 class="compta-titre" id="titre-paie-semaine">Ma paie de la semaine</h2><span class="grades-tag accent" id="paie-semaine-statut"></span></div>
@@ -128,6 +129,8 @@
       $('run-barre-conteneur').innerHTML = quota.quota > 0
         ? `<div class="run-barre run-etat-${etat}" role="progressbar" aria-valuenow="${pourcentage}" aria-valuemin="0" aria-valuemax="100" aria-label="Mon objectif de run"><div class="run-barre-remplie run-etat-${etat}" style="width:${pourcentage}%"></div></div><span class="run-progression-texte">${nombre(quota.unites)} ${echapper(quota.unite)} sur ${nombre(quota.quota)}</span>`
         : `<span class="run-progression-texte run-sans-objectif">${nombre(quota.unites)} ${echapper(quota.unite)} · pas d’objectif pour votre grade</span>`;
+      $('run-produits').hidden = !quota.produits.length;
+      $('run-produits').innerHTML = `<dl>${quota.produits.map(p => `<div><dt>${echapper(p.nom)}${p.compte ? '' : '<small>Hors quota</small>'}</dt><dd>${nombre(p.quantite)}</dd></div>`).join('')}</dl>`;
     }
     let A_UNE_FICHE = false, TEL_ENREGISTRE = '', RIB_ENREGISTRE = '';
     function afficherFiche(fiche) {

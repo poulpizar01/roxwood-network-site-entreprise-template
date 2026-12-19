@@ -16,6 +16,7 @@ import { heuresServiceSemaine } from './services.js';
 import { pointGraphique, reperesGraphique, type ResumeSemaine } from './stats/graphique-dot.js';
 import { caBrutReleve, estLigneTotal as estTotal, impotDot, indexColonne, minuscules, montantReleve, normaliserNom } from './stats/releve.js';
 import { debutSemaineParis, finSemaineParis, jourDeSemaineParis, jourValide, versDate } from './texte.js';
+import { runsComptes } from './ventes.js';
 import { verrouSemaine } from './verrou-semaine.js';
 
 export const CLE_SOLDE_BANCAIRE = 'dot.solde_bancaire';
@@ -129,7 +130,7 @@ export async function salariesDot(iso: string) {
   const { debut, fin } = plageSemaine(iso);
   const comptees = await facturesComptees(debut, fin);
   const [sommeRuns, sommeFactures] = idsEmployes.length ? await Promise.all([
-    prisma.run.groupBy({ by: ['employeId'], where: { employeId: { in: idsEmployes }, creeLe: { gte: debut, lt: fin } }, _sum: { quantite: true } }),
+    prisma.run.groupBy({ by: ['employeId'], where: { employeId: { in: idsEmployes }, creeLe: { gte: debut, lt: fin }, ...runsComptes }, _sum: { quantite: true } }),
     prisma.facture.groupBy({ by: ['employeId'], where: { employeId: { in: idsEmployes }, dateFacture: { gte: debut, lt: fin }, ...comptees }, _sum: { total: true } }),
   ]) : [[], []];
   const runsParEmploye = new Map(sommeRuns.map(s => [s.employeId as number, s._sum.quantite ?? 0]));
@@ -226,7 +227,7 @@ export async function empreinteSemaine(iso: string, db: Prisma.TransactionClient
     await ecrituresBrutes(iso, db),
     (await db.importCompta.findFirst({ where: { type: 'tablettes', semaine: semaineDate(iso) }, orderBy: [{ importeLe: 'desc' }, { id: 'desc' }], select: { id: true } }))?.id ?? null,
     await db.primeEmployeSemaine.findMany({ where: { semaine: semaineDate(iso) }, orderBy: { employeId: 'asc' }, select: { employeId: true, montant: true } }),
-    await db.run.aggregate({ where: { creeLe: { gte: debut, lt: fin } }, _count: { _all: true }, _max: { id: true } }),
+    await db.run.aggregate({ where: { creeLe: { gte: debut, lt: fin } }, _count: { _all: true }, _max: { id: true, majLe: true } }),
     await db.facture.aggregate({ where: { dateFacture: { gte: debut, lt: fin }, ...await facturesComptees(debut, fin, db) }, _count: { _all: true }, _max: { id: true }, _sum: { total: true } }),
     await db.service.aggregate({ where: { debut: { gte: debut, lt: fin } }, _count: { _all: true }, _max: { majLe: true } }),
     // un émetteur changé ne bouge ni le nombre ni le total des factures

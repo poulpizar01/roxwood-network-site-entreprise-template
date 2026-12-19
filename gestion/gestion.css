@@ -3049,6 +3049,8 @@ body.sans-commandes [data-exige="commandes"] { display: none !important; }
 body.sans-commandes-parametrer [data-exige="commandes-parametrer"] { display: none !important; }
 body.sans-compta [data-exige="compta"] { display: none !important; }
 body.sans-paie [data-exige="paie"] { display: none !important; }
+body.sans-ventes [data-exige="ventes"] { display: none !important; }
+body.sans-quota-parametrer [data-exige="quota-parametrer"] { display: none !important; }
 body.sans-module-quota [data-module~="quota"],
 body.sans-module-facturation [data-module~="facturation"],
 body.sans-module-contrats [data-module~="contrats"],
@@ -3714,3 +3716,49 @@ p.service-apercu-titre { margin-bottom: 8px; font-size: var(--fs-6); font-weight
 .compte-bulletin summary small { color: var(--text-faint); }
 .compte-bulletin summary strong { margin-left: auto; white-space: nowrap; }
 .compte-bulletin-detail { padding: 0 0 12px 26px; }
+
+/* ---------- Quota : détail par produit, ventes d'une personne (panneau), réglages ---------- */
+.run-detail { display: block; margin: 4px 0 0; font-size: var(--fs-2); color: var(--text-faint); }
+.run-detail:empty { display: none; }
+.run-hors-quota { color: var(--text); }
+.run-onglet--reglages { margin-left: auto; }
+.run-nom small { display: block; font-size: var(--fs-2); color: var(--text-faint); }
+.quota-ligne { cursor: pointer; }
+.quota-prime { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.quota-prime small { display: block; color: var(--text-faint); font-size: var(--fs-2); }
+/* bout de ligne : le chevron des listes qui ouvrent un tiroir (.ligne-chevron), ici un vrai bouton pour le clavier */
+.quota-ouvrir { width: 44px; height: 44px; margin-left: auto; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; cursor: pointer; }
+.quota-ligne:hover { background: rgba({{couleur_rvb}}, 0.07); }
+.quota-ligne:hover .quota-ouvrir, .quota-ouvrir:focus-visible { color: var(--accent-dark); }
+.quota-info { display: flex; gap: 10px; margin: 0 0 18px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg3); font-size: var(--fs-3); }
+.quota-info .ico { flex: none; width: 18px; height: 18px; margin-top: 2px; }
+.vente-retour { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; margin: -6px 0 12px; padding: 0; border: 0; background: none; color: var(--accent-dark); font-size: var(--fs-3); cursor: pointer; }
+.vente-champs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 0 14px; }
+.vente-titre { margin: 22px 0 6px; font-family: var(--body); font-size: var(--fs-4); font-weight: 600; }
+.vente-journal { margin: 0; padding-left: 18px; }
+.vente-journal li { padding: 8px 0; border-top: 1px solid var(--border); font-size: var(--fs-2); color: var(--text-faint); overflow-wrap: anywhere; }
+.vente-ligne { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 4px; border: 0; border-top: 1px solid var(--border); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.vente-ligne:hover { background: var(--accent-soft); }
+.vente-ligne:focus-visible { outline-offset: -2px; }
+.vente-texte { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.vente-texte small { color: var(--text-faint); }
+.vente-ligne--supprimee .vente-texte b { text-decoration: line-through; color: var(--text-faint); font-weight: 400; }
+.vente-ligne svg { flex: none; color: var(--text-faint); }
+.rg-colonnes { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px; margin-bottom: 18px; }
+.rg-produits { flex: 2 1 440px; }
+.rg-objectif { flex: 1 1 250px; }
+.rg-titre { margin: 0 0 12px; font-family: var(--body); font-size: var(--fs-6); font-weight: 600; }
+.rg-titre + .comptes-aide { margin-top: -6px; }
+.rg-ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px 0; border-top: 1px solid var(--border); }
+.rg-ligne:first-child { border-top: 0; padding-top: 0; }
+.rg-ligne > .champ { flex: 1 1 180px; min-width: 0; margin: 0; }
+.rg-ligne .champ input { min-height: 44px; font-weight: 600; }
+.rg-fin { display: flex; align-items: center; gap: 12px; }
+.rg-ajouter { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px; margin-top: 4px; border: 1px dashed var(--border-light); border-radius: var(--radius-sm); background: none; color: var(--accent-dark); font-size: var(--fs-3); font-weight: 500; cursor: pointer; }
+.rg-ajouter:hover { background: var(--accent-soft); }
+.rg-ajouter .ico { width: 16px; height: 16px; }
+.rg-nouveau { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; margin: 12px 0; padding: 12px 14px; border: 1px solid var(--alerte); border-radius: var(--radius); background: var(--alerte-soft); }
+.rg-nouveau p { margin: 0; flex: 1 1 260px; }
+.champ-unites { position: relative; }
+.champ-unites input { padding-right: 64px; }
+.champ-unites::after { content: "unités"; position: absolute; right: 14px; top: 50%; transform: translateY(-50%); color: var(--text-faint); font-size: var(--fs-3); pointer-events: none; }

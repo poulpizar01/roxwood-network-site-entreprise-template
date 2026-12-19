@@ -4,6 +4,7 @@
 // dédoublonnage des renvois déjà assuré par le socle, comme pour monitoring.sale, entreprise/run.ts).
 // Formes exactes vérifiées côté bot (src/services/orderLogService.ts, src/services/monitoringService.ts +
 // monitoringParsers.ts), docs/webhooks.md.
+import { objectifEquipe } from './ventes.js';
 import crypto from 'node:crypto';
 import { Prisma } from '../generated/prisma/client.js';
 import type { EvenementBot } from '../socle/contrat.js';
@@ -13,7 +14,6 @@ import { gradeDe, tousLesGrades } from '../socle/droits.js';
 import { ID_DISCORD, posterMessage } from '../socle/discord.js';
 import type { IdentiteVerifiee } from '../socle/routes/discord-leger.js';
 import { config } from '../socle/config.js';
-import { entierRegle } from './parametres.js';
 import { devisExpire } from './devis.js';
 import { Refus } from './refus.js';
 import { tauxCommission } from './commission.js';
@@ -590,7 +590,7 @@ export async function classementFactures(semaineDemandee?: string) {
     debutSemaine: jourDeSemaineParis(debut),
     semaineCourante: jourDeSemaineParis(semaineCourante),
     montantSemaine: total._sum.total ?? 0,
-    objectifEquipe: entierRegle('facture_objectif_hebdo'),
+    objectifEquipe: objectifEquipe('facture_objectif_hebdo'),
     employes: lignes.map(({ position, ...l }) => l),
     classement: classement.map(({ position, ...l }) => l),
   };

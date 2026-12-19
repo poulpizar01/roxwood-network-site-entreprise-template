@@ -17,6 +17,7 @@ import { modeBoutique } from './boutique.js';
 import { recevoirFactureCommande, recevoirFactureMonitoring } from './facture.js';
 import { recevoirCandidature } from './rh.js';
 import { recevoirRun } from './run.js';
+import { anonymiserJournalVentes } from './ventes.js';
 import { planifierServices, recevoirDuty } from './services.js';
 import { planifierVerrouillageDot } from './verrouillage-dot.js';
 import { accueil } from './routes/accueil.js';
@@ -94,6 +95,7 @@ export const entreprise: Entreprise = {
   // invitations disparaissent ; ses événements partagés restent pour l'équipe, sans son nom.
   avantSuppressionCompte: async (compteId, tx) => {
     const compte = await tx.compte.findUnique({ where: { id: compteId }, select: { discordId: true } });
+    await anonymiserJournalVentes(tx, compteId);
     await tx.facture.updateMany({ where: { compteId }, data: { compteId: null } });
     await tx.importCompta.updateMany({ where: { compteId }, data: { compteId: null } });
     await tx.ecritureDot.updateMany({ where: { compteId }, data: { compteId: null } });

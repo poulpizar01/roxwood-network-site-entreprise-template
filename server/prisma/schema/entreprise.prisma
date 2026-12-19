@@ -247,10 +247,29 @@ model Run {
   companyShare     Int      @default(0) @map("company_share")
   description      String   @default("") @db.VarChar(500) // texte brut du bot, pour vérifier un rattachement douteux
   creeLe           DateTime @default(now()) @map("cree_le") @db.Timestamptz(6)
+  produitId        Int?     @map("produit_id") // produits_run.id ; vide : item que le site ne connaît pas
+  horsQuota        Boolean  @default(false) @map("hors_quota") // figé par semaine : un réglage ne réécrit pas une semaine validée
+  manuelle         Boolean  @default(false) // ajoutée à la main : seule à se modifier et se supprimer
+  motif            String   @default("") @db.VarChar(200)
+  cleSaisie        String?  @unique @map("cle_saisie") @db.VarChar(60) // double envoi du formulaire
+  supprimeeLe      DateTime? @map("supprimee_le") @db.Timestamptz(6)
+  journal          Json     @default("[]") // { le, action, par, compteId, detail }
+  majLe            DateTime @default(now()) @updatedAt @map("maj_le") @db.Timestamptz(6) // empreinte de la DOT
 
   @@index([creeLe(sort: Desc)])
   @@index([employeId])
   @@map("runs")
+}
+
+// Produit vendu en run : un item en jeu = un produit, reconnu par son nom (page Quota, onglet Réglages). Retiré : gardé
+// pour le nom de ses ventes passées.
+model ProduitRun {
+  id     Int     @id @default(autoincrement())
+  nom    String  @db.VarChar(40)
+  compte Boolean @default(true) // compte dans le quota
+  retire Boolean @default(false)
+
+  @@map("produits_run")
 }
 
 // Objectif hebdomadaire de runs par grade (part entreprise, « company_share »), réglé dans Ressources humaines →
