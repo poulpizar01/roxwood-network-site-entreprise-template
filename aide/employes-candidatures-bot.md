@@ -22,7 +22,7 @@ Avec une prime de recrutement, la personne assignée à la candidature dans Disc
 
 ::: etapes
 **Lisez le motif.** Il dit ce qui manque, par exemple le prénom ou le nom.
-**Corrigez les réglages si besoin.** Dans l'onglet **Réglages du recrutement**, ajustez la fiche créée à l'acceptation, puis cliquez sur [Enregistrer].
+**Corrigez les réglages si besoin.** Dans l'onglet **Réglages**, ajustez la fiche créée à l'acceptation, puis cliquez sur [Enregistrer].
 **Cliquez sur** [Retraiter] pour recréer la fiche avec les nouveaux réglages.
 :::
 

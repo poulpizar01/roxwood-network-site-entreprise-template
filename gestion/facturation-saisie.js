@@ -8,10 +8,7 @@ let ND_VALIDITE = "0";      // "0" sans limite, "7", "15", "30" jours, ou "autre
 let ND_DETAIL = false;      // n° et date d'un devis affichés (« modifier »)
 let ND_DEVIS = false;
 
-const nd = id => document.getElementById(id);
-const ndIco = nom => `<svg class="ico" aria-hidden="true"><use href="#ico-${nom}"></use></svg>`;
 const ndModifie = () => nd("modale-facture-form").setAttribute("data-saisie", "");
-const ndSansAccents = t => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const ndKg = grammes => (grammes / 1000).toLocaleString("fr-FR", { maximumFractionDigits: 3 });
 // poids saisi en kg -> grammes ; null : vide ; NaN : illisible
 function ndGrammes(texte) {
@@ -22,93 +19,24 @@ function ndGrammes(texte) {
   return g > 0 && g <= 1_000_000_000 ? g : NaN;
 }
 
-// liste proposée sous un champ de recherche : flèches, Entrée, Échap ; `options(texte)` -> [{ html, classe?, choisir }]
-function ndListe(input, ul, options) {
-  let entrees = [], actif = 0;
-  const ouvrir = oui => { ul.classList.toggle("cache", !oui); input.setAttribute("aria-expanded", String(oui)); if (!oui) input.removeAttribute("aria-activedescendant"); };
-  const marquer = () => ul.querySelectorAll("li").forEach((li, i) => {
-    li.classList.toggle("actif", i === actif); li.setAttribute("aria-selected", String(i === actif));
-    if (i === actif) { input.setAttribute("aria-activedescendant", li.id); li.scrollIntoView({ block: "nearest" }); }
-  });
-  const dessiner = () => {
-    entrees = options(input.value.trim()); actif = 0;
-    ul.innerHTML = entrees.map((e, i) => `<li role="option" id="${ul.id}-${i}" class="${e.classe || ""}" data-i="${i}">${e.html}</li>`).join("");
-    ouvrir(!!entrees.length); marquer();
-  };
-  input.addEventListener("input", dessiner);
-  input.addEventListener("focus", dessiner);
-  input.addEventListener("click", () => { if (ul.classList.contains("cache")) dessiner(); });
-  input.addEventListener("blur", () => ouvrir(false));
-  input.addEventListener("keydown", e => {
-    const ouverte = !ul.classList.contains("cache");
-    if (e.key === "Enter") { e.preventDefault(); if (ouverte && entrees[actif]) { ouvrir(false); entrees[actif].choisir(); } }
-    else if (e.key === "Escape" && ouverte) { e.preventDefault(); e.stopPropagation(); ouvrir(false); }
-    else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-      e.preventDefault();
-      if (!ouverte) return dessiner();
-      actif = (actif + (e.key === "ArrowDown" ? 1 : -1) + entrees.length) % entrees.length; marquer();
-    }
-  });
-  ul.addEventListener("mousedown", e => e.preventDefault());   // le champ garde le focus
-  ul.addEventListener("click", e => { const li = e.target.closest("[data-i]"); if (li) { ouvrir(false); entrees[Number(li.dataset.i)].choisir(); } });
-}
-
-// ---- client ----
+// ---- client (champ commun : client-saisie.js) ----
 function ndChoisirClient(client) {
   ND_CLIENT = client;
   ndModifie();
   dessinerClient();
   if (!FACTURE_COURANTE) dessinerPiedFacture(null, true, false);   // « demander l'accord » n'a de sens qu'avec un compte Discord
   else majSaisie();
+  if (!client) nd("nd-client-recherche").focus();
 }
 function dessinerClient() {
-  const zone = nd("nd-client"), c = ND_CLIENT, demande = CREATION.demande;
-  if (c) {
-    const relie = !!(c.pseudo || c.ref || c.discordId);
-    const salon = relie || !!demande || !!FACTURE_COURANTE?.salonDiscord;
-    zone.innerHTML = `<div class="nd-client"><span class="nd-avatar" aria-hidden="true">${echapper(initiales(c.nom || "?"))}</span>
-      <p><b>${echapper(c.nom) || "Client inconnu"}</b>${c.pseudo ? `@${echapper(c.pseudo)}` : demande ? `Demande de ${echapper(demande.nom)}` : "Sans compte Discord"}</p>
-      <button type="button" class="btn btn-fantome btn-petit" data-nd-changer>Changer</button></div>
-      <p class="nd-meta">${salon ? (ND_DEVIS ? "L’accord sera demandé dans son salon Discord." : "La facture pourra lui être envoyée dans son salon Discord.") : ND_DEVIS ? "Sans compte Discord : remettez-lui le devis en jeu." : "Sans compte Discord : remettez-lui la facture en jeu."}</p>`;
-    return;
-  }
-  zone.innerHTML = `<div class="nd-recherche">${ndIco("search")}
-      <input type="text" id="nd-client-recherche" role="combobox" aria-expanded="false" aria-controls="nd-client-liste" aria-autocomplete="list" autocomplete="off" maxlength="200" placeholder="Nom du client ou pseudo Discord" aria-label="Client">
-      <ul class="nd-liste cache" id="nd-client-liste" role="listbox" aria-label="Clients proposés"></ul></div>
-    <div class="nd-nouveau cache" id="nd-nouveau">
-      <div class="champ"><label for="nd-nouveau-id">Identifiant Discord</label><input type="text" id="nd-nouveau-id" inputmode="numeric" maxlength="22" autocomplete="off" placeholder="ex. 123456789012345678"></div>
-      <div class="champ"><label for="nd-nouveau-nom">Nom sur le document <small>facultatif</small></label><input type="text" id="nd-nouveau-nom" maxlength="200" autocomplete="off"></div>
-      <p class="champ-erreur cache" id="nd-nouveau-erreur" role="alert"></p>
-      <button type="button" class="btn btn-fantome btn-petit" data-nd-verifier>Vérifier et choisir</button>
-    </div>`;
-  ndListe(nd("nd-client-recherche"), nd("nd-client-liste"), texte => {
-    const q = ndSansAccents(texte);
-    const trouves = ND_CONNUS.filter(k => !q || ndSansAccents(`${k.nom} ${k.pseudo}`).includes(q)).slice(0, 6).map(k => ({
-      html: `<span>${echapper(k.nom || k.pseudo)}</span><small>@${echapper(k.pseudo)}</small>`,
-      choisir: () => ndChoisirClient({ nom: k.nom || k.pseudo, pseudo: k.pseudo, ref: k.ref }),
-    }));
-    if (texte) trouves.push({ classe: "libre", html: `${ndIco("plus")} Utiliser « ${echapper(texte)} » sans compte Discord`, choisir: () => ndChoisirClient({ nom: texte, pseudo: null }) });
-    trouves.push({ classe: "libre", html: `${ndIco("plus")} Nouveau client Discord`, choisir: () => {
-      nd("nd-nouveau").classList.remove("cache");
-      nd("nd-nouveau-nom").value = texte;
-      nd("nd-nouveau-id").focus();
-    } });
-    return trouves;
+  const c = ND_CLIENT, demande = CREATION.demande;
+  const salon = !!(c && (c.pseudo || c.ref || c.discordId)) || !!demande || !!FACTURE_COURANTE?.salonDiscord;
+  champClient(nd("nd-client"), {
+    client: c, connus: () => ND_CONNUS, changer: ndChoisirClient, verifier: "/api/compta/clients/verifier",
+    sousTitre: c && !c.pseudo && demande ? `Demande de ${demande.nom}` : "",
+    meta: salon ? (ND_DEVIS ? "L’accord sera demandé dans son salon Discord." : "La facture pourra lui être envoyée dans son salon Discord.") : ND_DEVIS ? "Sans compte Discord : remettez-lui le devis en jeu." : "Sans compte Discord : remettez-lui la facture en jeu.",
   });
 }
-async function ndVerifierClient() {
-  const erreur = nd("nd-nouveau-erreur"), id = nd("nd-nouveau-id").value.trim();
-  erreur.classList.add("cache");
-  try {
-    const { pseudo } = await socle.api("/api/compta/clients/verifier", { method: "POST", body: { discordId: id } });
-    ndChoisirClient({ nom: nd("nd-nouveau-nom").value.trim() || pseudo, pseudo, discordId: id });
-  } catch (e) { erreur.textContent = e.message; erreur.classList.remove("cache"); }
-}
-nd("nd-client").addEventListener("click", e => {
-  if (e.target.closest("[data-nd-changer]")) { ND_CLIENT = null; ndModifie(); dessinerClient(); if (!FACTURE_COURANTE) dessinerPiedFacture(null, true, false); nd("nd-client-recherche").focus(); }
-  if (e.target.closest("[data-nd-verifier]")) ndVerifierClient();
-});
-nd("nd-client").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.closest("#nd-nouveau") && e.target.tagName === "INPUT") { e.preventDefault(); ndVerifierClient(); } });
 
 // ---- articles ----
 function ndLigne(a) {

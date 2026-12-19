@@ -42,7 +42,7 @@ Les boutons du devis sont dans [-Actions], en bas de sa fiche.
 
 [-Transformer en commande] crée une commande « Reçue » avec les articles, les prix et la réduction du devis ; seuls le retrait ou la livraison sont à préciser. Le devis passe à « Commandé » et ne change plus : préparation et facture se gèrent dans {chemin:Commandes}. Ce bouton demande aussi le droit de traiter les commandes, et n'apparaît pas quand les commandes passent par le bot Discord.
 
-Dans l'onglet **Réglages de la facturation**, « Après l'accord du client » peut le faire automatiquement.
+Dans l'onglet **Réglages** de la facturation, « Après l'accord du client » peut le faire automatiquement.
 :::
 
 ## Refus et expiration

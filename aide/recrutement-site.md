@@ -4,12 +4,12 @@ rubrique: rh
 mots-cles: recrutement, candidature, postuler, formulaire, pièces jointes, bot
 permission: rh-parametrer
 ---
-Les candidatures arrivent soit par le bot Discord, soit par le site, jamais les deux. Le choix se fait dans l'onglet **Réglages du recrutement** de la page Employés.
+Les candidatures arrivent soit par le bot Discord, soit par le site, jamais les deux. Le choix se fait dans l'onglet **Réglages** de la page Employés.
 
 ## Choisir l'origine des candidatures
 
 ::: etapes
-**Ouvrez les réglages.** Allez dans {chemin:Employés›Réglages du recrutement}.
+**Ouvrez les réglages.** Allez dans {chemin:Employés›Réglages}.
 **Choisissez le canal.** Sous « Les candidatures arrivent par », sélectionnez le bot ou le site.
 **Réglez le formulaire.** Si vous avez choisi le site, trois étapes de réglage apparaissent : elles sont décrites plus bas.
 :::

@@ -402,7 +402,7 @@ export async function accepterCandidature(id: number, acteur: Compte, complement
   const c = await candidatureOu404(id);
   if (c.statut === 'acceptee') throw new Refus('Cette candidature a déjà été acceptée.', 409);
   const gradeArrivee = reglage(REGLAGES_BOT.gradeArrivee) ?? '';
-  if (!gradeDe(gradeArrivee)) throw new Refus('Réglez d’abord le grade donné aux arrivées (Employés → Réglages du recrutement).');
+  if (!gradeDe(gradeArrivee)) throw new Refus('Réglez d’abord le grade donné aux arrivées (Employés → Réglages).');
   if ((await prisma.employe.findUnique({ where: { discordId: c.discordId }, select: { id: true } }))) throw new Refus('Ce compte Discord a déjà une fiche.', 409);
   // mêmes contrôles qu'une création à la main : grade sous celui de l'acteur, pas sa propre fiche, droits sur un compte déjà validé
   verifierHierarchie(acteur, null, gradeArrivee);

@@ -377,7 +377,7 @@
   async function nouvelle() {
     ouvreur = document.activeElement;
     courante = null; brouillon = null;
-    neuf = { cle: nouvelleCle(), mode: 'discord', saisirId: false, ref: '', idDiscord: '', verifie: null, nom: '', idUnique: '', lignes: [], reception: 'retrait', precision: '', notes: '' };
+    neuf = { cle: nouvelleCle(), client: null, nom: '', idUnique: '', lignes: [], reception: 'retrait', precision: '', notes: '' };
     $('#t-titre').textContent = 'Nouvelle commande';
     $('#t-sous-titre').textContent = `Saisie par ${MOI.nom || MOI.pseudo}`;
     $('#t-pied').classList.remove('cache');
@@ -389,11 +389,10 @@
     $('#tiroir [data-fermer]').focus();
     try {
       CLIENTS = (await socle.api('/api/commandes/clients')).clients;
-      if (neuf && !courante) redessiner();
     } catch (e) { erreurNeuve(e.message); }
   }
   const erreurNeuve = texte => { $('#nc-erreur').textContent = texte; $('#nc-erreur').hidden = !texte; };
-  const clientChoisi = () => (neuf.saisirId ? neuf.verifie : CLIENTS.find(x => x.ref === neuf.ref));
+  const lie = () => !!(neuf.client?.ref || neuf.client?.discordId);   // compte Discord, et non un simple nom
   const champTexte = (id, libelle, cle, max, extra = '') => `<div class="champ"><label for="${id}">${libelle}</label><input id="${id}" maxlength="${max}" data-neuf="${cle}" value="${echapper(neuf[cle])}"${extra}></div>`;
   const fraisNeufs = () => {
     const sousTotal = neuf.lignes.reduce((t, l) => t + totalLigne(l), 0);
@@ -410,30 +409,20 @@
       ${poids?.sans.length ? `<p class="champ-aide cm-poids-aide">${poids.sans.length > 1 ? `${poids.sans.length} articles sans poids` : '1 article sans poids'} (${echapper(poids.sans.join(', '))}) : le poids total est incomplet.</p>` : ''}`;
   }
   function blocClient() {
-    const disc = neuf.mode === 'discord';
-    const segment = `<div class="segment-mode" role="radiogroup" aria-label="Client" style="margin:0 0 16px">${[['discord', 'Compte Discord'], ['nom', 'Nom seul']].map(([v, t]) => `<button type="button" class="segment-mode-bouton${neuf.mode === v ? ' actif' : ''}" role="radio" aria-checked="${neuf.mode === v}" data-client="${v}">${t}</button>`).join('')}</div>`;
-    const nomId = (libelle, attente) => `<div class="nc-duo">${champTexte('nc-nom', libelle, 'nom', 80, attente)}${champTexte('nc-id', 'ID Unique <small>facultatif</small>', 'idUnique', 40)}</div>`;
-    if (!disc) return `${segment}${nomId('Nom du client', '')}
-      <div class="cm-encadre" style="margin:0"><p><b>Suivie dans la gestion seulement</b>Pas de « Mes commandes » ni de message Discord : prévenez le client en jeu. La facture se remet en main propre.</p></div>`;
-    const choisi = clientChoisi();
-    const qui = choisi ? `@${echapper(choisi.pseudo)}` : 'ce client';
-    let choix;
-    if (!neuf.saisirId) {
-      choix = `<div class="champ"><label for="nc-client">Client</label><select id="nc-client"></select>
-          <p class="champ-aide">Les clients qui ont déjà commandé ou envoyé une demande. Tapez son nom ou son pseudo.</p></div>
-        <button type="button" class="nc-lien" data-saisir-id><svg class="ico" aria-hidden="true"><use href="#ico-plus"></use></svg>Nouveau client : saisir son identifiant Discord</button>`;
-    } else {
-      const connu = neuf.verifie && CLIENTS.some(x => x.pseudo === neuf.verifie.pseudo);
-      choix = `<div class="champ cm-salon-saisie" style="margin-top:0"><label for="nc-idd">Identifiant Discord du client</label>
-          <div class="cm-note"><input id="nc-idd" inputmode="numeric" autocomplete="off" maxlength="22" data-neuf="idDiscord" value="${echapper(neuf.idDiscord)}"><button type="button" class="btn btn-fantome" data-verifier>Vérifier</button></div>
-          <p class="champ-aide">Dans Discord (mode développeur) : clic droit sur le client → « Copier l’identifiant ».</p></div>
-        ${neuf.verifie ? `<div class="nc-client"><span class="nc-avatar">${echapper(neuf.verifie.pseudo.slice(0, 2).toUpperCase())}</span><p><b>@${echapper(neuf.verifie.pseudo)}</b>Membre du serveur Discord · ${connu ? 'déjà client' : 'aucune commande ni demande jusqu’ici'}</p><button type="button" class="btn btn-fantome btn-petit" data-liste>Choisir dans la liste</button></div>`
-          : '<button type="button" class="nc-lien" data-liste>Choisir dans la liste</button>'}`;
-    }
-    const aide = neuf.saisirId
-      ? `La commande apparaîtra dans « Mes commandes » de ${qui}. Son salon Discord est ouvert à l’enregistrement, comme pour une commande passée en ligne.`
-      : `La commande apparaîtra dans « Mes commandes » de ${qui}, qui reçoit un message dans son salon Discord à l’enregistrement et à chaque étape.`;
-    return `${segment}${choix}${nomId('Nom du personnage', ' placeholder="Nom du personnage en jeu"')}<p class="champ-aide" style="margin:-6px 0 0">${aide}</p>`;
+    const champs = !neuf.client ? ''
+      : lie() ? `<div class="nc-duo">${champTexte('nc-nom', 'Nom du personnage', 'nom', 80, ' placeholder="Nom du personnage en jeu"')}${champTexte('nc-id', 'ID Unique <small>facultatif</small>', 'idUnique', 40)}</div>
+        <p class="champ-aide" style="margin:-6px 0 0">La commande apparaîtra dans « Mes commandes » de @${echapper(neuf.client.pseudo)}, qui reçoit un message dans son salon Discord à l’enregistrement et à chaque étape.</p>`
+      : champTexte('nc-id', 'ID Unique <small>facultatif</small>', 'idUnique', 40);
+    return `<div id="nc-client"></div>${champs}`;
+  }
+  function choisirClient(client) {
+    neuf.client = client;
+    erreurNeuve('');
+    const connu = CLIENTS.find(x => x.ref && x.ref === client?.ref);
+    // client connu : repris de sa dernière commande, modifiables ; un pseudo n'est pas un nom de personnage
+    neuf.nom = connu ? connu.nom : client && client.nom !== client.pseudo ? client.nom.slice(0, 80) : '';
+    neuf.idUnique = connu?.idUnique || '';
+    redessiner(!client ? '#nd-client-recherche' : lie() ? '#nc-nom' : '#nc-id');
   }
   function formulaire() {
     const livraison = neuf.reception === 'livraison';
@@ -446,39 +435,29 @@
       <section class="cm-bloc"><h3>Réception</h3>
         <div class="segment-mode" role="radiogroup" aria-label="Réception" style="margin:0 0 14px">${[['retrait', 'Retrait sur place'], ['livraison', 'Livraison']].map(([v, t]) => `<button type="button" class="segment-mode-bouton${neuf.reception === v ? ' actif' : ''}" role="radio" aria-checked="${neuf.reception === v}" data-reception="${v}">${t}</button>`).join('')}</div>
         <div class="champ" style="margin:0"><label for="nc-precision">Précision <small>facultatif</small></label><input id="nc-precision" maxlength="500" data-neuf="precision" placeholder="Ex. adresse de livraison, heure de passage" value="${echapper(neuf.precision)}">
-          <p class="champ-aide">${livraison ? (R.fraisLivraison ? `Frais réglés dans « Réglages des commandes » : ${dollars(R.fraisLivraison)}${R.livraisonOfferteDes !== null ? `, offerte dès ${dollars(R.livraisonOfferteDes)} d’articles` : ''}.` : 'Livraison offerte (Réglages des commandes).') : 'Retrait sur place : toujours gratuit.'}</p></div>
+          <p class="champ-aide">${livraison ? (R.fraisLivraison ? `Frais réglés dans Commandes → Réglages : ${dollars(R.fraisLivraison)}${R.livraisonOfferteDes !== null ? `, offerte dès ${dollars(R.livraisonOfferteDes)} d’articles` : ''}.` : 'Livraison offerte (Commandes → Réglages).') : 'Retrait sur place : toujours gratuit.'}</p></div>
       </section>
       <section class="cm-bloc"><h3>Notes internes <small style="text-transform:none;letter-spacing:0;font-weight:400">facultatif</small></h3>
         <div class="cm-note"><textarea id="nc-notes" rows="1" maxlength="2000" aria-label="Notes internes" data-neuf="notes" placeholder="Visibles de l’équipe seulement">${echapper(neuf.notes)}</textarea></div></section>
       <section class="cm-bloc"><h3>Récapitulatif</h3><div id="nc-recap">${recapitulatif()}</div></section>`;
-    if (neuf.mode === 'discord' && !neuf.saisirId) {
-      remplirSelect('nc-client', CLIENTS.map(x => ({ valeur: x.ref, libelle: `${x.nom} · @${x.pseudo}` })), { placeholder: CLIENTS.length ? 'Choisir un client' : 'Aucun client connu pour le moment', rechercher: true });
-      $('#nc-client').value = neuf.ref;
-      $('#nc-client').dispatchEvent(new Event('change', { bubbles: true }));
-    }
-  }
-  async function verifier() {
-    erreurNeuve('');
-    try {
-      const r = await socle.api('/api/commandes/clients/verifier', { method: 'POST', body: { discordId: neuf.idDiscord.trim() } });
-      neuf.verifie = { discordId: neuf.idDiscord.trim(), pseudo: r.pseudo };
-      redessiner('#nc-nom');
-    } catch (e) { neuf.verifie = null; redessiner('#nc-idd'); erreurNeuve(e.message); }
+    champClient($('#nc-client'), {
+      client: neuf.client, connus: () => CLIENTS, changer: choisirClient, verifier: '/api/commandes/clients/verifier',
+      meta: lie() ? 'Commande suivie aussi dans « Mes commandes ».' : 'Sans compte Discord : suivie dans la gestion seulement, prévenez le client en jeu.',
+    });
   }
   async function creer() {
     const n = neuf, bouton = $('[data-creer]');
     if (bouton.disabled) return;
-    const disc = n.mode === 'discord';
-    const probleme = disc && n.saisirId && n.verifie?.discordId !== n.idDiscord.trim() ? 'Vérifiez l’identifiant Discord du client, ou choisissez-le dans la liste.'
-      : disc && !n.saisirId && !n.ref ? 'Choisissez le client dans la liste, ou saisissez son identifiant Discord.'
-      : !n.nom.trim() ? (disc ? 'Indiquez le nom du personnage.' : 'Indiquez le nom du client.')
+    const disc = lie();
+    const probleme = !n.client ? 'Choisissez le client.'
+      : !n.nom.trim() ? 'Indiquez le nom du personnage.'
       : verifierLignes(n.lignes);
     erreurNeuve(probleme);
     if (probleme) return;
     bouton.disabled = true;
     try {
       const r = await socle.api('/api/commandes', { method: 'POST', body: {
-        cle: n.cle, client: n.mode, ...(disc ? (n.saisirId ? { discordId: n.verifie.discordId } : { ref: n.ref }) : {}),
+        cle: n.cle, client: disc ? 'discord' : 'nom', ...(disc ? (n.client.ref ? { ref: n.client.ref } : { discordId: n.client.discordId }) : {}),
         nom: n.nom, idUnique: n.idUnique, reception: n.reception, precision: n.precision, notes: n.notes, lignes: lignesEnvoyees(n.lignes),
       } });
       neuf = null;
@@ -498,7 +477,7 @@
     const t = e.target, d = t.dataset;
     if (d.quantite) b.lignes[Number(d.quantite)].quantite = Math.round(Number(t.value)) || 0;
     else if (d.champ) b.lignes[Number(d.k)][d.champ] = t.value;
-    else if (d.neuf) { b[d.neuf] = t.value; if (d.neuf === 'idDiscord' && b.verifie) b.verifie = null; return; }
+    else if (d.neuf) { b[d.neuf] = t.value; return; }
     else if (t.id === 'ed-frais') b.frais = t.value;
     else return;
     const k = d.quantite ?? d.k;
@@ -506,11 +485,6 @@
     if (courante) $('#ed-total').textContent = dollars(totalBrouillon()); else $('#nc-recap').innerHTML = recapitulatif();
   });
   $('#t-corps').addEventListener('change', e => {
-    if (e.target.id === 'nc-client' && neuf && e.target.value && e.target.value !== neuf.ref) {
-      const x = CLIENTS.find(c => c.ref === e.target.value);
-      neuf.ref = x.ref; neuf.nom = x.nom; neuf.idUnique = x.idUnique;   // repris de sa dernière commande, modifiables
-      return redessiner('#nc-nom');
-    }
     const b = saisieActive();
     if (e.target.id !== 'ed-ajout' || !b || !e.target.value) return;
     const a = CATALOGUE.find(x => x.id === Number(e.target.value));
@@ -571,7 +545,7 @@
       try {
         R = (await socle.api('/api/commandes/reglages', { method: 'PUT', body: corps })).reglages;
         remplirReglages(); appliquerMode();
-        gestion.notifier('Réglages des commandes enregistrés ✓');
+        gestion.notifier('Réglages enregistrés ✓');
       } catch (e) { gestion.notifier(e.message, 'erreur'); }
     };
     if (MODE_CHOISI === R.mode) return envoyer();
@@ -589,7 +563,7 @@
   });
 
   document.addEventListener('click', e => {
-    const t = e.target.closest('[data-mode],[data-enregistrer-reglages],#t-corps [data-statut],[data-ouvrir],[data-fermer],[data-facturer],[data-annuler],[data-onglet],[data-rouvrir],[data-rembourser],[data-paiement],[data-salon],[data-modifier],[data-retirer],[data-reception],[data-ed-enregistrer],[data-ed-abandon],#t-note-ok,#t-salon-ok,#nouvelle-commande,[data-creer],[data-libre],[data-client],[data-saisir-id],[data-liste],[data-verifier]');
+    const t = e.target.closest('[data-mode],[data-enregistrer-reglages],#t-corps [data-statut],[data-ouvrir],[data-fermer],[data-facturer],[data-annuler],[data-onglet],[data-rouvrir],[data-rembourser],[data-paiement],[data-salon],[data-modifier],[data-retirer],[data-reception],[data-ed-enregistrer],[data-ed-abandon],#t-note-ok,#t-salon-ok,#nouvelle-commande,[data-creer],[data-libre],[data-saisir-id],[data-liste],[data-verifier]');
     if (!t) { if (e.target.id === 'tiroir') fermer(); return; }
     const d = t.dataset;
     if (d.mode) { MODE_CHOISI = d.mode; afficherMode(); }
@@ -597,9 +571,6 @@
     else if (t.id === 'nouvelle-commande') nouvelle();
     else if ('creer' in d) creer();
     else if ('libre' in d && saisieActive()) { const b = saisieActive(); b.lignes.push({ libre: true, nom: '', prix: '', poids: '', quantite: 1 }); redessiner(`#nc-l-nom-${b.lignes.length - 1}`); }
-    else if (d.client && neuf) { neuf.mode = d.client; erreurNeuve(''); redessiner(`[data-client="${d.client}"]`); }
-    else if (('saisirId' in d || 'liste' in d) && neuf) { neuf.saisirId = 'saisirId' in d; neuf.verifie = null; neuf.ref = ''; redessiner(neuf.saisirId ? '#nc-idd' : '#nc-client'); }
-    else if ('verifier' in d && neuf) verifier();
     else if (d.statut && courante) changer(courante, d.statut);
     else if (d.ouvrir) ouvrir(Number(d.ouvrir));
     else if ('fermer' in d) fermer();

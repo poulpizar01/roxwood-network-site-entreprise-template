@@ -151,7 +151,6 @@ function afficherStats(contrats) {
 function afficherContrats() {
   const terme = $c('recherche-contrats').value.trim().toLowerCase();
   const dePartie = CACHE_CONTRATS.filter(c => c.partie === FILTRE_PARTIE);
-  ['client', 'fournisseur'].forEach(p => { $c(`compte-${p}`).textContent = String(CACHE_CONTRATS.filter(c => c.partie === p && c.statut === 'actif').length || ''); });
   afficherStats(dePartie);
   const filtres = TRI_CONTRATS.appliquer(dePartie.filter(c => (!FILTRE_STATUT || c.statut === FILTRE_STATUT)
     && (!FILTRE_TYPE || c.type?.id === FILTRE_TYPE)

@@ -3418,12 +3418,6 @@ p.service-apercu-titre { margin-bottom: 8px; font-size: var(--fs-6); font-weight
 .cm-ed-actions .btn-or { flex: 1 1 200px; }
 /* « Nouvelle commande » et lignes libres (hors catalogue : nom, prix, poids et quantité saisis) */
 .nc-duo { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 0 14px; }
-.nc-client { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg3); }
-.nc-client .nc-avatar { flex: 0 0 36px; display: grid; place-items: center; height: 36px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: var(--fs-2); font-weight: 700; }
-.nc-client p { margin: 0; min-width: 0; font-size: var(--fs-3); line-height: 1.4; overflow-wrap: anywhere; }
-.nc-client b { display: block; font-size: var(--fs-4); }
-.nc-client .btn { margin-left: auto; flex: 0 0 auto; }
-.nc-lien { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; margin: 0 0 16px; padding: 0; border: 0; background: none; color: var(--accent-dark); font: inherit; font-size: var(--fs-3); font-weight: 600; text-decoration: underline; cursor: pointer; }
 .cm-edition li.nc-libre { grid-template-columns: minmax(0, 1fr) 110px 92px 80px 44px; grid-template-areas: 'nom nom nom nom nom' 'prix poids qte tot x'; row-gap: 8px; align-items: end; }
 .nc-libre .cm-ed-total { align-self: end; margin-bottom: 10px; }
 .nc-l-nom { grid-area: nom; } .nc-l-prix { grid-area: prix; } .nc-l-poids { grid-area: poids; } .nc-l-qte { grid-area: qte; }
@@ -3605,7 +3599,7 @@ p.service-apercu-titre { margin-bottom: 8px; font-size: var(--fs-6); font-weight
 .nd-liste li.actif, .nd-liste li:hover { background: var(--accent-soft); color: var(--accent-dark); font-weight: 600; }
 .nd-liste li.libre { justify-content: flex-start; border-top: 1px solid var(--border); color: var(--accent-dark); }
 .nd-liste .ico { width: 16px; height: 16px; flex-shrink: 0; }
-.nd-nouveau { margin: 10px 0 0; }
+.nd-nouveau { margin: 18px 0 0; }
 .nd-lignes { margin: 12px 0 0; padding: 0; list-style: none; }
 .nd-tete, .nd-ligne { display: grid; grid-template-columns: minmax(0, 1fr) 62px 104px 86px 36px; gap: 8px; align-items: center; margin: 0; }
 .nd-lignes--sans-poids .nd-tete, .nd-lignes--sans-poids .nd-ligne { grid-template-columns: minmax(0, 1fr) 62px 118px 36px; }
@@ -3678,10 +3672,6 @@ p.service-apercu-titre { margin-bottom: 8px; font-size: var(--fs-6); font-weight
 .fr-exemple b { white-space: nowrap; }
 .fr-lecture { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: var(--fs-6); font-weight: 600; }
 .fr-lecture .ico { width: 16px; height: 16px; color: var(--text-faint); }
-.fr-titre-petit { font-size: var(--fs-5); }
-.fr-liens { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 8px 0 0; padding: 0; list-style: none; font-size: var(--fs-3); }
-.fr-liens li { margin: 0; }
-.fr-liens a { display: inline-block; padding: 3px 0; color: var(--accent-dark); font-weight: 600; }
 .fr-pied { position: sticky; bottom: 0; padding: 14px 0; background: var(--bg); }
 .fr-pied .fr-modifie { color: var(--alerte); font-weight: 600; }
 [data-facturation-onglet="reglages"] .libelle-court { display: none; }
@@ -3690,11 +3680,16 @@ p.service-apercu-titre { margin-bottom: 8px; font-size: var(--fs-6); font-weight
   [data-facturation-onglet="reglages"] .libelle-court { display: inline; }
 }
 /* listes de la saisie : sans puce ni retrait hérités, et les précisions en gris */
-#facture-saisie .nd-lignes, #facture-saisie .nd-liste { margin-left: 0; padding-left: 0; }
-#facture-saisie .nd-liste { padding-left: 6px; }
+#facture-saisie .nd-lignes { margin-left: 0; padding-left: 0; }
+#facture-saisie .nd-liste, #nc-client .nd-liste { margin-left: 0; padding-left: 6px; }
+#nc-client li { margin: 0; }
+#nc-client li::before { content: none; }
+/* « Nouveau client Discord » se détache du dernier client : filet droit, avec de l’air des deux côtés */
+#facture-saisie .nd-liste li:not(.libre) + li.libre, #nc-client .nd-liste li:not(.libre) + li.libre { margin-top: 13px; position: relative; border-top: 0; }
+.nd-liste li:not(.libre) + li.libre::after { content: ""; position: absolute; left: 0; right: 0; top: -7px; border-top: 1px solid var(--border); }
 #facture-saisie li { margin: 0; }
 #facture-saisie li::before { content: none; }
-#facture-saisie p.nd-meta { margin: 8px 0 0; color: var(--text-faint); }
+#facture-saisie p.nd-meta, #nc-client p.nd-meta { margin: 8px 0 14px; color: var(--text-faint); }
 .cm-origine-devis { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .cm-origine-devis p { flex: 1 1 220px; margin: 0; }
 

@@ -39,7 +39,7 @@
       <button type="button" class="compta-sous-onglet actif" role="tab" aria-selected="true" aria-controls="panneau-factures" data-exige="factures-voir" data-facturation-onglet="factures"><svg class="ico" aria-hidden="true"><use href="#ico-sheet"></use></svg> Factures</button>
       <button type="button" class="compta-sous-onglet" role="tab" aria-selected="false" aria-controls="panneau-factures" data-exige="devis-voir" data-facturation-onglet="devis"><svg class="ico" aria-hidden="true"><use href="#ico-sheet"></use></svg> Devis</button>
       <button type="button" class="compta-sous-onglet" role="tab" aria-selected="false" aria-controls="panneau-catalogue" data-exige="catalogue" data-facturation-onglet="catalogue"><svg class="ico" aria-hidden="true"><use href="#ico-list"></use></svg> Catalogue</button>
-      <button type="button" class="compta-sous-onglet" role="tab" aria-selected="false" aria-controls="panneau-reglages" data-exige="facturation-parametrer" data-facturation-onglet="reglages" style="margin-left:auto;"><svg class="ico" aria-hidden="true"><use href="#ico-gear"></use></svg> <span class="libelle-long">Réglages de la facturation</span><span class="libelle-court">Réglages</span></button>
+      <button type="button" class="compta-sous-onglet" role="tab" aria-selected="false" aria-controls="panneau-reglages" data-exige="facturation-parametrer" data-facturation-onglet="reglages" style="margin-left:auto;"><svg class="ico" aria-hidden="true"><use href="#ico-gear"></use></svg> Réglages</button>
     </div>
 
     <section id="panneau-factures">
@@ -124,15 +124,6 @@
           <div class="champ fr-taux" id="fr-taux"><label for="reglages-commission">Taux</label><div class="champ-pourcentage"><input type="number" id="reglages-commission" min="0" max="100" step="0.1" value="0" aria-describedby="fr-exemple"></div></div>
           <div class="cache" id="reglages-commission-droit"><p class="fr-lecture"><svg class="ico" aria-hidden="true"><use href="#ico-lock"></use></svg><span id="fr-taux-lu"></span></p><p class="champ-aide">Le changer demande aussi la permission « Gérer la paie ».</p></div>
           <p class="fr-exemple" id="fr-exemple"></p>
-        </section>
-
-        <section class="rh-section" aria-labelledby="fr-t4">
-          <h2 id="fr-t4" class="rh-titre fr-titre-petit">Réglés ailleurs</h2>
-          <ul class="fr-liens">
-            <li data-module="boutique"><a href="commandes.html">Frais de livraison · Commandes</a></li>
-            <li><a href="#catalogue" data-fr-catalogue>Articles et prix · Catalogue</a></li>
-            <li><a href="paie.html">Paliers de prime · Paie</a></li>
-          </ul>
         </section>
 
         <div class="rh-reglages-pied fr-pied">
@@ -394,6 +385,7 @@
   </div>
 </div>
 
+  <script src="/gestion/client-saisie.js"></script>
   <script src="/gestion/facturation-saisie.js"></script>
   <script src="/gestion/facturation.js"></script>
 </body>

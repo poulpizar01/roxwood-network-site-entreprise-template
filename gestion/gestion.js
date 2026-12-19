@@ -28,20 +28,20 @@ const GESTION_NAV = [
   { cle: 'contrats', href: 'contrats.html', label: 'Contrats', icone: 'archive', permission: 'contrats-voir', module: 'contrats' },
   { cle: 'paie', href: 'paie.html', label: 'Paie', icone: 'coins', permission: 'paie-voir' },
   { cle: 'dot', href: 'dot.html', label: 'DOT', icone: 'calc', permission: 'compta-voir', module: 'dot' },
+  { groupe: 'Site' },
+  { cle: 'demandes', href: 'demandes.html', label: 'Demandes', icone: 'inbox', permission: 'demandes-voir', module: 'demandes' },
+  { cle: 'commandes', href: 'commandes.html', label: 'Commandes', icone: 'sac', permission: 'commandes-voir', module: 'boutique' },
+  { cle: 'avis', href: 'avis.html', label: 'Avis', icone: 'star', permission: 'avis-voir', module: 'avis' },
+  // module « vitrine » (site.json) : visible avec l'une ou l'autre des deux lectures (services, postes ouverts)
+  { cle: 'vitrine', href: 'vitrine.html', label: 'Vitrine', icone: 'grid', permission: 'vitrine-voir', ou: 'postes-voir', module: 'vitrine' },
+  // le site public (même onglet)
+  { cle: 'site', href: '/', label: 'Voir le site', icone: 'globe' },
   // réglages, en dernier : on y vient rarement, ils ne passent pas avant le travail de tous les jours
   { groupe: 'Administration' },
   { cle: 'grades', href: 'grades.html', label: 'Grades', icone: 'grade', permission: 'grades' },
   { cle: 'comptes', href: 'comptes.html', label: 'Comptes', icone: 'lock', permission: 'comptes' },
   { cle: 'webhooks', href: 'webhooks.html', label: 'Bot Discord', icone: 'sync', permission: 'webhooks' },
   { cle: 'parametres', href: 'parametres.html', label: 'Paramètres', icone: 'gear', permission: 'parametres' },
-  { groupe: 'Site' },
-  // module « vitrine » (site.json) : visible avec l'une ou l'autre des deux lectures (services, postes ouverts)
-  { cle: 'vitrine', href: 'vitrine.html', label: 'Vitrine', icone: 'grid', permission: 'vitrine-voir', ou: 'postes-voir', module: 'vitrine' },
-  { cle: 'demandes', href: 'demandes.html', label: 'Demandes', icone: 'inbox', permission: 'demandes-voir', module: 'demandes' },
-  { cle: 'commandes', href: 'commandes.html', label: 'Commandes', icone: 'sac', permission: 'commandes-voir', module: 'boutique' },
-  { cle: 'avis', href: 'avis.html', label: 'Avis', icone: 'star', permission: 'avis-voir', module: 'avis' },
-  // le site public (même onglet)
-  { cle: 'site', href: '/', label: 'Voir le site', icone: 'globe' },
 ];
 
 // icônes au trait fin (sprite injecté une fois par page) : <svg class="ico"><use href="#ico-…"></use></svg>

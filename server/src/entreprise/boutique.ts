@@ -543,7 +543,7 @@ export async function annulerCommande(id: number, motifBrut: unknown, compteId: 
 export async function facturerCommande(id: number, compteId: number, emetteur: unknown = null) {
   const emetteurId = emetteur === null || emetteur === undefined || emetteur === '' ? null : await verifierEmetteur(emetteur);
   const taux = tauxCommission();   // figé sur la facture, avec ou sans émetteur
-  if (emetteurId !== null && !taux) throw new Refus('Aucune commission à verser : le taux se règle dans les Réglages de la facturation.', 409);
+  if (emetteurId !== null && !taux) throw new Refus('Aucune commission à verser : le taux se règle dans Facturation → Réglages.', 409);
   const qui = await nomCompte(compteId);   // lu avant la transaction : une seconde connexion, prise en la tenant, pourrait manquer au pool
   const { facture, c } = await prisma.$transaction(async tx => {
     // commande lue sous verrou de ligne : une annulation ou une modification simultanée passe avant ou après, jamais au milieu

@@ -6,7 +6,7 @@ permission: commandes-parametrer
 voir-aussi: facture-catalogue
 ---
 ::: si module:facturation
-L'onglet **Réglages des commandes** de {chemin:Commandes} choisit d'où arrivent les commandes, et, pour le site, ce que coûte la livraison. Rien n'est pris en compte avant [Enregistrer].
+L'onglet **Réglages** de {chemin:Commandes} choisit d'où arrivent les commandes, et, pour le site, ce que coûte la livraison. Rien n'est pris en compte avant [Enregistrer].
 
 ## D'où arrivent les commandes
 
@@ -23,7 +23,7 @@ Les commandes du bot n'arrivent que si l'abonnement aux commandes est actif dans
 :::
 
 ::: si sans-module:facturation
-L'onglet **Réglages des commandes** de {chemin:Commandes} règle ce que coûte la livraison. Rien n'est pris en compte avant [Enregistrer].
+L'onglet **Réglages** de {chemin:Commandes} règle ce que coûte la livraison. Rien n'est pris en compte avant [Enregistrer].
 :::
 
 ## La livraison

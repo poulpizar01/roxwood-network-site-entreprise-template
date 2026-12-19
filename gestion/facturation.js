@@ -1051,8 +1051,8 @@ function majReglages() {
   const zone = document.getElementById("fr-impossible");
   zone.classList.toggle("cache", !raison);
   zone.innerHTML = !raison ? "" : `<strong>Créer une commande : impossible pour le moment</strong>
-    <p>${raison === "bot" ? "Les commandes passent par le bot Discord (Réglages des commandes)." : "La boutique est désactivée sur ce site."}${REGLAGES.suiteAccord === "commande" ? ` Votre choix « Créer une commande » est gardé : tant que cela dure, un devis accepté crée la facture, et le choix reprend dès que ${raison === "bot" ? "les commandes repassent par le site" : "la boutique est réactivée"}.` : " Un devis accepté crée la facture."}</p>
-    ${raison === "bot" && peutFacturation("commandes-parametrer") ? '<a class="btn btn-fantome btn-petit" href="commandes.html#reglages">Réglages des commandes</a>' : ""}`;
+    <p>${raison === "bot" ? "Les commandes passent par le bot Discord (Commandes → Réglages)." : "La boutique est désactivée sur ce site."}${REGLAGES.suiteAccord === "commande" ? ` Votre choix « Créer une commande » est gardé : tant que cela dure, un devis accepté crée la facture, et le choix reprend dès que ${raison === "bot" ? "les commandes repassent par le site" : "la boutique est réactivée"}.` : " Un devis accepté crée la facture."}</p>
+    ${raison === "bot" && peutFacturation("commandes-parametrer") ? '<a class="btn btn-fantome btn-petit" href="commandes.html#reglages">Réglages des Commandes</a>' : ""}`;
   const changes = changementsReglages(), etat = document.getElementById("fr-etat");
   etat.textContent = changes.length ? `Pas encore enregistré : ${changes.join(", ")}.` : "Enregistré.";
   etat.classList.toggle("fr-modifie", !!changes.length);
@@ -1081,7 +1081,6 @@ document.getElementById("fr-suite-choix").addEventListener("click", e => {
   const b = e.target.closest("[data-suite]");
   if (b && !REGLAGES?.sansCommande) { SUITE_CHOISIE = b.dataset.suite; majReglages(); }
 });
-PANNEAU_REGLAGES.querySelector("[data-fr-catalogue]").addEventListener("click", e => { e.preventDefault(); document.querySelector('[data-facturation-onglet="catalogue"]').click(); });
 addEventListener("beforeunload", e => { if (changementsReglages().length) e.preventDefault(); });
 document.getElementById("formulaire-reglages-facturation").addEventListener("submit", async (ev) => {
   ev.preventDefault();
