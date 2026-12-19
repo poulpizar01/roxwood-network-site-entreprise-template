@@ -21,6 +21,8 @@ Ouvrez l'onglet **Déclaration DOT** de {chemin:Comptabilité›DOT}. La page se
 ## Valider la déclaration
 
 Avant de cliquer sur [Valider la déclaration], relisez le compte de résultat. La fenêtre de confirmation signale les services de la semaine encore ouverts ou en anomalie : leurs heures ne sont pas comptées. Terminez-les ou corrigez-les depuis la page Anomalies avant de valider.
+
+Elle signale aussi les embauches de la semaine sans recruteur : leur prime de recrutement n'est pas versée. Les primes attribuées sont comprises dans la ligne « Salaires de la semaine ».
 :::
 
 ::: attention Une déclaration validée ne change plus

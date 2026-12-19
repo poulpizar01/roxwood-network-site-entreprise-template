@@ -45,6 +45,10 @@ Le candidat se connecte avec Discord avant d'envoyer son dossier, et un salon Di
 [Accepter] crée la fiche de l'employé avec le grade d'arrivée réglé, et lui transmet la pièce rangée dans « Fiche de l'employé ».
 :::
 
+::: si module:dot
+Quand une prime de recrutement est réglée, la fenêtre d'acceptation demande aussi le **Recruteur** : voir « Verser une prime au recruteur ».
+:::
+
 ::: info
 Une candidature et toutes ses pièces sont effacées 90 jours après sa réception, quel que soit son statut.
 :::

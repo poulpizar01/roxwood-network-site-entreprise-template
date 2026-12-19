@@ -15,6 +15,7 @@ import { terminerServiceDe } from '../services.js';
 import { traiter } from '../refus.js';
 import { jourParis, jourValide, versDate } from '../texte.js';
 import { lireImage } from './apparence.js';
+import { attribuer, primeDe, primeRecrutement, recruteursPossibles, sansRecruteur } from '../prime-recrutement.js';
 
 export const rh = Router();
 const voir = permission('rh-voir');
@@ -43,6 +44,8 @@ rh.get('/api/rh/employes', ...voir, async (req, res) => {
   for (const e of actifs) parGrade.set(e.grade, (parGrade.get(e.grade) ?? 0) + 1);
   res.json({
     employes,
+    // embauches à prime encore sans recruteur : « À traiter », pour qui peut les attribuer
+    sansRecruteur: droits.has('creer') ? await sansRecruteur() : [],
     effectif: {
       actifs: actifs.length, inactifs: employes.length - actifs.length,
       parGrade: gradesEmployes().filter(g => parGrade.has(g.cle)).map(g => ({ grade: g.libelle, nombre: parGrade.get(g.cle) })),
@@ -95,7 +98,19 @@ rh.get('/api/rh/employes/:id/historique', ...voir, traiter(async (req, res) => {
   if (!e) throw new Refus('Employé introuvable.', 404);
   // « pièce » et « contact » (téléphone, RIB) ne se lisent qu'avec le droit de voir ces données elles-mêmes
   const droits = droitsRh(req.compte), notes = peutLireNotes(req.compte, e);
-  res.json({ historique: (await historiqueDe(id)).filter(h => (h.type !== 'piece' || peutVoirPiece(req.compte, e)) && (h.type !== 'contact' || droits.has('sensible-voir')) && (h.type !== 'notes' || notes)) });
+  res.json({ historique: (await historiqueDe(id)).filter(h => (h.type !== 'recrutement' || droits.has('creer')) && (h.type !== 'piece' || peutVoirPiece(req.compte, e)) && (h.type !== 'contact' || droits.has('sensible-voir')) && (h.type !== 'notes' || notes)) });
+}));
+
+// prime de recrutement de la fiche (montant et recruteur) : qui peut ajouter un employé
+const recruter = exiger('creer', 'Vous n’avez pas le droit de gérer les recrutements.');
+rh.get('/api/rh/employes/:id/recrutement', ...voir, recruter, async (req, res) => {
+  const id = intParam(req, 'id'), prime = await primeDe(id);
+  res.json({ recrutement: prime, montantActuel: primeRecrutement(), choix: prime ? (await recruteursPossibles(req.compte, false)).filter(f => f.id !== id) : [] });
+});
+rh.put('/api/rh/employes/:id/recrutement', ...voir, recruter, traiter(async (req, res) => {
+  const b = body(req);
+  await attribuer(req.compte, intParam(req, 'id'), { recruteurId: entier(b.recruteurId), sansPrime: b.sansPrime === true, motif: text(b.motif, 200) });
+  res.json({ ok: true });
 }));
 
 // pièce d'identité : rh-piece, sur une fiche sous son grade ; la fiche est contrôlée avant de traiter l'image

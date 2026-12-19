@@ -40,6 +40,10 @@ Changer le grade d'un employé dont le compte est déjà validé demande aussi l
 
 L'onglet **Activité** montre le compte du site relié à la fiche, le service en cours s'il y en a un, et l'**Historique de la fiche**. Cet historique s'écrit tout seul à chaque changement : on ne le saisit pas.
 
+::: si rh-creer
+Si l'entreprise tient la DOT et verse une prime de recrutement, pour une personne arrivée par une candidature, l'onglet montre aussi **Recrutement** : voir « Verser une prime au recruteur ».
+:::
+
 ::: info
 Une fiche marquée « À compléter » a un ID Unique provisoire ou un nom manquant. Remplacez-le par le vrai.
 :::

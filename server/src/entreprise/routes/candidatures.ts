@@ -11,6 +11,8 @@ import {
   listerCandidatures, listerPiecesDemandees, listerQuestions, PIECE_MAX_MO, PIECES_MAX, modifierNotesCandidature, modifierQuestion, modifierSalonCandidature, monVote, ordonnerQuestions, refuserCandidature, reglagesRecrutement,
   renvoyerMessage, supprimerCandidature, supprimerQuestion, voter,
 } from '../candidatures.js';
+import { primeRecrutement, recruteursPossibles } from '../prime-recrutement.js';
+import { semaineDe } from '../verrou-semaine.js';
 import { prisma } from '../../socle/db.js';
 import { Refus, traiter } from '../refus.js';
 import { lireImage } from './apparence.js';
@@ -85,8 +87,13 @@ candidatures.post('/api/candidatures/:id/entretien', ...voir, gerer, traiter(asy
   const b = body(req);
   res.json({ ok: true, message: await convoquerEntretien(intParam(req, 'id'), b.jour, b.heure, { id: req.compte.id, nom: recruteur(req) }, b.complement) });
 }));
+// de quoi remplir le champ « Recruteur » de la fenêtre « Accepter » (montant 0 : la page ne le montre pas)
+candidatures.get('/api/candidatures/recruteurs', ...voir, gerer, async (req, res) => {
+  const montant = primeRecrutement();
+  res.json({ montant, semaine: semaineDe(new Date()), choix: montant ? await recruteursPossibles(req.compte, true) : [] });
+});
 candidatures.post('/api/candidatures/:id/accepter', ...voir, gerer, traiter(async (req, res) => {
-  res.json({ ok: true, ...await accepterCandidature(intParam(req, 'id'), req.compte, body(req).complement) });
+  res.json({ ok: true, ...await accepterCandidature(intParam(req, 'id'), req.compte, body(req).complement, body(req).recruteurId) });
 }));
 candidatures.post('/api/candidatures/:id/refuser', ...voir, gerer, traiter(async (req, res) => { res.json({ ok: true, message: await refuserCandidature(intParam(req, 'id'), recruteur(req), body(req).complement) }); }));
 candidatures.post('/api/candidatures/:id/message', ...voir, gerer, traiter(async (req, res) => { res.json({ ok: true, message: await renvoyerMessage(intParam(req, 'id'), recruteur(req), body(req).complement) }); }));

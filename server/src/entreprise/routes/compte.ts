@@ -3,7 +3,10 @@
 import { Router } from 'express';
 import { body, valide } from '../../socle/http.js';
 import { moduleActif } from '../../socle/site.js';
-import { fichesPaiePubliees } from '../dot.js';
+import { estVerrouillee, fichesPaiePubliees, salariesDot, semaineCourante } from '../dot.js';
+import { prisma } from '../../socle/db.js';
+import { nomsDesFiches, primeRecrutement } from '../prime-recrutement.js';
+import { versDate } from '../texte.js';
 import { traiter } from '../refus.js';
 import { definirMaFiche, maFiche } from '../rh.js';
 import { uniteRun } from '../paie.js';
@@ -21,7 +24,28 @@ compte.get('/api/moi/fiche', ...valide, async (req, res) => {
 // mes fiches de paie publiées : seulement si une fiche employé est reliée à mon compte Discord
 compte.get('/api/moi/fiches-paie', ...valide, async (req, res) => {
   const fiche = moduleActif('dot') ? await maFiche(req.compte.discordId) : null;
-  res.json({ fiches: fiche ? await fichesPaiePubliees(fiche.id) : [] });
+  const fiches = fiche ? await fichesPaiePubliees(fiche.id) : [];
+  // les noms des recrues ne sont pas figés dans la déclaration : une fiche supprimée n'y laisse rien
+  const noms = await nomsDesFiches(fiches.flatMap(f => f.recrutements?.map(l => l.employeId) ?? []));
+  res.json({ fiches: fiches.map(f => ({ ...f, recrues: f.recrutements?.map(l => noms.get(l.employeId) ?? 'Fiche supprimée') })) });
+});
+
+// « Ma paie de la semaine » : ma seule ligne du tableau des salariés, calculée en direct (ou figée si déjà validée)
+compte.get('/api/moi/paie', ...valide, async (req, res) => {
+  const fiche = moduleActif('dot') ? await maFiche(req.compte.discordId) : null;
+  if (!fiche) { res.json({ paie: null }); return; }
+  const semaine = semaineCourante(), verrouillee = await estVerrouillee(semaine);
+  const agents = verrouillee
+    ? ((await prisma.declarationDot.findUnique({ where: { semaine: versDate(semaine) }, select: { salaries: true } }))?.salaries as { agents?: Awaited<ReturnType<typeof salariesDot>>['agents'] } | undefined)?.agents ?? []
+    : (await salariesDot(semaine)).agents;
+  const a = agents.find(x => x.employeId === fiche.id);
+  if (!a) { res.json({ paie: null }); return; }
+  const noms = await nomsDesFiches((a.recrutements ?? []).map(l => l.employeId));
+  res.json({ paie: {
+    semaine, verrouillee, salaireTotal: a.salaireTotal, detail: a.detail ?? null, prime: a.prime, heuresServiceMinutes: a.heuresServiceMinutes,
+    commission: a.commission ?? 0, nbCommissions: a.commissions?.length ?? 0, recrutement: a.recrutement ?? 0,
+    recrues: (a.recrutements ?? []).map(l => noms.get(l.employeId) ?? 'Fiche supprimée'), recrutementActif: primeRecrutement() > 0,
+  } });
 });
 
 compte.patch('/api/moi/fiche', ...valide, traiter(async (req, res) => {

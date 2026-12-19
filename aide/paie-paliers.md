@@ -1,17 +1,18 @@
 ---
 titre: Régler les paliers de prime
 rubrique: paie
-mots-cles: paie, palier, prime, run, facture, quota, vitrine, candidats
+mots-cles: paie, palier, prime, run, facture, quota, vitrine, candidats, recrutement
+voir-aussi: recrutement-prime
 permission: paie
 ---
-Dans {chemin:Comptabilité›Paie}, l'onglet **Paliers** règle les primes de toute l'équipe : une liste pour le run et, avec la facturation, une pour les factures. Ces paliers sont les mêmes pour tous les grades.
+Dans {chemin:Comptabilité›Paie}, l'onglet **Primes** règle les primes de toute l'équipe : une liste pour le run et, avec la facturation, une pour les factures. Ces paliers sont les mêmes pour tous les grades.
 
 ## Régler les paliers
 
 ::: etapes
 **Ajoutez un palier** Dans « Paliers de run » (unités vendues par semaine) ou « Paliers de factures » (dollars facturés par semaine), cliquez sur [Ajouter un palier]. Saisissez le seuil et la prime.
 **Retirez un palier si besoin** Cliquez sur la corbeille de sa ligne. Un palier qui sert de quota à un grade ne se retire pas : choisissez d'abord un autre quota à ce grade, dans l'onglet **Grades**.
-**Enregistrez** Cliquez sur [Enregistrer les paliers]. Les deux listes sont enregistrées ensemble.
+**Enregistrez** Cliquez sur [Enregistrer]. Tout l’onglet est enregistré d’un coup.
 :::
 
 ## Comment les primes se calculent
@@ -24,6 +25,12 @@ Le quota d'un grade est l'un de ces paliers. Il se choisit dans la fiche du grad
 
 ::: si module:quota
 La page Quota affiche pour chacun la prime déjà gagnée et le prochain palier.
+:::
+
+::: si module:dot
+## Prime de recrutement
+
+Le bloc **Prime de recrutement**, en haut de l'onglet, fixe le montant versé par embauche. Il s'enregistre avec le même bouton : voir « Verser une prime au recruteur ».
 :::
 
 ## Sur la vitrine

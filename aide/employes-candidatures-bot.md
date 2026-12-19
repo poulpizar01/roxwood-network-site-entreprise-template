@@ -14,6 +14,10 @@ Quand le recrutement passe par le bot Discord, une candidature acceptée dans Di
 
 Les candidatures « À traiter » passent en tête de la liste. Elles apparaissent aussi dans le bloc **À traiter** de l'onglet Effectif.
 
+::: si module:dot
+Avec une prime de recrutement, la personne assignée à la candidature dans Discord est retenue comme recruteur : voir « Verser une prime au recruteur ».
+:::
+
 ## Traiter une candidature en attente
 
 ::: etapes

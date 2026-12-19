@@ -178,8 +178,9 @@ $('paie-panneau-paliers').addEventListener('input', majVitrine);
 $('enregistrer-paliers').addEventListener('click', async () => {
   gestion.message('zone-message-paliers', '');
   try {
-    await socle.api('/api/paie/paliers', { method: 'PUT', body: { run: lirePaliers('run'), facture: lirePaliers('facture'), primesVitrine: $('paie-primes-vitrine').checked } });
-    gestion.notifier('Paliers enregistrés ✓');
+    await socle.api('/api/paie/paliers', { method: 'PUT', body: { run: lirePaliers('run'), facture: lirePaliers('facture'), primesVitrine: $('paie-primes-vitrine').checked,
+      primeRecrutement: $('paie-recrutement').classList.contains('cache') ? undefined : $('paie-recrutement-montant').value } });
+    gestion.notifier('Primes enregistrées ✓');
     await chargerPaieGrades();
   } catch (e) { gestion.message('zone-message-paliers', e.message); }
 });
@@ -230,8 +231,8 @@ function ouvrirTiroirPaie(cle) {
   // lecture seule : champs bloqués (l'enregistrement est masqué par data-exige, le serveur refuse de toute façon) ; sans palier, rien à choisir
   const lecture = !modifiable(cle);
   $('formulaire-paie-grade').querySelectorAll('input, select').forEach(el => { el.disabled = lecture || (el.id === 'paie-salaire-fixe' && !g.salaireActif); });
-  $('aide-quota-run').textContent = lecture ? 'Vous ne réglez que les grades sous le vôtre.' : PALIERS.run.length ? 'Le palier que ce grade doit atteindre chaque semaine, choisi dans l’onglet Paliers.' : 'Aucun palier de run n’est encore réglé : ajoutez-en dans l’onglet Paliers.';
-  $('aide-quota-facture').textContent = lecture ? 'Vous ne réglez que les grades sous le vôtre.' : PALIERS.facture.length ? 'Le palier de factures à atteindre chaque semaine. Seules les factures constatées en jeu comptent, créditées à qui les a enregistrées.' : 'Aucun palier de factures n’est encore réglé : ajoutez-en dans l’onglet Paliers.';
+  $('aide-quota-run').textContent = lecture ? 'Vous ne réglez que les grades sous le vôtre.' : PALIERS.run.length ? 'Le palier que ce grade doit atteindre chaque semaine, choisi dans l’onglet Primes.' : 'Aucun palier de run n’est encore réglé : ajoutez-en dans l’onglet Primes.';
+  $('aide-quota-facture').textContent = lecture ? 'Vous ne réglez que les grades sous le vôtre.' : PALIERS.facture.length ? 'Le palier de factures à atteindre chaque semaine. Seules les factures constatées en jeu comptent, créditées à qui les a enregistrées.' : 'Aucun palier de factures n’est encore réglé : ajoutez-en dans l’onglet Primes.';
   if (!lecture) { $('paie-quota-run').disabled = !PALIERS.run.length; $('paie-quota-facture').disabled = !PALIERS.facture.length; }
   $('enregistrer-paie').classList.toggle('cache', lecture);
   gestion.message('zone-message-modale-paie', '');
@@ -369,6 +370,10 @@ async function chargerPaieGrades() {
   PAIE_GRADES = r.grades; PALIERS = r.paliers; UTILISES = r.utilises; UNITE = r.unite; PRIX_MOYEN = r.prixMoyen; PRIMES_VITRINE = r.primesVitrine; GRADE_ARRIVEE = r.gradeArrivee; PEUT_PALIERS = !!r.peutModifierPaliers;
   afficherPaliers();
   afficherGrades();
+  // sans le module DOT, rien n'est payé : la carte n'existe pas
+  $('paie-recrutement').classList.toggle('cache', r.primeRecrutement === null);
+  $('paie-recrutement-montant').value = r.primeRecrutement ?? 0;
+  $('paie-recrutement-montant').readOnly = !PEUT_PALIERS;
   $('simulateur-grade').innerHTML = PAIE_GRADES.map(g => `<option value="${echapper(g.cle)}">${echapper(g.libelle)}</option>`).join('');
   ameliorerSelect($('simulateur-grade'), couleurDe);
 }

@@ -137,6 +137,7 @@ model HistoriqueEmploye {
 model ArriveeBot {
   id        Int      @id @default(autoincrement())
   ticketId  String   @unique @map("ticket_id") @db.VarChar(100)
+  recruteurDiscordId String @default("") @map("recruteur_discord_id") @db.VarChar(30) // qui s'est assigné le ticket dans Discord
   discordId String   @default("") @map("discord_id") @db.VarChar(30)
   nomRecu   String   @default("") @map("nom_recu") @db.VarChar(130)
   resultat  String   @db.VarChar(10)
@@ -386,6 +387,24 @@ model DeclarationDot {
   publieeLe DateTime? @map("publiee_le") @db.Timestamptz(6)
 
   @@map("compta_dot_declarations")
+}
+
+// Prime de recrutement (prime-recrutement.ts) : une ligne par fiche créée par une candidature acceptée, montant figé à
+// l'embauche. recruteurId vide et sansPrime faux : à attribuer. semaine : celle de la DOT où elle est payée. Sans relation
+// Prisma : la ligne survit à la suppression de la recrue (le recruteur garde sa prime).
+model PrimeRecrutement {
+  id          Int       @id @default(autoincrement())
+  employeId   Int       @unique @map("employe_id") // la recrue : une seule prime par fiche, même si deux validations arrivent ensemble
+  recruteurId Int?      @map("recruteur_id")
+  montant     Int
+  semaine     DateTime  @db.Date
+  sansPrime   Boolean   @default(false) @map("sans_prime")
+  motif       String    @default("") @db.VarChar(200)
+  embaucheLe  DateTime  @map("embauche_le") @db.Timestamptz(6)
+  corrigeLe   DateTime? @map("corrige_le") @db.Timestamptz(6)
+
+  @@index([semaine])
+  @@map("primes_recrutement")
 }
 
 // Paiement d'une fiche de paie publiée, par employé et par semaine — à part du JSON figé `salaries` (qui ne change

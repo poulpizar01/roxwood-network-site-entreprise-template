@@ -5,6 +5,7 @@
 // rh-piece (pièce d'identité), rh-sanctions-voir / rh-sanctionner, rh-parametrer (recrutement : origine bot ou site, formulaire, pièces demandées, fiche
 // créée à l'acceptation). Elles se cochent par grade dans la page Grades ; le super-admin et le compte propriétaire les ont toutes.
 import { recrutementSiteActif } from './recrutement-mode.js';
+import { completerDepuisBot, enregistrerEmbauche, ficheActiveDe } from './prime-recrutement.js';
 import crypto from 'node:crypto';
 import { Prisma, type Compte, type Employe } from '../generated/prisma/client.js';
 import type { ImageEnregistree } from '../socle/images.js';
@@ -139,6 +140,9 @@ export async function supprimerFiche(id: number): Promise<string> {
     // les lignes qui restent ne gardent ni nom ni ID Discord de la personne (confidentialite.html : la fiche supprimée ne laisse rien d'identifiant)
     if (f.ouverts.length) await tx.$executeRaw`UPDATE factures SET details = details - 'playerDiscord' - 'playerName' WHERE id IN (${Prisma.join(f.ouverts)}) AND jsonb_typeof(details) = 'object'`;
     await tx.primeEmployeSemaine.deleteMany(lie);
+    // recruteur supprimé : plus personne à payer. Recrue supprimée : la ligne reste, le recruteur garde sa prime (aucun nom dedans).
+    await tx.primeRecrutement.updateMany({ where: { recruteurId: id }, data: { recruteurId: null, sansPrime: true, motif: 'Fiche du recruteur supprimée' } });
+    await tx.primeRecrutement.updateMany({ where: { employeId: id, recruteurId: null }, data: { sansPrime: true } });
     await (await import('./tombola.js')).oublierEmploye(tx, id);
     await (await import('./contrats-travail.js')).retirerImagesDe(tx, id);   // contrats et avenants : supprimés avec la fiche (cascade)
     // candidature déposée sur le site (nom, réponses, pièces) : elle part avec la fiche, ses pièces au nettoyage du stockage
@@ -407,7 +411,7 @@ function identite(reponses: Reponse[], r: Reglages) {
   return { prenom: reponseA(reponses, r.questionPrenom), nom: reponseA(reponses, r.questionNom) };
 }
 
-type Candidature = { ticketId: string; discordId: string; nomRecu: string; accepteLe: string; reponses: Reponse[] };
+type Candidature = { ticketId: string; discordId: string; nomRecu: string; accepteLe: string; reponses: Reponse[]; recruteurDiscordId: string };
 type Resultat = { resultat: string; motif: string; employeId?: number };
 
 async function ficheDuCompte(discordId: string): Promise<Resultat | null> {
@@ -446,10 +450,12 @@ async function creerDepuisCandidature(c: Candidature): Promise<Resultat> {
     if (e instanceof Refus) return { resultat: 'refusee', motif: e.message };
     throw e;
   }
+  const recruteurId = await ficheActiveDe(c.recruteurDiscordId);   // par ID Discord seulement, jamais par nom
   try {
     const fiche = await prisma.$transaction(async tx => {
       const f = await tx.employe.create({ data: { ...champs, statut: 'actif', idProvisoire: !idUnique } as Prisma.EmployeUncheckedCreateInput });
       await consignerHistorique(tx, f.id, 'Bot Discord', [{ type: 'creation', texte: 'Fiche créée à l’acceptation de la candidature' }]);
+      await enregistrerEmbauche(tx, f.id, recruteurId, 'Bot Discord');
       if (idUnique) return f;
       const prov = `PROV-B${String(f.id).padStart(4, '0')}`;
       return tx.employe.update({ where: { id: f.id }, data: { idUnique: prov, idUniqueNormalise: prov.toLowerCase() } });
@@ -469,7 +475,7 @@ async function creerDepuisCandidature(c: Candidature): Promise<Resultat> {
 // n'est plus jamais modifié. `quand` : date de l'événement du bot appliqué (absente pour une action dans le site).
 async function consigner(c: Candidature, r: Resultat, quand?: Date | null, depuis: string[] = EN_SUSPENS) {
   const data = {
-    discordId: c.discordId, nomRecu: c.nomRecu, resultat: r.resultat, motif: r.motif.slice(0, 400), employeId: r.employeId ?? null,
+    discordId: c.discordId, nomRecu: c.nomRecu, recruteurDiscordId: c.recruteurDiscordId, resultat: r.resultat, motif: r.motif.slice(0, 400), employeId: r.employeId ?? null,
     reponses: EN_SUSPENS.includes(r.resultat) ? (c.reponses as unknown as Prisma.InputJsonValue) : Prisma.DbNull, accepteLe: c.accepteLe, recuLe: new Date(),
     ...(quand && { evenementLe: quand }),
   };
@@ -537,12 +543,17 @@ async function traiterCandidature(e: EvenementBot, p: Record<string, unknown>, t
     return;
   }
   // abouti (fiche créée ou déjà existante) : jamais repris ; refusé puis de nouveau accepté dans Discord : retraité
-  if (deja && !EN_SUSPENS.includes(deja.resultat) && deja.resultat !== 'ecartee') return;
+  const recruteurDiscordId = texte(p.recruiterId, 30);
+  if (deja && !EN_SUSPENS.includes(deja.resultat) && deja.resultat !== 'ecartee') {
+    // le bot renvoie le ticket à chaque changement : une assignation tardive complète l'embauche sans recruteur
+    if (deja.resultat === 'creee' && deja.employeId !== null) await completerDepuisBot(deja.employeId, recruteurDiscordId);
+    return;
+  }
   const reponses = lireReponses(p.answers);
   const id = identite(reponses, lireReglagesBot());
   // nom affiché à RH (rh-voir) : l'identité lue avec les réglages, sinon rien — jamais une autre réponse, qui pourrait
   // être le téléphone ou le RIB (réservés à rh-sensible)
-  const c: Candidature = { ticketId, reponses, discordId, accepteLe: texte(e.sentAt, 40), nomRecu: `${id.prenom} ${id.nom}`.trim().slice(0, 130) };
+  const c: Candidature = { ticketId, reponses, discordId, recruteurDiscordId, accepteLe: texte(e.sentAt, 40), nomRecu: `${id.prenom} ${id.nom}`.trim().slice(0, 130) };
   await consigner(c, await creerDepuisCandidature(c), quand, [...EN_SUSPENS, 'ecartee']);
 }
 
@@ -559,7 +570,7 @@ async function retraiter(id: number): Promise<Resultat> {
   if (!a.reponses) throw new Refus('Les réponses de cette candidature ne sont plus conservées (30 jours) : créez la fiche à la main.', 410);
   const reponses = lireReponses(a.reponses);
   const id_ = identite(reponses, lireReglagesBot());
-  const c: Candidature = { ticketId: a.ticketId, discordId: a.discordId, accepteLe: a.accepteLe, reponses, nomRecu: (`${id_.prenom} ${id_.nom}`.trim() || a.nomRecu).slice(0, 130) };
+  const c: Candidature = { ticketId: a.ticketId, discordId: a.discordId, recruteurDiscordId: a.recruteurDiscordId, accepteLe: a.accepteLe, reponses, nomRecu: (`${id_.prenom} ${id_.nom}`.trim() || a.nomRecu).slice(0, 130) };
   const r = await creerDepuisCandidature(c);
   await consigner(c, r);
   return r;

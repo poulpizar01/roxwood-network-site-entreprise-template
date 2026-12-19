@@ -5,7 +5,8 @@ import { Router } from 'express';
 import { prisma } from '../../socle/db.js';
 import { auDessusDe, estAdmin, gradeDe } from '../../socle/droits.js';
 import { body, permission } from '../../socle/http.js';
-import { reglage } from '../../socle/reglages.js';
+import { definirReglage, reglage } from '../../socle/reglages.js';
+import { CLE_PRIME_RECRUTEMENT, lireMontant, primeRecrutement } from '../prime-recrutement.js';
 import {
   calculerPaie, definirPaliersCommuns, definirQuotaGrade, definirSalaireBase, definirTauxHoraire, DOMAINES_PALIER,
   employesPourSimulateur, montantHoraire, normaliserPaliers, paieGrades, paliersCommuns, prixMoyenRecent, primesSurVitrine,
@@ -30,7 +31,8 @@ paie.get('/api/paie/grades', ...voir, async (req, res) => {
   res.json({
     grades: grades.map(({ paliersRun, paliersFacture, ...g }) => g), paliers, utilises: utilisesJson,
     unite: uniteRun(), prixMoyen, primesVitrine: primesSurVitrine(), gradeArrivee: reglage(CLE_GRADE_ARRIVEE),
-    peutModifierPaliers: estAdmin(req.compte),   // la page passe l'onglet Paliers en lecture seule sinon
+    peutModifierPaliers: estAdmin(req.compte),   // la page passe l'onglet Primes en lecture seule sinon
+    primeRecrutement: moduleActif('dot') ? primeRecrutement() : null,
   });
 });
 
@@ -60,11 +62,14 @@ paie.put('/api/paie/grades/:grade/taux-horaire', ...gerer, traiter(async (req, r
 }));
 
 // paliers communs : les deux listes et l'affichage vitrine enregistrés ensemble (un seuil qui sert de quota ne se retire pas) ;
-// réservés à l'administrateur (communs à tous les grades : voir verifierAdminPaliers)
+// réservés à l'administrateur (communs à tous les grades : voir verifierAdminPaliers). La prime de recrutement, commune elle
+// aussi, part avec eux (module DOT) : contrôlée avant toute écriture
 paie.put('/api/paie/paliers', ...gerer, traiter(async (req, res) => {
   verifierAdminPaliers(req.compte);
   const b = body(req);
+  const montant = moduleActif('dot') && b.primeRecrutement !== undefined ? lireMontant(b.primeRecrutement) : null;
   await definirPaliersCommuns({ run: normaliserPaliers(b.run), facture: normaliserPaliers(b.facture) }, b.primesVitrine !== false);
+  if (montant !== null) await definirReglage(CLE_PRIME_RECRUTEMENT, montant ? String(montant) : null);
   viderCacheAccueil();   // les primes sont dans la page d'accueil publique (cache de 60 s)
   res.json({ ok: true });
 }));

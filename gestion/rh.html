@@ -256,6 +256,14 @@
         </div>
         <div id="employe-panneau-activite" role="tabpanel" aria-labelledby="onglet-fiche-activite" class="cache">
           <div class="champ-aide" id="employe-historique"></div>
+          <section class="tiroir-section cache" id="employe-recrutement" aria-labelledby="titre-employe-recrutement">
+            <h3 id="titre-employe-recrutement">Recrutement</h3>
+            <p id="employe-recrutement-etat"></p>
+            <div class="champ"><label for="employe-recruteur">Recruteur</label><select id="employe-recruteur"></select></div>
+            <div class="champ"><label for="employe-recruteur-motif">Motif (pour changer de recruteur ou retirer la prime)</label><input type="text" id="employe-recruteur-motif" maxlength="200"></div>
+            <div id="zone-message-recruteur" role="status"></div>
+            <button type="button" class="btn btn-or" id="employe-recruteur-enregistrer">Enregistrer</button>
+          </section>
           <p class="champ-aide cache" id="employe-service"></p>
           <section class="tiroir-section" aria-labelledby="titre-employe-journal">
             <h3 id="titre-employe-journal">Historique de la fiche</h3>
@@ -335,6 +343,7 @@
         <div class="champ"><label for="entretien-jour">Date</label><input type="date" id="entretien-jour" required></div>
         <div class="champ"><label for="entretien-heure">Heure (Paris)</label><input type="time" id="entretien-heure" step="300" required></div>
       </div>
+      <div class="champ cache" id="entretien-recruteur-bloc"><label for="entretien-recruteur">Recruteur</label><select id="entretien-recruteur" aria-describedby="entretien-recruteur-aide"></select><p class="champ-aide" id="entretien-recruteur-aide"></p></div>
       <div class="champ"><label for="entretien-complement">Message complémentaire (facultatif)</label><textarea id="entretien-complement" rows="3" maxlength="600"></textarea></div>
       <div class="champ">
         <span class="message-apercu-libelle">Aperçu dans le salon du candidat</span>

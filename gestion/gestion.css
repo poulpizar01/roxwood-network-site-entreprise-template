@@ -3694,3 +3694,23 @@ p.service-apercu-titre { margin-bottom: 8px; font-size: var(--fs-6); font-weight
 #facture-saisie p.nd-meta { margin: 8px 0 0; color: var(--text-faint); }
 .cm-origine-devis { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .cm-origine-devis p { flex: 1 1 220px; margin: 0; }
+
+/* prime de recrutement (page Paie) */
+.paie-recrutement { display: grid; gap: 12px; margin-bottom: 28px; }
+.paie-recrutement h2 { margin: 0; }
+/* Mon compte : paie de la semaine et fiches publiées, même présentation */
+.compte-paie-tete { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; }
+.compte-paie-total { margin: 2px 0; font-size: 2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.compte-paie-groupe h3 { display: flex; justify-content: space-between; gap: 16px; margin: 18px 0 6px; font-size: var(--fs-4); font-weight: 700; }
+.compte-paie-groupe dl { margin: 0; }
+.compte-paie-groupe dl > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; padding: 8px 0; border-top: 1px solid var(--border); font-size: var(--fs-3); }
+.compte-paie-groupe dt small { display: block; color: var(--text-faint); font-size: var(--fs-1); overflow-wrap: anywhere; }
+.compte-paie-groupe dd { margin: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.compte-bulletin { border-top: 1px solid var(--border); }
+.compte-bulletin summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 44px; padding: 6px 0; cursor: pointer; list-style: none; font-size: var(--fs-3); }
+.compte-bulletin summary::-webkit-details-marker { display: none; }
+.compte-bulletin summary .ico { width: 16px; height: 16px; flex: none; transform: rotate(-90deg); }
+.compte-bulletin[open] summary .ico { transform: none; }
+.compte-bulletin summary small { color: var(--text-faint); }
+.compte-bulletin summary strong { margin-left: auto; white-space: nowrap; }
+.compte-bulletin-detail { padding: 0 0 12px 26px; }

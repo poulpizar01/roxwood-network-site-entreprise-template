@@ -1,6 +1,6 @@
 // ENTREPRISE — paie : salaire de base par grade (table remunerations_grades, salaireFixe/salaireActif) et taux horaire
 // (même table, tauxHoraire : la paie à l'heure de service se calcule dans dot.ts, salariesDot), réglés page Paie
-// (permission « paie »). Paliers de prime COMMUNS à tous les grades (table paliers_prime, onglet Paliers) ; le quota d'un
+// (permission « paie »). Paliers de prime COMMUNS à tous les grades (table paliers_prime, onglet Primes) ; le quota d'un
 // grade est le seuil d'un de ces paliers (runs_quota_grades / factures_quota_grades). Simulateur : chiffres saisis à la main, ou repris des vraies tables run/facture
 // d'un employé sur une semaine (routes/paie.ts).
 import { prisma } from '../socle/db.js';
@@ -156,7 +156,7 @@ export async function definirQuotaGrade(gradeCle: string, domaine: DomainePalier
   await prisma.$transaction(async tx => {
     await verrouPaliers(tx);
     if (quota > 0 && !await tx.palierPrime.findUnique({ where: { domaine_seuil: { domaine, seuil: quota } } })) {
-      throw new Refus('Ce quota doit être un des paliers réglés dans l’onglet Paliers.');
+      throw new Refus('Ce quota doit être un des paliers réglés dans l’onglet Primes.');
     }
     const donnees = { where: { gradeCle }, create: { gradeCle, quota }, update: { quota } };
     await (domaine === 'run' ? tx.runsQuotaGrade.upsert(donnees) : tx.facturesQuotaGrade.upsert(donnees));

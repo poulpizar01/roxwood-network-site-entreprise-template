@@ -14,6 +14,7 @@ import { definirReglage, reglage } from '../socle/reglages.js';
 import { site } from '../socle/site.js';
 import type { IdentiteVerifiee } from '../socle/routes/discord-leger.js';
 import { Refus } from './refus.js';
+import { enregistrerEmbauche, ficheActiveDe, primeRecrutement, verifierRecruteur } from './prime-recrutement.js';
 import { CLE_GRADE_ARRIVEE, CLE_MODE, modeRecrutement, recrutementSiteActif } from './recrutement-mode.js';
 import { retirerOuNettoyer } from './routes/apparence.js';
 import { creerSalonDossier, enArrierePlan } from './salon-dossier.js';
@@ -392,7 +393,7 @@ export function champsDepuisReponses(reponses: readonly Reponse[]): Partial<Reco
   for (const r of reponses) if (r.champFiche && (CHAMPS_FICHE as readonly string[]).includes(r.champFiche)) champs[r.champFiche] = r.valeur;
   return champs;
 }
-export async function accepterCandidature(id: number, acteur: Compte, complement?: unknown): Promise<{ employeId: number; message: Envoi }> {
+export async function accepterCandidature(id: number, acteur: Compte, complement?: unknown, recruteurChoisi?: unknown): Promise<{ employeId: number; message: Envoi }> {
   const auteur = acteur.nom || acteur.pseudo;
   // imports tardifs : rh.ts et grades-imposes.ts remontent jusqu'à index.ts, que les routes de ce module (importées par un await
   // au chargement de index.ts) ne peuvent pas attendre — le serveur ne démarrerait pas
@@ -416,6 +417,9 @@ export async function accepterCandidature(id: number, acteur: Compte, complement
   }, null);
   await verifierUnicite(champs);
   const pieceFiche = c.pieces.find(p => p.versFiche);
+  // champ absent : la personne qui accepte ; null : à attribuer plus tard
+  const recruteurId = !primeRecrutement() ? null : recruteurChoisi === undefined ? await ficheActiveDe(acteur.discordId)
+    : recruteurChoisi === null ? null : await verifierRecruteur(acteur, recruteurChoisi, true);
   const fiche = await prisma.$transaction(async tx => {
     // on prend la candidature d'abord : un second clic simultané ne passe pas ce garde et ne crée pas une deuxième fiche
     const prise = await tx.candidature.updateMany({ where: { id, statut: { not: 'acceptee' } }, data: { statut: 'acceptee' } });
@@ -432,6 +436,7 @@ export async function accepterCandidature(id: number, acteur: Compte, complement
     await tx.candidature.update({ where: { id }, data: { employeId: f.id } });
     if (pieceFiche) await tx.pieceCandidature.delete({ where: { id: pieceFiche.id } });   // le fichier est à la fiche désormais : jamais mis au nettoyage
     await consignerHistorique(tx, f.id, auteur, [{ type: 'creation', texte: 'Fiche créée à l’acceptation de la candidature du site' }], acteur.id);
+    await enregistrerEmbauche(tx, f.id, recruteurId, auteur, acteur.id);
     return avecId;
   });
   await actualiserGrades([fiche.discordId]);   // le compte du site (s'il existe) prend le grade d'arrivée

@@ -218,6 +218,31 @@ const DECISIONS = {
 champDateFr($r('entretien-jour'));
 champHeureFr($r('entretien-heure'));
 let OUVREUR_ENTRETIEN = null, DECISION = null;   // { c, d, modele }
+let PRIME = null;   // { montant, semaine, choix } : de quoi remplir « Recruteur » à l'acceptation
+const dollars = n => `${Math.round(n).toLocaleString('fr-FR')}\u00a0$`;
+function aideRecruteur() {
+  const choisi = PRIME.choix.find(f => String(f.id) === $r('entretien-recruteur').value);
+  const lundi = new Date(`${PRIME.semaine}T12:00:00Z`).toLocaleDateString('fr-FR', { timeZone: 'UTC', day: 'numeric', month: 'long' });
+  $r('entretien-recruteur-aide').textContent = choisi
+    ? `${dollars(PRIME.montant)} pour ${choisi.nom}, avec la paie de la semaine du ${lundi}.`
+    : `Aucune prime pour l’instant : l’embauche restera « À traiter » jusqu’au choix d’un recruteur.`;
+}
+async function preparerRecruteur(vers) {
+  PRIME = null;
+  $r('entretien-recruteur-bloc').classList.add('cache');
+  if (vers !== 'acceptee') return;
+  const r = await socle.api('/api/candidatures/recruteurs');
+  if (!r.montant) return;
+  PRIME = r;
+  remplirSelect('entretien-recruteur', r.choix.map(f => ({ valeur: f.id, libelle: `${f.nom}, ${f.grade}` })), { placeholder: 'À attribuer' });
+  const moi = r.choix.find(f => f.moi);
+  const select = $r('entretien-recruteur');
+  select.value = moi ? String(moi.id) : '';
+  select.dispatchEvent(new Event('change', { bubbles: true }));
+  $r('entretien-recruteur-bloc').classList.remove('cache');
+  aideRecruteur();
+}
+$r('entretien-recruteur').addEventListener('change', () => { if (PRIME) aideRecruteur(); });
 function apercu() {
   if (!DECISION) return;
   const { c, modele } = DECISION;
@@ -233,7 +258,10 @@ async function decider(c, vers) {
   const d = DECISIONS[vers];
   OUVREUR_ENTRETIEN = document.activeElement;
   let modele;
-  try { modele = (await socle.api('/api/candidatures/reglages')).messages[d.type].texte; }   // relu à chaque fois : le texte a pu changer
+  try {
+    modele = (await socle.api('/api/candidatures/reglages')).messages[d.type].texte;   // relu à chaque fois : le texte a pu changer
+    await preparerRecruteur(vers);
+  }
   catch (e) { gestion.message('zone-message-candidatures', e.message); return; }
   DECISION = { c, d, modele };
   gestion.message('zone-message-modale-entretien', '');
@@ -274,6 +302,7 @@ $r('formulaire-entretien').addEventListener('submit', async e => {
   if (!DECISION) return;
   const { c, d } = DECISION;
   const corps = { complement: $r('entretien-complement').value };
+  if (PRIME) corps.recruteurId = Number($r('entretien-recruteur').value) || null;
   if (d.type === 'convocation') {
     corps.jour = $r('entretien-jour').value; corps.heure = $r('entretien-heure').value;
     if (!corps.jour) { gestion.message('zone-message-modale-entretien', 'Indiquez la date (jj/mm/aaaa).'); $r('entretien-jour').focus(); return; }

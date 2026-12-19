@@ -14,7 +14,7 @@ let DROITS_RH = new Set();
 let FICHE_ECRITURE = false;   // les champs de la fiche ouverte sont-ils modifiables ?
 let FICHE_OUVERTE = null;   // id de la fiche en cours d'édition ; null = création
 let FILTRE_STATUT = 'actif';
-const A_FAIRE = { completer: 0, candidatures: 0 };
+const A_FAIRE = { completer: 0, candidatures: 0, sansRecruteur: [] };
 
 let NOTES_VISIBLES = false;   // la fiche ouverte montre-t-elle les notes internes ?
 const aDroitRh = droit => DROITS_RH.has(droit);
@@ -28,6 +28,7 @@ async function chargerRh() {
   try {
     const r = await socle.api('/api/rh/employes');
     CACHE_EMPLOYES = r.employes || [];
+    A_FAIRE.sansRecruteur = r.sansRecruteur || [];
     GRADES_EMPLOYES = r.grades || [];
     GRADES_ATTRIBUABLES = r.attribuables || [];
     GRADES_SA_FICHE = r.attribuablesSaFiche || null;
@@ -59,6 +60,7 @@ function afficherAFaire() {
   const items = [
     A_FAIRE.completer && `<button type="button" class="rh-a-faire-item" data-aller="completer"><strong>${A_FAIRE.completer}</strong> ${A_FAIRE.completer > 1 ? 'fiches à compléter' : 'fiche à compléter'}<small>ID provisoire ou nom manquant</small></button>`,
     A_FAIRE.candidatures && `<button type="button" class="rh-a-faire-item" data-aller="rh-bot"><strong>${A_FAIRE.candidatures}</strong> ${A_FAIRE.candidatures > 1 ? 'candidatures à traiter' : 'candidature à traiter'}<small>Réponses du formulaire illisibles</small></button>`,
+    A_FAIRE.sansRecruteur.length && `<button type="button" class="rh-a-faire-item" data-aller="recrutement"><strong>${A_FAIRE.sansRecruteur.length}</strong> ${A_FAIRE.sansRecruteur.length > 1 ? 'embauches sans recruteur' : 'embauche sans recruteur'}<small>Aucune prime versée en attendant</small></button>`,
   ].filter(Boolean);
   $rh('rh-a-faire').classList.toggle('cache', !items.length);
   $rh('rh-a-faire-liste').innerHTML = items.join('');
@@ -68,6 +70,8 @@ function afficherAFaire() {
 $rh('rh-a-faire-liste').addEventListener('click', e => {
   const b = e.target.closest('[data-aller]');
   if (!b) return;
+  // la première à attribuer, directement sur son onglet Activité
+  if (b.dataset.aller === 'recrutement') { ouvrirFicheEmploye(A_FAIRE.sansRecruteur[0]).then(() => choisirOngletFiche('activite')); return; }
   if (b.dataset.aller === 'completer') { choisirStatut('a-completer'); $rh('titre-employes').scrollIntoView({ block: 'start' }); return; }
   ouvrirPanneauRh('candidatures');
   $rh(b.dataset.aller).scrollIntoView({ block: 'start' });
@@ -239,8 +243,44 @@ function choisirOngletFiche(nom) {
   $rh('fiche-rh-pied').classList.toggle('cache', nom === 'contrat' || !$rh('fiche-rh-pied').childElementCount);   // le contrat a ses propres boutons
   if (nom === 'contrat') contratsTravail.charger(FICHE_OUVERTE);
   $rh('employe-enregistrer')?.classList.toggle('cache', nom !== 'profil');   // l'enregistrement ne concerne que le profil
-  if (nom === 'activite') chargerJournal();
+  if (nom === 'activite') { chargerJournal(); chargerRecrutement(); }
 }
+// ---- prime de recrutement de la fiche (rh-creer) : qui l'a recrutée, corriger ou renoncer ----
+let RECRUTEMENT = null;
+async function chargerRecrutement() {
+  const id = FICHE_OUVERTE, bloc = $rh('employe-recrutement');
+  bloc.classList.add('cache');
+  gestion.message('zone-message-recruteur', '');
+  if (!id || !aDroitRh('creer')) return;
+  let r;
+  try { r = await socle.api(`/api/rh/employes/${id}/recrutement`); } catch { return; }
+  const p = r.recrutement;
+  if (id !== FICHE_OUVERTE || !p) return;
+  RECRUTEMENT = p;
+  const montant = `${p.montant.toLocaleString('fr-FR')}\u00a0$`;
+  const semaine = new Date(`${p.semaine}T12:00:00Z`).toLocaleDateString('fr-FR', { timeZone: 'UTC', day: 'numeric', month: 'long' });
+  $rh('employe-recrutement-etat').textContent = p.sansPrime ? `Sans prime${p.motif ? ` : ${p.motif}` : ''}.`
+    : p.recruteurId === null ? `Aucun recruteur : la prime de ${montant} n’est pas versée.`
+      : `${p.recruteurNom ?? 'Fiche supprimée'} : ${montant}, semaine du ${semaine}${p.verrouillee ? ' (validée : sa paie ne change plus, une correction se paie sur une semaine ouverte)' : ''}.`;
+  const choix = r.choix.map(f => ({ valeur: f.id, libelle: `${f.nom}, ${f.grade}` }));
+  if (p.recruteurId !== null && !r.choix.some(f => f.id === p.recruteurId)) choix.unshift({ valeur: p.recruteurId, libelle: p.recruteurNom ?? 'Fiche supprimée' });
+  remplirSelect('employe-recruteur', [...choix, { valeur: 'sans', libelle: 'Sans prime' }], { placeholder: 'À attribuer' });
+  const select = $rh('employe-recruteur');
+  select.value = p.sansPrime ? 'sans' : p.recruteurId === null ? '' : String(p.recruteurId);
+  select.dispatchEvent(new Event('change', { bubbles: true }));
+  $rh('employe-recruteur-motif').value = '';
+  bloc.classList.remove('cache');
+}
+$rh('employe-recruteur-enregistrer').addEventListener('click', async () => {
+  const id = FICHE_OUVERTE, v = $rh('employe-recruteur').value, motif = $rh('employe-recruteur-motif').value.trim();
+  if (!motif && (v === 'sans' || RECRUTEMENT.recruteurId !== null)) { gestion.message('zone-message-recruteur', 'Indiquez un motif.'); $rh('employe-recruteur-motif').focus(); return; }
+  try {
+    await socle.api(`/api/rh/employes/${id}/recrutement`, { method: 'PUT', body: { recruteurId: v && v !== 'sans' ? Number(v) : null, sansPrime: v === 'sans', motif } });
+    gestion.notifier('Recrutement enregistré ✓');
+    chargerJournal(); chargerRecrutement(); chargerRh();
+  } catch (e) { gestion.message('zone-message-recruteur', e.message); }
+});
+
 async function chargerJournal() {
   const id = FICHE_OUVERTE, liste = $rh('employe-journal');
   liste.innerHTML = '<li><span>Chargement…</span></li>';

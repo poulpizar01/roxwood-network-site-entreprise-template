@@ -27,14 +27,24 @@
       </div>
 
       <div class="compta-sous-onglets" role="tablist" aria-label="Rubriques de la paie">
-        <button type="button" class="compta-sous-onglet actif" role="tab" aria-selected="true" aria-controls="paie-panneau-paliers" data-paie-onglet="paliers"><svg class="ico" aria-hidden="true"><use href="#ico-star"></use></svg> Paliers</button>
+        <button type="button" class="compta-sous-onglet actif" role="tab" aria-selected="true" aria-controls="paie-panneau-paliers" data-paie-onglet="paliers"><svg class="ico" aria-hidden="true"><use href="#ico-star"></use></svg> Primes</button>
         <button type="button" class="compta-sous-onglet" role="tab" aria-selected="false" aria-controls="paie-panneau-grades" data-paie-onglet="grades"><svg class="ico" aria-hidden="true"><use href="#ico-grade"></use></svg> Grades</button>
         <button type="button" class="compta-sous-onglet" role="tab" aria-selected="false" aria-controls="paie-panneau-simulateur" data-paie-onglet="simulateur"><svg class="ico" aria-hidden="true"><use href="#ico-chart"></use></svg> Simulateur</button>
       </div>
 
-      <!-- Sous-onglet : Paliers — les deux échelles de prime (run, factures) communes à tous les grades, l'affichage sur
+      <!-- Sous-onglet : Primes — les deux échelles de prime (run, factures) communes à tous les grades, l'affichage sur
            la vitrine, un seul bouton Enregistrer. Un palier qui sert de quota à un grade ne se retire pas (onglet Grades). -->
       <div id="paie-panneau-paliers" class="reserve-cachee">
+        <!-- prime de recrutement : un montant commun, versé au recruteur (server/src/entreprise/prime-recrutement.ts) -->
+        <section class="paie-recrutement cache" id="paie-recrutement" aria-labelledby="titre-paie-recrutement">
+          <div class="paie-salaire-carte">
+            <div class="paie-salaire-texte"><h2 class="paie-salaire-titre" id="titre-paie-recrutement">Prime de recrutement</h2><p class="champ-aide">Versée au recruteur pour chaque candidature acceptée qui crée une fiche employé. À 0 $, rien n’est versé.</p></div>
+            <div class="champ-dollar paie-salaire-montant"><input type="number" id="paie-recrutement-montant" min="0" max="1000000" step="1" value="0" aria-label="Prime par embauche"></div>
+            <span class="paie-salaire-unite">par embauche</span>
+          </div>
+          <p class="champ-aide">Un nouveau montant vaut pour les embauches suivantes. Celles déjà confirmées gardent le leur, et rien n’est versé pour le passé.</p>
+        </section>
+
         <div id="zone-message-paliers" style="margin-top:14px;"></div>
         <p class="champ-aide cache" id="paie-paliers-lecture">Les paliers sont communs à tous les grades : seul un administrateur peut les modifier. Vous pouvez les consulter.</p>
         <div class="accueil-panneaux paie-paliers-grille" style="margin-top:14px;align-items:start;">
@@ -69,7 +79,7 @@
           <p class="champ-aide paie-apercu-libelle">Aperçu : tel qu’il s’affiche sous les postes ouverts de la vitrine</p>
           <div id="paie-vitrine-apercu"></div>
         </section>
-        <div class="paie-actions"><button type="button" class="btn btn-or" id="enregistrer-paliers" data-exige="paie">Enregistrer les paliers</button></div>
+        <div class="paie-actions"><button type="button" class="btn btn-or" id="enregistrer-paliers" data-exige="paie">Enregistrer</button></div>
       </div>
 
       <!-- Sous-onglet : Grades — un grade par ligne (même liste que la page Grades), salaire et quotas résumés en
@@ -186,7 +196,7 @@
           <div class="champ paie-quota">
             <label for="paie-quota-run">Quota de run</label>
             <select id="paie-quota-run"></select>
-            <p class="champ-aide" id="aide-quota-run">Le palier que ce grade doit atteindre chaque semaine, choisi dans l’onglet Paliers.</p>
+            <p class="champ-aide" id="aide-quota-run">Le palier que ce grade doit atteindre chaque semaine, choisi dans l’onglet Primes.</p>
           </div>
           <div class="champ paie-quota" data-module="facturation">
             <label for="paie-quota-facture">Quota de factures</label>

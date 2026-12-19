@@ -15,4 +15,4 @@ Sous la liste, dans **Créer un poste**, saisissez le nom et le nombre de places
 Ces chiffres sont réglés à la main : le site ne les calcule pas d'après l'effectif. Un poste à 0 place reste dans la liste mais disparaît de la page d'accueil.
 :::
 
-Les primes montrées sous les postes ouverts se règlent dans la page Paie, onglet **Paliers**.
+Les primes montrées sous les postes ouverts se règlent dans la page Paie, onglet **Primes**.

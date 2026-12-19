@@ -11,6 +11,7 @@ import { facturesComptees } from './facture.js';
 import { calculerPaie, montantHoraire, paieGrades } from './paie.js';
 import { Refus } from './refus.js';
 import { nomComplet } from './rh.js';
+import { recrutementsSemaine, type Ligne } from './prime-recrutement.js';
 import { heuresServiceSemaine } from './services.js';
 import { pointGraphique, reperesGraphique, type ResumeSemaine } from './stats/graphique-dot.js';
 import { caBrutReleve, estLigneTotal as estTotal, impotDot, indexColonne, minuscules, montantReleve, normaliserNom } from './stats/releve.js';
@@ -76,6 +77,8 @@ export async function ecrituresBrutes(iso: string, db: Prisma.TransactionClient 
   return e.map(x => ({ id: x.id, type: x.type, date_ecriture: x.dateEcriture, justificatif: x.justificatif, montant: x.montant }));
 }
 
+export type DetailSalaire = { base: number; heures: number; taux: number; primeRun: number; seuilRun: number; primeFacture: number; seuilFacture: number };
+
 // ---------- tableau des salariés d'une semaine ----------
 // Liste : les employés actifs (RH fait foi pour le nom et le grade — jamais le relevé). RUN (unités) et FACTURE ($)
 // sont les quotas réels de la semaine demandée (tables runs/factures, mêmes chiffres que les pages Paie et Quota) :
@@ -100,12 +103,13 @@ export async function salariesDot(iso: string) {
   // (dimanche 22 h ou 23 h UTC, que la base ramènerait au dimanche)
   const lundi = semaineDate(iso), lundiSuivant = new Date(lundi.getTime() + 7 * 86_400_000);
   const commissionsParEmploye = await commissionsSemaine(iso);
+  const recrutementsParEmploye = await recrutementsSemaine(iso);
   const [employes, config, heuresParEmploye, remuGrades, primes] = await Promise.all([
     // les actifs, plus ceux partis pendant ou après la semaine (leur paie de la semaine travaillée ne se perd pas avec leur
     // désactivation) ; pas ceux arrivés après sa fin
     prisma.employe.findMany({
       // et qui a une commission cette semaine, même hors de ces dates (facture antidatée) : elle ne se perd pas
-      where: { OR: [{ id: { in: [...commissionsParEmploye.keys()] } }, { AND: [{ OR: [{ statut: 'actif' }, { dateDepart: { gte: lundi } }] }, { OR: [{ dateArrivee: null }, { dateArrivee: { lt: lundiSuivant } }] }] }] },
+      where: { OR: [{ id: { in: [...commissionsParEmploye.keys(), ...recrutementsParEmploye.keys()] } }, { AND: [{ OR: [{ statut: 'actif' }, { dateDepart: { gte: lundi } }] }, { OR: [{ dateArrivee: null }, { dateArrivee: { lt: lundiSuivant } }] }] }] },
       select: { id: true, prenom: true, nom: true, discordPseudo: true, idUnique: true, gradeCle: true, statut: true, dateArrivee: true, dateDepart: true },
     }),
     paieGrades(),
@@ -139,16 +143,24 @@ export async function salariesDot(iso: string) {
     const vente = ligne && iVente !== -1 ? Math.round(montantReleve(ligne[iVente])) : 0;
     const caTotalRealise = ligne && iTotalEntreprise !== -1 ? Math.round(montantReleve(ligne[iTotalEntreprise])) : 0;
     const c = configParGrade.get(e.gradeCle);
-    const salaire = c ? calculerPaie({ salaireFixe: c.salaireFixe, salaireActif: c.salaireActif, paliersRun: c.paliersRun, runs: run, paliersFacture: c.paliersFacture, factures: facture }).total : 0;
+    const paie = c ? calculerPaie({ salaireFixe: c.salaireFixe, salaireActif: c.salaireActif, paliersRun: c.paliersRun, runs: run, paliersFacture: c.paliersFacture, factures: facture }) : null;
+    const salaire = paie?.total ?? 0;
     const heuresServiceMinutes = heuresParEmploye.get(e.id) ?? 0;
     const paieHoraire = montantHoraire(heuresServiceMinutes, tauxHoraireParGrade.get(e.gradeCle) ?? 0);
     // hors de l'effectif de la semaine (présent pour sa seule commission) : pas de salaire
     const present = (e.statut === 'actif' || (!!e.dateDepart && e.dateDepart >= lundi)) && (!e.dateArrivee || e.dateArrivee < lundiSuivant);
     const commissions = commissionsParEmploye.get(e.id) ?? [];
+    const recrutements = recrutementsParEmploye.get(e.id) ?? [];
+    // le détail du salaire, figé avec la semaine pour « Mon compte » (le total reste salaireTotal, jamais recompté)
+    const atteint = (paliers: { seuil: number }[] | undefined, v: number) => Math.max(0, ...(paliers ?? []).filter(p => v >= p.seuil).map(p => p.seuil));
+    const detail: DetailSalaire = present && paie ? { base: paie.salaireBase, heures: paieHoraire, taux: tauxHoraireParGrade.get(e.gradeCle) ?? 0,
+      primeRun: paie.primeRun, seuilRun: atteint(c!.paliersRun, run), primeFacture: paie.primeFacture, seuilFacture: atteint(c!.paliersFacture, facture) }
+      : { base: 0, heures: present ? paieHoraire : 0, taux: tauxHoraireParGrade.get(e.gradeCle) ?? 0, primeRun: 0, seuilRun: 0, primeFacture: 0, seuilFacture: 0 };
     return {
       employeId: e.id, nom, grade: gradeDe(e.gradeCle)?.libelle ?? e.gradeCle, run, facture, vente, caTotalRealise,
       heuresServiceMinutes, salaireTotal: present ? salaire + paieHoraire : 0, prime: primeParEmploye.get(e.id) ?? 0, ambigu,
       commission: commissions.reduce((s, c) => s + c.montant, 0), commissions,
+      recrutement: recrutements.reduce((s, l) => s + l.montant, 0), recrutements, detail,
     };
   });
   return { agents, tabletteTrouvee: !!releve };
@@ -171,7 +183,8 @@ export async function resumeDot(iso: string, salariesPrecalcules?: Awaited<Retur
   const ca = caTablette === null && !recettes ? null : (caTablette ?? 0) + recettes;
   // dépense déductible = salaires de la semaine + dépenses manuelles saisies, sans plafond
   const commissionsSemaineTotal = salaries.agents.reduce((s, a) => s + a.commission, 0);
-  const salairesSemaine = salaries.agents.reduce((s, a) => s + a.salaireTotal, 0) + commissionsSemaineTotal;
+  const recrutementSemaineTotal = salaries.agents.reduce((s, a) => s + a.recrutement, 0);
+  const salairesSemaine = salaries.agents.reduce((s, a) => s + a.salaireTotal, 0) + commissionsSemaineTotal + recrutementSemaineTotal;
   const depensesManuelles = ecritures.filter(e => e.type === 'depense').reduce((s, e) => s + e.montant, 0);
   const depenses = salairesSemaine + depensesManuelles;
   const retraits = ecritures.filter(e => e.type === 'retrait').reduce((s, e) => s + e.montant, 0);
@@ -190,7 +203,7 @@ export async function resumeDot(iso: string, salariesPrecalcules?: Awaited<Retur
   return {
     semaine: iso,
     caBrut: ca, caBrutTrouve: caTablette !== null, caBrutTablette: caTablette, caBrutRecettes: recettes,
-    salairesSemaine, commissionsSemaine: commissionsSemaineTotal, depensesManuelles,
+    salairesSemaine, commissionsSemaine: commissionsSemaineTotal, recrutementSemaine: recrutementSemaineTotal, depensesManuelles,
     tranche: tranche && { seuilMin: tranche.seuilMin, seuilMax: tranche.seuilMax },
     trancheRichesse: trancheRichesse && { seuilMin: trancheRichesse.seuilMin, seuilMax: trancheRichesse.seuilMax },
     caBrutSource: releve && caTablette !== null ? { importeLe: releve.importeLe, importePar: releve.importePar, nbLignes: releve.lignes.filter(l => !estTotal(l)).length } : null,
@@ -218,6 +231,7 @@ export async function empreinteSemaine(iso: string, db: Prisma.TransactionClient
     await db.service.aggregate({ where: { debut: { gte: debut, lt: fin } }, _count: { _all: true }, _max: { majLe: true } }),
     // un émetteur changé ne bouge ni le nombre ni le total des factures
     [...await commissionsSemaine(iso, db)],
+    [...await recrutementsSemaine(iso, db)],
     // fiches (grade, statut, dates) et barèmes de paie (rémunérations, paliers communs, quotas) : une promotion ou un
     // changement de barème pendant le calcul changerait la paie figée
     await db.employe.findMany({ orderBy: { id: 'asc' }, select: { id: true, gradeCle: true, statut: true, dateArrivee: true, dateDepart: true } }),
@@ -289,9 +303,9 @@ export async function fichesPaiePubliees(employeId: number) {
   const payees = new Set(paiements.map(p => p.semaine.getTime()));
   return declarations
     .map(d => {
-      const salaries = d.salaries as { agents?: { employeId: number; grade: string; heuresServiceMinutes: number; salaireTotal: number; prime: number; commission?: number }[] };
+      const salaries = d.salaries as { agents?: { employeId: number; grade: string; heuresServiceMinutes: number; salaireTotal: number; prime: number; commission?: number; commissions?: unknown[]; recrutement?: number; recrutements?: Ligne[]; detail?: DetailSalaire }[] };
       const ligne = salaries.agents?.find(a => a.employeId === employeId);
-      return ligne ? { semaine: jourDeSemaineParis(d.semaine), grade: ligne.grade, heuresServiceMinutes: ligne.heuresServiceMinutes, salaireTotal: ligne.salaireTotal, ...(ligne.commission ? { commission: ligne.commission } : {}), prime: ligne.prime, paye: payees.has(d.semaine.getTime()) } : null;
+      return ligne ? { semaine: jourDeSemaineParis(d.semaine), grade: ligne.grade, heuresServiceMinutes: ligne.heuresServiceMinutes, salaireTotal: ligne.salaireTotal, ...(ligne.commission ? { commission: ligne.commission, nbCommissions: ligne.commissions?.length ?? 0 } : {}), ...(ligne.recrutement ? { recrutement: ligne.recrutement, recrutements: ligne.recrutements ?? [] } : {}), ...(ligne.detail ? { detail: ligne.detail } : {}), prime: ligne.prime, paye: payees.has(d.semaine.getTime()) } : null;
     })
     .filter((f): f is NonNullable<typeof f> => f !== null);
 }

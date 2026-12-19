@@ -14,6 +14,7 @@ import {
 } from '../dot.js';
 import { CLE_SUITE_ACCORD, clientDeDetails, clientDesigne, clientsConnus, numeroCommande, raisonSansCommande, suiteAccord, verifierClient, type ClientDiscord } from '../boutique.js';
 import { CLE_COMMISSION, detailCommission, lireTaux, regularisationsSemaine, tauxCommission, tracerEmetteur, verifierEmetteur } from '../commission.js';
+import { regularisationsRecrutement, sansRecruteurSemaine } from '../prime-recrutement.js';
 import { verifierFacturationContrat } from '../contrats.js';
 import { lierEcheancesAFacture, planPaiementDeFacture } from '../echeanciers.js';
 import { ErreurDiscord } from '../../socle/discord.js';
@@ -727,19 +728,20 @@ compta.get('/api/compta/dot/resume', ...voirDot, async (req, res) => {
   const semaine = semaineDemandee(req.query.semaine);
   const declaree = await prisma.declarationDot.findUnique({ where: { semaine: semaineDate(semaine) } });
   const regularisations = await regularisationsSemaine(semaine);
+  const recrutementARecuperer = await regularisationsRecrutement(semaine);
   if (declaree) {
-    res.json({ ...(declaree.resume as object), regularisations, semaine, verrouillee: true, verrouilleeLe: declaree.figeeLe, verrouilleeAuto: declaree.statut === 'auto' });
+    res.json({ ...(declaree.resume as object), regularisations, recrutementARecuperer, semaine, verrouillee: true, verrouilleeLe: declaree.figeeLe, verrouilleeAuto: declaree.statut === 'auto' });
     return;
   }
   const resume = await resumeDot(semaine);
-  res.json({ ...resume, regularisations, verrouillee: false, enAttenteVerrouillage: semaine < semaineCourante() });
+  res.json({ ...resume, regularisations, recrutementARecuperer, verrouillee: false, enAttenteVerrouillage: semaine < semaineCourante() });
 });
 
 // « Valider la déclaration » : fige la semaine demandée (la semaine en cours par défaut) — résumé, salariés et
 // mouvements ne changent plus ensuite, même si le barème, le relevé Tablettes ou le solde bancaire changent après
 // coup. Si personne ne valide, la semaine est verrouillée automatiquement la semaine suivante (verrouillage-dot.ts).
 // services de la semaine encore ouverts ou en anomalie (leurs heures ne sont pas payées) : prévenu avant de valider
-compta.get('/api/compta/dot/services-en-suspens', ...gerer, async (req, res) => { res.json(await servicesEnSuspensSemaine(semaineDemandee(req.query.semaine))); });
+compta.get('/api/compta/dot/services-en-suspens', ...gerer, async (req, res) => { const s = semaineDemandee(req.query.semaine); res.json({ ...await servicesEnSuspensSemaine(s), sansRecruteur: await sansRecruteurSemaine(s) }); });
 
 compta.post('/api/compta/dot/verrouiller', ...gerer, traiter(async (req, res) => {
   const semaine = semaineEcriture(body(req).semaine);

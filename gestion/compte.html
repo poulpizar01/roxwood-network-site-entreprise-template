@@ -52,10 +52,16 @@
           <p class="champ-aide" id="run-periode">Unités vendues en jeu cette semaine.</p>
           <div id="run-barre-conteneur"></div>
         </section>
+        <section class="accueil-panneau compte-panneau" aria-labelledby="titre-paie-semaine" id="section-paie-semaine" hidden>
+          <div class="compte-paie-tete"><h2 class="compta-titre" id="titre-paie-semaine">Ma paie de la semaine</h2><span class="grades-tag accent" id="paie-semaine-statut"></span></div>
+          <p class="compte-paie-total" id="paie-semaine-total"></p>
+          <p class="champ-aide" id="paie-semaine-aide"></p>
+          <div id="paie-semaine-detail"></div>
+        </section>
         <section class="accueil-panneau compte-panneau" aria-labelledby="titre-paie" id="section-paie" hidden>
           <h2 class="compta-titre" id="titre-paie">Mes fiches de paie</h2>
           <p class="champ-aide">Publiées par la comptabilité.</p>
-          <ul class="rh-historique" id="mes-fiches-paie"></ul>
+          <div id="mes-fiches-paie"></div>
         </section>
         <section class="accueil-panneau compte-panneau" aria-labelledby="titre-sanctions" id="section-sanctions" hidden>
           <h2 class="compta-titre" id="titre-sanctions">Mes sanctions</h2>
@@ -138,14 +144,46 @@
       $('infos-telephone').value = TEL_ENREGISTRE;
       $('infos-rib').value = RIB_ENREGISTRE;
     }
-    // une fiche par semaine publiée : salaire, prime, heures de service ; « Payée » une fois réglée
-    const argent = n => `${Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} $`;
+    // « Ma paie de la semaine » et les fiches publiées ont la même présentation ; une ligne sans montant ne s'affiche pas
+    const argent = n => `${Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0')}\u00a0$`;
+    const jourLong = iso => new Date(`${iso}T12:00:00Z`).toLocaleDateString('fr-FR', { timeZone: 'UTC', day: 'numeric', month: 'long' });
+    const heures = m => `${Math.floor(m / 60)}\u00a0h${m % 60 ? ` ${String(m % 60).padStart(2, '0')}` : ''}`;
+    const totalPaie = f => f.salaireTotal + (f.commission || 0) + (f.recrutement || 0) + f.prime;
+    function detailPaie(f, recrues) {
+      const d = f.detail, ligne = ([titre, aide, montant]) => `<div><dt>${titre}${aide ? `<small>${echapper(aide)}</small>` : ''}</dt><dd>${argent(montant)}</dd></div>`;
+      const groupe = (titre, lignes) => {
+        const l = lignes.filter(x => x[2]);
+        return l.length ? `<div class="compte-paie-groupe"><h3><span>${titre}</span><span>${argent(l.reduce((s, x) => s + x[2], 0))}</span></h3><dl>${l.map(ligne).join('')}</dl></div>` : '';
+      };
+      // semaine validée avant le détail : le salaire en un seul montant
+      const salaire = d ? [['Fixe du poste', '', d.base], ['Heures de service', `${heures(f.heuresServiceMinutes)} à ${argent(d.taux)} de l’heure`, d.heures]]
+        : [['Salaire', f.heuresServiceMinutes ? `${heures(f.heuresServiceMinutes)} de service` : '', f.salaireTotal]];
+      const n = f.nbCommissions || 0;
+      return groupe('Salaire', salaire) + groupe(f.commission ? 'Primes et commission' : 'Primes', [
+        ['Prime de recrutement', (recrues || []).join(', '), f.recrutement || 0],
+        ['Commission de facture', n ? `Sur ${n} facture${n > 1 ? 's' : ''}` : '', f.commission || 0],
+        ['Prime de factures', d?.seuilFacture ? `Palier de ${argent(d.seuilFacture)} atteint` : '', d?.primeFacture || 0],
+        ['Prime de run', d?.seuilRun ? `Palier de ${d.seuilRun.toLocaleString('fr-FR')} atteint` : '', d?.primeRun || 0],
+        ['Prime exceptionnelle', '', f.prime],
+      ]);
+    }
+    function afficherPaieSemaine(p) {
+      $('section-paie-semaine').hidden = !p;
+      if (!p) return;
+      $('paie-semaine-statut').textContent = p.verrouillee ? 'Validée' : 'Prévisionnel';
+      $('paie-semaine-total').textContent = argent(totalPaie(p));
+      $('paie-semaine-aide').textContent = `Semaine du ${jourLong(p.semaine)}.${p.verrouillee ? '' : ' Le montant peut changer jusqu’à la validation de la paie.'}`;
+      const aDesPrimes = p.recrutement || p.commission || p.prime || p.detail?.primeRun || p.detail?.primeFacture;
+      const rien = !aDesPrimes ? 'Pas encore de prime cette semaine.' : p.recrutementActif && !p.recrutement ? 'Aucune embauche à votre nom cette semaine.' : '';
+      $('paie-semaine-detail').innerHTML = detailPaie(p, p.recrues) + (rien ? `<p class="champ-aide">${rien}</p>` : '');
+    }
+    // une ligne par semaine publiée, repliée ; la dernière non réglée reste ouverte
     function afficherFichesPaie(fiches) {
       $('section-paie').hidden = !fiches.length;
-      $('mes-fiches-paie').innerHTML = fiches.map(f => `<li>
-        <span class="sanction-type${f.paye ? '' : ' sanction-type--aucun'}"${f.paye ? ' style="--vis:var(--ok)"' : ''}>${f.paye ? 'Payée' : 'À régler'}</span>
-        <span><strong>Semaine du ${echapper(new Date(`${f.semaine}T12:00:00Z`).toLocaleDateString('fr-FR', { timeZone: 'UTC', day: 'numeric', month: 'long' }))}</strong> · ${f.prime || f.commission ? `salaire ${argent(f.salaireTotal)}${f.commission ? ` + commission ${argent(f.commission)}` : ''}${f.prime ? ` + prime ${argent(f.prime)}` : ''} = <strong>${argent(f.salaireTotal + (f.commission || 0) + f.prime)}</strong>` : `salaire <strong>${argent(f.salaireTotal)}</strong>`}${f.heuresServiceMinutes ? ` · ${Math.floor(f.heuresServiceMinutes / 60)} h ${String(f.heuresServiceMinutes % 60).padStart(2, '0')} de service` : ''}</span>
-      </li>`).join('');
+      $('mes-fiches-paie').innerHTML = fiches.map((f, i) => `<details class="compte-bulletin"${!i && !f.paye ? ' open' : ''}>
+        <summary>${gestion.ico('chevron')}<span>Semaine du ${echapper(jourLong(f.semaine))}</span><small>${f.paye ? 'Payée' : 'À régler'}</small><strong>${argent(totalPaie(f))}</strong></summary>
+        <div class="compte-bulletin-detail">${detailPaie(f, f.recrues)}</div>
+      </details>`).join('');
     }
     function afficherSanctions(sanctions) {
       $('section-sanctions').hidden = !sanctions || !sanctions.length;
@@ -162,6 +200,7 @@
     CHARGEMENTS.push(gestion.coque('compte').then(afficher).catch(e => gestion.message('zone-message', e.message)));
     CHARGEMENTS.push(socle.api('/api/moi/fiche').then(({ fiche, quota, sanctions }) => { afficherFiche(fiche); afficherQuota(quota); afficherSanctions(sanctions); })
       .catch(e => gestion.message('zone-message', e.message)));
+    CHARGEMENTS.push(socle.api('/api/moi/paie').then(({ paie }) => afficherPaieSemaine(paie)).catch(() => {}));
     CHARGEMENTS.push(socle.api('/api/moi/fiches-paie').then(({ fiches }) => afficherFichesPaie(fiches)).catch(() => {}));   // un échec ici ne gêne pas le reste de la page
     async function chargerMonService(recharger = false) {
       try {

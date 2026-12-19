@@ -1,0 +1,171 @@
+// ENTREPRISE — prime de recrutement : un montant fixe au recruteur pour chaque fiche créée par une candidature acceptée
+// (site ou bot). Montant réglé dans Paie (0 par défaut : rien n'est enregistré) et figé sur l'embauche. Payée avec la semaine
+// de la DOT, à part du salaire et de la prime, comme la commission. Une semaine validée ne change jamais : une correction paie
+// le bon recruteur dans la première semaine ouverte, et le trop-versé est signalé, jamais retenu.
+// Ne pas importer dot.ts ni rh.ts : les deux importent ce fichier.
+import { Prisma, type Compte } from '../generated/prisma/client.js';
+import { prisma } from '../socle/db.js';
+import { auDessusDe, gradeDe } from '../socle/droits.js';
+import { reglage } from '../socle/reglages.js';
+import { moduleActif } from '../socle/site.js';
+import { Refus } from './refus.js';
+import { debutSemaineParis, finSemaineParis, versDate, versJour } from './texte.js';
+import { semaineDe, verrouSemaine } from './verrou-semaine.js';
+
+export const CLE_PRIME_RECRUTEMENT = 'recrutement.prime';
+export const PRIME_MAX = 1_000_000;
+// sans la DOT, aucune paie n'est calculée : rien à enregistrer
+export const primeRecrutement = (): number => moduleActif('dot') ? Number(reglage(CLE_PRIME_RECRUTEMENT) ?? 0) || 0 : 0;
+
+export function lireMontant(v: unknown): number {
+  const n = v === '' || v === null ? NaN : Number(v);
+  if (!Number.isInteger(n) || n < 0 || n > PRIME_MAX) throw new Refus(`La prime de recrutement doit être un nombre entier entre 0 et ${PRIME_MAX.toLocaleString('fr-FR')} $.`);
+  return n;
+}
+
+const nomFiche = (e: { prenom: string; nom: string; idUnique: string }) => `${e.prenom} ${e.nom}`.trim() || e.idUnique;
+const dollars = (n: number) => `${n.toLocaleString('fr-FR')} $`;
+export type Ligne = { employeId: number; montant: number };
+
+// ---------- qui peut être désigné ----------
+
+// Fiches actives d'un grade sous celui de l'acteur (toutes pour le propriétaire). `avecSoi` : à l'acceptation seulement, la
+// personne qui accepte est proposée ; corriger ensuite en sa faveur passe par un supérieur.
+export async function recruteursPossibles(acteur: Compte, avecSoi: boolean) {
+  const fiches = await prisma.employe.findMany({ where: { statut: 'actif' }, select: { id: true, prenom: true, nom: true, idUnique: true, gradeCle: true, discordId: true }, orderBy: [{ prenom: 'asc' }, { nom: 'asc' }] });
+  const soi = (f: { discordId: string | null }) => !!f.discordId && f.discordId === acteur.discordId;
+  return fiches
+    // sans ID Discord, rien ne dit que la fiche n'est pas la sienne
+    .filter(f => acteur.proprietaire || (soi(f) ? avecSoi : !!f.discordId && auDessusDe(acteur, f.gradeCle)))
+    .map(f => ({ id: f.id, nom: nomFiche(f), grade: gradeDe(f.gradeCle)?.libelle ?? f.gradeCle, moi: soi(f) }));
+}
+
+export async function verifierRecruteur(acteur: Compte, id: unknown, avecSoi: boolean): Promise<number> {
+  const choisi = (await recruteursPossibles(acteur, avecSoi)).find(f => f.id === id);
+  if (!choisi) throw new Refus('Ce recruteur ne peut pas être choisi : une fiche active d’un grade sous le vôtre, reliée à un compte Discord. Rechargez la page.', 409);
+  return choisi.id;
+}
+
+// ---------- à l'embauche ----------
+
+async function premiereOuverte(tx: Prisma.TransactionClient, iso: string): Promise<string> {
+  while (await verrouSemaine(tx, iso)) iso = semaineDe(finSemaineParis(debutSemaineParis(iso)));
+  return iso;
+}
+
+/** Dans la transaction qui crée la fiche. Sans montant réglé, rien n'est gardé : activer la prime ne paie jamais le passé. */
+export async function enregistrerEmbauche(tx: Prisma.TransactionClient, employeId: number, recruteurId: number | null, auteur: string, compteId?: number): Promise<void> {
+  const montant = primeRecrutement();
+  if (!montant) return;
+  const maintenant = new Date();
+  await tx.primeRecrutement.create({ data: { employeId, recruteurId, montant, embaucheLe: maintenant, semaine: versDate(await premiereOuverte(tx, semaineDe(maintenant))) } });
+  const r = recruteurId === null ? null : await tx.employe.findUnique({ where: { id: recruteurId }, select: { prenom: true, nom: true, idUnique: true } });
+  await tracer(tx, employeId, auteur, r ? `Recruteur : ${nomFiche(r)}, prime de ${dollars(montant)}` : `Embauche sans recruteur : prime de ${dollars(montant)} à attribuer`, compteId);
+}
+
+const tracer = (tx: Prisma.TransactionClient, employeId: number, auteur: string, texte: string, compteId?: number) =>
+  tx.historiqueEmploye.create({ data: { employeId, auteur: auteur.slice(0, 100), compteId: compteId ?? null, type: 'recrutement', texte: texte.slice(0, 300) } });
+
+/** Recruteur annoncé par le bot après coup : complète une embauche sans recruteur, ne remplace jamais. */
+export async function completerDepuisBot(employeId: number, discordId: string): Promise<void> {
+  if (!discordId) return;
+  const r = await prisma.employe.findFirst({ where: { discordId, statut: 'actif', id: { not: employeId } }, select: { id: true } });
+  if (!r) return;
+  await prisma.$transaction(async tx => {
+    const p = await tx.primeRecrutement.findUnique({ where: { employeId } });
+    if (!p || p.recruteurId !== null || p.sansPrime) return;
+    await appliquer(tx, p, r.id, false, '', 'Bot Discord');
+  });
+}
+export const ficheActiveDe = async (discordId: string): Promise<number | null> =>
+  discordId ? (await prisma.employe.findFirst({ where: { discordId, statut: 'actif' }, select: { id: true } }))?.id ?? null : null;
+
+// ---------- attribution et correction ----------
+
+type Prime = Prisma.PrimeRecrutementGetPayload<object>;
+type AgentFige = { employeId: number; nom: string; recrutements?: Ligne[] };
+/** Ce que les déclarations figées ont réellement versé pour cette embauche. */
+async function versements(db: Prisma.TransactionClient, p: Pick<Prime, 'employeId' | 'embaucheLe'>) {
+  const figees = await db.declarationDot.findMany({ where: { semaine: { gte: versDate(semaineDe(p.embaucheLe)) } }, orderBy: { semaine: 'asc' }, select: { semaine: true, salaries: true } });
+  return figees.flatMap(d => ((d.salaries as { agents?: AgentFige[] }).agents ?? []).flatMap(a => (a.recrutements ?? [])
+    .filter(l => l.employeId === p.employeId).map(l => ({ recruteurId: a.employeId, nom: a.nom, montant: l.montant, semaine: versJour(d.semaine) }))));
+}
+
+// semaine où compte l'attribution : celle qui a déjà payé ce recruteur (jamais deux fois), sinon celle de l'embauche tant
+// qu'elle est ouverte, sinon la première ouverte. Pure (testée).
+export const semaineRetenue = (actuelle: string, actuelleFigee: boolean, dejaVersee: string | null, ouverte: string): string =>
+  dejaVersee ?? (actuelleFigee ? ouverte : actuelle);
+
+async function appliquer(tx: Prisma.TransactionClient, p: Prime, recruteurId: number | null, sansPrime: boolean, motif: string, auteur: string, compteId?: number) {
+  const actuelle = versJour(p.semaine);
+  const figee = await verrouSemaine(tx, actuelle);
+  const deja = recruteurId === null ? null : (await versements(tx, p)).find(v => v.recruteurId === recruteurId)?.semaine ?? null;
+  // sans recruteur, rien à payer : la semaine reste celle connue
+  const semaine = recruteurId === null ? actuelle : semaineRetenue(actuelle, figee, deja, figee && !deja ? await premiereOuverte(tx, semaineDe(new Date())) : actuelle);
+  await tx.primeRecrutement.update({ where: { id: p.id }, data: { recruteurId, sansPrime, motif, semaine: versDate(semaine), corrigeLe: new Date() } });
+  const r = recruteurId === null ? null : await tx.employe.findUnique({ where: { id: recruteurId }, select: { prenom: true, nom: true, idUnique: true } });
+  await tracer(tx, p.employeId, auteur, `${r ? `Recruteur : ${nomFiche(r)}, prime de ${dollars(p.montant)}` : sansPrime ? 'Sans prime de recrutement' : 'Recruteur retiré, à attribuer'}${motif ? `. Motif : ${motif}` : ''}`, compteId);
+}
+
+export async function attribuer(acteur: Compte, employeId: number, choix: { recruteurId: number | null; sansPrime: boolean; motif: string }): Promise<void> {
+  const recruteurId = choix.sansPrime || choix.recruteurId === null ? null : await verifierRecruteur(acteur, choix.recruteurId, false);
+  if (recruteurId === employeId) throw new Refus('La recrue ne peut pas être son propre recruteur.', 409);
+  await prisma.$transaction(async tx => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'recrutement:' + employeId}))`;
+    const p = await tx.primeRecrutement.findUnique({ where: { employeId } });
+    if (!p) throw new Refus('Cette fiche ne vient pas d’une embauche à prime.', 404);
+    if (p.recruteurId === recruteurId && p.sansPrime === choix.sansPrime) return;
+    // retirer sa prime à quelqu'un : mêmes droits que pour la donner (y renoncer soi-même reste permis)
+    if (p.recruteurId !== null && !acteur.proprietaire) {
+      const ancien = await tx.employe.findUnique({ where: { id: p.recruteurId }, select: { gradeCle: true, discordId: true } });
+      if (ancien && ancien.discordId !== acteur.discordId && !auDessusDe(acteur, ancien.gradeCle)) throw new Refus('Le recruteur actuel est d’un grade égal ou supérieur au vôtre.', 403);
+    }
+    if (!choix.motif && (choix.sansPrime || p.recruteurId !== null)) throw new Refus('Indiquez un motif.');
+    await appliquer(tx, p, recruteurId, choix.sansPrime, choix.motif, acteur.nom || acteur.pseudo, acteur.id);
+  });
+}
+
+export async function primeDe(employeId: number) {
+  const p = await prisma.primeRecrutement.findUnique({ where: { employeId } });
+  if (!p) return null;
+  const semaine = versJour(p.semaine);
+  const r = p.recruteurId === null ? null : await prisma.employe.findUnique({ where: { id: p.recruteurId }, select: { prenom: true, nom: true, idUnique: true } });
+  return {
+    montant: p.montant, semaine, sansPrime: p.sansPrime, motif: p.motif, recruteurId: p.recruteurId, recruteurNom: r ? nomFiche(r) : null,
+    verrouillee: !!await prisma.declarationDot.findUnique({ where: { semaine: p.semaine }, select: { semaine: true } }),
+  };
+}
+
+// ---------- paie ----------
+
+export const sansRecruteur = async (): Promise<number[]> =>
+  (await prisma.primeRecrutement.findMany({ where: { recruteurId: null, sansPrime: false }, select: { employeId: true } })).map(p => p.employeId);
+export const sansRecruteurSemaine = (iso: string) => prisma.primeRecrutement.count({ where: { semaine: versDate(iso), recruteurId: null, sansPrime: false } });
+
+/** Primes dues pour la semaine AAAA-MM-JJ, par fiche du recruteur. */
+export async function recrutementsSemaine(iso: string, db: Prisma.TransactionClient = prisma): Promise<Map<number, Ligne[]>> {
+  const primes = await db.primeRecrutement.findMany({ where: { semaine: versDate(iso), recruteurId: { not: null }, sansPrime: false }, orderBy: { id: 'asc' } });
+  const parFiche = new Map<number, Ligne[]>();
+  for (const p of primes) parFiche.set(p.recruteurId!, [...parFiche.get(p.recruteurId!) ?? [], { employeId: p.employeId, montant: p.montant }]);
+  return parFiche;
+}
+
+export type RegularisationRecrutement = { recrueId: number; recrue: string; nom: string; montant: number; semaine: string };
+/** Corrections faites pendant cette semaine sur une prime déjà versée dans une semaine validée : à récupérer hors paie. */
+export async function regularisationsRecrutement(iso: string): Promise<RegularisationRecrutement[]> {
+  const debut = debutSemaineParis(iso);
+  const corrigees = await prisma.primeRecrutement.findMany({ where: { corrigeLe: { gte: debut, lt: finSemaineParis(debut) } }, orderBy: { id: 'asc' } });
+  const sorties: RegularisationRecrutement[] = [];
+  for (const p of corrigees) {
+    const trop = (await versements(prisma, p)).filter(v => v.recruteurId !== p.recruteurId);
+    if (!trop.length) continue;
+    const recrue = await prisma.employe.findUnique({ where: { id: p.employeId }, select: { prenom: true, nom: true, idUnique: true } });
+    for (const v of trop) sorties.push({ recrueId: p.employeId, recrue: recrue ? nomFiche(recrue) : 'Fiche supprimée', nom: v.nom, montant: v.montant, semaine: v.semaine });
+  }
+  return sorties;
+}
+
+export async function nomsDesFiches(ids: number[]): Promise<Map<number, string>> {
+  if (!ids.length) return new Map();
+  return new Map((await prisma.employe.findMany({ where: { id: { in: ids } }, select: { id: true, prenom: true, nom: true, idUnique: true } })).map(e => [e.id, nomFiche(e)]));
+}
