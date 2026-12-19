@@ -54,19 +54,31 @@ document.querySelectorAll('[data-contrat-partie]').forEach(btn => btn.addEventLi
 
 // ---- Réglages : jours d'accès des clients, en puces ; rien n'est pris en compte avant « Enregistrer » ----
 const JOURS_SEMAINE = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
+let BROUILLON_JOURS = null;   // coché et pas encore enregistré : gardé d'un onglet à l'autre
+const joursCoches = () => [...$c('reglages-jours').querySelectorAll('.actif')].map(b => b.dataset.jour);
+function majEtatJours() {
+  $c('reglages-contrats-etat').textContent = BROUILLON_JOURS ? 'Modifications non enregistrées' : '';
+}
 function dessinerJoursAcces() {
   gestion.message('zone-message-reglages-contrats', '');
-  $c('reglages-jours').innerHTML = JOURS_SEMAINE.map(j => `<button type="button" class="comptes-filtre${JOURS_ACCES.includes(j) ? ' actif' : ''}" data-jour="${j}" aria-pressed="${JOURS_ACCES.includes(j)}" aria-label="${j}">${j[0].toUpperCase()}${j.slice(1, 3)}</button>`).join('');
+  const coches = BROUILLON_JOURS ?? JOURS_ACCES;
+  $c('reglages-jours').innerHTML = JOURS_SEMAINE.map(j => `<button type="button" class="comptes-filtre${coches.includes(j) ? ' actif' : ''}" data-jour="${j}" aria-pressed="${coches.includes(j)}" aria-label="${j}">${j[0].toUpperCase()}${j.slice(1, 3)}</button>`).join('');
+  majEtatJours();
 }
 $c('reglages-jours').addEventListener('click', e => {
   const b = e.target.closest('[data-jour]');
-  if (b) b.setAttribute('aria-pressed', String(b.classList.toggle('actif')));
+  if (!b) return;
+  b.setAttribute('aria-pressed', String(b.classList.toggle('actif')));
+  const coches = joursCoches();
+  BROUILLON_JOURS = coches.length === JOURS_ACCES.length && coches.every(j => JOURS_ACCES.includes(j)) ? null : coches;
+  majEtatJours();
 });
 $c('formulaire-reglages-contrats').addEventListener('submit', async e => {
   e.preventDefault();
   try {
-    const joursAcces = [...$c('reglages-jours').querySelectorAll('.actif')].map(b => b.dataset.jour);
+    const joursAcces = joursCoches();
     JOURS_ACCES = (await socle.api('/api/contrats/reglages', { method: 'PUT', body: { joursAcces } })).joursAcces;
+    BROUILLON_JOURS = null;
     dessinerJoursAcces();
     gestion.notifier('Réglages enregistrés ✓');
   } catch (err) { gestion.message('zone-message-reglages-contrats', err.message); }
@@ -246,7 +258,7 @@ function sectionBeneficiaires(c) {
 function sectionAcces(c) {
   if (c.partie !== 'client') return '';
   const jours = JOURS_ACCES.length ? `Le client peut modifier sa liste le ${JOURS_ACCES.join(', le ')}.` : 'Aucun jour n’est ouvert au client : sa liste ne se modifie jamais (onglet Réglages).';
-  const lienParametres = socle.peut(MOI, 'parametres') ? ' <a href="parametres.html">Changer les jours</a>' : '';
+  const changerJours = socle.peut(MOI, 'contrats-parametrer') ? ' <button type="button" class="lien-bouton" data-changer-jours>Changer les jours</button>' : '';
   return `<section class="tiroir-section" aria-labelledby="titre-acces-contrat">
     <h3 id="titre-acces-contrat">Accès client</h3>
     ${c.accesActif
@@ -259,7 +271,7 @@ function sectionAcces(c) {
          <div class="contrat-acces-actions">
            <button type="button" class="btn btn-fantome" data-exige="contrats" data-donner-acces><svg class="ico" aria-hidden="true"><use href="#ico-key"></use></svg> Créer et copier le lien</button>
          </div>`}
-    <p class="champ-aide">${jours}${lienParametres}</p>
+    <p class="champ-aide">${jours}${changerJours}</p>
   </section>`;
 }
 function dessinerTiroir() {
@@ -309,6 +321,12 @@ $c('tiroir-contrat').addEventListener('click', async e => {
   else if (e.target.closest('[data-facturer]')) facturerContrat(c);
   else if (e.target.closest('[data-donner-acces], [data-copier-acces]')) copierAcces(c, !c.accesActif);
   else if (e.target.closest('[data-revoquer-acces]')) revoquerAcces(c);
+  else if (e.target.closest('[data-changer-jours]')) {
+    fermerTiroir();
+    const onglet = document.querySelector('[data-contrat-partie="reglages"]');
+    onglet.click();
+    onglet.focus();
+  }
 });
 
 // facturer : une facture par échéance due (le serveur revérifie, jamais deux fois la même période)

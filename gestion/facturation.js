@@ -1081,7 +1081,6 @@ document.getElementById("fr-suite-choix").addEventListener("click", e => {
   const b = e.target.closest("[data-suite]");
   if (b && !REGLAGES?.sansCommande) { SUITE_CHOISIE = b.dataset.suite; majReglages(); }
 });
-addEventListener("beforeunload", e => { if (changementsReglages().length) e.preventDefault(); });
 document.getElementById("formulaire-reglages-facturation").addEventListener("submit", async (ev) => {
   ev.preventDefault();
   gestion.message("zone-message-reglages-facturation", "");

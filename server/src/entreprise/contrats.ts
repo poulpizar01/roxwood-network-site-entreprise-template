@@ -49,6 +49,10 @@ async function lireChamps(b: Record<string, unknown>, existant?: LigneContrat & 
   const periodicite = b.periodicite as Periodicite;
   if (!jourValide(b.dateDebut)) throw new Refus('La date de début est invalide (jj/mm/aaaa).');
   const dateDebut = b.dateDebut;
+  // une date de début trop ancienne (faute de frappe sur l'année) ferait générer, puis facturer, une échéance par période
+  // depuis cette date. Date verrouillée par une facture : elle ne peut plus être corrigée, on la laisse passer
+  if (!existant?.factures && (versDate(jourParis()).getTime() - versDate(dateDebut).getTime()) / 864e5 > 3660)
+    throw new Refus('La date de début ne peut pas remonter à plus de 10 ans.');
   const dateFin = b.dateFin === null || b.dateFin === undefined || b.dateFin === '' ? null : b.dateFin;
   if (dateFin !== null && !jourValide(dateFin)) throw new Refus('La date de fin est invalide (jj/mm/aaaa).');
   if (dateFin !== null && dateFin < dateDebut) throw new Refus('La date de fin ne peut pas précéder la date de début.');
@@ -203,7 +207,7 @@ export async function verifierFacturationContrat(
 }
 
 // ---- accès client (lien à jeton) : le client remplit lui-même sa liste de bénéficiaires, sans compte ni session —
-// seulement sur un contrat client en cours, et seulement les jours réglés dans Paramètres (joursAccesContrats) ----
+// seulement sur un contrat client en cours, et seulement les jours réglés dans Contrats → Réglages (joursAccesContrats) ----
 const jourAutoriseAujourdhui = (): boolean => joursAccesContrats().includes(jourSemaineParis());
 
 // prochain jour (à partir de demain) où la liste s'ouvre, AAAA-MM-JJ ; null si aucun jour n'est réglé ou si le
