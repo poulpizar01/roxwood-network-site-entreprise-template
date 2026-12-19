@@ -83,7 +83,7 @@ function sectionDetail(d) {
 // devis et factures établis pour cette demande (Facturation) : un devis en cours, ou devenu facture (bon pour accord du client ou validation
 // à la main), ou une facture saisie directement ; chacun ouvre sa fiche
 const argent = v => `${Math.round(Number(v) || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} $`;
-const PUCE_DEVIS = { EN_ATTENTE: ['puce-or', 'En attente d’accord'], REFUSE: ['puce-off', 'Refusé'], EXPIRE: ['puce-off', 'Expiré'] };
+const PUCE_DEVIS = { EN_ATTENTE: ['puce-or', 'En attente d’accord'], REFUSE: ['puce-off', 'Refusé'], EXPIRE: ['puce-off', 'Expiré'], COMMANDE: ['puce-ok', 'Commandé'] };
 const LIBELLE_FACTURE = { EN_ATTENTE: 'En attente', UNPAID: 'Non payée', PAYEE: 'Payée', PAID: 'Payée', ANNULEE: 'Annulée', A_REMBOURSER: 'À rembourser' };
 function ligneDocument(x) {
   const lien = (icone, texte) => `<a class="btn btn-fantome" href="/gestion/facturation.html?facture=${x.id}">${gestion.ico(icone)} ${echapper(texte)}</a>`;

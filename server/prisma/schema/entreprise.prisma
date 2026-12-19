@@ -829,8 +829,15 @@ model CandidatureVote {
 model Commande {
   id                Int       @id @default(autoincrement())
   statut            String    @default("recue") @db.VarChar(12) // recue | preparation | prete | terminee | annulee
-  discordId         String    @map("discord_id") @db.VarChar(22)
-  pseudoDiscord     String    @map("pseudo_discord") @db.VarChar(100)
+  // vides pour une saisie de l'équipe au nom seul : la commande ne se suit alors que dans la gestion
+  discordId         String?   @map("discord_id") @db.VarChar(22)
+  pseudoDiscord     String?   @map("pseudo_discord") @db.VarChar(100)
+  // en_ligne (boutique) | saisie (« Nouvelle commande ») | devis (devis transformé)
+  origine           String    @default("en_ligne") @db.VarChar(8)
+  saisieParId       Int?      @map("saisie_par_id") // compte qui l'a saisie : émetteur proposé à la facturation
+  cleSaisie         String?   @unique @map("cle_saisie") @db.VarChar(64) // contre le double envoi
+  devisId           Int?      @unique @map("devis_id") // devis transformé (factures.id), sans relation Prisma
+  reduction         Int       @default(0) // reprise du devis, sur les articles
   nom               String    @db.VarChar(80) // nom du personnage, saisi
   idUnique          String    @default("") @map("id_unique") @db.VarChar(40) // ID Unique du personnage en jeu, saisi
   reception         String    @db.VarChar(10) // retrait | livraison

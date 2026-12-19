@@ -14,7 +14,9 @@ import { chargerGrades } from '../src/socle/droits.js';
 import { declarerParametres } from '../src/socle/parametres.js';
 import { chargerReglages, definirReglage, reglage } from '../src/socle/reglages.js';
 import { entreprise } from '../src/entreprise/index.js';
-import { annulerCommande, annulerParClient, CLES, changerStatut, creerCommande, facturerCommande, marquerRembourse, modifierCommande } from '../src/entreprise/boutique.js';
+import { annulerCommande, annulerParClient, CLES, changerStatut, creerCommande, creerCommandeEquipe, facturerCommande, marquerRembourse, modifierCommande } from '../src/entreprise/boutique.js';
+import { CLE_COMMISSION, commissionsSemaine } from '../src/entreprise/commission.js';
+import { semaineDe } from '../src/entreprise/verrou-semaine.js';
 import { facturesComptees } from '../src/entreprise/facture.js';
 import { Refus } from '../src/entreprise/refus.js';
 import { debutSemaineParis, jourDeSemaineParis, versDate } from '../src/entreprise/texte.js';
@@ -33,7 +35,8 @@ async function nettoyer() {
   const discords = Object.values(D);
   await prisma.facture.deleteMany({ where: { clientNom: { startsWith: NOM }, avoirDeId: { not: null } } });
   await prisma.facture.deleteMany({ where: { OR: [{ clientNom: { startsWith: NOM } }, { idBot: { startsWith: NOM } }] } });
-  await prisma.commande.deleteMany({ where: { discordId: { in: discords } } });
+  await prisma.commande.deleteMany({ where: { OR: [{ discordId: { in: discords } }, { nom: { startsWith: NOM } }] } });
+  await prisma.employe.deleteMany({ where: { nom: { startsWith: NOM } } });
   await prisma.salonClient.deleteMany({ where: { discordId: { in: discords } } });
   await prisma.catalogueFacture.deleteMany({ where: { nom: { startsWith: NOM } } });
   await prisma.declarationDot.deleteMany({ where: { semaine: VERROU } });
@@ -264,4 +267,44 @@ test('consulter les commandes ne permet pas de les traiter ; « commandes » ne 
   assert.equal(await appeler('gerer', 'PUT', '/api/commandes/reglages', { mode: 'site' }), 403);
   assert.equal((await prisma.commande.findUniqueOrThrow({ where: { id: c.id } })).statut, 'recue', 'rien n’a bougé');
   await termine(c.id);
+});
+
+// ---------- saisie par l'équipe ----------
+const saisie = (cle: string, extra: Record<string, unknown> = {}) => ({ cle, client: 'nom', nom: `${NOM} comptoir`, reception: 'retrait', lignes: [{ articleId: kit, quantite: 2 }, { libre: true, nom: 'Pose', prix: 50, quantite: 1 }], ...extra });
+
+test('saisie par l’équipe : boutique fermée permise, une seule commande par clé, prix du catalogue, aucun client Discord', async () => {
+  await definirReglage(CLES.ouverte, '0');
+  try {
+    const cle = `zz-test-${Date.now()}`;
+    const [a, b] = await Promise.all([creerCommandeEquipe(saisie(cle, { total: 1, prix: 1 }), comptes.gerer!), creerCommandeEquipe(saisie(cle), comptes.gerer!)]);
+    assert.equal(a.id, b.id);
+    const c = await prisma.commande.findUniqueOrThrow({ where: { id: a.id } });
+    assert.deepEqual([c.origine, c.statut, c.discordId, c.total], ['saisie', 'recue', null, 250]);
+    assert.match(JSON.stringify(c.journal), /Saisie par .*\(nom seul\)/);
+    assert.equal(await prisma.commande.count({ where: { cleSaisie: cle } }), 1);
+  } finally { await definirReglage(CLES.ouverte, '1'); }
+});
+
+test('saisie par l’équipe : refusée en mode bot, client et contenu contrôlés par le serveur', { skip: !moduleActif('facturation') }, async () => {
+  await definirReglage(CLES.mode, 'bot');
+  try { await assert.rejects(creerCommandeEquipe(saisie('zz-test-bot-1'), comptes.gerer!), refus(409)); }
+  finally { await definirReglage(CLES.mode, 'site'); }
+  await assert.rejects(creerCommandeEquipe(saisie('zz-test-mauvais-1', { client: 'discord' }), comptes.gerer!), refus(400));
+  await assert.rejects(creerCommandeEquipe(saisie('zz-test-mauvais-2', { lignes: [] }), comptes.gerer!), refus(400));
+  await assert.rejects(creerCommandeEquipe(saisie('x'), comptes.gerer!), refus(400));
+});
+
+test('facture d’une commande saisie : sans Discord, taux figé, commission due à l’émetteur choisi', async () => {
+  const avant = reglage(CLE_COMMISSION);
+  await definirReglage(CLE_COMMISSION, '50');
+  try {
+    const fiche = await prisma.employe.create({ data: { idUnique: 'zzcm', idUniqueNormalise: 'zz-test-cm', prenom: 'Zz', nom: `${NOM} fiche`, gradeCle: GRADES.voir.cle } });
+    const { id: commandeId } = await creerCommandeEquipe(saisie(`zz-test-f-${Date.now()}`), comptes.gerer!);
+    const r = await facturerCommande(commandeId, comptes.gerer!, fiche.id);
+    assert.deepEqual([r.envoyee, 'sansDiscord' in r], [false, true]);
+    const f = await prisma.facture.findUniqueOrThrow({ where: { id: r.id } });
+    assert.deepEqual([f.commissionTaux, f.emetteurId, JSON.stringify(f.details).includes('discordId')], [50, fiche.id, false]);
+    const semaine = semaineDe(f.dateFacture);
+    assert.deepEqual((await commissionsSemaine(semaine)).get(fiche.id), [{ factureId: f.id, montant: 13 }]);
+  } finally { await definirReglage(CLE_COMMISSION, avant); }
 });

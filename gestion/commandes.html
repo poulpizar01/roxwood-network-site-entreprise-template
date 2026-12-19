@@ -23,11 +23,12 @@
     <div class="entete-admin">
       <div>
         <h1 style="margin-bottom:2px;">Commandes</h1>
-        <p style="margin:0;font-size:var(--fs-3);">Les commandes de la boutique. Le client est prévenu dans son salon Discord à chaque étape.</p>
+        <p style="margin:0;font-size:var(--fs-3);">Les commandes de la boutique, passées en ligne ou saisies par l’équipe. Un client relié à Discord est prévenu dans son salon à chaque étape.</p>
       </div>
       <div class="cm-entete-actions">
         <label class="interrupteur reserve-cachee" id="interrupteur-ouverte" data-exige="commandes"><input type="checkbox" id="ouverte"> Commandes ouvertes</label>
         <a class="btn btn-fantome" href="/gestion/facturation.html#catalogue" data-exige="catalogue"><svg class="ico" aria-hidden="true"><use href="#ico-sheet"></use></svg>Articles en vente</a>
+        <button type="button" class="btn btn-or reserve-cachee" id="nouvelle-commande" data-exige="commandes"><svg class="ico" aria-hidden="true"><use href="#ico-plus"></use></svg>Nouvelle commande</button>
       </div>
     </div>
     <div id="zone-message-commandes" role="status"></div>
@@ -95,7 +96,7 @@
     </section>
   </main>
 
-  <!-- Fiche d'une commande : tiroir à droite (plein écran sur téléphone) ; pas de pied : chaque bloc porte ses actions, le ✕ ferme -->
+  <!-- Fiche d'une commande : tiroir à droite (plein écran sur téléphone) ; pied réservé à la saisie : chaque bloc de la fiche porte ses actions, le ✕ ferme -->
   <div class="modale-fond tiroir-fond cache" id="tiroir" data-echap>
     <div class="tiroir tiroir-commande" role="dialog" aria-modal="true" aria-labelledby="t-titre">
       <div class="tiroir-entete">
@@ -103,6 +104,12 @@
         <button type="button" data-fermer aria-label="Fermer"><svg class="ico" aria-hidden="true"><use href="#ico-fermer"></use></svg></button>
       </div>
       <div class="tiroir-corps" id="t-corps"></div>
+      <!-- pied de « Nouvelle commande » seulement : la fiche porte ses actions dans chaque bloc -->
+      <div class="tiroir-pied cache" id="t-pied">
+        <p class="cm-ed-erreur" role="alert" id="nc-erreur" hidden></p>
+        <div class="tiroir-pied-fin"><button type="button" class="btn btn-or" data-creer>Enregistrer la commande</button></div>
+        <p class="nc-pied-aide">Enregistrée au statut « Reçue ». Prix, frais et poids sont relus dans le catalogue par le serveur.</p>
+      </div>
     </div>
   </div>
 

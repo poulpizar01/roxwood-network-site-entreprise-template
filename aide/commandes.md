@@ -4,7 +4,7 @@ rubrique: commandes
 mots-cles: commande, boutique, panier, colonne, historique, fiche, client, statut
 voir-aussi: commandes-avancer, commandes-rembourser
 ---
-Les commandes passées sur la boutique du site arrivent dans {chemin:Commandes}. Le client s'est connecté avec Discord pour commander : il est prévenu dans son salon Discord à chaque étape. Rien n'est payé en ligne : le règlement se fait en jeu, à la réception.
+Les commandes passées sur la boutique du site arrivent dans {chemin:Commandes}. L'équipe en saisit aussi avec [Nouvelle commande] (en jeu, au comptoir, sur Discord), et un devis accepté peut en devenir une. Un client relié à Discord est prévenu dans son salon à chaque étape. Rien n'est payé en ligne : le règlement se fait en jeu, à la réception.
 
 ## Les colonnes
 

@@ -19,7 +19,7 @@ Tout se fait depuis {chemin:Commandes›En cours}. Le client est prévenu sur Di
 ::: etapes
 **Ouvrez la commande** Le bloc **Facture** indique « Pas encore facturée ».
 **Cliquez sur** [Facturer]
-**Confirmez** [Facturer et envoyer] crée la facture avec les articles et la livraison, puis l'envoie dans le salon du client.
+**Confirmez** [Facturer et envoyer] crée la facture avec les articles, la livraison et l'éventuelle réduction du devis d'origine, puis l'envoie dans le salon du client.
 :::
 
 Si la facture n'a pas pu partir sur Discord, la notification le dit : envoyez-la depuis Facturation. Quand le client a payé en jeu, marquez la facture payée dans {chemin:Comptabilité›Facturation} : la carte affiche alors « Facture payée ».

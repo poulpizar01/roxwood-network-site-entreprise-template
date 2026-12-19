@@ -1,7 +1,7 @@
 ---
 titre: Établir un devis et obtenir l'accord du client
 rubrique: facturation
-mots-cles: devis, accord, bon pour accord, transformer en facture, refusé, expiré, valable
+mots-cles: devis, accord, bon pour accord, transformer en facture, transformer en commande, dupliquer, refusé, expiré, valable
 permission: devis
 voir-aussi: facture-creer, demandes-devis
 ---
@@ -12,7 +12,16 @@ Un devis se saisit comme une facture, mais **ne compte ni dans le chiffre d'affa
 
 ## Saisir le devis
 
-Cliquez sur [Nouveau devis] (ou **Établir un devis** depuis une demande). Le formulaire est celui d'une facture, avec « Valable jusqu'au » à la place de la date d'échéance. Terminez par [Ajouter].
+Cliquez sur [Nouveau devis] (ou **Établir un devis** depuis une demande).
+
+::: etapes
+**Choisissez le client** Tapez son nom ou son pseudo Discord et prenez-le dans la liste, ou gardez un nom seul, sans compte Discord. « Nouveau client Discord » demande son identifiant.
+**Ajoutez les articles** Tapez quelques lettres dans « Article du catalogue ou ligne libre », puis Entrée : la quantité, puis Entrée pour revenir à la recherche. Prix et poids restent modifiables. [-Livraison] et [-Réduction] s'ajoutent au besoin.
+**Choisissez la validité** Sans limite, 7, 15 ou 30 jours, ou une autre date. « modifier » ouvre la date et le numéro ; sans numéro saisi, le site en attribue un.
+**Créez** [Créer et demander l'accord] envoie aussitôt le lien au client (s'il a un compte Discord) ; [-Créer seulement] garde le devis. La fiche reste ouverte.
+:::
+
+[-Dupliquer], dans [-Actions], repart d'un devis existant.
 
 ## Obtenir l'accord du client
 
@@ -21,12 +30,20 @@ Les boutons du devis sont dans [-Actions], en bas de sa fiche.
 ::: etapes
 **Envoyez-le** [-Envoyer sur Discord] poste le devis dans le salon du client. Sans salon connu, le site demande son identifiant.
 **Demandez l'accord** [-Demander l'accord du client] envoie un lien personnel. Le client y relit le devis, se connecte avec Discord, puis clique sur « Donner mon accord » ou « Refuser le devis ». Sans date de validité, le lien reste valable 7 jours ; un nouveau lien remplace l'ancien.
-**Il devient facture** Au bon pour accord, la même fiche passe en facture « En attente », datée du jour, et garde son numéro. Une copie du devis lu par le client est conservée.
+**La suite** Au bon pour accord, la même fiche passe en facture « En attente », datée du jour, et garde son numéro — ou devient une commande, selon le réglage (voir plus bas). Une copie du devis lu par le client est conservée.
 :::
 
 ## Accord donné à l'oral ou en jeu
 
 [-Transformer en facture] fait le même passage à la main, après confirmation : le site note que l'accord a été donné hors du site. Ce bouton demande aussi le droit de gérer les factures, puisqu'il en crée une.
+
+::: si module:boutique
+## En faire une commande
+
+[-Transformer en commande] crée une commande « Reçue » avec les articles, les prix et la réduction du devis ; seuls le retrait ou la livraison sont à préciser. Le devis passe à « Commandé » et ne change plus : préparation et facture se gèrent dans {chemin:Commandes}. Ce bouton demande aussi le droit de traiter les commandes, et n'apparaît pas quand les commandes passent par le bot Discord.
+
+Dans l'onglet **Réglages de la facturation**, « Après l'accord du client » peut le faire automatiquement.
+:::
 
 ## Refus et expiration
 

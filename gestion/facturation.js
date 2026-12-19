@@ -52,6 +52,7 @@ const carteChiffre = (libelle, valeur, precision, accent) => `<div class="compta
 // ---------------------------------------------------------------------------
 
 let FACTURE_COURANTE = null;
+let SANS_COMMANDE = "module";      // « module » / « bot » : un devis ne peut pas devenir une commande
 let FACTURES_TOUTES = null;   // celles de la semaine affichée (le serveur filtre sur la date, rechargées à chaque changement de semaine) ; provenance, statut et recherche filtrent côté client
 let FACTURES_SOURCE = "";
 let FACTURES_STATUT = "";
@@ -124,7 +125,7 @@ const STATUTS_PAIEMENT = {
   // avoir d'une commande de la boutique annulée après paiement : la somme reste à rendre au client (page Commandes)
   A_REMBOURSER: ["À rembourser", "puce-alerte"],
   // devis : en attente d'accord (statut EN_ATTENTE), refusé, ou expiré (EN_ATTENTE passé sa date de validité)
-  DEVIS_EN_ATTENTE: ["En attente d’accord", "puce-or"], REFUSE: ["Refusé", "puce-off"], EXPIRE: ["Expiré", "puce-off"],
+  DEVIS_EN_ATTENTE: ["En attente d’accord", "puce-or"], COMMANDE: ["Commandé", "puce-ok"], REFUSE: ["Refusé", "puce-off"], EXPIRE: ["Expiré", "puce-off"],
 };
 const codeStatut = f => estDevis(f) ? (f.expire ? "EXPIRE" : f.statutPaiement === "EN_ATTENTE" ? "DEVIS_EN_ATTENTE" : f.statutPaiement) : f.statutPaiement;
 function badgeStatutFacture(statut) {
@@ -160,6 +161,7 @@ async function chargerFactures() {
     FACTURES_TOUTES = r.factures;
     RIB_DEFAUT = r.ribParDefaut || "";
     COMMISSION_TAUX = r.commission || 0;
+    SANS_COMMANDE = r.sansCommande;
     afficherFactures();
     // plafond du serveur atteint : la liste est coupée, jamais sans le dire
     if (r.tronque) gestion.message("zone-message-factures", "Cette semaine compte plus de 300 documents : seuls les 300 plus récents s’affichent.");
@@ -175,9 +177,9 @@ const COULEURS_STATUT_FILTRE = { "": "var(--text-faint)", attente: "var(--accent
 // filtre provenance : même geste que le statut (select, pas des pilules — design-critique du 2026-10-21, trop de
 // place prise pour un seul choix actif à la fois)
 const LIBELLES_SOURCE_FILTRE = { "": "Toutes les provenances", order: "Commande Discord", monitoring: "Facture en jeu", manuel: "Saisie manuelle", boutique: "Boutique" };
-const LIBELLES_STATUT_DEVIS = { "": "Tous les statuts", attente: "En attente d’accord", refuse: "Refusé", expire: "Expiré" };
-const COULEURS_STATUT_DEVIS = { "": "var(--text-faint)", attente: "var(--accent-dark)", refuse: "var(--erreur)", expire: "var(--erreur)" };
-const CATEGORIES_STATUT_DEVIS = { DEVIS_EN_ATTENTE: "attente", REFUSE: "refuse", EXPIRE: "expire" };
+const LIBELLES_STATUT_DEVIS = { "": "Tous les statuts", attente: "En attente d’accord", refuse: "Refusé", expire: "Expiré", commande: "Commandé" };
+const COULEURS_STATUT_DEVIS = { "": "var(--text-faint)", attente: "var(--accent-dark)", refuse: "var(--erreur)", expire: "var(--erreur)", commande: "var(--ok)" };
+const CATEGORIES_STATUT_DEVIS = { DEVIS_EN_ATTENTE: "attente", REFUSE: "refuse", EXPIRE: "expire", COMMANDE: "commande" };
 
 // onglets « Factures » et « Devis » : une seule liste, un seul tiroir ; chacun garde ses filtres, ses chiffres et ses libellés
 const ONGLETS_FACTURES = {
@@ -229,7 +231,7 @@ function chiffresDevis(lignes) {
   return [
     carteChiffre("En attente d’accord", formaterArgentStats(attente.reduce((s, f) => s + f.total, 0)),
       attente.length ? `${attente.length} devis ${attente.length > 1 ? "envoyés" : "envoyé"}, en attente de réponse` : "Aucun devis en attente de réponse", true),
-    carteChiffre("Refusés ou expirés", String(lignes.length - attente.length), ""),
+    carteChiffre("Refusés ou expirés", String(lignes.filter(f => ["REFUSE", "EXPIRE"].includes(codeStatut(f))).length), ""),
   ];
 }
 
@@ -325,24 +327,36 @@ function actionsFacture(f) {
 // en facture à la main (accord donné à l'oral ou en jeu), le marquer refusé — ou le remettre en attente d'accord s'il l'est.
 // Un devis expiré ne reçoit plus de demande d'accord (f.signable, serveur) : on change sa date de validité d'abord.
 function actionsDevis(f) {
+  if (f.statutPaiement === "COMMANDE") return [];   // figé : la suite se gère dans la commande
   const items = [`<button type="button" class="btn btn-fantome" data-exige="devis" data-facture-discord="${f.id}">${gestion.ico("sync")} Envoyer sur Discord</button>`];
   if (f.signable) items.push(`<button type="button" class="btn btn-fantome" data-exige="devis" data-facture-signature="${f.id}">${gestion.ico("check")} Demander l’accord du client</button>`);
   if (f.statutPaiement === "EN_ATTENTE") {
     // transformer crée une facture : il faut aussi « Gérer les factures » (le serveur l'exige)
     if (peutFacturation("factures")) items.push(`<button type="button" class="btn btn-fantome" data-exige="devis" data-devis-transformer="${f.id}">${gestion.ico("receipt")} Transformer en facture</button>`);
+    if (!SANS_COMMANDE && peutFacturation("commandes")) items.push(`<button type="button" class="btn btn-fantome" data-exige="devis" data-devis-commander="${f.id}">${gestion.ico("list")} Transformer en commande</button>`);
     items.push(`<button type="button" class="btn btn-fantome" data-exige="devis" data-devis-refuser="${f.id}">${gestion.ico("fermer")} Marquer refusé</button>`);
   } else items.push(`<button type="button" class="btn btn-fantome" data-exige="devis" data-devis-remettre="${f.id}">${gestion.ico("sync")} Remettre en attente d’accord</button>`);
+  items.push(`<button type="button" class="btn btn-fantome" data-exige="devis" data-devis-dupliquer="${f.id}">${gestion.ico("sheet")} Dupliquer</button>`);
   return items;
 }
-// pied du tiroir : Aperçu et actions à gauche ; Supprimer et Enregistrer/Ajouter à droite (pas d'Annuler : le ✕ ferme, avec confirmation si saisie)
-function dessinerPiedFacture(f, editable) {
-  // actions sur leur ligne, puis Supprimer et Enregistrer groupés à gauche (même pied que les autres tiroirs)
+// pied du tiroir : total de la saisie, puis Aperçu et actions, puis Supprimer et Enregistrer (pas d'Annuler : le ✕ ferme,
+// avec confirmation si saisie). À la création d'un devis dont on connaît le salon, l'accord se demande d'un seul geste.
+function dessinerPiedFacture(f, editable, emetteurSeul) {
   const actions = [], fin = [];
-  if (f) actions.push(`<button type="button" class="btn btn-fantome" data-pied-apercu>${gestion.ico("sheet")} Aperçu</button>`, gestion.actionsPied(actionsFacture(f)));
-  const droit = (f ? estDevis(f) : CREATION.nature === "devis") ? "devis" : "factures";   // un devis relève de « devis »
-  if (f && f.source === "manuel") fin.push(`<button type="button" class="btn btn-danger" data-exige="${droit}" data-pied-supprimer>${gestion.ico("trash")} Supprimer</button>`);
-  if (editable) fin.push(`<button type="submit" class="btn btn-or" data-exige="${droit}" id="bouton-facture-enregistrer">${f ? "Enregistrer" : "Ajouter"}</button>`);
-  document.getElementById("facture-pied").innerHTML = `${actions.length ? `<div class="tiroir-pied-actions">${actions.join("")}</div>` : ""}${fin.length ? `<div class="tiroir-pied-fin">${fin.join("")}</div>` : ""}`;
+  const gestes = f ? actionsFacture(f) : [];
+  if (f) actions.push(`<button type="button" class="btn btn-fantome" data-pied-apercu>${gestion.ico("sheet")} Aperçu</button>`, gestes.length ? gestion.actionsPied(gestes) : "");
+  const devis = f ? estDevis(f) : CREATION.nature === "devis";
+  const droit = devis ? "devis" : "factures";   // un devis relève de « devis »
+  if (f && f.source === "manuel" && f.statutPaiement !== "COMMANDE") fin.push(`<button type="button" class="btn btn-danger" data-exige="${droit}" data-pied-supprimer>${gestion.ico("trash")} Supprimer</button>`);
+  if (f && (editable || emetteurSeul)) fin.push(`<button type="submit" class="btn btn-or" data-exige="${droit}" id="bouton-facture-enregistrer">Enregistrer</button>`);
+  let html = editable ? `<div class="nd-total"><span id="nd-total-detail"></span><b id="nd-total-montant"></b></div>` : "";
+  if (!f) html += devis && accordDirect()
+    ? `<div class="nd-boutons"><button type="submit" class="btn btn-or" data-exige="devis" data-accord>Créer et demander l’accord</button><button type="submit" class="btn btn-fantome" data-exige="devis">Créer seulement</button></div>`
+    : `<div class="nd-boutons"><button type="submit" class="btn btn-or" data-exige="${droit}">${devis ? "Créer le devis" : "Ajouter la facture"}</button></div>`;
+  if (actions.length) html += `<div class="tiroir-pied-actions">${actions.join("")}</div>`;
+  if (fin.length) html += `<div class="tiroir-pied-fin">${fin.join("")}</div>`;
+  document.getElementById("facture-pied").innerHTML = html;
+  if (editable) majSaisie();
 }
 document.getElementById("factures-liste").addEventListener("click", ev => {
   const bouton = ev.target.closest("[data-facture-voir]");
@@ -367,6 +381,8 @@ document.getElementById("facture-pied").addEventListener("click", ev => {
   if (bouton.dataset.devisTransformer) {
     return actionFactureLigne(Number(bouton.dataset.devisTransformer), "transformer", { libelle: "Devis transformé en facture", confirmation: { texte: "Le client n’a pas donné son accord en ligne : la fiche devient une facture « en attente », datée d’aujourd’hui, et compte dans le chiffre d’affaires. Le lien d’accord envoyé, s’il y en a un, ne sert plus.", titre: "Transformer ce devis en facture ?", bouton: "Transformer en facture" } });
   }
+  if (bouton.dataset.devisCommander) { transformerEnCommande(FACTURES_TOUTES.find(x => x.id === Number(bouton.dataset.devisCommander)) || FACTURE_COURANTE); return; }
+  if (bouton.dataset.devisDupliquer) { ouvrirFactureForm(null, { nature: "devis", demande: null, modele: FACTURE_COURANTE }); return; }
   if (bouton.dataset.devisRefuser) {
     return actionFactureLigne(Number(bouton.dataset.devisRefuser), "refuser", { libelle: "Devis marqué refusé", confirmation: { texte: "Le devis reste dans la liste, « Refusé », et le lien d’accord envoyé ne sert plus. Vous pourrez le remettre en attente d’accord.", titre: "Marquer ce devis refusé ?", bouton: "Marquer refusé" } });
   }
@@ -439,7 +455,7 @@ async function envoyerFactureDiscord(id) {
   actionFactureLigne(id, "discord", { libelle: estDevis(f) ? "Devis envoyé sur Discord" : "Facture envoyée sur Discord", confirmation: null, corps: salonId ? { salonId } : undefined });
 }
 // Demander l'accord du client : un lien personnel, dans le salon de la demande ou du client (demandé s'il n'y en a pas, jamais mémorisé)
-async function demanderAccordDevis(f) {
+async function demanderAccordDevis(f, { sansConfirmer = false } = {}) {
   let salonId;
   if (!f.salonDiscord) {
     salonId = await demanderSalonDiscord({ titre: "Demander l’accord du client", texte: "Ce devis n’est lié à aucun salon : indiquez l’identifiant du salon Discord où envoyer le lien d’accord." });
@@ -447,7 +463,7 @@ async function demanderAccordDevis(f) {
   }
   const validite = f.dateEcheance ? `jusqu’au ${formaterJourFr(f.dateEcheance)}` : "7 jours";
   actionFactureLigne(f.id, "signature", { libelle: "Demande d’accord envoyée", corps: salonId ? { salonId } : undefined,
-    confirmation: { texte: `Un lien personnel, valable ${validite}, est envoyé dans le salon Discord du client. Il y relit le devis, se connecte avec Discord, puis donne son accord ou le refuse ; un nouveau lien remplace l’ancien.`, titre: "Demander l’accord du client ?", bouton: "Envoyer le lien" } });
+    confirmation: sansConfirmer ? null : { texte: `Un lien personnel, valable ${validite}, est envoyé dans le salon Discord du client. Il y relit le devis, se connecte avec Discord, puis donne son accord ou le refuse ; un nouveau lien remplace l’ancien.`, titre: "Demander l’accord du client ?", bouton: "Envoyer le lien" } });
 }
 
 // changer de statut / créer un avoir, depuis le pied de la fiche ouverte : recharge la liste et redessine la fiche
@@ -654,79 +670,6 @@ async function supprimerFactureCourante() {
   }
 }
 
-// saisie manuelle : le total s'affiche en aperçu (sous-total + livraison − réduction en %) mais n'est jamais envoyé,
-// pour qu'il ne puisse jamais contredire les autres montants — c'est le serveur qui le calcule (routes/compta.ts).
-// Liste d'articles de la saisie manuelle (description/quantité/prix unitaire), même principe que order.updated : le
-// montant des articles se calcule depuis ces lignes, il n'est jamais saisi directement. Toujours au moins une ligne à
-// l'écran ; la retirer vide ses champs plutôt que de fermer le formulaire sur une liste vide.
-function creerLigneArticle(a) {
-  const ligne = document.createElement("div");
-  ligne.className = "facture-article-ligne";
-  ligne.innerHTML = `
-    <input type="text" class="facture-article-nom" maxlength="200" autocomplete="off" placeholder="Description" aria-label="Description de l'article" value="${echapper(a?.name || "")}">
-    <input type="number" class="facture-article-qte" min="1" step="1" value="${Number.isInteger(a?.quantity) && a.quantity > 0 ? a.quantity : 1}" aria-label="Quantité">
-    <div class="champ-dollar"><input type="number" class="facture-article-prix" min="0" step="1" value="${Number(a?.unitPrice) || 0}" aria-label="Prix unitaire"></div>
-    <button type="button" class="facture-article-retirer" aria-label="Retirer cet article"><svg class="ico" aria-hidden="true"><use href="#ico-trash"></use></svg></button>`;
-  return ligne;
-}
-function ajouterLigneArticle(focus, a) {
-  const ligne = creerLigneArticle(a);
-  document.getElementById("facture-articles").appendChild(ligne);
-  if (focus) ligne.querySelector(".facture-article-nom").focus();
-}
-// reprend les articles d'une facture existante (modification), ou une ligne vide (création) : toujours au moins une
-// ligne à l'écran
-function remplirArticlesFacture(articles) {
-  const zone = document.getElementById("facture-articles");
-  zone.innerHTML = "";
-  if (Array.isArray(articles) && articles.length) articles.forEach(a => ajouterLigneArticle(false, a));
-  else ajouterLigneArticle(false);
-}
-document.getElementById("bouton-ajouter-article").addEventListener("click", () => ajouterLigneArticle(true));
-document.getElementById("facture-articles").addEventListener("click", ev => {
-  const bouton = ev.target.closest(".facture-article-retirer");
-  if (!bouton) return;
-  const lignes = document.querySelectorAll(".facture-article-ligne");
-  if (lignes.length > 1) bouton.closest(".facture-article-ligne").remove();
-  else bouton.closest(".facture-article-ligne").querySelectorAll("input").forEach(i => { i.value = i.type === "number" ? (i.classList.contains("facture-article-qte") ? "1" : "0") : ""; });
-  majApercuTotalFacture();
-});
-document.getElementById("facture-articles").addEventListener("input", majApercuTotalFacture);
-
-// une ligne sans quantité valide n'entre pas dans le sous-total (même règle que le serveur) : on peut laisser une
-// ligne vide en train d'être remplie sans que l'aperçu affiche un montant qui n'existe pas encore. Le nom, lui,
-// n'est pas obligatoire pour compter : un oubli de libellé ne doit pas faire disparaître une quantité et un prix
-// déjà saisis (le serveur donne un nom par défaut à l'enregistrement).
-function articlesFactureSaisis() {
-  return Array.from(document.querySelectorAll(".facture-article-ligne")).map(ligne => ({
-    name: ligne.querySelector(".facture-article-nom").value.trim(),
-    quantity: Math.round(Number(ligne.querySelector(".facture-article-qte").value)),
-    unitPrice: Math.round(Number(ligne.querySelector(".facture-article-prix").value)) || 0,
-  }));
-}
-function articlesFactureValides() {
-  return articlesFactureSaisis().filter(a => Number.isInteger(a.quantity) && a.quantity > 0);
-}
-
-// La réduction se saisit en pourcentage (même principe que order.updated, discountPercent) : plus simple à donner de
-// tête (« 10 % ») qu'un montant en dollars qu'il faudrait recalculer à chaque changement du montant des articles.
-function majApercuTotalFacture() {
-  const n = id => Number(document.getElementById(id).value) || 0;
-  const sousTotal = articlesFactureValides().reduce((s, a) => s + a.quantity * a.unitPrice, 0);
-  const livraison = n("facture-livraison"), pourcentage = n("facture-reduction");
-  const reduction = Math.round(sousTotal * pourcentage / 100);
-  document.getElementById("facture-apercu-articles-ligne").classList.remove("cache");
-  document.getElementById("facture-apercu-livraison-ligne").classList.remove("cache");
-  document.getElementById("facture-apercu-articles").textContent = formaterArgentStats(sousTotal);
-  document.getElementById("facture-apercu-livraison").textContent = formaterArgentStats(livraison);
-  document.getElementById("facture-apercu-reduction-ligne").classList.toggle("cache", !reduction);
-  document.getElementById("facture-apercu-reduction-libelle").textContent = `Réduction (${pourcentage} %)`;
-  document.getElementById("facture-apercu-reduction").textContent = "-" + formaterArgentStats(reduction);
-  document.getElementById("facture-total-apercu").textContent = formaterArgentStats(sousTotal + livraison - reduction);
-  dessinerCommission();
-}
-["facture-livraison", "facture-reduction"].forEach(id => document.getElementById(id).addEventListener("input", majApercuTotalFacture));
-
 // récapitulatif d'une facture reçue du bot (montants non modifiables) : valeurs du serveur, jamais recalculées côté
 // client ; la ventilation (sous-total/livraison/réduction) n'a de sens que pour une commande Discord — un paiement
 // constaté en jeu (monitoring) n'a ni livraison ni réduction, sous-total = total
@@ -778,7 +721,8 @@ function dessinerCommission() {
     // en cours de saisie, le montant suit les articles et la réduction ; sinon celui du serveur (figé si la semaine l'est)
     const sousTotal = articlesFactureValides().reduce((s, a) => s + a.quantity * a.unitPrice, 0);
     const reduction = Math.round(sousTotal * (Number(document.getElementById("facture-reduction").value) || 0) / 100);
-    const montant = saisie && !c?.verrouillee ? Math.round((sousTotal - reduction) * Math.round(taux * 10) / 1000) : c?.montant ?? 0;
+    const enSaisie = !document.getElementById("facture-saisie").classList.contains("cache");
+    const montant = enSaisie && saisie && !c?.verrouillee ? Math.round((sousTotal - reduction) * Math.round(taux * 10) / 1000) : c?.montant ?? 0;
     const annulee = c?.annulee;
     const valeur = id === null ? "Aucune" : annulee ? "Annulée" : formaterArgentStats(montant);
     const note = id === null ? `Aucun émetteur choisi.${saisie && !c?.verrouillee ? ` Choisissez-en un pour lui verser ${pourcentFr(taux)} (taux de cette facture).` : ""}`
@@ -798,11 +742,10 @@ champDateFr(document.getElementById("facture-date"));
 champDateFr(document.getElementById("facture-echeance"));
 
 // Ouvre le panel pour créer (id absent), consulter ou modifier (id présent) une facture — même panel, comme la fiche
-// employé de Ressources humaines (gestion/rh.js, ouvrirFicheEmploye). Tous les champs ne sont éditables qu'à la
-// création ou sur une facture saisie à la main et qui n'est pas elle-même un avoir (routes/compta.ts) : une facture
-// reçue du bot (commande Discord, facture en jeu) ou un avoir s'affiche entièrement en lecture seule.
+// employé de Ressources humaines (gestion/rh.js, ouvrirFicheEmploye). Saisie (facturation-saisie.js) à la création ou sur
+// une facture saisie à la main qui n'est ni un avoir ni un devis devenu commande (routes/compta.ts) ; sinon lecture.
 // ce que la création en cours établit : une facture ou un devis, éventuellement pour une demande (bouton « Établir un devis » /
-// « Facturer directement » de la page Demandes : ?nouveau=devis&demande=<id>)
+// « Facturer directement » de la page Demandes : ?nouveau=devis&demande=<id>) ou d'après un modèle (« Dupliquer »)
 let CREATION = { nature: "facture", demande: null };
 async function ouvrirFactureForm(id, creation = { nature: "facture", demande: null }) {
   gestion.message("zone-message-modale-facture", "");
@@ -814,20 +757,13 @@ async function ouvrirFactureForm(id, creation = { nature: "facture", demande: nu
   FACTURE_COURANTE = f;
   CREATION = creation;
   const devis = f ? estDevis(f) : creation.nature === "devis";
-  // mêmes champs, autres mots : un devis est une facture sous un autre nom (« valable jusqu'au » = la date d'échéance)
-  const libelle = (selecteur, html) => { document.querySelector(selecteur).innerHTML = html; };
-  libelle('label[for="facture-numero"]', `N° de ${devis ? "devis" : "facture"} <small>facultatif</small>`);
-  libelle('label[for="facture-date"]', `Date ${devis ? "du devis" : "de la facture"}`);
-  libelle('label[for="facture-echeance"]', `${devis ? "Valable jusqu’au" : "Date d’échéance"} <small>facultatif</small>`);
-  libelle("#facture-lecture-numero-libelle", `N° de ${devis ? "devis" : "facture"}`);
-  libelle("#facture-lecture-date-libelle", `Date ${devis ? "du devis" : "de la facture"}`);
-  libelle("#facture-lecture-echeance-libelle", devis ? "Valable jusqu’au" : "Date d’échéance");
+  const commande = f?.statutPaiement === "COMMANDE";
+  // un avoir reprend tels quels les montants qu'il annule ; il faut aussi le droit de gérer ce que c'est (devis ou facture)
+  const editable = (!f || (f.source === "manuel" && !f.avoirDeId && !commande)) && peutFacturation(devis ? "devis" : "factures");
+
   noteContratFacture(f?.contratId ? { debut: f.periodeDebut?.slice(0, 10), fin: f.periodeFin?.slice(0, 10) } : null);
   etatSignatureFacture(f);
-  // un avoir n'est pas modifiable : il reprend tels quels les montants qu'il annule (server/src/entreprise/routes/compta.ts)
-  // modifiable : saisie manuelle (jamais un avoir), et le droit de gérer ce que c'est (devis ou facture) ; sinon en lecture
-  const editable = (!f || (f.source === "manuel" && !f.avoirDeId)) && peutFacturation(devis ? "devis" : "factures");
-
+  banniereCommande(f);
   document.getElementById("titre-modale-facture-form").textContent = f ? `${devis ? "Devis" : "Facture"} ${numeroDocument(f)}` : devis ? "Nouveau devis" : "Nouvelle facture";
 
   // provenance, détail de la source et statut : seulement pour une facture existante
@@ -842,65 +778,39 @@ async function ouvrirFactureForm(id, creation = { nature: "facture", demande: nu
   const noteAvoir = f?.avoirDeId ? `Avoir émis pour la facture n° ${f.avoirDeId}.` : f?.avoirEmis ? "Un avoir a été émis pour cette facture." : "";
   document.getElementById("facture-note-avoir").textContent = noteAvoir;
   document.getElementById("facture-note-avoir").classList.toggle("cache", !noteAvoir);
-  document.getElementById("facture-aide-saisie").classList.toggle("cache", !!f);
-  if (!f) document.getElementById("facture-aide-saisie").innerHTML = aideSaisieFacture(creation);
 
-  // client / n° : éditables (création, ou facture manuelle), texte simple sinon (le serveur les ignorerait de toute
-  // façon pour une facture reçue du bot)
-  document.getElementById("facture-identite-edition").classList.toggle("cache", !editable);
-  document.getElementById("facture-identite-lecture").classList.toggle("cache", editable);
-  document.getElementById("facture-client").value = f?.clientNom || creation.demande?.entrepriseNom || creation.demande?.nom || "";
-  document.getElementById("facture-client").required = editable;
-  document.getElementById("facture-numero").value = f?.numeroFacture || "";
-  if (!editable) {
-    document.getElementById("facture-lecture-client").textContent = f.clientNom || "Client inconnu";
-    document.getElementById("facture-lecture-numero").textContent = f.numeroFacture || "—";
-  }
-
-  // dates : éditables comme client/n° ci-dessus (lecture seule sur une facture reçue du bot ou un avoir)
   document.querySelectorAll("#formulaire-facture .champ-erreur").forEach(p => p.classList.add("cache"));
-  document.getElementById("facture-dates-edition").classList.toggle("cache", !editable);
-  document.getElementById("facture-dates-lecture").classList.toggle("cache", editable);
-  document.getElementById("facture-date").value = jourParisISOFacture(f ? new Date(f.dateFacture) : new Date());
-  document.getElementById("facture-echeance").value = f?.dateEcheance || "";
+  document.getElementById("facture-saisie").classList.toggle("cache", !editable);
+  document.getElementById("facture-lecture").classList.toggle("cache", editable);
   // le RIB figure sur une facture, pas sur un devis : un devis reçoit le RIB par défaut du serveur et le garde en devenant facture
   document.getElementById("facture-rib-edition").classList.toggle("cache", !editable || devis);
   document.getElementById("facture-rib").value = f ? f.rib || "" : RIB_DEFAUT;
-  if (!editable) {
-    document.getElementById("facture-lecture-date").textContent = formaterJourFr(f.dateFacture);
-    document.getElementById("facture-lecture-echeance").textContent = f.dateEcheance ? formaterJourFr(f.dateEcheance) : "—";
+  document.querySelector(".facture-total-apercu-bloc").classList.toggle("cache", editable);
+  if (editable) ouvrirSaisie(f, creation);
+  else {
+    const texte = (idChamp, v) => { document.getElementById(idChamp).textContent = v; };
+    texte("facture-lecture-numero-libelle", `N° de ${devis ? "devis" : "facture"}`);
+    texte("facture-lecture-date-libelle", `Date ${devis ? "du devis" : "de la facture"}`);
+    texte("facture-lecture-echeance-libelle", devis ? "Valable jusqu’au" : "Date d’échéance");
+    texte("facture-lecture-client", f.clientNom || "Client inconnu");
+    texte("facture-lecture-numero", f.numeroFacture || "—");
+    texte("facture-lecture-date", formaterJourFr(f.dateFacture));
+    texte("facture-lecture-echeance", f.dateEcheance ? formaterJourFr(f.dateEcheance) : "—");
+    document.getElementById("facture-articles-lecture").innerHTML = tableArticlesFacture((f.details || {}).articles) || `<p class="champ-aide">Aucun article détaillé.</p>`;
+    remplirRecapitulatifLecture(f);
   }
+  // facture d'une commande : rien ne se modifie ici, sauf son émetteur (rempli à la facturation, dans Commandes)
+  const emetteurSeul = !!f && f.source === "boutique" && !f.avoirDeId && !f.avoirEmis && !!f.commission?.taux && !f.commission.verrouillee && peutFacturation("factures");
+  await preparerCommission(f, !devis && !f?.avoirEmis && (editable || emetteurSeul || (!!f && f.source === "boutique" && !f.avoirDeId && !!f.commission?.taux && peutFacturation("factures"))));
 
-  // articles : lignes éditables (création, ou facture manuelle) ou tableau en lecture (commande Discord, bot)
-  document.getElementById("facture-articles-edition").classList.toggle("cache", !editable);
-  document.getElementById("facture-articles-lecture").classList.toggle("cache", editable);
-  remplirArticlesFacture((f?.details || {}).articles);
-  if (!editable) document.getElementById("facture-articles-lecture").innerHTML = tableArticlesFacture((f.details || {}).articles) || `<p class="champ-aide">Aucun article détaillé.</p>`;
-
-  // livraison et réduction : éditables (création, ou facture manuelle) seulement
-  document.getElementById("facture-fieldset-montants").classList.toggle("cache", !editable);
-  document.getElementById("facture-livraison").value = f ? f.livraison : 0;
-  // réduction saisie en pourcentage ; reconstituée depuis le montant enregistré et le sous-total, pour ne pas perdre
-  // le pourcentage d'origine en rouvrant la facture
-  document.getElementById("facture-reduction").value = f && f.sousTotal ? Math.round((f.reduction / f.sousTotal) * 100) : 0;
-  if (editable) majApercuTotalFacture(); else remplirRecapitulatifLecture(f);
-  await preparerCommission(f, editable && !devis && !f?.avoirEmis);
-
-  dessinerPiedFacture(f, editable);
+  dessinerPiedFacture(f, editable, emetteurSeul);
 
   document.getElementById("modale-facture-form").classList.remove("cache");
-  (editable ? document.getElementById("facture-client") : document.getElementById("fermer-modale-facture-form")).focus();
+  (editable && !f ? document.querySelector("#nd-client input") || document.getElementById("nd-article") : document.getElementById("fermer-modale-facture-form")).focus();
 }
 function fermerModaleFactureForm() { document.getElementById("modale-facture-form").classList.add("cache"); }
 document.getElementById("bouton-nouvelle-facture").addEventListener("click", () => ouvrirFactureForm(null));
 document.getElementById("bouton-nouveau-devis").addEventListener("click", () => ouvrirFactureForm(null, { nature: "devis", demande: null }));
-// texte d'aide de la saisie (création seulement) : ce que ça crée, et pour qui
-function aideSaisieFacture({ nature, demande }) {
-  const pour = demande ? ` pour la demande de <b>${echapper(demande.nom)}</b>${demande.entrepriseNom ? ` (${echapper(demande.entrepriseNom)})` : ""}` : "";
-  if (nature === "devis") return `${demande ? `Devis${pour}.` : "Devis saisi à la main."} Il ne compte ni dans le chiffre d’affaires ni dans les quotas : seule la facture qu’il deviendra comptera.`;
-  if (!demande) return "Saisie manuelle : n'affecte pas les commandes Discord ni les factures reçues du bot. Elle est créée « en attente » ; vous la marquerez payée ou annulée depuis son détail.";
-  return `Facture${pour}. Elle est créée « en attente » ; vous la marquerez payée ou annulée depuis son détail.`;
-}
 document.getElementById("fermer-modale-facture-form").addEventListener("click", fermerModaleFactureForm);
 document.getElementById("modale-facture-form").addEventListener("click", (ev) => { if (ev.target.id === "modale-facture-form") fermerModaleFactureForm(); });
 
@@ -908,24 +818,15 @@ document.getElementById("formulaire-facture").addEventListener("submit", async (
   ev.preventDefault();
   gestion.message("zone-message-modale-facture", "");
   document.querySelectorAll("#formulaire-facture .champ-erreur").forEach(p => p.classList.add("cache"));
-  const dateFacture = document.getElementById("facture-date").value;
-  if (!dateFacture) {
-    document.getElementById("erreur-facture-date").classList.remove("cache");
-    document.getElementById("facture-date").focus();
-    return;
-  }
-  const corps = {
-    dateFacture,
-    dateEcheance: document.getElementById("facture-echeance").value,
-    numeroFacture: document.getElementById("facture-numero").value.trim(),
-    clientNom: document.getElementById("facture-client").value.trim(),
-    articles: articlesFactureSaisis(),
-    livraison: document.getElementById("facture-livraison").value,
-    reductionPourcentage: document.getElementById("facture-reduction").value,
-  };
+  const editable = !document.getElementById("facture-saisie").classList.contains("cache");
+  const corps = editable ? corpsSaisie() : {};
+  if (!corps) return;   // la saisie a dit quoi compléter
   const emetteur = document.getElementById("facture-emetteur");
   if (!document.getElementById("facture-emetteur-champ").classList.contains("cache") && !emetteur.disabled) corps.emetteurId = Number(emetteur.value) || null;
   if (!document.getElementById("facture-rib-edition").classList.contains("cache")) corps.rib = document.getElementById("facture-rib").value.trim();
+  const accord = ev.submitter?.hasAttribute("data-accord");
+  const boutons = [...document.querySelectorAll('#facture-pied button[type="submit"]')];
+  boutons.forEach(b => { b.disabled = true; });
   try {
     if (FACTURE_COURANTE) {
       await socle.api(`/api/compta/factures/${FACTURE_COURANTE.id}`, { method: "PATCH", body: corps });
@@ -933,16 +834,88 @@ document.getElementById("formulaire-facture").addEventListener("submit", async (
       await Promise.all([ouvrirFactureForm(FACTURE_COURANTE.id), chargerFactures()]);
     } else {
       const devis = CREATION.nature === "devis";
-      await socle.api("/api/compta/factures", { method: "POST", body: { ...corps, nature: CREATION.nature, demandeId: CREATION.demande?.id } });
+      const { id } = await socle.api("/api/compta/factures", { method: "POST", body: { ...corps, nature: CREATION.nature, demandeId: CREATION.demande?.id } });
       gestion.notifier(devis ? "Devis créé ✓" : "Facture ajoutée ✓");
-      fermerModaleFactureForm();
       choisirOnglet(devis ? "devis" : "factures");   // le document créé se retrouve dans sa liste
-      chargerFactures();
+      await chargerFactures();
+      await ouvrirFactureForm(id);   // sa fiche reste ouverte : aperçu, envoi, accord
+      // un envoi qui échoue laisse le devis créé : l'erreur s'affiche dans sa fiche, à relancer depuis « Actions »
+      if (accord && FACTURE_COURANTE) await demanderAccordDevis(FACTURE_COURANTE, { sansConfirmer: true });
     }
   } catch (e) {
     gestion.message("zone-message-modale-facture", e.message);
+  } finally {
+    boutons.forEach(b => { b.disabled = false; });
   }
 });
+
+// devis devenu commande : bandeau en tête de sa fiche
+function banniereCommande(f) {
+  const zone = document.getElementById("facture-commande"), c = f?.commande;
+  zone.classList.toggle("cache", !c);
+  zone.innerHTML = c ? `<strong>Transformé en commande n° ${echapper(c.numero)}</strong>
+    <p>Le ${echapper(formaterJourFr(c.le))}${c.par ? ` par ${echapper(c.par)}` : ", après l’accord du client"}. Le devis est figé : la suite (préparation, facture) se gère dans la commande.</p>
+    ${peutFacturation("commandes-voir") ? `<a class="btn btn-fantome btn-petit" href="commandes.html?commande=${Number(c.id)}">Voir la commande</a>` : ""}` : "";
+}
+
+// « Transformer en commande » : accord donné hors du site ; on ne demande que ce que le devis ne dit pas (la réception)
+function transformerEnCommande(f) {
+  const numero = numeroDocument(f), nb = (f.details?.articles || []).length;
+  const pc = f.sousTotal ? Math.round(f.reduction / f.sousTotal * 100) : 0;
+  const avant = document.activeElement;
+  const fond = document.createElement("div");
+  fond.className = "modale-fond modale-compacte";
+  fond.innerHTML = `<div class="modale modale-compacte" style="max-width:480px;" role="dialog" aria-modal="true" aria-labelledby="tc-titre">
+    <div class="modale-entete"><h2 class="modale-titre" id="tc-titre">Transformer le devis ${echapper(numero)} en commande ?</h2><button type="button" data-non aria-label="Fermer">${gestion.ico("fermer")}</button></div>
+    <p class="tc-resume">Une commande « Reçue » est créée pour <b>${echapper(f.clientNom) || "ce client"}</b> avec ${nb > 1 ? `les ${nb} articles` : "l’article"} et les prix du devis${pc ? `, réduction de ${pc}\u00a0% comprise` : ""} : <b class="nowrap">${formaterArgentStats(f.total)}</b>.</p>
+    <p class="champ-aide tc-client">${f.clientDiscord ? `@${echapper(f.clientDiscord)} suivra la commande dans « Mes commandes » et reçoit un message dans son salon Discord.`
+      : f.demandeId ? "Le client de la demande suivra la commande dans « Mes commandes » et reçoit un message dans son salon Discord."
+      : "Client sans compte Discord (devis saisi à la main) : la commande se suivra dans la gestion seulement."}</p>
+    <div class="champ"><span class="label-champ fr-label" id="tc-rec">Réception</span>
+      <div class="segment-mode" role="radiogroup" aria-labelledby="tc-rec">
+        <button type="button" class="segment-mode-bouton" role="radio" data-reception="retrait">Retrait sur place</button>
+        <button type="button" class="segment-mode-bouton" role="radio" data-reception="livraison">Livraison</button></div></div>
+    <div class="champ"><label for="tc-precision">Précision <small>facultatif</small></label><input type="text" id="tc-precision" maxlength="500" placeholder="Ex. heure de passage">
+      <p class="champ-aide">Livraison : les frais du devis (${formaterArgentStats(f.livraison)}) sont repris tels quels. Le devis passe à « Commandé » et ne peut plus devenir une facture : elle se fera depuis la commande.</p></div>
+    <p class="champ-erreur cache" id="tc-erreur" role="alert"></p>
+    <button type="button" class="btn btn-or tc-creer" data-oui>Créer la commande</button>
+  </div>`;
+  let reception = f.livraison > 0 ? "livraison" : "retrait";
+  const choisir = () => fond.querySelectorAll("[data-reception]").forEach(b => { const actif = b.dataset.reception === reception; b.classList.toggle("actif", actif); b.setAttribute("aria-checked", String(actif)); });
+  const fermer = () => { document.removeEventListener("keydown", clavier, true); fond.remove(); verrouillerDefilement(false); avant?.focus?.(); };
+  const clavier = e => {
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); fermer(); }
+    else if (e.key === "Tab") {
+      e.preventDefault();
+      const items = [...fond.querySelectorAll("button, input")], i = items.indexOf(document.activeElement);
+      items[(i + (e.shiftKey ? -1 : 1) + items.length) % items.length].focus();
+    }
+  };
+  fond.addEventListener("click", async e => {
+    if (e.target === fond || e.target.closest("[data-non]")) return fermer();
+    const r = e.target.closest("[data-reception]");
+    if (r) { reception = r.dataset.reception; choisir(); return; }
+    const oui = e.target.closest("[data-oui]");
+    if (!oui) return;
+    oui.disabled = true;
+    try {
+      const c = await socle.api(`/api/compta/factures/${f.id}/commander`, { method: "POST", body: { reception, precision: fond.querySelector("#tc-precision").value } });
+      fermer();
+      gestion.notifier(`Commande n° ${c.numero} créée ✓`);
+      await chargerFactures();
+      await ouvrirFactureForm(f.id);
+    } catch (err) {
+      oui.disabled = false;
+      const erreur = fond.querySelector("#tc-erreur");
+      erreur.textContent = err.message; erreur.classList.remove("cache");
+    }
+  });
+  document.addEventListener("keydown", clavier, true);
+  document.body.append(fond);
+  choisir();
+  verrouillerDefilement(true);
+  fond.querySelector("[data-reception].actif").focus();
+}
 
 // lecture confirmée par le client (connexion Discord) : qui et quand ; ou lien envoyé, en attente. Un devis dit où il en est (lien
 // d'accord envoyé, refusé, expiré) ; la facture née d'un devis dit d'où elle vient, avec un lien vers sa demande.
@@ -1029,7 +1002,7 @@ const SOUS_TITRES = {
   factures: "Commande Discord et facture constatée en jeu (reçues du bot), et saisie à la main.",
   devis: "Devis saisis à la main ou établis depuis une demande, avec l’accord du client.",
   catalogue: "Les prestations proposées dans les factures et les devis (et, avec la boutique, ses articles en vente).",
-  reglages: "Le RIB proposé sur chaque nouvelle facture, et la commission de qui l’émet.",
+  reglages: "Ce que portent les nouvelles factures, ce que devient un devis accepté, et la commission de qui émet une facture.",
 };
 function choisirOnglet(nom) {
   document.getElementById("facturation-sous-titre").textContent = SOUS_TITRES[nom];
@@ -1047,26 +1020,73 @@ function choisirOnglet(nom) {
   if (nom === "reglages") chargerReglagesFacturation();
 }
 
-// ---- Réglages : le RIB proposé sur chaque nouvelle facture ----
+// ---- Réglages : RIB, ce que devient un devis accepté, commission ----
 let RIB_DEFAUT = "";   // dernier RIB par défaut connu (venu de la liste, ou de l'onglet Réglages)
+let REGLAGES = null;   // ce qui est enregistré : pour dire ce qui ne l'est pas encore
+let SUITE_CHOISIE = "facture";
+const PANNEAU_REGLAGES = document.getElementById("panneau-reglages");
+function changementsReglages() {
+  if (!REGLAGES) return [];
+  const liste = [];
+  if (document.getElementById("reglages-rib").value.trim() !== REGLAGES.rib) liste.push("RIB par défaut");
+  if (SUITE_CHOISIE !== REGLAGES.suiteAccord) liste.push("devis");
+  if (Number(document.getElementById("reglages-commission").value) !== REGLAGES.commission) liste.push("commission");
+  return liste;
+}
+function majReglages() {
+  const rib = document.getElementById("reglages-rib").value.trim();
+  document.getElementById("fr-rib-apercu").innerHTML = rib ? `Sur la facture : RIB <b>${echapper(formaterRib(rib))}</b>` : "Aucun RIB sur la facture";
+  const taux = Number(document.getElementById("reglages-commission").value) || 0;
+  document.getElementById("fr-exemple").innerHTML = taux > 0
+    ? `Exemple : facture de <b>1\u00a0000\u00a0$</b> d’articles après réduction, hors livraison → <b>${formaterArgentStats(Math.round(taux * 10))}</b> pour l’émetteur. À 0\u00a0%, aucune commission.`
+    : "À 0\u00a0%, aucune commission.";
+  // « commande » impossible : le choix enregistré est gardé, le devis accepté crée la facture tant que cela dure
+  const raison = REGLAGES?.sansCommande;
+  document.querySelectorAll("#fr-suite-choix [data-suite]").forEach(b => {
+    const actif = b.dataset.suite === (raison ? "facture" : SUITE_CHOISIE);
+    b.classList.toggle("actif", actif); b.setAttribute("aria-checked", String(actif));
+    b.disabled = !!raison && b.dataset.suite === "commande";
+  });
+  document.getElementById("fr-suite-aide").classList.toggle("cache", !!raison);
+  const zone = document.getElementById("fr-impossible");
+  zone.classList.toggle("cache", !raison);
+  zone.innerHTML = !raison ? "" : `<strong>Créer une commande : impossible pour le moment</strong>
+    <p>${raison === "bot" ? "Les commandes passent par le bot Discord (Réglages des commandes)." : "La boutique est désactivée sur ce site."}${REGLAGES.suiteAccord === "commande" ? ` Votre choix « Créer une commande » est gardé : tant que cela dure, un devis accepté crée la facture, et le choix reprend dès que ${raison === "bot" ? "les commandes repassent par le site" : "la boutique est réactivée"}.` : " Un devis accepté crée la facture."}</p>
+    ${raison === "bot" && peutFacturation("commandes-parametrer") ? '<a class="btn btn-fantome btn-petit" href="commandes.html#reglages">Réglages des commandes</a>' : ""}`;
+  const changes = changementsReglages(), etat = document.getElementById("fr-etat");
+  etat.textContent = changes.length ? `Pas encore enregistré : ${changes.join(", ")}.` : "Enregistré.";
+  etat.classList.toggle("fr-modifie", !!changes.length);
+}
 function afficherReglagesFacturation(r) {
-  RIB_DEFAUT = r.rib; COMMISSION_TAUX = r.commission;
+  RIB_DEFAUT = r.rib; COMMISSION_TAUX = r.commission; SANS_COMMANDE = r.sansCommande;
+  REGLAGES = r; SUITE_CHOISIE = r.suiteAccord;
   document.getElementById("reglages-rib").value = RIB_DEFAUT;
   document.getElementById("reglages-commission").value = COMMISSION_TAUX;
+  document.getElementById("fr-taux-lu").textContent = pourcentFr(COMMISSION_TAUX);
+  majReglages();
 }
 async function chargerReglagesFacturation() {
+  if (changementsReglages().length) return;   // saisie en cours : on ne l'écrase pas en revenant sur l'onglet
   gestion.message("zone-message-reglages-facturation", "");
   // le taux change des salaires : sans « Gérer la paie », il se lit seulement (le serveur le refuse de toute façon)
   const paie = !!MOI && socle.peut(MOI, "paie");
+  document.getElementById("fr-taux").classList.toggle("cache", !paie);
   document.getElementById("reglages-commission").readOnly = !paie;
   document.getElementById("reglages-commission-droit").classList.toggle("cache", paie);
   try { afficherReglagesFacturation(await socle.api("/api/compta/facturation/reglages")); }
   catch (e) { gestion.message("zone-message-reglages-facturation", `Impossible de charger les réglages : ${String(e.message).replace(/[.]+$/, "")}. Rechargez la page.`); }
 }
+PANNEAU_REGLAGES.addEventListener("input", majReglages);
+document.getElementById("fr-suite-choix").addEventListener("click", e => {
+  const b = e.target.closest("[data-suite]");
+  if (b && !REGLAGES?.sansCommande) { SUITE_CHOISIE = b.dataset.suite; majReglages(); }
+});
+PANNEAU_REGLAGES.querySelector("[data-fr-catalogue]").addEventListener("click", e => { e.preventDefault(); document.querySelector('[data-facturation-onglet="catalogue"]').click(); });
+addEventListener("beforeunload", e => { if (changementsReglages().length) e.preventDefault(); });
 document.getElementById("formulaire-reglages-facturation").addEventListener("submit", async (ev) => {
   ev.preventDefault();
   gestion.message("zone-message-reglages-facturation", "");
-  const corps = { rib: document.getElementById("reglages-rib").value };
+  const corps = { rib: document.getElementById("reglages-rib").value, suiteAccord: SUITE_CHOISIE };
   const champ = document.getElementById("reglages-commission");
   if (!champ.readOnly) {
     const taux = champ.value === "" ? NaN : Number(champ.value);
@@ -1097,10 +1117,6 @@ function lirePoidsPrestation() {
   if (!/^\d*(?:[,.]\d{1,3})?$/.test(saisi)) return NaN;
   const grammes = Math.round(Number(saisi.replace(",", ".")) * 1000);
   return grammes > 0 && grammes <= 2_147_483_647 ? grammes : NaN;
-}
-function remplirSelectCatalogue() {
-  const select = $c("facture-catalogue-choix");
-  select.innerHTML = `<option value="">Depuis le catalogue…</option>${CATALOGUE.map(a => `<option value="${a.id}">${echapper(a.nom)} — ${formaterArgentStats(a.prix)}</option>`).join("")}`;
 }
 const pucePrestation = a => !CATALOGUE_INFO.boutique ? "" : !a.enBoutique ? `<span class="puce puce-masquee">${SANS_FACTURES ? "Pas en vente" : "Factures seulement"}</span>` : a.disponible ? '<span class="puce puce-ok">En vente</span>' : '<span class="puce puce-alerte">Indisponible</span>';
 // une carte par prestation, dans l'ordre de la boutique (même balisage que les services de la Vitrine)
@@ -1140,7 +1156,7 @@ const initOrdreCatalogue = () => triable($c("catalogue-liste"), { ligne: ".vitri
   try {
     await socle.api("/api/compta/catalogue/ordre", { method: "PUT", body: { ids } });
     CATALOGUE.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
-    dessinerCatalogue(Number(item.dataset.id)); remplirSelectCatalogue();
+    dessinerCatalogue(Number(item.dataset.id));
     gestion.notifier(CATALOGUE_INFO.boutique ? "Ordre enregistré : la boutique suit le même." : "Ordre enregistré.");
   } catch (e) { gestion.notifier(e.message, "erreur"); chargerCatalogue(); }
 } });
@@ -1148,10 +1164,10 @@ async function chargerCatalogue() {
   try {
     const r = await socle.api("/api/compta/catalogue");
     CATALOGUE = r.catalogue || []; CATEGORIES = r.categories || []; CATALOGUE_INFO = { boutique: r.boutique, stockage: r.stockage };
-    $c("catalogue-aide").textContent = r.boutique ? "L’ordre est celui de la boutique et de la liste « Depuis le catalogue… » des factures. Une prestation qui ne se vend pas en ligne reste ici pour les factures."
-      : "L’ordre est celui de la liste « Depuis le catalogue… » des factures. Chaque prestation remplit le nom et le prix d’un article ; l’article reste modifiable ensuite.";
+    $c("catalogue-aide").textContent = r.boutique ? "L’ordre est celui de la boutique et de la recherche d’articles des factures et devis. Une prestation qui ne se vend pas en ligne reste ici pour les factures."
+      : "L’ordre est celui de la recherche d’articles des factures et devis. Chaque prestation remplit le nom et le prix d’un article ; l’article reste modifiable ensuite.";
     if (SANS_FACTURES) $c("catalogue-aide").textContent = "L’ordre est celui de la boutique. Un article qui n’est pas en vente reste ici.";
-    dessinerCatalogue(); remplirSelectCatalogue();
+    dessinerCatalogue();
     if (PRESTATION) { PRESTATION = CATALOGUE.find(a => a.id === PRESTATION.id) || null; photoPrestation(); }
   } catch (e) { gestion.message("zone-message-catalogue", `Impossible de charger le catalogue : ${String(e.message).replace(/[.]+$/, "")}. Rechargez la page.`); }
 }
@@ -1269,19 +1285,6 @@ $c("prestation-supprimer").addEventListener("click", async () => {
 });
 $c("catalogue-liste").addEventListener("click", e => { const b = e.target.closest("[data-prestation]"); if (b) ouvrirPrestation(Number(b.dataset.prestation)); });
 $c("bouton-nouvelle-prestation").addEventListener("click", () => ouvrirPrestation(null));
-ameliorerSelect(document.getElementById("facture-catalogue-choix"));
-document.getElementById("facture-catalogue-choix").addEventListener("change", e => {
-  const id = Number(e.target.value);
-  e.target.value = "";
-  const a = CATALOGUE.find(c => c.id === id);
-  if (a) {
-    // la ligne vide du départ cède la place à la prestation choisie (elle reste si elle est déjà remplie)
-    const lignes = [...document.querySelectorAll('#facture-articles .facture-article-ligne')];
-    if (lignes.length === 1 && !lignes[0].querySelector('.facture-article-nom').value.trim() && !Number(lignes[0].querySelector('.facture-article-prix').value)) lignes[0].remove();
-    ajouterLigneArticle(true, { name: a.nom, unitPrice: a.prix, quantity: 1 });
-  }
-  majApercuTotalFacture();
-});
 // le catalogue sert à qui saisit une facture ou un devis (raccourci) et à qui le tient (la route l'exige) : un simple lecteur ne le charge pas
 COQUE.then(moi => {
   if (!["factures", "devis", "catalogue"].some(c => socle.peut(moi, c))) return;

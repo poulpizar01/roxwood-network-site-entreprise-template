@@ -19,6 +19,8 @@ import { Refus } from './refus.js';
 import { tauxCommission } from './commission.js';
 import { nomComplet } from './rh.js';
 import { salonIntrouvable } from './salon-discord.js';
+import { annoncerCommande, clientDeDetails, creerCommandeDepuisDevis, lignesDeDevis, numeroCommande, raisonSansCommande, suiteAccord } from './boutique.js';
+import { salonClient } from './salon-dossier.js';
 import { debutSemaineParis, finSemaineParis, instantEvenement, instantLogBot, instantParis, jourDeSemaineParis, jourParis } from './texte.js';
 import { exigerSemainesOuvertes, semaineDe, verrouSemaine } from './verrou-semaine.js';
 
@@ -34,11 +36,14 @@ async function salonDuContrat(contratId: number | null): Promise<string | null> 
 }
 // salon où poster pour un document : celui de son contrat ; à défaut (devis, facture issue d'une demande), celui de la demande.
 // Seul le salon d'un contrat porte le repère « salon introuvable » (contratId renvoyé null pour celui d'une demande).
-async function salonDuDocument(f: { contratId: number | null; demandeId: number | null }): Promise<{ salon: string | null; contratId: number | null }> {
+async function salonDuDocument(f: { contratId: number | null; demandeId: number | null; details?: unknown }): Promise<{ salon: string | null; contratId: number | null }> {
   const duContrat = await salonDuContrat(f.contratId);
   if (duContrat) return { salon: duContrat, contratId: f.contratId };
-  if (f.demandeId === null) return { salon: null, contratId: null };
-  return { salon: (await prisma.demande.findUnique({ where: { id: f.demandeId }, select: { salonDiscordId: true } }))?.salonDiscordId ?? null, contratId: null };
+  const deDemande = f.demandeId === null ? null : (await prisma.demande.findUnique({ where: { id: f.demandeId }, select: { salonDiscordId: true } }))?.salonDiscordId ?? null;
+  if (deDemande) return { salon: deDemande, contratId: null };
+  // client choisi à la saisie : son salon, s'il existe déjà
+  const client = clientDeDetails(f.details);
+  return { salon: client ? (await prisma.salonClient.findUnique({ where: { discordId: client.discordId } }))?.salonId ?? null : null, contratId: null };
 }
 // marque ou efface le repère « salon introuvable » sur le contrat propriétaire du salon utilisé
 async function marquerSalon(contratId: number, introuvable: boolean): Promise<void> {
@@ -131,8 +136,11 @@ export async function envoyerLienSignature(factureId: number, salonManuel = ''):
   if (devis && devisExpire(f)) throw new Refus('Ce devis a expiré : changez sa date de validité avant de demander l’accord du client.', 409);
   if (f.statutPaiement === 'ANNULEE') throw new Refus('Une facture annulée ne se signe pas.', 409);
   if (f.signatureSigneeLe) throw new Refus('Cette facture est déjà signée.', 409);
+  if (devis && f.statutPaiement === 'COMMANDE') throw new Refus('Ce devis est devenu une commande : la suite se gère dans Commandes.', 409);
   const { salon: connu, contratId } = await salonDuDocument(f);
   let salon = connu;
+  const client = clientDeDetails(f.details);
+  if (!salon && client) salon = await salonClient(client.discordId, client.pseudoDiscord).catch(() => null);
   if (!salon && devis) {
     salon = salonManuel.trim();
     if (!ID_DISCORD.test(salon)) throw new Refus('Indiquez l’identifiant du salon Discord où envoyer le lien.');
@@ -166,7 +174,9 @@ export async function infoLienSignature(jeton: string) { const f = await facture
 
 // un devis établi pour une demande ne reçoit de réponse que de la personne qui l'a envoyée (identité Discord comparée) ; sans demande,
 // toute personne qui a le lien (comme la confirmation de lecture d'une facture)
-async function verifierDemandeur(f: { demandeId: number | null }, identite: IdentiteVerifiee): Promise<void> {
+async function verifierDemandeur(f: { demandeId: number | null; details?: unknown }, identite: IdentiteVerifiee): Promise<void> {
+  const client = clientDeDetails(f.details);
+  if (client && client.discordId !== identite.id) throw new Refus('Ce devis a été établi pour une autre personne : connectez-vous avec le compte Discord auquel il a été envoyé.', 403);
   if (f.demandeId === null) return;
   const d = await prisma.demande.findUnique({ where: { id: f.demandeId }, select: { discordId: true } });
   if (d && d.discordId !== identite.id) throw new Refus('Ce devis a été établi pour une autre personne : connectez-vous avec le compte Discord qui a envoyé la demande.', 403);
@@ -178,24 +188,29 @@ const pseudoSur = (p: string) => p.replace(/[\\*_~`|>@#[\]()-]/g, c => `\\${c}`)
 // signature : copie figée du document + identité Discord du signataire, jeton effacé (usage unique), puis confirmation
 // dans le salon du contrat. Conditionnée au jeton encore posé : deux signatures simultanées n'en valident qu'une.
 // Un devis qui reçoit son bon pour accord devient aussitôt la facture (copie figée = le devis tel que le client l'a lu).
-export async function signerFacture(jeton: string, identite: IdentiteVerifiee): Promise<void> {
+export async function signerFacture(jeton: string, identite: IdentiteVerifiee): Promise<{ commande?: string }> {
   const f = await factureDuJeton(jeton);
   const devis = f.nature === 'devis';
   if (devis) await verifierDemandeur(f, identite);
-  const { count } = await prisma.$transaction(async tx => {
+  // réglage « Après l'accord du client » : une commande plutôt qu'une facture, quand c'est possible
+  const lignes = devis && suiteAccord() === 'commande' && !raisonSansCommande() ? lignesDeDevis(f.details) : null;
+  const { count, commande } = await prisma.$transaction(async tx => {
     // un devis accepté devient une facture datée d'aujourd'hui : la semaine en cours ne doit pas être figée par la DOT
-    if (devis) await exigerSemainesOuvertes(tx, [new Date()], 'Votre accord ne peut pas être enregistré pour le moment : contactez l’entreprise dans votre salon Discord.');
-    return tx.facture.updateMany({
+    if (devis && !lignes) await exigerSemainesOuvertes(tx, [new Date()], 'Votre accord ne peut pas être enregistré pour le moment : contactez l’entreprise dans votre salon Discord.');
+    const { count } = await tx.facture.updateMany({
       where: { id: f.id, signatureJeton: jeton },
-      data: { signatureSigneeLe: new Date(), signatureDocumentFige: champsDocument(f), signatureJeton: null, signatureExpireLe: null, signatureDiscordId: identite.id, signatureDiscordPseudo: identite.pseudo.slice(0, 100), ...(devis ? DEVENIR_FACTURE() : {}) },
+      data: { signatureSigneeLe: new Date(), signatureDocumentFige: champsDocument(f), signatureJeton: null, signatureExpireLe: null, signatureDiscordId: identite.id, signatureDiscordPseudo: identite.pseudo.slice(0, 100), ...(lignes ? { statutPaiement: 'COMMANDE' } : devis ? DEVENIR_FACTURE() : {}) },
     });
+    const commande = count && lignes ? await creerCommandeDepuisDevis(tx, f, lignes, { client: { discordId: identite.id, pseudo: identite.pseudo.slice(0, 100) }, compteId: null, journal: `Créée depuis le devis ${f.numeroFacture || `n° ${f.id}`}, accepté par @${identite.pseudo}` }) : null;
+    return { count, commande };
   });
   if (!count) throw new Refus('Ce lien a déjà servi. Demandez-en un nouveau.', 404);
+  if (commande) annoncerCommande(commande);
   const { salon, contratId } = await salonDuDocument(f);
   if (salon) {
     const numero = f.numeroFacture || `n° ${f.id}`;
     try {
-      await posterMessage(salon, { content: devis ? `✅ Devis ${numero} : bon pour accord de ${pseudoSur(identite.pseudo)} (Discord). Il devient la facture ${numero}.` : `✅ Facture ${numero} lue et confirmée par ${pseudoSur(identite.pseudo)} (Discord).` });
+      await posterMessage(salon, { content: devis ? `✅ Devis ${numero} : bon pour accord de ${pseudoSur(identite.pseudo)} (Discord). ${commande ? `La commande n° ${numeroCommande(commande.id)} est créée.` : `Il devient la facture ${numero}.`}` : `✅ Facture ${numero} lue et confirmée par ${pseudoSur(identite.pseudo)} (Discord).` });
       if (contratId) await marquerSalon(contratId, false);
     } catch (e) {
       if (contratId && salonIntrouvable(e)) await marquerSalon(contratId, true);
@@ -203,6 +218,7 @@ export async function signerFacture(jeton: string, identite: IdentiteVerifiee): 
       else console.error('[facture] confirmation de signature (salon)', e);
     }
   }
+  return commande ? { commande: numeroCommande(commande.id) } : {};
 }
 
 // refus du devis par le client (même lien, même identité Discord) : le devis reste un devis, « Refusé », lien effacé
@@ -238,6 +254,7 @@ const dejaFait = () => new Refus('Ce devis vient d’être modifié par quelqu�
 export async function transformerDevis(id: number): Promise<void> {
   const f = await devisOu404(id);
   if (f.statutPaiement === 'REFUSE') throw new Refus('Ce devis est refusé : remettez-le en attente d’accord avant de le transformer en facture.', 409);
+  if (f.statutPaiement === 'COMMANDE') throw new Refus('Ce devis est devenu une commande : sa facture se fait depuis Commandes.', 409);
   // devenu facture, il est daté d'aujourd'hui et entre dans les totaux de la semaine en cours : elle ne doit pas être figée
   await prisma.$transaction(async tx => {
     await exigerSemainesOuvertes(tx, [new Date()], 'La déclaration de cette semaine est verrouillée : le devis ne peut pas y devenir une facture.');
@@ -245,8 +262,34 @@ export async function transformerDevis(id: number): Promise<void> {
     if (!count) throw dejaFait();
   });
 }
+// « Transformer en commande » : accord donné hors du site, la suite se gère dans Commandes
+export async function commanderDevis(id: number, b: Record<string, unknown>, compteId: number): Promise<{ id: number; numero: string }> {
+  const raison = raisonSansCommande();
+  if (raison) throw new Refus(raison === 'bot' ? 'Les commandes passent par le bot Discord : ce devis ne peut devenir qu’une facture.' : 'La boutique est désactivée sur ce site.', 409);
+  const f = await devisOu404(id);
+  if (f.statutPaiement === 'REFUSE') throw new Refus('Ce devis est refusé : remettez-le en attente d’accord d’abord.', 409);
+  if (f.statutPaiement !== 'EN_ATTENTE') throw dejaFait();
+  const lignes = lignesDeDevis(f.details);
+  if (!lignes) throw new Refus('Ce devis n’a pas d’articles utilisables pour une commande (1 à 50 lignes).', 409);
+  const reception = b.reception === 'livraison' ? 'livraison' : b.reception === 'retrait' ? 'retrait' : null;
+  if (!reception) throw new Refus('Choisissez le retrait sur place ou la livraison.');
+  const demande = f.demandeId === null ? null : await prisma.demande.findUnique({ where: { id: f.demandeId }, select: { discordId: true, pseudoDiscord: true } });
+  const source = clientDeDetails(f.details) ?? demande;
+  const compte = await prisma.compte.findUnique({ where: { id: compteId }, select: { nom: true, pseudo: true } });
+  const commande = await prisma.$transaction(async tx => {
+    const { count } = await tx.facture.updateMany({ where: { id, nature: 'devis', statutPaiement: 'EN_ATTENTE' }, data: { statutPaiement: 'COMMANDE', signatureJeton: null, signatureExpireLe: null } });
+    if (!count) throw dejaFait();
+    return creerCommandeDepuisDevis(tx, f, lignes, {
+      client: source ? { discordId: source.discordId, pseudo: source.pseudoDiscord } : null, reception, precision: String(b.precision ?? '').trim().slice(0, 500), compteId,
+      journal: `Créée depuis le devis ${f.numeroFacture || `n° ${f.id}`} par ${compte?.nom || compte?.pseudo || 'l’équipe'}`,
+    });
+  });
+  annoncerCommande(commande);
+  return { id: commande.id, numero: numeroCommande(commande.id) };
+}
 export async function refuserDevis(id: number): Promise<void> {
   const f = await devisOu404(id);
+  if (f.statutPaiement === 'COMMANDE') throw new Refus('Ce devis est devenu une commande : il ne se refuse plus.', 409);
   if (f.statutPaiement !== 'EN_ATTENTE') throw new Refus('Ce devis est déjà refusé.', 409);
   const { count } = await prisma.facture.updateMany({ where: { id, nature: 'devis', statutPaiement: 'EN_ATTENTE' }, data: { statutPaiement: 'REFUSE', devisRefuseLe: new Date(), devisRefusePar: null, signatureJeton: null, signatureExpireLe: null } });
   if (!count) throw dejaFait();

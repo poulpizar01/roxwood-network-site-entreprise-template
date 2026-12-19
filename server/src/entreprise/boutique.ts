@@ -7,9 +7,10 @@
 import { Prisma, type Commande } from '../generated/prisma/client.js';
 import { config } from '../socle/config.js';
 import { prisma } from '../socle/db.js';
-import { ID_DISCORD, posterMessage } from '../socle/discord.js';
+import { appelBot, botDiscordConfigure, ErreurDiscord, ID_DISCORD, posterMessage } from '../socle/discord.js';
 import { definirReglage, reglage } from '../socle/reglages.js';
 import { moduleActif } from '../socle/site.js';
+import { tauxCommission, tracerEmetteur, verifierEmetteur } from './commission.js';
 import type { IdentiteVerifiee } from '../socle/routes/discord-leger.js';
 // facture.ts se charge au moment de l'appel : il remonte jusqu'à index.ts (rh.ts → grades-imposes), et les routes du
 // module sont importées par un await au chargement d'index.ts, qui ne se résoudrait jamais (ENTREPRISE.md, Modules)
@@ -94,23 +95,44 @@ export function calculerCommande(demandees: unknown, catalogue: ArticleCatalogue
   return { lignes, sousTotal, livraison, total: sousTotal + livraison };
 }
 
-// modification par l'équipe (pure, testée) : une ligne déjà commandée garde son nom, son prix et son poids figés ; un article
-// ajouté prend ceux du catalogue (toute prestation, vendue en ligne ou non : l'équipe ajoute ce qu'elle veut facturer)
-export const QUANTITE_MAX_EQUIPE = 99;
+// saisie et modification par l'équipe (pures, testées). Une ligne déjà commandée garde son nom, son prix et son poids
+// figés ; un article ajouté prend ceux du catalogue (toute prestation, vendue en ligne ou non, disponible ou non : l'équipe
+// ajoute ce qu'elle veut facturer). Une ligne libre (hors catalogue, articleId négatif) se saisit et se modifie en entier.
+export const QUANTITE_MAX_EQUIPE = 9999, LIGNES_MAX_EQUIPE = 50;
+const PRIX_MAX = 10_000_000, POIDS_MAX = 1_000_000_000, TOTAL_MAX = 1_000_000_000;
 export function lignesModifiees(demandees: unknown, actuelles: LigneCommande[], catalogue: { id: number; nom: string; prix: number; poidsGrammes?: number | null }[]): LigneCommande[] {
   if (!Array.isArray(demandees) || !demandees.length) throw new Refus('Une commande garde au moins un article : pour tout retirer, annulez-la.');
-  if (demandees.length > LIGNES_MAX) throw new Refus(`${LIGNES_MAX} articles différents au plus par commande.`);
+  if (demandees.length > LIGNES_MAX_EQUIPE) throw new Refus(`${LIGNES_MAX_EQUIPE} lignes au plus par commande.`);
   const vus = new Set<number>();
+  let libre = Math.min(0, ...actuelles.map(l => l.articleId));
   return demandees.map(d => {
-    const id = Number((d as { articleId?: unknown })?.articleId), quantite = Number((d as { quantite?: unknown })?.quantite);
-    const ligne = actuelles.find(l => l.articleId === id), a = catalogue.find(x => x.id === id);
-    if (!ligne && !a) throw new Refus('Un article ajouté n’existe plus dans le catalogue : rechargez la page.', 409);
-    const nom = ligne?.nom ?? a!.nom;
-    if (!Number.isInteger(quantite) || quantite < 1 || quantite > QUANTITE_MAX_EQUIPE) throw new Refus(`Quantité de « ${nom} » : de 1 à ${QUANTITE_MAX_EQUIPE}.`);
-    if (vus.has(id)) throw new Refus(`« ${nom} » apparaît deux fois.`);
+    const o = (d ?? {}) as { articleId?: unknown; quantite?: unknown; libre?: unknown; nom?: unknown; prix?: unknown; poidsGrammes?: unknown };
+    const quantite = Number(o.quantite);
+    const nouvelleLibre = o.libre === true && o.articleId === undefined;
+    const id = nouvelleLibre ? --libre : Number(o.articleId);
+    const ligne = actuelles.find(l => l.articleId === id), a = id > 0 ? catalogue.find(x => x.id === id) : undefined;
+    const estLibre = nouvelleLibre || (id < 0 && !!ligne);
+    if (!estLibre && !ligne && !a) throw new Refus('Un article ajouté n’existe plus dans le catalogue : rechargez la page.', 409);
+    let base: Omit<LigneCommande, 'quantite'>;
+    if (estLibre) {
+      const nom = texte(o.nom, 200), prix = Number(o.prix);
+      const poids = o.poidsGrammes === null || o.poidsGrammes === undefined || o.poidsGrammes === '' ? null : Number(o.poidsGrammes);
+      if (!nom) throw new Refus('Donnez un nom à chaque ligne libre.');
+      if (o.prix === '' || !Number.isInteger(prix) || prix < 0 || prix > PRIX_MAX) throw new Refus(`Prix de « ${nom} » : un nombre entier positif.`);
+      if (poids !== null && (!Number.isInteger(poids) || poids < 1 || poids > POIDS_MAX)) throw new Refus(`Poids de « ${nom} » : un poids positif, ou rien.`);
+      base = { articleId: id, nom, prix, poidsGrammes: poids };
+    } else base = ligne ?? { articleId: a!.id, nom: a!.nom, prix: a!.prix, poidsGrammes: a!.poidsGrammes ?? null };
+    if (!Number.isInteger(quantite) || quantite < 1 || quantite > QUANTITE_MAX_EQUIPE) throw new Refus(`Quantité de « ${base.nom} » : de 1 à ${QUANTITE_MAX_EQUIPE}.`);
+    if (vus.has(id)) throw new Refus(`« ${base.nom} » apparaît deux fois.`);
     vus.add(id);
-    return ligne ? { ...ligne, quantite } : { articleId: a!.id, nom: a!.nom, prix: a!.prix, poidsGrammes: a!.poidsGrammes ?? null, quantite };
+    return { ...base, quantite };
   });
+}
+export function totaux(lignes: LigneCommande[], livraison: number, reduction = 0) {
+  const sousTotal = lignes.reduce((t, l) => t + l.prix * l.quantite, 0);
+  const total = sousTotal - reduction + livraison;
+  if (sousTotal > TOTAL_MAX || total > TOTAL_MAX) throw new Refus('Montant trop élevé : vérifiez les quantités et les prix.');
+  return { sousTotal, total };
 }
 
 // ---------- catalogue public ----------
@@ -144,7 +166,8 @@ const nomCompte = async (compteId: number) => {
 };
 // prévient le client dans son salon (mentionné, lui seul) ; un message qui ne part pas ne fait jamais échouer l'action :
 // la phrase renvoyée (rien si le message est parti) le dit à l'équipe
-async function aviser(c: { discordId: string }, message: string): Promise<string | undefined> {
+async function aviser(c: { discordId: string | null }, message: string): Promise<string | undefined> {
+  if (!c.discordId) return;   // nom seul : rien à envoyer, l'équipe prévient le client en jeu
   const salon = (await prisma.salonClient.findUnique({ where: { discordId: c.discordId } }))?.salonId;
   if (!salon) return 'Le client n’a pas été prévenu : il n’a pas de salon Discord.';
   try { await posterMessage(salon, { content: `<@${c.discordId}> ${message}` }, [c.discordId]); }
@@ -196,6 +219,150 @@ export async function creerCommande(b: Record<string, unknown>, identite: Identi
   return commande;
 }
 
+// ---------- saisie par l'équipe (« Nouvelle commande ») ----------
+export const reception = (v: unknown): 'retrait' | 'livraison' => {
+  if (v !== 'retrait' && v !== 'livraison') throw new Refus('Choisissez le retrait sur place ou la livraison.');
+  return v;
+};
+export type ClientDiscord = { discordId: string; pseudo: string };
+
+// clients connus : « c12 » (commande 12) ou « d4 » (demande 4) ; l'identifiant Discord ne sort jamais vers la gestion
+export async function clientsConnus() {
+  const [commandes, demandes, documents] = await Promise.all([
+    prisma.commande.findMany({ where: { discordId: { not: null } }, orderBy: { creeLe: 'desc' }, take: 1000, select: { id: true, discordId: true, pseudoDiscord: true, nom: true, idUnique: true } }),
+    moduleActif('demandes') ? prisma.demande.findMany({ orderBy: { creeLe: 'desc' }, take: 1000, select: { id: true, discordId: true, pseudoDiscord: true, nom: true } }) : [],
+    prisma.facture.findMany({ where: { source: 'manuel', details: { path: ['discordId'], not: Prisma.AnyNull } }, orderBy: { id: 'desc' }, take: 500, select: { id: true, clientNom: true, details: true } }),
+  ]);
+  const vus = new Map<string, { ref: string; pseudo: string; nom: string; idUnique: string }>();
+  for (const c of commandes) if (!vus.has(c.discordId!)) vus.set(c.discordId!, { ref: `c${c.id}`, pseudo: c.pseudoDiscord ?? '', nom: c.nom, idUnique: c.idUnique });
+  for (const d of demandes) if (!vus.has(d.discordId)) vus.set(d.discordId, { ref: `d${d.id}`, pseudo: d.pseudoDiscord, nom: d.nom, idUnique: '' });
+  for (const f of documents) { const c = clientDeDetails(f.details); if (c && !vus.has(c.discordId)) vus.set(c.discordId, { ref: `f${f.id}`, pseudo: c.pseudoDiscord, nom: f.clientNom, idUnique: '' }); }
+  return [...vus.values()].sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+}
+
+// client jamais venu : l'identifiant collé est vérifié par le bot (membre du serveur), le pseudo vient de Discord
+export async function verifierClient(v: unknown): Promise<ClientDiscord> {
+  const discordId = String(v ?? '').trim();
+  if (!ID_DISCORD.test(discordId)) throw new Refus('Identifiant Discord invalide : 15 à 22 chiffres (clic droit sur le client → « Copier l’identifiant »).');
+  if (!botDiscordConfigure()) throw new Refus('Le bot Discord doit être relié pour vérifier un identifiant : choisissez un client de la liste ou « Nom seul ».', 409);
+  let m: { user?: { username?: string } } | null;
+  try { m = await appelBot('GET', `/guilds/${config.discord.guildId}/members/${discordId}`) as typeof m; }
+  catch (e) {
+    if (e instanceof ErreurDiscord && e.statut === 404) throw new Refus('Cette personne n’est pas membre du serveur Discord : vérifiez l’identifiant, ou gardez le nom seul, sans compte Discord.', 409);
+    throw new Refus('Discord ne répond pas : réessayez, ou gardez le nom seul, sans compte Discord.', 502);
+  }
+  return { discordId, pseudo: (m?.user?.username || discordId).slice(0, 100) };
+}
+
+export async function clientDesigne(b: { ref?: unknown; discordId?: unknown }): Promise<ClientDiscord> {
+  const ref = /^([cdf])(\d{1,9})$/.exec(String(b.ref ?? ''));
+  if (!ref) {
+    if (!b.discordId) throw new Refus('Choisissez le client dans la liste, ou saisissez son identifiant Discord.');
+    return verifierClient(b.discordId);
+  }
+  const id = Number(ref[2]);
+  const source = ref[1] === 'c' ? await prisma.commande.findUnique({ where: { id }, select: { discordId: true, pseudoDiscord: true } })
+    : ref[1] === 'd' ? await prisma.demande.findUnique({ where: { id }, select: { discordId: true, pseudoDiscord: true } })
+    : clientDeDetails((await prisma.facture.findUnique({ where: { id }, select: { details: true } }))?.details);
+  if (!source?.discordId) throw new Refus('Ce client n’est plus dans la liste : rechargez la page.', 409);
+  return { discordId: source.discordId, pseudo: source.pseudoDiscord ?? source.discordId };
+}
+// client Discord gardé sur un devis ou une facture saisis à la main (details) ; jamais renvoyé tel quel à la gestion
+export function clientDeDetails(details: unknown): { discordId: string; pseudoDiscord: string } | null {
+  const d = (details && typeof details === 'object' ? details : {}) as { discordId?: unknown; discordPseudo?: unknown };
+  return typeof d.discordId === 'string' && ID_DISCORD.test(d.discordId) ? { discordId: d.discordId, pseudoDiscord: String(d.discordPseudo ?? d.discordId) } : null;
+}
+async function clientChoisi(b: Record<string, unknown>): Promise<ClientDiscord | null> {
+  if (b.client === 'nom') return null;
+  if (b.client !== 'discord') throw new Refus('Choisissez « Compte Discord » ou « Nom seul ».');
+  return clientDesigne(b);
+}
+
+// ---------- devis → commande (accord du client ou « Transformer en commande ») ----------
+export const CLE_SUITE_ACCORD = 'facturation.suite_accord_devis';
+export type SuiteAccord = 'facture' | 'commande';
+export const suiteAccord = (): SuiteAccord => (reglage(CLE_SUITE_ACCORD) === 'commande' ? 'commande' : 'facture');
+// le choix « commande » reste enregistré quand il devient impossible : le devis crée alors la facture
+export const raisonSansCommande = (): 'module' | 'bot' | null => (!moduleActif('boutique') ? 'module' : modeBoutique() !== 'site' ? 'bot' : null);
+
+// lignes de la commande d'après les articles du devis (null : pas de quoi faire une commande)
+export function lignesDeDevis(details: unknown): LigneCommande[] | null {
+  const articles = (details as { articles?: unknown } | null)?.articles;
+  if (!Array.isArray(articles) || !articles.length || articles.length > LIGNES_MAX_EQUIPE) return null;
+  const pris = new Set<number>();
+  let libre = 0;
+  const lignes: LigneCommande[] = [];
+  for (const a of articles as { name?: unknown; quantity?: unknown; unitPrice?: unknown; weightGrams?: unknown; articleId?: unknown }[]) {
+    const quantite = Number(a.quantity), prix = Number(a.unitPrice);
+    if (!Number.isInteger(quantite) || quantite < 1 || quantite > QUANTITE_MAX_EQUIPE || !Number.isInteger(prix) || prix < 0) return null;
+    // un même article du catalogue deux fois (deux prix) : la seconde ligne est traitée comme une ligne libre
+    let articleId = Number(a.articleId);
+    if (!Number.isInteger(articleId) || articleId < 1 || pris.has(articleId)) articleId = --libre;
+    pris.add(articleId);
+    lignes.push({ articleId, nom: String(a.name ?? 'Article'), prix, poidsGrammes: Number(a.weightGrams) > 0 ? Number(a.weightGrams) : null, quantite });
+  }
+  return lignes;
+}
+
+type DevisSource = { id: number; numeroFacture: string; clientNom: string; sousTotal: number; livraison: number; reduction: number; total: number };
+export async function creerCommandeDepuisDevis(tx: Prisma.TransactionClient, devis: DevisSource, lignes: LigneCommande[], o: { client: ClientDiscord | null; reception?: 'retrait' | 'livraison'; precision?: string; compteId: number | null; journal: string }) {
+  return tx.commande.create({
+    data: {
+      origine: 'devis', devisId: devis.id, saisieParId: o.compteId, discordId: o.client?.discordId ?? null, pseudoDiscord: o.client?.pseudo ?? null,
+      nom: (devis.clientNom || o.client?.pseudo || 'Client').slice(0, 80), reception: o.reception ?? (devis.livraison > 0 ? 'livraison' : 'retrait'), precision: o.precision ?? '',
+      lignes, sousTotal: devis.sousTotal, reduction: devis.reduction, livraison: devis.livraison, total: devis.total,
+      journal: [entreeJournal(o.journal)],
+    },
+  });
+}
+// commande née d'un devis : le salon du client et son premier message (la commande existe même si Discord ne répond pas)
+export function annoncerCommande(c: { id: number; discordId: string | null; pseudoDiscord: string | null; lignes: unknown; total: number; reception: string }): void {
+  const { discordId } = c;
+  if (!discordId) return;
+  enArrierePlan('boutique', async () => {
+    const salon = await salonClient(discordId, c.pseudoDiscord ?? discordId);
+    if (salon) await posterMessage(salon, { content: messageCommande(discordId, c.id, c.lignes as LigneCommande[], c.total, c.reception) }, [discordId]);
+  });
+}
+
+// saisie boutique fermée comprise. La clé de saisie, tirée à l'ouverture du formulaire, fait qu'un double clic ou un
+// envoi rejoué renvoie la commande déjà créée.
+export async function creerCommandeEquipe(b: Record<string, unknown>, compteId: number): Promise<{ id: number; existante: boolean; avertissement?: string }> {
+  const r = reglagesBoutique();
+  if (r.mode !== 'site') throw new Refus('Les commandes arrivent par le bot Discord : la saisie depuis la gestion est fermée.', 409);
+  const cleSaisie = String(b.cle ?? '');
+  if (!/^[\w-]{8,64}$/.test(cleSaisie)) throw new Refus('Saisie incomplète : fermez le formulaire et recommencez.');
+  const deja = await prisma.commande.findUnique({ where: { cleSaisie }, select: { id: true } });
+  if (deja) return { id: deja.id, existante: true };
+  const client = await clientChoisi(b);
+  const nom = texte(b.nom, 80);
+  if (!nom) throw new Refus(client ? 'Indiquez le nom du personnage.' : 'Indiquez le nom du client.');
+  const mode = reception(b.reception);
+  const lignes = lignesModifiees(b.lignes, [], await prisma.catalogueFacture.findMany({ select: { id: true, nom: true, prix: true, poidsGrammes: true } }));
+  const livraison = fraisLivraison(lignes.reduce((t, l) => t + l.prix * l.quantite, 0), mode, r);
+  const { sousTotal, total } = totaux(lignes, livraison);
+  const qui = await nomCompte(compteId);
+  let commande: Commande;
+  try {
+    commande = await prisma.commande.create({
+      data: {
+        discordId: client?.discordId ?? null, pseudoDiscord: client?.pseudo ?? null, origine: 'saisie', saisieParId: compteId, cleSaisie,
+        nom, idUnique: texte(b.idUnique, 40), reception: mode, precision: texte(b.precision, 500), notes: texte(b.notes, 2000),
+        lignes, sousTotal, livraison, total,
+        journal: [entreeJournal(`Saisie par ${qui}${client ? ` pour @${client.pseudo}` : ' (nom seul)'}`)],
+      },
+    });
+  } catch (e) {
+    if (!(e instanceof Prisma.PrismaClientKnownRequestError) || e.code !== 'P2002') throw e;
+    return { id: (await prisma.commande.findUniqueOrThrow({ where: { cleSaisie }, select: { id: true } })).id, existante: true };
+  }
+  if (client) enArrierePlan('boutique', async () => {
+    const salon = await salonClient(client.discordId, client.pseudo);
+    if (salon) await posterMessage(salon, { content: messageCommande(client.discordId, commande.id, lignes, total, mode) }, [client.discordId]);
+  });
+  return { id: commande.id, existante: false };
+}
+
 // « Mes commandes » : les commandes et les factures (avoirs compris) de la personne connectée, jamais celles d'un autre
 export async function espaceClient(identite: IdentiteVerifiee) {
   const commandes = await prisma.commande.findMany({ where: { discordId: identite.id }, orderBy: { creeLe: 'desc' }, take: 50 });
@@ -209,7 +376,7 @@ export async function espaceClient(identite: IdentiteVerifiee) {
     facturation: moduleActif('facturation'),
     // « Ouvrir mon salon Discord » : l'adresse complète, le client ne connaît pas l'identifiant du serveur
     salon: salon ? `https://discord.com/channels/${config.discord.guildId}/${salon}` : null,
-    commandes: commandes.map(({ discordId: _d, notes: _n, journal, annuleePar, ...c }) => {
+    commandes: commandes.map(({ discordId: _d, notes: _n, journal, annuleePar, saisieParId: _s, cleSaisie: _k, devisId: _v, ...c }) => {
       // payée sur la commande (sans facturation) : son ancienne facture annulée ne dit plus rien de l'argent
       const facture = c.payeeLe ? null : factures.find(f => f.id === c.factureId) ?? null;
       const avoir = facture ? avoirDe.get(facture.id) ?? null : null;
@@ -273,18 +440,35 @@ export async function listerCommandes() {
   const [factures, avoirs, salons] = await Promise.all([
     prisma.facture.findMany({ where: { id: { in: factureIds } }, select: { id: true, numeroFacture: true, statutPaiement: true } }),
     prisma.facture.findMany({ where: { avoirDeId: { in: factureIds } }, select: { id: true, numeroFacture: true, statutPaiement: true, avoirDeId: true, majLe: true } }),
-    prisma.salonClient.findMany({ where: { discordId: { in: [...new Set(commandes.map(c => c.discordId))] } } }),
+    prisma.salonClient.findMany({ where: { discordId: { in: [...new Set(commandes.flatMap(c => c.discordId ?? []))] } } }),
   ]);
   const salonDe = new Map(salons.map(s => [s.discordId, s.salonId]));
-  return commandes.map(({ discordId, ...c }) => {
+  const saisies = await fichesDesComptes(commandes.flatMap(c => c.saisieParId ?? []));
+  const devis = await prisma.facture.findMany({ where: { id: { in: commandes.flatMap(c => c.devisId ?? []) } }, select: { id: true, numeroFacture: true } });
+  return commandes.map(({ discordId, cleSaisie: _k, saisieParId, devisId, ...c }) => {
     const avoir = c.payeeLe ? undefined : avoirs.find(a => a.avoirDeId === c.factureId);
     return {
-      ...c, numero: numeroCommande(c.id), salon: salonDe.get(discordId) ?? null,
+      ...c, numero: numeroCommande(c.id), salon: (discordId && salonDe.get(discordId)) || null,
+      emetteurPropose: (saisieParId && saisies.get(saisieParId)) || null,
+      devis: devisId ? { id: devisId, numero: devis.find(d => d.id === devisId)?.numeroFacture || null } : null,
       facture: c.payeeLe ? null : factures.find(f => f.id === c.factureId) ?? null,
       avoir: avoir ? { id: avoir.id, numeroFacture: avoir.numeroFacture, statutPaiement: avoir.statutPaiement, rembourseLe: PAYEES.includes(avoir.statutPaiement) ? avoir.majLe : null } : null,
     };
   });
 }
+
+// compte → fiche RH active (même compte Discord) : l'émetteur proposé pour la facture d'une commande saisie
+async function fichesDesComptes(ids: number[]): Promise<Map<number, number>> {
+  if (!ids.length) return new Map();
+  const comptes = await prisma.compte.findMany({ where: { id: { in: [...new Set(ids)] } }, select: { id: true, discordId: true } });
+  const fiches = await prisma.employe.findMany({ where: { statut: 'actif', discordId: { in: comptes.flatMap(c => c.discordId ?? []) } }, select: { id: true, discordId: true } });
+  return new Map(comptes.flatMap(c => { const f = fiches.find(x => x.discordId === c.discordId); return f ? [[c.id, f.id] as const] : []; }));
+}
+export async function emetteursPossibles() {
+  const fiches = await prisma.employe.findMany({ where: { statut: 'actif' }, orderBy: [{ prenom: 'asc' }, { nom: 'asc' }], select: { id: true, prenom: true, nom: true } });
+  return fiches.map(f => ({ id: f.id, nom: `${f.prenom} ${f.nom}` }));
+}
+export const commissionPourcent = () => tauxCommission() / 10;
 
 async function commandeOu404(id: number) {
   const c = await prisma.commande.findUnique({ where: { id } });
@@ -356,7 +540,10 @@ export async function annulerCommande(id: number, motifBrut: unknown, compteId: 
 
 // facture de la commande (articles et livraison figés), envoyée dans le salon du client ; « Facturer de nouveau » après
 // une annulation rétablie : la précédente reste dans Facturation, annulée
-export async function facturerCommande(id: number, compteId: number) {
+export async function facturerCommande(id: number, compteId: number, emetteur: unknown = null) {
+  const emetteurId = emetteur === null || emetteur === undefined || emetteur === '' ? null : await verifierEmetteur(emetteur);
+  const taux = tauxCommission();   // figé sur la facture, avec ou sans émetteur
+  if (emetteurId !== null && !taux) throw new Refus('Aucune commission à verser : le taux se règle dans les Réglages de la facturation.', 409);
   const qui = await nomCompte(compteId);   // lu avant la transaction : une seconde connexion, prise en la tenant, pourrait manquer au pool
   const { facture, c } = await prisma.$transaction(async tx => {
     // commande lue sous verrou de ligne : une annulation ou une modification simultanée passe avant ou après, jamais au milieu
@@ -374,9 +561,10 @@ export async function facturerCommande(id: number, compteId: number) {
     }
     const f = await tx.facture.create({
       data: {
-        source: 'boutique', commandeId: c.id, clientNom: c.nom, sousTotal: c.sousTotal, livraison: c.livraison, reduction: 0, total: c.total,
+        source: 'boutique', commandeId: c.id, clientNom: c.nom, sousTotal: c.sousTotal, livraison: c.livraison, reduction: c.reduction, total: c.total,
+        commissionTaux: taux, ...(emetteurId === null ? {} : { emetteurId, emetteurJournal: tracerEmetteur(null, compteId, emetteurId) }),
         statutPaiement: c.payeeLe ? 'PAYEE' : 'EN_ATTENTE', compteId,
-        details: { commandeId: c.id, discordId: c.discordId, reception: c.reception, articles: lignes.map(l => ({ name: l.nom, quantity: l.quantite, unitPrice: l.prix })) },
+        details: { commandeId: c.id, ...(c.discordId ? { discordId: c.discordId } : {}), reception: c.reception, articles: lignes.map(l => ({ name: l.nom, quantity: l.quantite, unitPrice: l.prix })) },
       },
     });
     const numero = `F-${f.dateFacture.getFullYear()}-${String(f.id).padStart(3, '0')}`;
@@ -384,7 +572,8 @@ export async function facturerCommande(id: number, compteId: number) {
     return { c, facture: await tx.facture.update({ where: { id: f.id }, data: { numeroFacture: numero } }) };
   });
   // la facture existe même si le message ne part pas : « Envoyer sur Discord » reste possible depuis Facturation
-  const salon = await salonClient(c.discordId, c.pseudoDiscord).catch(() => null);
+  if (!c.discordId) return { id: facture.id, numero: facture.numeroFacture, envoyee: false, sansDiscord: true };
+  const salon = await salonClient(c.discordId, c.pseudoDiscord!).catch(() => null);
   const { contenuMessageFacture } = await moduleFacture();
   let envoyee = false;
   if (salon) {
@@ -453,11 +642,11 @@ export async function modifierNotes(id: number, notes: unknown): Promise<void> {
 export async function modifierCommande(id: number, b: Record<string, unknown>, compteId: number): Promise<string | undefined> {
   const c = await commandeOu404(id);
   if (!['recue', 'preparation', 'prete'].includes(c.statut)) throw new Refus('Seule une commande en cours se modifie.', 409);
-  const reception = b.reception === 'livraison' ? 'livraison' : b.reception === 'retrait' ? 'retrait' : null;
-  if (!reception) throw new Refus('Choisissez le retrait sur place ou la livraison.');
-  const livraison = reception === 'retrait' ? 0 : montant(b.livraison ?? 0, 'Frais de livraison');
+  const mode = reception(b.reception);
+  const livraison = mode === 'retrait' ? 0 : montant(b.livraison ?? 0, 'Frais de livraison');
   const lignes = lignesModifiees(b.lignes, (Array.isArray(c.lignes) ? c.lignes : []) as LigneCommande[], await prisma.catalogueFacture.findMany({ select: { id: true, nom: true, prix: true, poidsGrammes: true } }));
-  const sousTotal = lignes.reduce((t, l) => t + l.prix * l.quantite, 0), total = sousTotal + livraison;
+  const reduction = c.sousTotal ? Math.round(lignes.reduce((t, l) => t + l.prix * l.quantite, 0) * c.reduction / c.sousTotal) : 0;
+  const { sousTotal, total } = totaux(lignes, livraison, reduction);
   const qui = await nomCompte(compteId);
   await prisma.$transaction(async tx => {
     const f = c.factureId ? await tx.facture.findUnique({ where: { id: c.factureId } }) : null;
@@ -466,14 +655,14 @@ export async function modifierCommande(id: number, b: Record<string, unknown>, c
     if (f && f.statutPaiement !== 'ANNULEE') await exigerSemainesOuvertes(tx, [f.dateFacture], 'La facture de cette commande est dans une semaine déjà déclarée (verrouillée) : la commande ne peut plus être modifiée.');
     const { count } = await tx.commande.updateMany({
       where: { id, statut: c.statut, factureId: c.factureId, payeeLe: c.payeeLe },
-      data: { lignes, reception, sousTotal, livraison, total, journal: avecJournal(c, `Modifiée par ${qui} (total ${total.toLocaleString('fr-FR')} $)`) },
+      data: { lignes, reception: mode, sousTotal, reduction, livraison, total, journal: avecJournal(c, `Modifiée par ${qui} (total ${total.toLocaleString('fr-FR')} $)`) },
     });
     if (!count) throw new Refus('Cette commande vient d’être modifiée par quelqu’un d’autre : rechargez la page.', 409);
     if (f && f.statutPaiement !== 'ANNULEE') {
-      const details = { ...(f.details && typeof f.details === 'object' ? f.details as Record<string, unknown> : {}), reception, articles: lignes.map(l => ({ name: l.nom, quantity: l.quantite, unitPrice: l.prix })) };
+      const details = { ...(f.details && typeof f.details === 'object' ? f.details as Record<string, unknown> : {}), reception: mode, articles: lignes.map(l => ({ name: l.nom, quantity: l.quantite, unitPrice: l.prix })) };
       await tx.facture.update({
         where: { id: f.id },
-        data: { sousTotal, livraison, total, details, signatureJeton: null, signatureExpireLe: null, signatureSigneeLe: null, signatureDocumentFige: Prisma.JsonNull, signatureDiscordId: null, signatureDiscordPseudo: null },
+        data: { sousTotal, reduction, livraison, total, details, signatureJeton: null, signatureExpireLe: null, signatureSigneeLe: null, signatureDocumentFige: Prisma.JsonNull, signatureDiscordId: null, signatureDiscordPseudo: null },
       });
     }
   });
@@ -483,7 +672,8 @@ export async function modifierCommande(id: number, b: Record<string, unknown>, c
 // secours quand le salon n'a pas pu s'ouvrir à l'envoi (bot absent, catégorie non réglée)
 export async function creerSalonCommande(id: number): Promise<string> {
   const c = await commandeOu404(id);
-  const salon = await salonClient(c.discordId, c.pseudoDiscord);
+  if (!c.discordId) throw new Refus('Cette commande est au nom seul : sans compte Discord, pas de salon.', 409);
+  const salon = await salonClient(c.discordId, c.pseudoDiscord!);
   if (!salon) throw new Refus('Le salon n’a pas pu être créé : le bot Discord doit être relié et la catégorie des salons clients réglée dans Paramètres → Discord.', 409);
   return salon;
 }
@@ -493,6 +683,7 @@ export async function definirSalonCommande(id: number, v: unknown, compteId: num
   const c = await commandeOu404(id);
   const salonId = String(v ?? '').trim();
   if (!ID_DISCORD.test(salonId)) throw new Refus('Identifiant de salon Discord invalide : 15 à 22 chiffres (clic droit sur le salon → « Copier l’identifiant »).');
+  if (!c.discordId) throw new Refus('Cette commande est au nom seul : sans compte Discord, pas de salon.', 409);
   await prisma.salonClient.upsert({ where: { discordId: c.discordId }, create: { discordId: c.discordId, salonId }, update: { salonId } });
   await prisma.commande.update({ where: { id }, data: { journal: avecJournal(c, `Salon du client réglé par ${await nomCompte(compteId)}`) } });
 }

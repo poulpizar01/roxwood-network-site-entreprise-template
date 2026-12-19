@@ -116,7 +116,8 @@
       e.preventDefault();
       gestion.message('zone-message', '');
       if (!document.getElementById('signature-case').checked) { gestion.message('zone-message', DEVIS ? 'Cochez la case pour donner votre accord au devis.' : 'Cochez la case pour confirmer que vous avez relu la facture.'); return; }
-      if (DEVIS) await repondre(adresse, `C’est fait : vous avez donné votre accord pour le devis ${NUMERO}, qui devient la facture ${NUMERO}. L’équipe vous écrit dans votre salon Discord pour la suite.`);
+      // le serveur dit ce que le devis est devenu : une commande (réglage de l'entreprise), sinon la facture
+      if (DEVIS) await repondre(adresse, r => `C’est fait : vous avez donné votre accord pour le devis ${NUMERO}, ${r.commande ? `qui devient la commande n° ${r.commande}. Vous la suivez dans « Mes commandes » ; l’équipe vous écrit dans votre salon Discord.` : `qui devient la facture ${NUMERO}. L’équipe vous écrit dans votre salon Discord pour la suite.`}`);
       else await repondre(adresse);
     });
     // refuser : sans case à cocher (on ne « relit » pas pour refuser)
@@ -126,8 +127,8 @@
     async function repondre(url, fini) {
       gestion.message('zone-message', '');
       try {
-        await socle.api(url, { method: 'POST', body: {} });
-        if (fini) document.getElementById('texte-fini').textContent = fini;
+        const r = await socle.api(url, { method: 'POST', body: {} });
+        if (fini) document.getElementById('texte-fini').textContent = typeof fini === 'function' ? fini(r) : fini;
         montrer('etape-facture', false);
         montrer('etape-fini', true);
       } catch (err) { gestion.message('zone-message', err.message); }

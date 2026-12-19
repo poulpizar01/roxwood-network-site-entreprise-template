@@ -12,6 +12,7 @@ import {
   ALIAS_NOM_SALARIES, CLE_SOLDE_BANCAIRE, TYPES_ECRITURE, construireEtVerrouiller, corrigerLigneTotale, dernierReleve, ecrituresBrutes,
   ecrireSemaine, enregistrerReleve, estVerrouillee, graphiqueDot, marquerFichePaiePayee, publierFichesPaie, refuserSiVerrouillee, resumeDot, salariesDot, semaineCourante, semaineDate, semaineDemandee,
 } from '../dot.js';
+import { CLE_SUITE_ACCORD, clientDeDetails, clientDesigne, clientsConnus, numeroCommande, raisonSansCommande, suiteAccord, verifierClient, type ClientDiscord } from '../boutique.js';
 import { CLE_COMMISSION, detailCommission, lireTaux, regularisationsSemaine, tauxCommission, tracerEmetteur, verifierEmetteur } from '../commission.js';
 import { verifierFacturationContrat } from '../contrats.js';
 import { lierEcheancesAFacture, planPaiementDeFacture } from '../echeanciers.js';
@@ -23,7 +24,7 @@ import { changerImage, lireImage, retirerOuNettoyer } from './apparence.js';
 import { storage } from '../../socle/storage.js';
 import { moduleActif } from '../../socle/site.js';
 import { paliersCommuns } from '../paie.js';
-import { ajouterArticleCatalogue, ajouterCategorieCatalogue, listeCategoriesCatalogue, renommerCategorieCatalogue, supprimerCategorieCatalogue, ordonnerCatalogue, classementFactures, contratsAvecSalon, CLE_RIB, devisExpire, lireRib, RIB_MAX, ribParDefaut, envoyerFactureManuel, envoyerLienSignature, factureSignable, infoLienSignature, listerCatalogue, refuserDevis, refuserDevisEnLigne, remettreDevisEnAttente, resumeSignature, signerFacture, transformerDevis, modifierArticleCatalogue, supprimerArticleCatalogue } from '../facture.js';
+import { ajouterArticleCatalogue, ajouterCategorieCatalogue, listeCategoriesCatalogue, renommerCategorieCatalogue, supprimerCategorieCatalogue, ordonnerCatalogue, classementFactures, contratsAvecSalon, CLE_RIB, devisExpire, lireRib, RIB_MAX, ribParDefaut, commanderDevis, envoyerFactureManuel, envoyerLienSignature, factureSignable, infoLienSignature, listerCatalogue, refuserDevis, refuserDevisEnLigne, remettreDevisEnAttente, resumeSignature, signerFacture, transformerDevis, modifierArticleCatalogue, supprimerArticleCatalogue } from '../facture.js';
 import { Refus, traiter } from '../refus.js';
 import { permissionSi } from '../garde.js';
 import { servicesEnSuspensSemaine } from '../services.js';
@@ -192,7 +193,7 @@ const STATUTS_PAYES = ['PAID', 'PAYEE'];   // valeurs de statutPaiement valant �
 // nom affiché de l'auteur d'une saisie manuelle (même règle que dernierReleve)
 // le jeton de signature est un secret d'accès, la copie figée est lue par la page de signature seulement : jamais renvoyés
 // ni l'ID Discord du signataire ni les identifiants internes du bot (idBot, ticket, salon, ID Discord du joueur) : aucune page ne les lit
-const DETAILS_INTERNES = ['ticketId', 'channelId', 'playerDiscord', 'discordId', 'jobId', 'sentAt'];
+const DETAILS_INTERNES = ['ticketId', 'channelId', 'playerDiscord', 'discordId', 'discordPseudo', 'jobId', 'sentAt'];
 function sansSecrets<T extends { emetteurJournal?: unknown; commissionTaux?: unknown; signatureJeton?: unknown; signatureDocumentFige?: unknown; signatureDiscordId?: unknown; idBot?: unknown; details?: unknown }>(f: T) {
   const { emetteurJournal: _journal, commissionTaux: _taux, signatureJeton: _jeton, signatureDocumentFige: _fige, signatureDiscordId: _sid, idBot: _bot, details, ...reste } = f;
   const d = details && typeof details === 'object' && !Array.isArray(details) ? Object.fromEntries(Object.entries(details as Record<string, unknown>).filter(([k]) => !DETAILS_INTERNES.includes(k))) : details;
@@ -209,20 +210,29 @@ async function avecAuteurs<T extends { compteId: number | null }>(lignes: T[]) {
 // compléments de lecture d'un lot de factures (liste et fiche) : demande d'origine, salon connu (celui du contrat, sinon celui de la
 // demande), possibilité d'envoyer un lien d'accord ou de confirmation, devis expiré. Un devis se signe tant qu'il attend l'accord, et le
 // salon se demande s'il n'y en a pas ; une facture, elle, exige le salon de son contrat.
-async function contexteFactures(factures: { contratId: number | null; demandeId: number | null }[]) {
+async function contexteFactures(factures: { id: number; contratId: number | null; demandeId: number | null; statutPaiement: string }[]) {
   const ids = (cle: 'contratId' | 'demandeId') => [...new Set(factures.map(f => f[cle]).filter((id): id is number => id !== null))];
-  const [avecSalon, demandes] = await Promise.all([
+  const devisCommandes = factures.filter(f => f.statutPaiement === 'COMMANDE').map(f => f.id);
+  const [avecSalon, demandes, commandes] = await Promise.all([
     contratsAvecSalon(ids('contratId')),
     ids('demandeId').length ? prisma.demande.findMany({ where: { id: { in: ids('demandeId') } }, select: { id: true, nom: true, salonDiscordId: true } }) : [],
+    devisCommandes.length ? prisma.commande.findMany({ where: { devisId: { in: devisCommandes } }, select: { id: true, devisId: true, creeLe: true, saisieParId: true } }) : [],
   ]);
+  const auteurs = await prisma.compte.findMany({ where: { id: { in: commandes.flatMap(c => c.saisieParId ?? []) } }, select: { id: true, nom: true, pseudo: true } });
   const parId = new Map(demandes.map(d => [d.id, d]));
-  return (f: { contratId: number | null; demandeId: number | null; nature: string; statutPaiement: string; dateEcheance: Date | null; source: string; clientNom: string; avoirDeId: number | null }) => {
+  return (f: { id: number; details?: unknown; contratId: number | null; demandeId: number | null; nature: string; statutPaiement: string; dateEcheance: Date | null; source: string; clientNom: string; avoirDeId: number | null }) => {
     const d = f.demandeId !== null ? parId.get(f.demandeId) : undefined;
     const duContrat = f.contratId !== null && avecSalon.has(f.contratId);
     return {
       demandeNom: d?.nom ?? null,
       expire: devisExpire(f),
-      salonDiscord: duContrat || !!d?.salonDiscordId,
+      salonDiscord: duContrat || !!d?.salonDiscordId || !!clientDeDetails(f.details),
+      // client Discord choisi à la saisie : le pseudo seul, jamais l'identifiant
+      clientDiscord: clientDeDetails(f.details)?.pseudoDiscord ?? null,
+      commande: (() => {
+        const c = commandes.find(x => x.devisId === f.id), a = c && auteurs.find(x => x.id === c.saisieParId);
+        return c ? { id: c.id, numero: numeroCommande(c.id), le: c.creeLe, par: a ? a.nom || `@${a.pseudo}` : null } : null;
+      })(),
       signable: f.nature === 'devis' ? factureSignable(f) && f.statutPaiement === 'EN_ATTENTE' && !devisExpire(f) : factureSignable(f) && duContrat,
     };
   };
@@ -293,11 +303,11 @@ compta.get('/api/compta/factures', ...voirDocuments, async (req, res) => {
   const plans = ids.length ? await prisma.echeancier.findMany({ where: { factureId: { in: ids } }, select: { id: true, factureId: true } }) : [];
   const planDe = new Map(plans.map(p => [p.factureId, p.id]));
   const contexte = await contexteFactures(factures);
-  res.json({ ribParDefaut: ribParDefaut(), commission: tauxCommission() / 10, tronque: factures.length >= TAILLE, factures: (await avecAuteurs(factures)).map(f => ({ ...sansSecrets(f), avoirEmis: avoirsDe.has(f.id), planPaiementId: planDe.get(f.id) ?? null, ...contexte(f), signature: resumeSignature(f) })) });
+  res.json({ ribParDefaut: ribParDefaut(), commission: tauxCommission() / 10, sansCommande: raisonSansCommande(), tronque: factures.length >= TAILLE, factures: (await avecAuteurs(factures)).map(f => ({ ...sansSecrets(f), avoirEmis: avoirsDe.has(f.id), planPaiementId: planDe.get(f.id) ?? null, ...contexte(f), signature: resumeSignature(f) })) });
 });
 
 // onglet Réglages de la Facturation : le RIB proposé sur chaque nouvelle facture (aucune facture existante n'est modifiée)
-compta.get('/api/compta/facturation/reglages', ...permissionSi('facturation-parametrer'), (_req, res) => { res.json({ rib: ribParDefaut(), commission: tauxCommission() / 10 }); });
+compta.get('/api/compta/facturation/reglages', ...permissionSi('facturation-parametrer'), (_req, res) => { res.json({ rib: ribParDefaut(), commission: tauxCommission() / 10, suiteAccord: suiteAccord(), sansCommande: raisonSansCommande() }); });
 compta.put('/api/compta/facturation/reglages', ...permissionSi('facturation-parametrer'), traiter(async (req, res) => {
   const b = body(req);
   const rib = String(b.rib ?? '').trim();
@@ -305,10 +315,16 @@ compta.put('/api/compta/facturation/reglages', ...permissionSi('facturation-para
   // le taux change ce que touchent les employés : le changer demande aussi « Gérer la paie » (le RIB seul reste permis sans)
   const taux = b.commission === undefined ? tauxCommission() : lireTaux(b.commission);
   if (taux !== tauxCommission() && !peut(req.compte, 'paie')) throw new Refus('Changer la commission demande aussi la permission « Gérer la paie ».', 403);
+  const suite = b.suiteAccord === undefined ? suiteAccord() : b.suiteAccord;
+  if (suite !== 'facture' && suite !== 'commande') throw new Refus('Choisissez ce que devient un devis accepté.');
+  await definirReglage(CLE_SUITE_ACCORD, suite === 'commande' ? suite : null);
   await definirReglage(CLE_RIB, rib || null);
   await definirReglage(CLE_COMMISSION, taux ? String(taux) : null);
-  res.json({ ok: true, rib, commission: taux / 10 });
+  res.json({ ok: true, rib, commission: taux / 10, suiteAccord: suite, sansCommande: raisonSansCommande() });
 }));
+// clients Discord proposés à la saisie d'un devis ou d'une facture (les mêmes que « Nouvelle commande »)
+compta.get('/api/compta/clients', ...lUneDe('factures', 'devis'), traiter(async (_req, res) => { res.json({ clients: await clientsConnus() }); }));
+compta.post('/api/compta/clients/verifier', ...lUneDe('factures', 'devis'), traiter(async (req, res) => { res.json({ pseudo: (await verifierClient(body(req).discordId)).pseudo }); }));
 // les fiches que l'on peut choisir comme émetteur d'une facture (sans exiger l'accès aux Ressources humaines)
 compta.get('/api/compta/facturation/emetteurs', ...gererFactures, async (_req, res) => {
   const fiches = await prisma.employe.findMany({ where: { statut: 'actif' }, orderBy: [{ prenom: 'asc' }, { nom: 'asc' }], select: { id: true, prenom: true, nom: true, gradeCle: true } });
@@ -331,8 +347,7 @@ compta.get('/api/compta/factures/signature/:jeton', limiteSignature, traiter(asy
 compta.post('/api/compta/factures/signature/:jeton', limiteSignature, traiter(async (req, res) => {
   const identite = identiteVerifiee(req);
   if (!identite) throw new Refus('Connectez-vous avec Discord pour confirmer votre lecture.', 401);
-  await signerFacture(String(req.params.jeton), identite);
-  res.json({ ok: true });
+  res.json({ ok: true, ...await signerFacture(String(req.params.jeton), identite) });
 }));
 
 // le client refuse le devis (même lien, même identité Discord que son bon pour accord)
@@ -382,7 +397,7 @@ compta.post('/api/compta/factures/:id/discord', ...gererDocuments, traiter(async
 // le sous-total ; une ligne sans nom compte quand même (sinon une quantité et un prix déjà saisis disparaîtraient du
 // total pour un oubli de libellé), avec un nom par défaut pour ne pas laisser une ligne vide dans le détail de la
 // facture. Partagé par la création et la modification d'une facture manuelle (mêmes règles, mêmes messages).
-function construireLigneFacture(b: Record<string, unknown>) {
+function construireLigneFacture(b: Record<string, unknown>, client: ClientDiscord | null, devis: boolean) {
   const clientNom = String(b.clientNom ?? '').trim().slice(0, 200);
   if (!clientNom) throw new Refus('Le nom du client est obligatoire.');
   const montant = (v: unknown) => { const n = Math.round(Number(v)); return Number.isFinite(n) && n >= 0 && n <= 2_147_483_647 ? n : null; };
@@ -392,10 +407,13 @@ function construireLigneFacture(b: Record<string, unknown>) {
       const name = String(o?.name ?? '').trim().slice(0, 200) || 'Article';
       const quantity = Math.round(Number(o?.quantity));
       const unitPrice = montant(o?.unitPrice);
+      const poids = Math.round(Number(o?.weightGrams)), article = Number(o?.articleId);
       return Number.isInteger(quantity) && quantity > 0 && quantity <= 9999 && unitPrice !== null
-        ? { name, quantity, unitPrice } : null;
+        ? { name, quantity, unitPrice, ...(devis && poids > 0 && poids <= 1_000_000_000 ? { weightGrams: poids } : {}), ...(Number.isInteger(article) && article > 0 ? { articleId: article } : {}) } : null;
     })
     .filter((a: unknown): a is { name: string; quantity: number; unitPrice: number } => a !== null);
+  // un devis se transforme en commande : mêmes 50 lignes au plus
+  if (devis && articles.length > 50) throw new Refus('50 lignes au plus par devis.');
   const sousTotal = articles.reduce((s: number, a: { quantity: number; unitPrice: number }) => s + a.quantity * a.unitPrice, 0);
   const livraison = montant(b.livraison ?? 0);
   if (livraison === null || sousTotal > 2_147_483_647) throw new Refus('Les montants doivent être des nombres positifs.');
@@ -408,8 +426,13 @@ function construireLigneFacture(b: Record<string, unknown>) {
     clientNom, sousTotal, livraison, reduction, total: sousTotal + livraison - reduction,
     // Prisma.JsonNull (jamais undefined) : sur une modification, undefined laisserait d'anciens articles en base si
     // la liste est vidée — un update Prisma ignore un champ undefined au lieu de l'effacer.
-    details: articles.length ? { articles } : Prisma.JsonNull,
+    details: articles.length || client ? { ...(articles.length ? { articles } : {}), ...(client ? { discordId: client.discordId, discordPseudo: client.pseudo } : {}) } : Prisma.JsonNull,
   };
+}
+
+// client Discord d'un document saisi : choisi dans la liste ou vérifié ; null : nom seul
+async function clientDocument(v: unknown): Promise<ClientDiscord | null> {
+  return v && typeof v === 'object' ? clientDesigne(v as { ref?: unknown; discordId?: unknown }) : null;
 }
 
 // demande d'origine d'un devis ou d'une facture : elle doit exister, et la lier exige aussi le droit de gérer les demandes
@@ -425,7 +448,7 @@ async function demandeOuNull(v: unknown, compte: Parameters<typeof peut>[0]): Pr
 compta.post('/api/compta/factures', ...gererDocuments, traiter(async (req, res) => {
   const b = body(req);
   exigerDroitSur(req, b.nature === 'devis' ? 'devis' : 'facture');   // avant toute validation : un refus de droit ne dépend pas du contenu
-  const ligne = construireLigneFacture(b);
+  const ligne = construireLigneFacture(b, await clientDocument(b.client), b.nature === 'devis');
   // date de la facture : obligatoire à la saisie (la gestion la pré-remplit avec aujourd'hui) ; échéance facultative,
   // jamais déduite
   const dateFacture = String(b.dateFacture ?? '').trim();
@@ -463,6 +486,8 @@ compta.post('/api/compta/factures', ...gererDocuments, traiter(async (req, res) 
     await lierEcheancesAFacture(tx, contratId, p.debut, p.fin, creee.id, creee.total);   // l'échéancier suit la facture
     return creee;
   });
+  // un devis sans numéro reçoit le sien (gardé quand il devient une facture)
+  if (nature === 'devis' && !f.numeroFacture) await prisma.facture.update({ where: { id: f.id }, data: { numeroFacture: `D-${f.dateFacture.getFullYear()}-${String(f.id).padStart(3, '0')}` } });
   res.status(201).json({ id: f.id });
 }));
 
@@ -499,14 +524,16 @@ compta.patch('/api/compta/factures/:id', ...gererDocuments, traiter(async (req, 
   // (la fenêtre envoie toujours les montants avec les dates : seule la date change alors, sans erreur)
   const montantsFiges = f.source === 'manuel' && !f.avoirDeId && !aUnAvoir
     && (!!(await planPaiementDeFacture(f.id)) || (await prisma.echeance.count({ where: { factureId: f.id } })) > 0);
+  if (f.statutPaiement === 'COMMANDE') throw new Refus('Ce devis est devenu une commande : il est figé.', 409);
+  const garde = clientDeDetails(f.details), ancienClient = garde && { discordId: garde.discordId, pseudo: garde.pseudoDiscord };
   // un devis modifié n'est plus celui que le client a reçu : le lien d'accord envoyé ne sert plus (à renvoyer)
   const data = f.source === 'manuel' && !f.avoirDeId && !aUnAvoir && !montantsFiges
-    ? { ...dates, ...construireLigneFacture(b), ...(f.nature === 'devis' ? { signatureJeton: null, signatureExpireLe: null } : {}) } : dates;
+    ? { ...dates, ...construireLigneFacture(b, b.client === undefined ? ancienClient : await clientDocument(b.client), f.nature === 'devis'), ...(f.nature === 'devis' ? { signatureJeton: null, signatureExpireLe: null } : {}) } : dates;
   // changement d'émetteur : facture saisie à la main et toujours due, qui porte un taux (les montants figés ne l'empêchent pas)
   const change = b.emetteurId !== undefined && (b.emetteurId ?? null) !== f.emetteurId;
   let emetteur = {};
   if (change) {
-    if (f.source !== 'manuel' || f.nature !== 'facture' || f.avoirDeId || aUnAvoir || !f.commissionTaux) throw new Refus('Cette facture ne porte pas de commission : son émetteur ne se choisit pas.', 409);
+    if (!['manuel', 'boutique'].includes(f.source) || f.nature !== 'facture' || f.avoirDeId || aUnAvoir || !f.commissionTaux) throw new Refus('Cette facture ne porte pas de commission : son émetteur ne se choisit pas.', 409);
     const id = b.emetteurId === null ? null : await verifierEmetteur(b.emetteurId);
     emetteur = { emetteurId: id, emetteurJournal: tracerEmetteur(f.emetteurJournal, req.compte.id, id) };
   }
@@ -525,6 +552,7 @@ compta.patch('/api/compta/factures/:id', ...gererDocuments, traiter(async (req, 
 compta.delete('/api/compta/factures/:id', ...gererDocuments, traiter(async (req, res) => {
   const f = await documentOu404(req);
   exigerDroitSur(req, f.nature);
+  if (f.statutPaiement === 'COMMANDE') throw new Refus('Ce devis est devenu une commande : il se garde avec elle.', 409);
   if (f.source !== 'manuel') throw new Refus('Seule une facture saisie à la main peut être supprimée.', 403);
   if (await planPaiementDeFacture(f.id)) throw new Refus('Cette facture est réglée en plusieurs fois : supprimez d’abord son plan de règlement (page Échéanciers).', 409);
   await prisma.$transaction(async tx => {
@@ -566,6 +594,7 @@ compta.post('/api/compta/factures/:id/statut', ...gererFactures, traiter(async (
 // gestes de l'équipe sur un devis (facture.ts) : transformer (accord donné hors du site : crée une facture, d'où les deux
 // permissions), refuser, remettre en attente d'accord
 compta.post('/api/compta/factures/:id/transformer', ...permissionSi('devis'), ...gererFactures, traiter(async (req, res) => { await transformerDevis(intParam(req, 'id')); res.json({ ok: true }); }));
+compta.post('/api/compta/factures/:id/commander', ...permissionSi('devis'), ...permissionSi('commandes'), traiter(async (req, res) => { res.status(201).json(await commanderDevis(intParam(req, 'id'), body(req), req.compte.id)); }));
 compta.post('/api/compta/factures/:id/refuser', ...permissionSi('devis'), traiter(async (req, res) => { await refuserDevis(intParam(req, 'id')); res.json({ ok: true }); }));
 compta.post('/api/compta/factures/:id/remettre', ...permissionSi('devis'), traiter(async (req, res) => { await remettreDevisEnAttente(intParam(req, 'id')); res.json({ ok: true }); }));
 

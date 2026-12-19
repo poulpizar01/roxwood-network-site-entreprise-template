@@ -39,7 +39,7 @@
       <button type="button" class="compta-sous-onglet actif" role="tab" aria-selected="true" aria-controls="panneau-factures" data-exige="factures-voir" data-facturation-onglet="factures"><svg class="ico" aria-hidden="true"><use href="#ico-sheet"></use></svg> Factures</button>
       <button type="button" class="compta-sous-onglet" role="tab" aria-selected="false" aria-controls="panneau-factures" data-exige="devis-voir" data-facturation-onglet="devis"><svg class="ico" aria-hidden="true"><use href="#ico-sheet"></use></svg> Devis</button>
       <button type="button" class="compta-sous-onglet" role="tab" aria-selected="false" aria-controls="panneau-catalogue" data-exige="catalogue" data-facturation-onglet="catalogue"><svg class="ico" aria-hidden="true"><use href="#ico-list"></use></svg> Catalogue</button>
-      <button type="button" class="compta-sous-onglet" role="tab" aria-selected="false" aria-controls="panneau-reglages" data-exige="facturation-parametrer" data-facturation-onglet="reglages" style="margin-left:auto;"><svg class="ico" aria-hidden="true"><use href="#ico-gear"></use></svg> Réglages</button>
+      <button type="button" class="compta-sous-onglet" role="tab" aria-selected="false" aria-controls="panneau-reglages" data-exige="facturation-parametrer" data-facturation-onglet="reglages" style="margin-left:auto;"><svg class="ico" aria-hidden="true"><use href="#ico-gear"></use></svg> <span class="libelle-long">Réglages de la facturation</span><span class="libelle-court">Réglages</span></button>
     </div>
 
     <section id="panneau-factures">
@@ -97,23 +97,54 @@
     <section id="panneau-reglages" class="cache">
       <div id="zone-message-reglages-facturation"></div>
       <form id="formulaire-reglages-facturation" novalidate>
-        <div class="champ" style="max-width:520px;margin:0 0 14px;">
-          <label for="reglages-rib">RIB par défaut <small>facultatif</small></label>
-          <input type="text" id="reglages-rib" maxlength="60" autocomplete="off">
-          <p class="champ-aide">Proposé sur chaque nouvelle facture, y compris celles créées automatiquement par un contrat. Vide : aucun RIB n’est affiché. Les factures déjà créées ne changent pas.</p>
+        <section class="rh-section" aria-labelledby="fr-t1">
+          <h2 id="fr-t1" class="rh-titre">Paiement</h2>
+          <p class="comptes-aide">Le compte sur lequel le client verse l’argent. Proposé sur chaque nouvelle facture, contrats compris ; une facture déjà créée garde le sien.</p>
+          <div class="fr-ligne">
+            <div class="champ fr-rib"><label for="reglages-rib">RIB par défaut <small>facultatif</small></label><input type="text" id="reglages-rib" maxlength="60" autocomplete="off"></div>
+            <span class="fr-apercu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 2 7.5V9h20V7.5zM4 10.5h3V18H4zM8.7 10.5h2.6V18H8.7zM12.7 10.5h2.6V18h-2.6zM17 10.5h3V18h-3zM2.5 19.5h19V22h-19z"/></svg><span id="fr-rib-apercu"></span></span>
+          </div>
+        </section>
+
+        <section class="rh-section" aria-labelledby="fr-t2">
+          <h2 id="fr-t2" class="rh-titre">Devis</h2>
+          <p class="comptes-aide">Ce que devient un devis quand le client donne son accord par son lien. À la main, depuis la fiche d’un devis, les deux restent toujours possibles.</p>
+          <span class="label-champ fr-label" id="fr-suite">Après l’accord du client</span>
+          <div class="segment-mode" role="radiogroup" aria-labelledby="fr-suite" id="fr-suite-choix">
+            <button type="button" class="segment-mode-bouton" role="radio" data-suite="facture">Créer la facture</button>
+            <button type="button" class="segment-mode-bouton" role="radio" data-suite="commande">Créer une commande</button>
+          </div>
+          <p class="champ-aide" id="fr-suite-aide">« Créer une commande » : le devis entre dans le suivi des Commandes (préparation, livraison) et se facture depuis la commande.</p>
+          <div class="fr-impossible cache" id="fr-impossible"></div>
+        </section>
+
+        <section class="rh-section" aria-labelledby="fr-t3">
+          <h2 id="fr-t3" class="rh-titre">Commission de l’émetteur</h2>
+          <p class="comptes-aide">Part versée à l’employé choisi comme émetteur d’une facture saisie à la main ou tirée d’une commande, ajoutée à sa fiche de paie. Le taux est figé sur chaque facture à son émission : le changer ne touche pas les factures déjà émises.</p>
+          <div class="champ fr-taux" id="fr-taux"><label for="reglages-commission">Taux</label><div class="champ-pourcentage"><input type="number" id="reglages-commission" min="0" max="100" step="0.1" value="0" aria-describedby="fr-exemple"></div></div>
+          <div class="cache" id="reglages-commission-droit"><p class="fr-lecture"><svg class="ico" aria-hidden="true"><use href="#ico-lock"></use></svg><span id="fr-taux-lu"></span></p><p class="champ-aide">Le changer demande aussi la permission « Gérer la paie ».</p></div>
+          <p class="fr-exemple" id="fr-exemple"></p>
+        </section>
+
+        <section class="rh-section" aria-labelledby="fr-t4">
+          <h2 id="fr-t4" class="rh-titre fr-titre-petit">Réglés ailleurs</h2>
+          <ul class="fr-liens">
+            <li data-module="boutique"><a href="commandes.html">Frais de livraison · Commandes</a></li>
+            <li><a href="#catalogue" data-fr-catalogue>Articles et prix · Catalogue</a></li>
+            <li><a href="paie.html">Paliers de prime · Paie</a></li>
+          </ul>
+        </section>
+
+        <div class="rh-reglages-pied fr-pied">
+          <p class="comptes-aide" id="fr-etat" role="status"></p>
+          <button type="submit" class="btn btn-or" id="bouton-enregistrer-reglages-facturation">Enregistrer</button>
         </div>
-        <div class="champ" style="max-width:520px;margin:0 0 18px;">
-          <label for="reglages-commission">Commission de l’émetteur</label>
-          <div class="champ-pourcentage" style="max-width:160px;"><input type="number" id="reglages-commission" min="0" max="100" step="0.1" value="0" aria-describedby="reglages-commission-aide"></div>
-          <p class="champ-aide" id="reglages-commission-aide">Part des articles d’une facture saisie à la main, après réduction et hors livraison, versée à l’employé choisi comme émetteur. Le taux est figé sur chaque facture à son émission. À 0 %, aucune commission n’est versée.<span class="cache" id="reglages-commission-droit"> Le changer demande aussi la permission « Gérer la paie ».</span></p>
-        </div>
-        <button type="submit" class="btn btn-or" id="bouton-enregistrer-reglages-facturation">Enregistrer</button>
       </form>
     </section>
 
     <section id="panneau-catalogue" class="cache">
       <div id="zone-message-catalogue"></div>
-      <p class="compta-aide" style="margin:4px 0 16px;" id="catalogue-aide">L’ordre est celui de la boutique et de la liste « Depuis le catalogue… » des factures. Une prestation qui ne se vend pas en ligne reste ici pour les factures.</p>
+      <p class="compta-aide" style="margin:4px 0 16px;" id="catalogue-aide">L’ordre est celui de la boutique et de la recherche d’articles des factures et devis. Une prestation qui ne se vend pas en ligne reste ici pour les factures.</p>
       <div class="vitrine-grille" id="catalogue-liste" aria-busy="true">
         <div class="vitrine-carte squelette" aria-hidden="true"></div>
         <div class="vitrine-carte squelette" aria-hidden="true"></div>
@@ -229,6 +260,9 @@
     <form id="formulaire-facture" class="tiroir-form">
       <div id="zone-message-modale-facture"></div>
       <div class="tiroir-corps facture-corps">
+        <!-- devis devenu commande : figé, la suite se gère dans Commandes -->
+        <div class="nd-commande cache" id="facture-commande"></div>
+
         <!-- provenance, détail de la source et statut : seulement pour une facture existante -->
         <div id="facture-infos" class="facture-detail-entete cache">
           <span class="champ-aide" id="facture-infos-texte"></span>
@@ -239,52 +273,80 @@
         <p class="champ-aide facture-detail-note cache" id="facture-note-contrat"></p>
         <!-- lecture confirmée par le client (signature.*) : qui, quand — ou lien en attente -->
         <p class="champ-aide facture-detail-note cache" id="facture-signature-etat"></p>
-        <p class="champ-aide" id="facture-aide-saisie" style="margin:0 0 18px;">Saisie manuelle : n'affecte pas les commandes Discord ni les factures reçues du bot. Elle est créée « en attente » ; vous la marquerez payée ou annulée depuis son détail.</p>
+        <!-- Saisie (facture ou devis saisi à la main, à la création comme à la modification) : facturation-saisie.js -->
+        <div id="facture-saisie">
+          <section class="nd-bloc" aria-labelledby="nd-t-client">
+            <h3 id="nd-t-client">Client</h3>
+            <div id="nd-client"></div>
+          </section>
 
-        <!-- client / n° : éditables à la création et sur une facture saisie à la main, en lecture seule sinon -->
-        <div class="facture-form-ligne" id="facture-identite-edition">
-          <div class="champ">
-            <label for="facture-client">Client</label>
-            <input type="text" id="facture-client" maxlength="200" autocomplete="off" placeholder="Nom du client">
-          </div>
-          <div class="champ">
-            <label for="facture-numero">N° de facture <small>facultatif</small></label>
-            <input type="text" id="facture-numero" maxlength="100" autocomplete="off">
-          </div>
-        </div>
-        <div class="facture-form-ligne cache" id="facture-identite-lecture">
-          <div class="champ">
-            <label>Client</label>
-            <p class="champ-valeur" id="facture-lecture-client"></p>
-          </div>
-          <div class="champ">
-            <label id="facture-lecture-numero-libelle">N° de facture</label>
-            <p class="champ-valeur" id="facture-lecture-numero"></p>
-          </div>
+          <section class="nd-bloc" aria-labelledby="nd-t-articles">
+            <h3 id="nd-t-articles">Articles</h3>
+            <div class="nd-recherche">
+              <svg class="ico" aria-hidden="true"><use href="#ico-search"></use></svg>
+              <input type="text" id="nd-article" role="combobox" aria-expanded="false" aria-controls="nd-article-liste" aria-autocomplete="list" autocomplete="off" placeholder="Article du catalogue ou ligne libre" aria-label="Ajouter un article" data-sans-confirmation>
+              <ul class="nd-liste cache" id="nd-article-liste" role="listbox" aria-label="Articles proposés"></ul>
+            </div>
+            <ul class="nd-lignes" id="nd-lignes"></ul>
+            <div class="nd-supplement cache" id="nd-bloc-reduction">
+              <label for="facture-reduction">Réduction</label>
+              <input type="number" id="facture-reduction" min="0" max="100" step="1" value="0" autocomplete="off"> <span aria-hidden="true">%</span>
+              <b id="nd-reduction-montant"></b>
+              <button type="button" class="nd-retirer" data-nd-sans="reduction" aria-label="Retirer la réduction"><svg class="ico" aria-hidden="true"><use href="#ico-trash"></use></svg></button>
+            </div>
+            <div class="nd-supplement cache" id="nd-bloc-livraison">
+              <label for="facture-livraison">Livraison</label>
+              <input type="number" id="facture-livraison" min="0" step="1" value="0" autocomplete="off"> <span aria-hidden="true">$</span>
+              <button type="button" class="nd-retirer" data-nd-sans="livraison" aria-label="Retirer la livraison"><svg class="ico" aria-hidden="true"><use href="#ico-trash"></use></svg></button>
+            </div>
+            <div class="nd-ajouts">
+              <button type="button" data-nd-avec="livraison"><svg class="ico" aria-hidden="true"><use href="#ico-plus"></use></svg>Livraison</button>
+              <button type="button" data-nd-avec="reduction"><svg class="ico" aria-hidden="true"><use href="#ico-plus"></use></svg>Réduction</button>
+            </div>
+          </section>
+
+          <section class="nd-bloc nd-bloc--fin" aria-labelledby="nd-t-fin">
+            <h3 id="nd-t-fin">Validité</h3>
+            <div class="segment-mode cache" id="nd-validite" role="radiogroup" aria-labelledby="nd-t-fin">
+              <button type="button" class="segment-mode-bouton" role="radio" data-nd-jours="0">Sans limite</button>
+              <button type="button" class="segment-mode-bouton" role="radio" data-nd-jours="7">7 jours</button>
+              <button type="button" class="segment-mode-bouton" role="radio" data-nd-jours="15">15 jours</button>
+              <button type="button" class="segment-mode-bouton" role="radio" data-nd-jours="30">30 jours</button>
+              <button type="button" class="segment-mode-bouton" role="radio" data-nd-jours="autre">Autre date</button>
+            </div>
+            <div class="facture-form-ligne nd-dates" id="nd-dates">
+              <div class="champ" id="nd-champ-date">
+                <label for="facture-date">Date de la facture</label>
+                <input type="text" id="facture-date" autocomplete="off">
+                <p class="champ-erreur cache" id="erreur-facture-date">Date obligatoire, au format jj/mm/aaaa.</p>
+              </div>
+              <div class="champ" id="nd-champ-echeance">
+                <label for="facture-echeance">Date d’échéance <small>facultatif</small></label>
+                <input type="text" id="facture-echeance" autocomplete="off">
+              </div>
+              <div class="champ" id="nd-champ-numero">
+                <label for="facture-numero">N° de facture <small>facultatif</small></label>
+                <input type="text" id="facture-numero" maxlength="100" autocomplete="off">
+              </div>
+            </div>
+            <p class="nd-meta" id="nd-meta"></p>
+          </section>
         </div>
 
-        <!-- dates : éditables à la création et sur une facture saisie à la main, en lecture seule sinon (comme
-             client/n° ci-dessus) -->
-        <div class="facture-form-ligne" id="facture-dates-edition">
-          <div class="champ">
-            <label for="facture-date">Date de la facture</label>
-            <input type="text" id="facture-date" autocomplete="off">
-            <p class="champ-erreur cache" id="erreur-facture-date">Date de la facture obligatoire, au format jj/mm/aaaa.</p>
+        <!-- lecture seule (facture reçue du bot, avoir, devis figé) -->
+        <div id="facture-lecture">
+          <div class="facture-form-ligne">
+            <div class="champ"><label>Client</label><p class="champ-valeur" id="facture-lecture-client"></p></div>
+            <div class="champ"><label id="facture-lecture-numero-libelle">N° de facture</label><p class="champ-valeur" id="facture-lecture-numero"></p></div>
           </div>
-          <div class="champ">
-            <label for="facture-echeance">Date d’échéance <small>facultatif</small></label>
-            <input type="text" id="facture-echeance" autocomplete="off">
+          <div class="facture-form-ligne">
+            <div class="champ"><label id="facture-lecture-date-libelle">Date de la facture</label><p class="champ-valeur" id="facture-lecture-date"></p></div>
+            <div class="champ"><label id="facture-lecture-echeance-libelle">Date d’échéance</label><p class="champ-valeur" id="facture-lecture-echeance"></p></div>
           </div>
-        </div>
-        <div class="facture-form-ligne cache" id="facture-dates-lecture">
-          <div class="champ">
-            <label id="facture-lecture-date-libelle">Date de la facture</label>
-            <p class="champ-valeur" id="facture-lecture-date"></p>
-          </div>
-          <div class="champ">
-            <label id="facture-lecture-echeance-libelle">Date d’échéance</label>
-            <p class="champ-valeur" id="facture-lecture-echeance"></p>
-          </div>
+          <fieldset class="facture-fieldset">
+            <legend>Articles</legend>
+            <div id="facture-articles-lecture"></div>
+          </fieldset>
         </div>
 
         <!-- commission (commission.ts) : facture saisie à la main et qui porte un taux ; jamais sur le document du client -->
@@ -299,36 +361,6 @@
           <input type="text" id="facture-rib" maxlength="60" autocomplete="off">
           <p class="champ-aide">Compte sur lequel le client doit verser l’argent. Prérempli depuis l’onglet Réglages ; vide : aucun RIB n’est affiché.</p>
         </div>
-
-        <fieldset class="facture-fieldset">
-          <legend>Articles</legend>
-          <div id="facture-articles-edition">
-            <div class="facture-articles-entete" aria-hidden="true"><span>Article</span><span>Qté</span><span>Prix unitaire</span></div>
-            <div id="facture-articles"></div>
-            <div class="facture-articles-boutons">
-              <button type="button" class="btn btn-fantome facture-article-ajouter" id="bouton-ajouter-article">
-                <svg class="ico" aria-hidden="true"><use href="#ico-plus"></use></svg> Ajouter un article
-              </button>
-              <select id="facture-catalogue-choix" aria-label="Ajouter depuis le catalogue"><option value="">Depuis le catalogue…</option></select>
-            </div>
-          </div>
-          <div id="facture-articles-lecture" class="cache"></div>
-        </fieldset>
-
-        <fieldset class="facture-fieldset" id="facture-fieldset-montants">
-          <legend>Livraison et réduction</legend>
-          <div class="facture-form-montants">
-            <div class="champ">
-              <label for="facture-livraison">Livraison</label>
-              <div class="champ-dollar"><input type="number" id="facture-livraison" min="0" step="1" value="0" autocomplete="off"></div>
-            </div>
-            <div class="champ">
-              <label for="facture-reduction">Réduction</label>
-              <div class="champ-pourcentage"><input type="number" id="facture-reduction" min="0" max="100" step="1" value="0" autocomplete="off"></div>
-              <p class="champ-aide">S'applique au montant des articles, pas à la livraison.</p>
-            </div>
-          </div>
-        </fieldset>
 
         <div class="facture-totaux facture-total-apercu-bloc">
           <p class="facture-totaux-titre">Récapitulatif</p>
@@ -362,6 +394,7 @@
   </div>
 </div>
 
+  <script src="/gestion/facturation-saisie.js"></script>
   <script src="/gestion/facturation.js"></script>
 </body>
 </html>

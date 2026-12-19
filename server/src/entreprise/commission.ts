@@ -1,4 +1,4 @@
-// ENTREPRISE — commission de l'émetteur d'une facture saisie à la main. Le taux (réglage de la Facturation, 0 % par
+// ENTREPRISE — commission de l'émetteur d'une facture saisie à la main ou d'une commande. Le taux (réglage de la Facturation, 0 % par
 // défaut) est figé sur chaque facture à son émission ; l'émetteur, facultatif, est une fiche RH choisie explicitement (ni
 // l'auteur de la saisie, ni l'employé d'un paiement en jeu). Le montant ne se stocke pas : il se déduit des articles après
 // réduction, HORS livraison. Il est payé avec la semaine de la date de facture (DOT, dot.ts), à part du salaire et des
@@ -33,12 +33,12 @@ export async function verifierEmetteur(id: unknown): Promise<number> {
 
 export type Commission = { factureId: number; montant: number };
 
-/** Commissions dues pour la semaine AAAA-MM-JJ, par fiche : factures saisies à la main, ni devis, ni avoir, ni annulées (une
+/** Commissions dues pour la semaine AAAA-MM-JJ, par fiche : factures saisies à la main ou d'une commande, ni devis, ni avoir, ni annulées (une
  *  facture annulée par un avoir passe « annulée »). Une facture non réglée compte, comme dans le chiffre d'affaires. */
 export async function commissionsSemaine(iso: string, db: Prisma.TransactionClient = prisma): Promise<Map<number, Commission[]>> {
   const debut = debutSemaineParis(iso);
   const factures = await db.facture.findMany({
-    where: { source: 'manuel', nature: 'facture', avoirDeId: null, statutPaiement: { not: 'ANNULEE' }, emetteurId: { not: null }, commissionTaux: { gt: 0 }, dateFacture: { gte: debut, lt: finSemaineParis(debut) } },
+    where: { source: { in: ['manuel', 'boutique'] }, nature: 'facture', avoirDeId: null, statutPaiement: { not: 'ANNULEE' }, emetteurId: { not: null }, commissionTaux: { gt: 0 }, dateFacture: { gte: debut, lt: finSemaineParis(debut) } },
     orderBy: { id: 'asc' },
     select: { id: true, emetteurId: true, sousTotal: true, reduction: true, commissionTaux: true },
   });

@@ -6,17 +6,22 @@ import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import '../src/entreprise/index.js';   // d'abord : charge les routes dans l'ordre voulu (sinon dépendance circulaire)
 import { prisma } from '../src/socle/db.js';
+import { moduleActif } from '../src/socle/site.js';
+import { chargerReglages, definirReglage, reglage } from '../src/socle/reglages.js';
+import { CLES, CLE_SUITE_ACCORD, lignesDeDevis } from '../src/entreprise/boutique.js';
 import { supprimerDemande } from '../src/entreprise/demandes.js';
 import { devisExpire } from '../src/entreprise/devis.js';
 import { purgerDevis } from '../src/entreprise/purge.js';
 import {
-  contenuMessageFacture, envoyerLienSignature, facturesComptees, infoLienSignature, refuserDevis, refuserDevisEnLigne, remettreDevisEnAttente,
+  commanderDevis, contenuMessageFacture, envoyerLienSignature, facturesComptees, infoLienSignature, refuserDevis, refuserDevisEnLigne, remettreDevisEnAttente,
   signerFacture, transformerDevis,
 } from '../src/entreprise/facture.js';
 
 const DISCORD = '990000000000000901', AUTRE = '990000000000000902';
 const client = { id: DISCORD, pseudo: 'zz-test-client' };
 after(async () => {
+  await prisma.commande.deleteMany({ where: { nom: { startsWith: 'zz-test' } } });
+  await prisma.salonClient.deleteMany({ where: { discordId: { in: [DISCORD, AUTRE] } } });
   await prisma.facture.deleteMany({ where: { clientNom: { startsWith: 'zz-test' } } });
   await prisma.demande.deleteMany({ where: { discordId: { in: [DISCORD, AUTRE] } } });
   await prisma.$disconnect();
@@ -140,3 +145,51 @@ test('purge : un devis refusé ou expiré depuis plus de 30 jours disparaît ; a
   assert.deepEqual([ancienRefus.id, ancienExpire.id].filter(i => restent.has(i)), [], 'refusé et expiré depuis plus de 30 jours : effacés');
   assert.deepEqual([recentRefus.id, recentExpire.id, sansDate.id, factureIssue.id].filter(i => !restent.has(i)), [], 'récents, sans date et facture issue d’un devis : gardés');
 });
+
+// ---------- devis → commande ----------
+const articles = [{ name: 'Kit', quantity: 4, unitPrice: 800, weightGrams: 2500, articleId: 7 }, { name: 'Kit', quantity: 1, unitPrice: 700, articleId: 7 }, { name: 'Pose', quantity: 1, unitPrice: 500 }];
+const commandable = { sousTotal: 4400, reduction: 440, total: 3960, details: { articles } };
+async function enModeSite<T>(suite: string | null, faire: () => Promise<T>): Promise<T> {
+  await chargerReglages();
+  const avant = [reglage(CLES.mode), reglage(CLE_SUITE_ACCORD)] as const;
+  await definirReglage(CLES.mode, 'site');
+  await definirReglage(CLE_SUITE_ACCORD, suite);
+  try { return await faire(); }
+  finally { await definirReglage(CLES.mode, avant[0]); await definirReglage(CLE_SUITE_ACCORD, avant[1]); }
+}
+
+test('lignes d’un devis : prix et poids repris ; une ligne sans article du catalogue, ou en double, devient libre', () => {
+  assert.deepEqual(lignesDeDevis({ articles })!.map(l => [l.articleId, l.quantite, l.prix, l.poidsGrammes]), [[7, 4, 800, 2500], [-1, 1, 700, null], [-2, 1, 500, null]]);
+  assert.equal(lignesDeDevis({ articles: [] }), null);
+  assert.equal(lignesDeDevis({ articles: [{ name: 'x', quantity: 10_000, unitPrice: 1 }] }), null);
+});
+
+test('« Transformer en commande » : prix et réduction du devis, devis figé, une seule commande', { skip: !moduleActif('boutique') }, () => enModeSite(null, async () => {
+  const d = await devis(commandable);
+  const [a, b] = await Promise.allSettled([commanderDevis(d.id, { reception: 'retrait' }, 0), commanderDevis(d.id, { reception: 'retrait' }, 0)]);
+  assert.equal([a, b].filter(r => r.status === 'fulfilled').length, 1);
+  const c = await prisma.commande.findFirstOrThrow({ where: { devisId: d.id } });
+  assert.deepEqual([c.origine, c.statut, c.discordId, c.sousTotal, c.reduction, c.total], ['devis', 'recue', null, 4400, 440, 3960]);
+  assert.equal((await prisma.facture.findUniqueOrThrow({ where: { id: d.id } })).statutPaiement, 'COMMANDE');
+  await assert.rejects(transformerDevis(d.id), /devenu une commande/);
+  await assert.rejects(refuserDevis(d.id), /devenu une commande/);
+  await assert.rejects(envoyerLienSignature(d.id), /devenu une commande/);
+}));
+
+test('accord du client avec « Créer une commande » : commande à son identité Discord, aucune facture', { skip: !moduleActif('boutique') }, () => enModeSite('commande', async () => {
+  const { f, j } = await avecLien(commandable);
+  const r = await signerFacture(j, client);
+  assert.ok(r.commande);
+  const c = await prisma.commande.findFirstOrThrow({ where: { devisId: f.id } });
+  assert.deepEqual([c.discordId, c.total], [DISCORD, 3960]);
+  const apres = await prisma.facture.findUniqueOrThrow({ where: { id: f.id } });
+  assert.deepEqual([apres.nature, apres.statutPaiement, apres.signatureJeton], ['devis', 'COMMANDE', null]);
+}));
+
+test('un devis établi pour un client Discord ne reçoit de réponse que de lui ; en mode bot il devient une facture', () => enModeSite('commande', async () => {
+  await definirReglage(CLES.mode, 'bot');
+  const { f, j } = await avecLien({ ...commandable, details: { articles, discordId: DISCORD, discordPseudo: 'zz-test-client' } });
+  await assert.rejects(signerFacture(j, { id: AUTRE, pseudo: 'zz-test-autre' }), /autre personne/);
+  assert.deepEqual(await signerFacture(j, client), {});
+  assert.equal((await prisma.facture.findUniqueOrThrow({ where: { id: f.id } })).nature, 'facture');
+}));

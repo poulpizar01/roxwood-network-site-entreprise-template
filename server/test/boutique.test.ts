@@ -56,8 +56,22 @@ test('lignesModifiees : une ligne commandée garde son prix et son poids figés,
 test('lignesModifiees : refuse une commande vide, un article inconnu, une quantité hors bornes ou en double', () => {
   assert.throws(() => lignesModifiees([], [], CATALOGUE), /au moins un article/);
   assert.throws(() => lignesModifiees([{ articleId: 99, quantite: 1 }], [], CATALOGUE), /n’existe plus/);
-  for (const quantite of [0, 100, 1.5]) assert.throws(() => lignesModifiees([{ articleId: 1, quantite }], [], CATALOGUE), /Quantité/);
+  for (const quantite of [0, 10_000, 1.5]) assert.throws(() => lignesModifiees([{ articleId: 1, quantite }], [], CATALOGUE), /Quantité/);
   assert.throws(() => lignesModifiees([{ articleId: 1, quantite: 1 }, { articleId: 1, quantite: 1 }], [], CATALOGUE), /deux fois/);
+});
+
+test('lignesModifiees : une ligne libre se saisit et se modifie en entier, un article du catalogue non', () => {
+  const [libre] = lignesModifiees([{ libre: true, nom: ' Jantes ', prix: 1200, poidsGrammes: 18000, quantite: 9999 }], [], CATALOGUE);
+  assert.deepEqual(libre, { articleId: -1, nom: 'Jantes', prix: 1200, poidsGrammes: 18000, quantite: 9999 });
+  const kit = { articleId: 1, nom: 'Kit', prix: 400, poidsGrammes: null, quantite: 1 };
+  const l = lignesModifiees([{ articleId: 1, quantite: 2, prix: 1, nom: 'x' }, { articleId: -1, nom: 'Jantes noires', prix: 1100, poidsGrammes: null, quantite: 1 }, { libre: true, nom: 'Pose', prix: 0, quantite: 1 }], [kit, libre], CATALOGUE);
+  assert.deepEqual(l.map(x => [x.articleId, x.nom, x.prix, x.poidsGrammes]), [[1, 'Kit', 400, null], [-1, 'Jantes noires', 1100, null], [-2, 'Pose', 0, null]]);
+  // un identifiant négatif inventé n'ouvre pas une ligne libre
+  assert.throws(() => lignesModifiees([{ articleId: -7, nom: 'x', prix: 1, quantite: 1 }], [], CATALOGUE), /n’existe plus/);
+  for (const mauvaise of [{ nom: '', prix: 1 }, { nom: 'x', prix: -1 }, { nom: 'x', prix: 1.5 }, { nom: 'x', prix: '' }, { nom: 'x', prix: 1, poidsGrammes: -2 }]) {
+    assert.throws(() => lignesModifiees([{ libre: true, quantite: 1, ...mauvaise }], [], CATALOGUE));
+  }
+  assert.throws(() => lignesModifiees(Array.from({ length: 51 }, () => ({ libre: true, nom: 'x', prix: 1, quantite: 1 })), [], CATALOGUE), /50 lignes/);
 });
 
 test('etapesClient : étapes datées sans nom d’employé ni texte brut du journal', () => {

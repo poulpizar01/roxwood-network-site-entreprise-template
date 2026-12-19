@@ -9,7 +9,7 @@ voir-aussi: facture-creer, facture-commission-taux
 Le RIB est le compte sur lequel le client doit verser l'argent. Il s'affiche sous les totaux de chaque facture.
 
 ::: etapes
-**Ouvrez l'onglet** Dans {chemin:Comptabilité›Facturation}, cliquez sur [Réglages], à droite des onglets.
+**Ouvrez l'onglet** Dans {chemin:Comptabilité›Facturation}, cliquez sur [Réglages de la facturation], à droite des onglets.
 **Saisissez le RIB** Dans « RIB par défaut ». Laissez vide pour n'afficher aucun RIB.
 **Enregistrez** Cliquez sur [Enregistrer].
 :::

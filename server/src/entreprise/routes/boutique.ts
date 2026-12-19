@@ -4,11 +4,12 @@
 // « commandes-parametrer » : Réglages des commandes (bot ou site, frais de livraison).
 import { Router, type Response } from 'express';
 import { prisma } from '../../socle/db.js';
+import { peut } from '../../socle/droits.js';
 import { body, intParam, permission } from '../../socle/http.js';
 import { limiter } from '../../socle/limites.js';
 import { identiteVerifiee } from '../../socle/routes/discord-leger.js';
 import {
-  annulerCommande, annulerParClient, annulerRemboursement, articlesBoutique, changerStatut, confirmerLecture, creerCommande, creerSalonCommande, definirSalonCommande,
+  annulerCommande, annulerParClient, annulerRemboursement, articlesBoutique, changerStatut, clientsConnus, commissionPourcent, confirmerLecture, creerCommande, creerCommandeEquipe, emetteursPossibles, verifierClient, creerSalonCommande, definirSalonCommande,
   definirOuverture, definirReglagesBoutique, espaceClient, facturerCommande, listerCommandes, marquerPayee, marquerRembourse, modifierCommande, modifierNotes, reglagesBoutique,
 } from '../boutique.js';
 import { Refus, traiter } from '../refus.js';
@@ -58,17 +59,23 @@ boutique.post('/api/boutique/moi/commandes/:id/annuler', traiter(async (req, res
 boutique.post('/api/boutique/moi/factures/:id/lue', traiter(async (req, res) => { await confirmerLecture(intParam(req, 'id'), identite(req)); res.json({ ok: true }); }));
 
 // ---- gestion : page Commandes ----
-boutique.get('/api/commandes', ...voir, traiter(async (_req, res) => {
+boutique.get('/api/commandes', ...voir, traiter(async (req, res) => {
   // catalogue (nom et prix) : de quoi ajouter un article à une commande depuis sa fiche
-  const catalogue = await prisma.catalogueFacture.findMany({ select: { id: true, nom: true, prix: true }, orderBy: [{ position: 'asc' }, { nom: 'asc' }] });
-  res.json({ commandes: await listerCommandes(), reglages: reglagesBoutique(), catalogue });
+  const catalogue = await prisma.catalogueFacture.findMany({ select: { id: true, nom: true, prix: true, poidsGrammes: true, disponible: true }, orderBy: [{ position: 'asc' }, { nom: 'asc' }] });
+  // de quoi saisir et facturer : émetteurs et taux de commission seulement pour qui traite les commandes
+  const gere = peut(req.compte, 'commandes');
+  res.json({ commandes: await listerCommandes(), reglages: reglagesBoutique(), catalogue, ...(gere ? { emetteurs: await emetteursPossibles(), commission: commissionPourcent() } : {}) });
 }));
+// « Nouvelle commande » : saisie par l'équipe, mêmes règles de prix que la boutique
+boutique.get('/api/commandes/clients', ...gerer, traiter(async (_req, res) => { res.json({ clients: await clientsConnus() }); }));
+boutique.post('/api/commandes/clients/verifier', ...gerer, traiter(async (req, res) => { res.json({ pseudo: (await verifierClient(body(req).discordId)).pseudo }); }));
+boutique.post('/api/commandes', ...gerer, traiter(async (req, res) => { const r = await creerCommandeEquipe(body(req), req.compte.id); res.status(r.existante ? 200 : 201).json(r); }));
 boutique.put('/api/commandes/ouverture', ...gerer, traiter(async (req, res) => { await definirOuverture(body(req)); res.json({ reglages: reglagesBoutique() }); }));
 boutique.put('/api/commandes/reglages', ...parametrer, traiter(async (req, res) => { await definirReglagesBoutique(body(req)); res.json({ reglages: reglagesBoutique() }); }));
 boutique.post('/api/commandes/:id/statut', ...gerer, traiter(async (req, res) => { res.json({ ok: true, avertissement: await changerStatut(intParam(req, 'id'), body(req).statut, req.compte.id) }); }));
 boutique.post('/api/commandes/:id/annuler', ...gerer, traiter(async (req, res) => { res.json({ ok: true, avertissement: await annulerCommande(intParam(req, 'id'), body(req).motif, req.compte.id) }); }));
 // la facture d'une commande reprend ce que la commande a figé (aucune saisie libre) : « Traiter les commandes » suffit
-boutique.post('/api/commandes/:id/facturer', ...gerer, traiter(async (req, res) => { res.status(201).json(await facturerCommande(intParam(req, 'id'), req.compte.id)); }));
+boutique.post('/api/commandes/:id/facturer', ...gerer, traiter(async (req, res) => { res.status(201).json(await facturerCommande(intParam(req, 'id'), req.compte.id, body(req).emetteurId)); }));
 boutique.put('/api/commandes/:id/paiement', ...gerer, traiter(async (req, res) => { await marquerPayee(intParam(req, 'id'), body(req).payee === true, req.compte.id); res.json({ ok: true }); }));
 boutique.post('/api/commandes/:id/rembourser', ...gerer, traiter(async (req, res) => { res.json({ ok: true, avertissement: await marquerRembourse(intParam(req, 'id'), req.compte.id) }); }));
 boutique.delete('/api/commandes/:id/rembourser', ...gerer, traiter(async (req, res) => { await annulerRemboursement(intParam(req, 'id')); res.json({ ok: true }); }));
