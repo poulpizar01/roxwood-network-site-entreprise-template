@@ -12,7 +12,7 @@ import { definirReglage, reglage } from '../src/socle/reglages.js';
 import { construireEtVerrouiller, fichesPaiePubliees, publierFichesPaie, resumeDot, salariesDot, semaineCourante } from '../src/entreprise/dot.js';
 import { attribuer, CLE_PRIME_RECRUTEMENT, lireMontant, primeDe, regularisationsRecrutement, sansRecruteur, semaineRetenue } from '../src/entreprise/prime-recrutement.js';
 import { CLE_MODE } from '../src/entreprise/recrutement-mode.js';
-import { recevoirCandidature, REGLAGES_BOT, supprimerFiche } from '../src/entreprise/rh.js';
+import { historiqueDe, recevoirCandidature, REGLAGES_BOT, supprimerFiche } from '../src/entreprise/rh.js';
 import { versDate } from '../src/entreprise/texte.js';
 
 const test = moduleActif('dot') ? nodeTest : nodeTest.skip;
@@ -107,6 +107,21 @@ test('recruteur introuvable : à attribuer, puis assigné dans Discord après co
   assert.equal(await du(hugo), 500);
 });
 
+test('recruteur retiré par les RH : un renvoi du bot ne le remet pas, même envoyé au même instant', async () => {
+  const id = await recrue('990000000000001414');
+  await attribuer(compteDir, id, { recruteurId: null, sansPrime: false, motif: 'À revoir' });
+  await envoi('seul', '990000000000001414', { recruiterId: D.hugo });
+  assert.equal((await primeDe(id))!.recruteurId, null);
+  assert.equal((await primeDe(id))!.motif, 'À revoir');
+  // une embauche encore sans décision : la main et le bot arrivent ensemble, le choix fait à la main reste
+  await envoi('course', '990000000000001415', { recruiterId: '990000000000001499' });
+  const course = await recrue('990000000000001415');
+  await Promise.all([attribuer(compteDir, course, { recruteurId: camille, sansPrime: false, motif: '' }), envoi('course', '990000000000001415', { recruiterId: D.hugo })])
+    .catch(e => assert.match(String(e), /motif/i));   // le bot passé en premier : remplacer exige alors un motif
+  if ((await primeDe(course))!.recruteurId !== camille) await attribuer(compteDir, course, { recruteurId: camille, sansPrime: false, motif: 'x' });
+  await attribuer(compteDir, course, { recruteurId: null, sansPrime: true, motif: 'zz' });
+});
+
 test('droits : ni soi-même ni un supérieur, motif exigé', async () => {
   const id = await recrue('990000000000001412');
   await assert.rejects(attribuer(compteDir, id, { recruteurId: dir, sansPrime: false, motif: 'x' }), /ne peut pas être choisi/);
@@ -143,8 +158,14 @@ test('suppression de fiche : la recrue laisse la prime, le recruteur supprimé n
   const id = await recrue('990000000000001413');
   await supprimerFiche(id);
   assert.equal((await primeDe(id))?.recruteurId, camille);
+  const theo = await recrue('990000000000001412');   // sa fiche reste, son historique nomme Camille
+  const historique = async () => (await historiqueDe(theo)).map(h => h.texte).join(' | ');
+  assert.match(await historique(), /Recruteur : Zz zz-test-prr-camille, prime de/);
   await supprimerFiche(camille);
   assert.equal((await primeDe(id))?.recruteurId, null);
+  assert.match(await historique(), /Recruteur : Fiche supprimée, prime de/);
+  const brut = await prisma.historiqueEmploye.findMany({ where: { employeId: theo } });
+  assert.ok(brut.every(h => !h.texte.includes('zz-test-prr-camille')), 'aucun nom gardé en base');
   // la fiche supprimée échappe au nettoyage par fiches : retirer sa ligne ici
   await prisma.primeRecrutement.deleteMany({ where: { employeId: id } });
 });

@@ -7,6 +7,7 @@ import { auDessusDe, estAdmin } from '../socle/droits.js';
 import { definirReglage, reglage } from '../socle/reglages.js';
 import { moduleActif } from './modules.js';
 import { Refus } from './refus.js';
+import { nommerFiches, refFiche } from './prime-recrutement.js';
 import { nomComplet } from './rh.js';
 import { normaliser } from './services-duty.js';
 import { debutSemaineParis, finSemaineParis, instantParis, jourParis, jourValide, versDate } from './texte.js';
@@ -161,6 +162,9 @@ export const journalDe = (v: { journal: Prisma.JsonValue }): Entree[] => (Array.
 const trace = (acteur: Compte, action: string, detail = ''): Entree => ({ le: new Date().toISOString(), action, par: acteur.nom || acteur.pseudo, compteId: acteur.id, detail });
 const ajoutJournal = (v: { journal: Prisma.JsonValue }, e: Entree) => [...journalDe(v), e] as unknown as Prisma.InputJsonValue;
 
+// dans le détail du journal, une fiche est un numéro (nommé à la lecture)
+const vendeur = (employeId: number | null) => (employeId ? refFiche(employeId) : 'Vendeur non reconnu');
+
 // vendeur non reconnu par le bot (ou attribué à la main) : seule chose qui se choisit sur une vente du jeu
 export const attribuable = (v: { manuelle: boolean; employeId: number | null; journal: Prisma.JsonValue }): boolean =>
   !v.manuelle && (v.employeId === null || journalDe(v).some(e => e.action === 'attribuée'));
@@ -255,8 +259,7 @@ export async function modifierVente(acteur: Compte, id: number, c: Record<string
       const fiche = await ficheActive(tx, c.employeId);
       if (fiche.id === v.employeId) return;
       exigerDroit(acteur, fiche);
-      const avant = v.employeId ? await tx.employe.findUnique({ where: { id: v.employeId } }) : null;
-      await tx.run.update({ where: { id }, data: { employeId: fiche.id, journal: ajoutJournal(v, trace(acteur, 'attribuée', `${avant ? nomComplet(avant) : 'Vendeur non reconnu'} → ${nomComplet(fiche)}`)) } });
+      await tx.run.update({ where: { id }, data: { employeId: fiche.id, journal: ajoutJournal(v, trace(acteur, 'attribuée', `${vendeur(v.employeId)} → ${refFiche(fiche.id)}`)) } });
       return;
     }
 
@@ -267,10 +270,9 @@ export async function modifierVente(acteur: Compte, id: number, c: Record<string
     exigerDroit(acteur, fiche);
     const p = produitChoisi(produits, c.produitId, v.produitId);
     const produitId = p?.id ?? null;
-    const avant = v.employeId ? await tx.employe.findUnique({ where: { id: v.employeId } }) : null;
     const jours = (d: Date) => jourParis(d).split('-').reverse().slice(0, 2).join('/');
     const changes = [
-      v.employeId !== fiche.id && `${avant ? nomComplet(avant) : 'Vendeur non reconnu'} → ${nomComplet(fiche)}`,
+      v.employeId !== fiche.id && `${vendeur(v.employeId)} → ${refFiche(fiche.id)}`,
       v.produitId !== produitId && `${libelleVente(produits, v)} → ${libelleVente(produits, { produitId, itemLabel: p?.nom ?? '' })}`,
       v.quantite !== quantite && `${v.quantite} → ${quantite}`,
       jours(v.creeLe) !== jours(creeLe) && `${jours(v.creeLe)} → ${jours(creeLe)}`,
@@ -305,6 +307,7 @@ export async function detailVentes(acteur: Compte, peutGerer: boolean, lundi: st
     prisma.declarationDot.findUnique({ where: { semaine: versDate(lundi) }, select: { semaine: true } }),
   ]);
   const figee = !!declaration;
+  const nommer = await nommerFiches(ventes.flatMap(v => journalDe(v).map(e => e.detail)));
   const droit: Droit | 'lecture' = !peutGerer ? 'lecture' : fiche ? droitSurVentes(acteur, fiche) : 'oui';
   return {
     figee, droit,
@@ -312,7 +315,7 @@ export async function detailVentes(acteur: Compte, peutGerer: boolean, lundi: st
       id: v.id, quantite: v.quantite, produitId: v.produitId, produit: libelleVente(produits, v), employeId: v.employeId,
       instant: v.creeLe.toISOString(), jour: jourParis(v.creeLe), manuelle: v.manuelle, supprimee: !!v.supprimeeLe, motif: v.motif,
       attribuable: attribuable(v), recu: v.manuelle ? null : { item: v.itemLabel, vendeur: v.vendeurNom },
-      journal: journalDe(v).map(({ le, action, par, detail }) => ({ le, action, par, detail })),
+      journal: journalDe(v).map(({ le, action, par, detail }) => ({ le, action, par, detail: nommer(detail) })),
     })),
   };
 }

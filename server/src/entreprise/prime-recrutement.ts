@@ -27,6 +27,15 @@ const nomFiche = (e: { prenom: string; nom: string; idUnique: string }) => `${e.
 const dollars = (n: number) => `${n.toLocaleString('fr-FR')} $`;
 export type Ligne = { employeId: number; montant: number };
 
+// Les traces qui survivent à une fiche (historique d'une autre, journal d'une vente) la désignent par son numéro, le nom
+// n'est mis qu'à la lecture : une fiche supprimée ne laisse rien d'identifiant (rh.ts, supprimerFiche).
+export const refFiche = (id: number) => `⟦fiche:${id}⟧`;
+const REF_FICHE = /⟦fiche:(\d+)⟧/g;
+export async function nommerFiches(textes: string[]): Promise<(texte: string) => string> {
+  const noms = await nomsDesFiches([...new Set(textes.flatMap(t => [...t.matchAll(REF_FICHE)].map(m => Number(m[1]))))]);
+  return texte => texte.replace(REF_FICHE, (_, id) => noms.get(Number(id)) ?? 'Fiche supprimée');
+}
+
 // ---------- qui peut être désigné ----------
 
 // Fiches actives d'un grade sous celui de l'acteur (toutes pour le propriétaire). `avecSoi` : à l'acceptation seulement, la
@@ -59,21 +68,24 @@ export async function enregistrerEmbauche(tx: Prisma.TransactionClient, employeI
   if (!montant) return;
   const maintenant = new Date();
   await tx.primeRecrutement.create({ data: { employeId, recruteurId, montant, embaucheLe: maintenant, semaine: versDate(await premiereOuverte(tx, semaineDe(maintenant))) } });
-  const r = recruteurId === null ? null : await tx.employe.findUnique({ where: { id: recruteurId }, select: { prenom: true, nom: true, idUnique: true } });
-  await tracer(tx, employeId, auteur, r ? `Recruteur : ${nomFiche(r)}, prime de ${dollars(montant)}` : `Embauche sans recruteur : prime de ${dollars(montant)} à attribuer`, compteId);
+  await tracer(tx, employeId, auteur, recruteurId !== null ? `Recruteur : ${refFiche(recruteurId)}, prime de ${dollars(montant)}` : `Embauche sans recruteur : prime de ${dollars(montant)} à attribuer`, compteId);
 }
 
 const tracer = (tx: Prisma.TransactionClient, employeId: number, auteur: string, texte: string, compteId?: number) =>
   tx.historiqueEmploye.create({ data: { employeId, auteur: auteur.slice(0, 100), compteId: compteId ?? null, type: 'recrutement', texte: texte.slice(0, 300) } });
 
-/** Recruteur annoncé par le bot après coup : complète une embauche sans recruteur, ne remplace jamais. */
+// attribution et bot se suivent sur une même embauche : chacun lit après l'écriture de l'autre
+const verrouRecrutement = (tx: Prisma.TransactionClient, employeId: number) => tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'recrutement:' + employeId}))`;
+
+/** Recruteur annoncé par le bot après coup : complète une embauche sans recruteur, ne remplace jamais, et ne revient pas sur une décision des RH. */
 export async function completerDepuisBot(employeId: number, discordId: string): Promise<void> {
   if (!discordId) return;
   const r = await prisma.employe.findFirst({ where: { discordId, statut: 'actif', id: { not: employeId } }, select: { id: true } });
   if (!r) return;
   await prisma.$transaction(async tx => {
+    await verrouRecrutement(tx, employeId);
     const p = await tx.primeRecrutement.findUnique({ where: { employeId } });
-    if (!p || p.recruteurId !== null || p.sansPrime) return;
+    if (!p || p.recruteurId !== null || p.sansPrime || p.corrigeLe) return;
     await appliquer(tx, p, r.id, false, '', 'Bot Discord');
   });
 }
@@ -103,15 +115,14 @@ async function appliquer(tx: Prisma.TransactionClient, p: Prime, recruteurId: nu
   // sans recruteur, rien à payer : la semaine reste celle connue
   const semaine = recruteurId === null ? actuelle : semaineRetenue(actuelle, figee, deja, figee && !deja ? await premiereOuverte(tx, semaineDe(new Date())) : actuelle);
   await tx.primeRecrutement.update({ where: { id: p.id }, data: { recruteurId, sansPrime, motif, semaine: versDate(semaine), corrigeLe: new Date() } });
-  const r = recruteurId === null ? null : await tx.employe.findUnique({ where: { id: recruteurId }, select: { prenom: true, nom: true, idUnique: true } });
-  await tracer(tx, p.employeId, auteur, `${r ? `Recruteur : ${nomFiche(r)}, prime de ${dollars(p.montant)}` : sansPrime ? 'Sans prime de recrutement' : 'Recruteur retiré, à attribuer'}${motif ? `. Motif : ${motif}` : ''}`, compteId);
+  await tracer(tx, p.employeId, auteur, `${recruteurId !== null ? `Recruteur : ${refFiche(recruteurId)}, prime de ${dollars(p.montant)}` : sansPrime ? 'Sans prime de recrutement' : 'Recruteur retiré, à attribuer'}${motif ? `. Motif : ${motif}` : ''}`, compteId);
 }
 
 export async function attribuer(acteur: Compte, employeId: number, choix: { recruteurId: number | null; sansPrime: boolean; motif: string }): Promise<void> {
   const recruteurId = choix.sansPrime || choix.recruteurId === null ? null : await verifierRecruteur(acteur, choix.recruteurId, false);
   if (recruteurId === employeId) throw new Refus('La recrue ne peut pas être son propre recruteur.', 409);
   await prisma.$transaction(async tx => {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'recrutement:' + employeId}))`;
+    await verrouRecrutement(tx, employeId);
     const p = await tx.primeRecrutement.findUnique({ where: { employeId } });
     if (!p) throw new Refus('Cette fiche ne vient pas d’une embauche à prime.', 404);
     if (p.recruteurId === recruteurId && p.sansPrime === choix.sansPrime) return;

@@ -8,6 +8,7 @@ import '../src/entreprise/index.js';   // d'abord : charge les modules dans l'or
 import { prisma } from '../src/socle/db.js';
 import { chargerGrades } from '../src/socle/droits.js';
 import { salariesDot } from '../src/entreprise/dot.js';
+import { supprimerFiche } from '../src/entreprise/rh.js';
 import { statsEmployeSemaine } from '../src/entreprise/paie.js';
 import { classementRuns, recevoirRun } from '../src/entreprise/run.js';
 import { ajouterVente, anonymiserJournalVentes, detailVentes, droitSurVentes, enregistrerReglagesRun, lireReglagesRun, modifierVente, supprimerVente } from '../src/entreprise/ventes.js';
@@ -160,6 +161,18 @@ test('vente reçue pendant l’enregistrement des produits : elle attend et pren
   const sansVin = (await ligne()).unites;
   assert.ok(sansVin < avant);
   assert.equal((await prisma.run.count({ where: { produitId: vin, horsQuota: false, creeLe: { gte: new Date('2023-05-08'), lt: new Date('2023-05-14') } } })), 0);
+});
+
+test('fiche supprimée : son nom quitte le journal d’une vente passée à un autre', async () => {
+  const parti = (await prisma.employe.create({ data: { idUnique: 'zz-test-v-parti', idUniqueNormalise: 'zz-test-v-parti', prenom: 'Zz', nom: 'Vente parti', gradeCle: G.bas, discordId: '990000000000001304' } })).id;
+  await ajouterVente(compte.resp!, saisie({ cle: 'zz-test-v-0004', employeId: parti }));
+  const v = await prisma.run.findUniqueOrThrow({ where: { cleSaisie: 'zz-test-v-0004' } });
+  await modifierVente(compte.resp!, v.id, saisie({ cle: 'zz-test-v-0004' }));
+  const journal = async () => (await detail()).ventes.find(x => x.id === v.id)!.journal.map(j => j.detail).join(' | ');
+  assert.match(await journal(), /Zz Vente parti → Zz Vente vendeur/);
+  await supprimerFiche(parti);
+  assert.match(await journal(), /Fiche supprimée → Zz Vente vendeur/);
+  assert.doesNotMatch(JSON.stringify((await prisma.run.findUniqueOrThrow({ where: { id: v.id } })).journal), /parti/);
 });
 
 test('compte supprimé : ses corrections restent, sans son nom', async () => {

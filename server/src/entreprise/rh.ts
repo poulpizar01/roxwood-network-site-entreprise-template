@@ -5,7 +5,7 @@
 // rh-piece (pièce d'identité), rh-sanctions-voir / rh-sanctionner, rh-parametrer (recrutement : origine bot ou site, formulaire, pièces demandées, fiche
 // créée à l'acceptation). Elles se cochent par grade dans la page Grades ; le super-admin et le compte propriétaire les ont toutes.
 import { recrutementSiteActif } from './recrutement-mode.js';
-import { completerDepuisBot, enregistrerEmbauche, ficheActiveDe } from './prime-recrutement.js';
+import { completerDepuisBot, enregistrerEmbauche, ficheActiveDe, nommerFiches } from './prime-recrutement.js';
 import crypto from 'node:crypto';
 import { Prisma, type Compte, type Employe } from '../generated/prisma/client.js';
 import type { ImageEnregistree } from '../socle/images.js';
@@ -86,8 +86,11 @@ export function lignesHistorique(avant: Employe, c: Champs): Entree[] {
   return l;
 }
 
-export const historiqueDe = (employeId: number) =>
-  prisma.historiqueEmploye.findMany({ where: { employeId }, orderBy: [{ creeLe: 'desc' }, { id: 'desc' }], take: 200, select: { id: true, type: true, texte: true, auteur: true, creeLe: true } });
+export async function historiqueDe(employeId: number) {
+  const lignes = await prisma.historiqueEmploye.findMany({ where: { employeId }, orderBy: [{ creeLe: 'desc' }, { id: 'desc' }], take: 200, select: { id: true, type: true, texte: true, auteur: true, creeLe: true } });
+  const nommer = await nommerFiches(lignes.map(l => l.texte));
+  return lignes.map(l => ({ ...l, texte: nommer(l.texte) }));
+}
 
 // ---------- pièce d'identité : une image par fiche, 90 jours après le départ au plus ----------
 
@@ -137,6 +140,11 @@ export async function supprimerFiche(id: number): Promise<string> {
     await tx.facture.deleteMany({ where: { id: { in: [...f.figes, ...avoirs] } } }); await tx.facture.updateMany({ where: { id: { in: f.ouverts } }, data: { employeId: null } });
     await tx.run.deleteMany({ where: { id: { in: r.figes } } }); await tx.run.updateMany({ where: { id: { in: r.ouverts } }, data: { employeId: null, vendeurNom: '', vendeurDiscordId: null, motif: '', journal: [] } });
     await tx.service.deleteMany({ where: { id: { in: s.figes } } }); await tx.service.updateMany({ where: { id: { in: s.ouverts } }, data: { employeId: null, employeNom: '', discordId: null } });
+    // commissions : sur une semaine ouverte, plus d'émetteur, donc rien d'affiché ni de dû ; une semaine figée reste telle quelle
+    const emises = separer(await tx.facture.findMany({ where: { emetteurId: id }, select: { id: true, dateFacture: true } }), x => x.dateFacture);
+    await tx.facture.updateMany({ where: { id: { in: emises.ouverts } }, data: { emetteurId: null } });
+    // son ID Discord de recruteur sur les candidatures des autres
+    if (e.discordId) await tx.arriveeBot.updateMany({ where: { recruteurDiscordId: e.discordId }, data: { recruteurDiscordId: '' } });
     // les lignes qui restent ne gardent ni nom ni ID Discord de la personne (confidentialite.html : la fiche supprimée ne laisse rien d'identifiant)
     if (f.ouverts.length) await tx.$executeRaw`UPDATE factures SET details = details - 'playerDiscord' - 'playerName' WHERE id IN (${Prisma.join(f.ouverts)}) AND jsonb_typeof(details) = 'object'`;
     await tx.primeEmployeSemaine.deleteMany(lie);
@@ -474,9 +482,16 @@ async function creerDepuisCandidature(c: Candidature): Promise<Resultat> {
 // Consigne le résultat d'un ticket. Seul un ticket dans l'un des états `depuis` est mis à jour : un ticket abouti
 // n'est plus jamais modifié. `quand` : date de l'événement du bot appliqué (absente pour une action dans le site).
 async function consigner(c: Candidature, r: Resultat, quand?: Date | null, depuis: string[] = EN_SUSPENS) {
+  // `recuLe` date les deux durées de conservation : ni un renvoi du bot ni « Retraiter » ne la repoussent. Seule exception,
+  // un ticket connu en attente ou refusé mais jamais accepté (`accepteLe` vide) : ses réponses arrivent maintenant
+  const deja = await prisma.arriveeBot.findUnique({ where: { ticketId: c.ticketId }, select: { accepteLe: true, recuLe: true } });
+  const perimees = !!deja?.accepteLe && deja.recuLe < limiteReponses();
+  // l'ID du recruteur et les réponses ne servent qu'à « Retraiter » : gardés pour un ticket en suspens seulement
+  const enSuspens = EN_SUSPENS.includes(r.resultat);
   const data = {
-    discordId: c.discordId, nomRecu: c.nomRecu, recruteurDiscordId: c.recruteurDiscordId, resultat: r.resultat, motif: r.motif.slice(0, 400), employeId: r.employeId ?? null,
-    reponses: EN_SUSPENS.includes(r.resultat) ? (c.reponses as unknown as Prisma.InputJsonValue) : Prisma.DbNull, accepteLe: c.accepteLe, recuLe: new Date(),
+    discordId: c.discordId, nomRecu: c.nomRecu, recruteurDiscordId: enSuspens ? c.recruteurDiscordId : '', resultat: r.resultat, motif: r.motif.slice(0, 400), employeId: r.employeId ?? null,
+    reponses: enSuspens && !perimees ? (c.reponses as unknown as Prisma.InputJsonValue) : Prisma.DbNull, accepteLe: c.accepteLe,
+    ...(deja && !deja.accepteLe && { recuLe: new Date() }),
     ...(quand && { evenementLe: quand }),
   };
   await prisma.arriveeBot.upsert({ where: { ticketId: c.ticketId }, create: { ticketId: c.ticketId, ...data }, update: {} });
@@ -520,7 +535,7 @@ async function traiterCandidature(e: EvenementBot, p: Record<string, unknown>, t
     // ticket inconnu : consigné écarté, pour qu'une acceptation plus ancienne arrivée en retard ne crée pas de fiche
     if (!deja) await prisma.arriveeBot.create({ data: { ticketId, discordId, resultat: 'ecartee', motif: 'Candidature refusée dans Discord.', evenementLe: quand } }).catch(e => { if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002')) throw e; });
     // `ecartee` (en attente/entretien) aussi : sinon une acceptation en échec rejouée ensuite passerait le contrôle d'ordre
-    else if (EN_SUSPENS.includes(deja.resultat) || deja.resultat === 'ecartee') await prisma.arriveeBot.update({ where: { id: deja.id }, data: { resultat: 'ecartee', motif: 'Candidature refusée dans Discord.', reponses: Prisma.DbNull, evenementLe: quand } });
+    else if (EN_SUSPENS.includes(deja.resultat) || deja.resultat === 'ecartee') await prisma.arriveeBot.update({ where: { id: deja.id }, data: { resultat: 'ecartee', motif: 'Candidature refusée dans Discord.', reponses: Prisma.DbNull, recruteurDiscordId: '', evenementLe: quand } });
     // fiche déjà créée : rien n'est défait, RH est prévenue
     else if (deja.resultat === 'creee') await prisma.arriveeBot.update({ where: { id: deja.id }, data: { motif: 'Refusée dans Discord après la création de la fiche : à vérifier.', evenementLe: quand } });
     return;
@@ -532,7 +547,7 @@ async function traiterCandidature(e: EvenementBot, p: Record<string, unknown>, t
     // fiche déjà créée : rien n'est défait, RH est prévenue (comme pour un refus)
     else if (deja.resultat === 'creee') await prisma.arriveeBot.update({ where: { id: deja.id }, data: { motif: 'Remise en entretien dans Discord après la création de la fiche : à vérifier.', evenementLe: quand } });
     // acceptée mais restée « à traiter » : plus acceptée, donc plus retraitable (une nouvelle acceptation la reprend)
-    else if (EN_SUSPENS.includes(deja.resultat)) await prisma.arriveeBot.update({ where: { id: deja.id }, data: { resultat: 'ecartee', motif: 'Remise en entretien dans Discord.', reponses: Prisma.DbNull, evenementLe: quand } });
+    else if (EN_SUSPENS.includes(deja.resultat)) await prisma.arriveeBot.update({ where: { id: deja.id }, data: { resultat: 'ecartee', motif: 'Remise en entretien dans Discord.', reponses: Prisma.DbNull, recruteurDiscordId: '', evenementLe: quand } });
     else if (quand) await prisma.arriveeBot.update({ where: { id: deja.id }, data: { evenementLe: quand } });
     return;
   }
@@ -577,7 +592,7 @@ async function retraiter(id: number): Promise<Resultat> {
 }
 
 export async function ecarter(id: number): Promise<void> {
-  const { count } = await prisma.arriveeBot.updateMany({ where: { id, resultat: { in: EN_SUSPENS } }, data: { resultat: 'ecartee_rh', motif: 'Écartée dans Ressources humaines.', reponses: Prisma.DbNull } });
+  const { count } = await prisma.arriveeBot.updateMany({ where: { id, resultat: { in: EN_SUSPENS } }, data: { resultat: 'ecartee_rh', motif: 'Écartée dans Ressources humaines.', reponses: Prisma.DbNull, recruteurDiscordId: '' } });
   if (!count) {
     if (!await prisma.arriveeBot.findUnique({ where: { id } })) throw new Refus('Candidature introuvable.', 404);
     throw new Refus('Cette candidature a déjà été traitée.', 409);
@@ -585,7 +600,12 @@ export async function ecarter(id: number): Promise<void> {
 }
 
 export async function arriveesBot() {
-  const lignes = await prisma.arriveeBot.findMany({ orderBy: { id: 'desc' }, take: 50 });
+  // les 50 dernières, et toutes celles « à traiter » quel que soit leur âge : l'Accueil les compte (routes/accueil.ts)
+  const [recentes, enSuspens] = await Promise.all([
+    prisma.arriveeBot.findMany({ orderBy: { id: 'desc' }, take: 50 }),
+    prisma.arriveeBot.findMany({ where: { resultat: { in: EN_SUSPENS } } }),
+  ]);
+  const lignes = [...new Map([...recentes, ...enSuspens].map(l => [l.id, l])).values()].sort((a, b) => b.id - a.id);
   const fiches = new Map((await prisma.employe.findMany({ where: { id: { in: lignes.map(l => l.employeId).filter((x): x is number => x !== null) } } })).map(e => [e.id, e]));
   // libellés des questions vues dans les tickets en suspens (jamais les réponses), pour aider au réglage
   const questions = new Set<string>();
@@ -606,8 +626,9 @@ export async function arriveesBot() {
 }
 
 // réponses d'un ticket resté en suspens : effacées au-delà de 30 jours (elles peuvent contenir téléphone et RIB)
+const limiteReponses = () => new Date(Date.now() - 30 * 24 * 3600e3);
 export async function purgerReponses(): Promise<void> {
-  const { count } = await prisma.arriveeBot.updateMany({ where: { reponses: { not: Prisma.DbNull }, recuLe: { lt: new Date(Date.now() - 30 * 24 * 3600e3) } }, data: { reponses: Prisma.DbNull } });
+  const { count } = await prisma.arriveeBot.updateMany({ where: { reponses: { not: Prisma.DbNull }, recuLe: { lt: limiteReponses() } }, data: { reponses: Prisma.DbNull } });
   if (count) console.log(`RH : réponses de ${count} candidature(s) en suspens depuis plus de 30 jours effacées`);
 }
 
