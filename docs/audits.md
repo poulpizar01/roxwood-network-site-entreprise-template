@@ -2,7 +2,7 @@
 
 Une revue généraliste (« est-ce prêt pour la prod ? ») trouve surtout un type de problème et passe à côté des autres. Ces prompts découpent l'audit en **angles indépendants**, à lancer séparément avant une mise en prod, après une grosse fonctionnalité, ou périodiquement.
 
-Dans Claude Code : `/audit` lance les sept angles en parallèle et fusionne les rapports, `/audit <angle>` un seul (voir `.claude/skills/audit/`) ; chacun écrit un plan numéroté des points trouvés (`audits/`, ignoré par git), que `/audit corriger` traite ensuite par lots d'agents validés par l'utilisateur, jusqu'au dernier point. Ce fichier est la seule source des prompts : les modifier ici suffit.
+Dans Claude Code : `/audit` lance les sept angles en parallèle et fusionne les rapports, `/audit <angle>` un seul, `/audit depuis` seulement ce qui a changé depuis le dernier audit (voir `.claude/skills/audit/`) ; chacun écrit un plan numéroté des points trouvés (`audits/`, ignoré par git), que `/audit corriger` traite ensuite par lots d'agents validés par l'utilisateur, jusqu'au dernier point. Ce fichier est la seule source des prompts : les modifier ici suffit.
 
 Fichier du socle : on l'améliore dans le modèle, chaque site le récupère avec le reste du socle. Les angles couvrent le socle **et** le code de l'entreprise : dans un site, c'est surtout ce dernier qui change d'un audit à l'autre.
 
@@ -21,6 +21,14 @@ Pour chaque problème trouvé :
 - zone : socle (server/src/index.ts, server/src/socle/, socle/, socle.prisma, compose, docs…) ou entreprise (le reste)
 
 Classe les problèmes par gravité. Ne signale rien que tu n'as pas vérifié dans le code. N'écris aucune modification : rapport uniquement, en français.
+```
+
+## Périmètre depuis un commit
+
+Ajouté par `/audit depuis`, entre le prompt de l'angle et le format de sortie :
+
+```
+Périmètre : seulement ce qui a changé depuis le commit <commit> (git diff <commit>..HEAD, git log <commit>..HEAD). Lis les fichiers modifiés, puis le code qui les appelle ou qu'ils appellent : un changement peut casser une règle dans un fichier auquel personne n'a touché. Ne signale que les défauts introduits ou exposés par ces changements. Les points listés ci-après sont déjà connus : ne les signale pas à nouveau, sauf si un changement les aggrave.
 ```
 
 ## Consigne commune de correction
