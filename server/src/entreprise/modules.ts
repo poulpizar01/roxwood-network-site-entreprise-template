@@ -34,7 +34,7 @@ export const MODULES: Record<string, { pages: Record<string, string>; permission
   contrats: {
     requiert: ['facturation'],
     pages: { contrats: 'contrats-voir', beneficiaires: 'contrats-beneficiaires', 'contrat-client': 'public' },
-    permissions: ['contrats-voir', 'contrats', 'contrats-beneficiaires'],
+    permissions: ['contrats-voir', 'contrats', 'contrats-parametrer', 'contrats-beneficiaires'],
     api: ['/api/contrats', '/api/beneficiaires', '/api/demandes/:id/contrat'],
   },
   // relevé, déclaration, fiches de paie, paie à l'heure, verrouillage des semaines

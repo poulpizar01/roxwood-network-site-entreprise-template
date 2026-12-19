@@ -28,7 +28,7 @@
           <h1 style="margin-bottom:2px;">Contrats</h1>
           <p style="margin:0;font-size:var(--fs-3);">Contrats passés avec d’autres entreprises : réparations, soins, prestations…</p>
         </div>
-        <div class="contrats-entete-actions">
+        <div class="contrats-entete-actions" id="contrats-actions">
           <button type="button" class="btn btn-fantome" data-exige="contrats" id="bouton-types-contrat">Types de contrat</button>
           <button type="button" class="btn btn-or" data-exige="contrats" id="bouton-nouveau-contrat"><svg class="ico" aria-hidden="true"><use href="#ico-plus"></use></svg> Nouveau contrat</button>
         </div>
@@ -38,8 +38,10 @@
       <div class="compta-sous-onglets" role="tablist" aria-label="Clients ou fournisseurs">
         <button type="button" class="compta-sous-onglet actif" role="tab" aria-selected="true" data-contrat-partie="client"><svg class="ico" aria-hidden="true"><use href="#ico-users"></use></svg>Clients <span class="contrats-onglet-compte" id="compte-client"></span></button>
         <button type="button" class="compta-sous-onglet" role="tab" aria-selected="false" data-contrat-partie="fournisseur"><svg class="ico" aria-hidden="true"><use href="#ico-sac"></use></svg>Fournisseurs <span class="contrats-onglet-compte" id="compte-fournisseur"></span></button>
+        <button type="button" class="compta-sous-onglet" role="tab" aria-selected="false" data-contrat-partie="reglages" data-exige="contrats-parametrer" style="margin-left:auto;"><svg class="ico" aria-hidden="true"><use href="#ico-gear"></use></svg>Réglages</button>
       </div>
 
+      <div id="contrats-panneau-liste">
       <!-- chiffres de l'onglet : place réservée (« — ») avant la réponse, rien ne saute à l'arrivée -->
       <div class="run-stats contrats-stats">
         <div class="run-stat">
@@ -69,6 +71,18 @@
       </div>
       <div class="agenda-legende cache" id="contrats-legende"></div>
       <div class="liste-lignes liste-contrats" id="contrats-liste"></div>
+      </div>
+
+      <!-- Réglages (permission contrats-parametrer) -->
+      <form id="formulaire-reglages-contrats" class="cache" novalidate>
+        <div id="zone-message-reglages-contrats" role="alert"></div>
+        <section class="rh-section" aria-labelledby="reglages-acces-titre">
+          <h2 id="reglages-acces-titre" class="rh-titre">Accès client</h2>
+          <p class="comptes-aide">Jours où un client peut modifier la liste des bénéficiaires de son contrat, depuis son lien d’accès. Aucun jour coché : la liste n’est jamais modifiable par le client.</p>
+          <div class="comptes-filtres" id="reglages-jours" role="group" aria-labelledby="reglages-acces-titre"></div>
+        </section>
+        <button type="submit" class="btn btn-or">Enregistrer</button>
+      </form>
     </section>
   </main>
 

@@ -3,9 +3,9 @@
 //   - privés : lus par le serveur ou servis aux comptes validés ;
 //   - publics : liens des pages publiques (GET /api/liens, data-lien) ; un lien vide masque son bouton.
 import type { GroupeParametres } from '../socle/contrat.js';
+import { reglage } from '../socle/reglages.js';
 import { entierParametre, idsParametre, parametre } from '../socle/parametres.js';
 import { moduleActif } from '../socle/site.js';
-import { JOURS_SEMAINE } from './texte.js';
 
 // Onglets de la page Paramètres : Discord (Apparence : propre à la page). Les aides parlent à la direction, pas à un
 // administrateur : ni .env ni jargon ; un réglage Discord se choisit par son nom (discord).
@@ -29,23 +29,12 @@ export const PARAMETRES: GroupeParametres[] = [
     { cle: 'agenda_categories_tickets', type: 'ids-discord', discord: 'categorie', libelle: 'Catégories des tickets',
       aide: 'Les catégories où le bot de tickets les ouvre : le site y cherche le ticket de la personne (le bot doit pouvoir y voir les salons et écrire). Vide : message privé seulement.' },
   ] },
-  // accès client aux contrats (lien à jeton, gestion/contrat-client.html) : jours où le client peut modifier sa
-  // liste de bénéficiaires (entreprise/contrats.ts, joursAccesContrats)
-  ...(moduleActif('contrats') ? [{ onglet: 'Contrats', titre: 'Accès client', intro: 'Jours où un client peut modifier la liste des bénéficiaires de son contrat, depuis son lien d’accès.', reglages: [
-    { cle: 'contrats_jours_acces', type: 'texte', libelle: 'Jours autorisés', aide: 'Aucun jour coché : la liste n’est jamais modifiable par le client.',
-      lire: (v) => {
-        const jours = v.split(/[,;]+/).map(j => j.trim().toLowerCase()).filter(Boolean);
-        const invalide = jours.find(j => !(JOURS_SEMAINE as readonly string[]).includes(j));
-        if (invalide) return { erreur: `« ${invalide} » n’est pas un jour de la semaine.` };
-        return [...new Set(jours)].sort((a, b) => JOURS_SEMAINE.indexOf(a as typeof JOURS_SEMAINE[number]) - JOURS_SEMAINE.indexOf(b as typeof JOURS_SEMAINE[number])).join(',');
-      },
-      afficher: (v: string) => v.split(',').filter(Boolean).map(j => j[0].toUpperCase() + j.slice(1)).join(', '),
-    },
-  ] as GroupeParametres['reglages'] }] : []),
 ];
 
-// jours (minuscules) où un client peut modifier sa liste de bénéficiaires ; vide = jamais
-export const joursAccesContrats = (): string[] => parametre('contrats_jours_acces').split(',').filter(Boolean);
+// jours (minuscules) où un client peut modifier sa liste de bénéficiaires ; vide = jamais. Réglé dans Contrats, onglet
+// Réglages (routes/contrats.ts) ; la clé garde son nom du temps de Paramètres (réglage déjà enregistré)
+export const CLE_JOURS_ACCES = 'site.contrats_jours_acces';
+export const joursAccesContrats = (): string[] => reglage(CLE_JOURS_ACCES)?.split(',').filter(Boolean) ?? [];
 
 // ---- lecture typée, pour le reste du site ----
 export { parametre };

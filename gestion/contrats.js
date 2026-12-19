@@ -8,7 +8,7 @@
 const $c = id => document.getElementById(id);
 let CACHE_CONTRATS = [];
 let TYPES_CONTRAT = [];   // [{ id, nom, couleur, partie }], tous confondus ; filtrés par partie à l'affichage
-let JOURS_ACCES = [];     // jours où un client peut modifier sa liste (Paramètres → Contrats)
+let JOURS_ACCES = [];     // jours où un client peut modifier sa liste (onglet Réglages)
 let FILTRE_STATUT = 'actif';
 let FILTRE_PARTIE = 'client';
 let FILTRE_TYPE = null;   // id du type affiché seul, null : tous
@@ -41,11 +41,36 @@ const TRI_CONTRATS = gestion.creerTri(COMPARER_CONTRATS);
 // ---- onglets : clients / fournisseurs (champ « partie » du contrat) ----
 document.querySelectorAll('[data-contrat-partie]').forEach(btn => btn.addEventListener('click', () => {
   document.querySelectorAll('[data-contrat-partie]').forEach(b => { b.classList.toggle('actif', b === btn); b.setAttribute('aria-selected', String(b === btn)); });
+  const reglages = btn.dataset.contratPartie === 'reglages';
+  $c('contrats-panneau-liste').classList.toggle('cache', reglages);
+  $c('contrats-actions').classList.toggle('cache', reglages);
+  $c('formulaire-reglages-contrats').classList.toggle('cache', !reglages);
+  if (reglages) return dessinerJoursAcces();
   FILTRE_PARTIE = btn.dataset.contratPartie;
   FILTRE_TYPE = null;
   dessinerLegendeContrat();
   afficherContrats();
 }));
+
+// ---- Réglages : jours d'accès des clients, en puces ; rien n'est pris en compte avant « Enregistrer » ----
+const JOURS_SEMAINE = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
+function dessinerJoursAcces() {
+  gestion.message('zone-message-reglages-contrats', '');
+  $c('reglages-jours').innerHTML = JOURS_SEMAINE.map(j => `<button type="button" class="comptes-filtre${JOURS_ACCES.includes(j) ? ' actif' : ''}" data-jour="${j}" aria-pressed="${JOURS_ACCES.includes(j)}" aria-label="${j}">${j[0].toUpperCase()}${j.slice(1, 3)}</button>`).join('');
+}
+$c('reglages-jours').addEventListener('click', e => {
+  const b = e.target.closest('[data-jour]');
+  if (b) b.setAttribute('aria-pressed', String(b.classList.toggle('actif')));
+});
+$c('formulaire-reglages-contrats').addEventListener('submit', async e => {
+  e.preventDefault();
+  try {
+    const joursAcces = [...$c('reglages-jours').querySelectorAll('.actif')].map(b => b.dataset.jour);
+    JOURS_ACCES = (await socle.api('/api/contrats/reglages', { method: 'PUT', body: { joursAcces } })).joursAcces;
+    dessinerJoursAcces();
+    gestion.notifier('Réglages enregistrés ✓');
+  } catch (err) { gestion.message('zone-message-reglages-contrats', err.message); }
+});
 
 // légende : les types de la partie affichée, chacun bouton de filtre (un second clic revient à tous)
 function dessinerLegendeContrat() {
@@ -74,6 +99,7 @@ async function chargerContrats() {
     CACHE_CONTRATS = r.contrats || [];
     TYPES_CONTRAT = r.types || [];
     JOURS_ACCES = r.joursAcces || [];
+    if (!$c('formulaire-reglages-contrats').classList.contains('cache')) dessinerJoursAcces();   // onglet ouvert avant la réponse
     dessinerLegendeContrat();
     afficherContrats();
     if (CONTRAT_OUVERT) dessinerTiroir();   // fiche ouverte : redessinée avec les nouvelles données
@@ -220,7 +246,7 @@ function sectionBeneficiaires(c) {
 }
 function sectionAcces(c) {
   if (c.partie !== 'client') return '';
-  const jours = JOURS_ACCES.length ? `Le client peut modifier sa liste le ${JOURS_ACCES.join(', le ')}.` : 'Aucun jour n’est ouvert au client : sa liste ne se modifie jamais (Paramètres → Contrats).';
+  const jours = JOURS_ACCES.length ? `Le client peut modifier sa liste le ${JOURS_ACCES.join(', le ')}.` : 'Aucun jour n’est ouvert au client : sa liste ne se modifie jamais (onglet Réglages).';
   const lienParametres = socle.peut(MOI, 'parametres') ? ' <a href="parametres.html">Changer les jours</a>' : '';
   return `<section class="tiroir-section" aria-labelledby="titre-acces-contrat">
     <h3 id="titre-acces-contrat">Accès client</h3>

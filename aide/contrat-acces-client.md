@@ -18,7 +18,7 @@ Quand un lien existe, la fiche affiche « Lien actif » avec deux boutons : [Cop
 
 ## Quand le client peut modifier sa liste
 
-La fiche rappelle les jours où le client peut modifier sa liste. Si aucun jour n'est ouvert, sa liste ne se modifie jamais. Ces jours se règlent dans Paramètres, onglet Contrats.
+La fiche rappelle les jours où le client peut modifier sa liste. Si aucun jour n'est ouvert, sa liste ne se modifie jamais. Ces jours se règlent dans la page Contrats, onglet Réglages.
 
 ## Révoquer le lien
 

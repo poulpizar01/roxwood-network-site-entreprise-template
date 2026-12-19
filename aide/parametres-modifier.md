@@ -29,10 +29,6 @@ Sans bot relié, le champ attend l'identifiant Discord. Dans Discord, activez le
 Les objectifs de l'équipe et les produits vendus en run se règlent dans la page {chemin:Quota}, onglet **Réglages**.
 :::
 
-::: si module:contrats
-**Jours autorisés de l'onglet Contrats** : cliquez sur les jours (Lun à Dim) où un client peut modifier la liste de ses bénéficiaires. Aucun jour coché : il ne peut jamais la modifier.
-:::
-
 ::: info
 Dans l'onglet **Discord**, un message en haut de page indique si le bot est relié et si des prises de service ont été reçues.
 :::

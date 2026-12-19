@@ -3051,6 +3051,7 @@ body.sans-compta [data-exige="compta"] { display: none !important; }
 body.sans-paie [data-exige="paie"] { display: none !important; }
 body.sans-ventes [data-exige="ventes"] { display: none !important; }
 body.sans-quota-parametrer [data-exige="quota-parametrer"] { display: none !important; }
+body.sans-contrats-parametrer [data-exige="contrats-parametrer"] { display: none !important; }
 body.sans-module-quota [data-module~="quota"],
 body.sans-module-facturation [data-module~="facturation"],
 body.sans-module-contrats [data-module~="contrats"],

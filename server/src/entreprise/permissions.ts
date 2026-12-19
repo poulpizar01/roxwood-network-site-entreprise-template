@@ -40,6 +40,7 @@ const declarees: Permission[] = [
   // Contrats
   { cle: 'contrats-voir', domaine: 'Contrats', libelle: 'Consulter les contrats', description: 'Voir les contrats passés avec d’autres entreprises, leurs échéances et leurs bénéficiaires' },
   { cle: 'contrats', domaine: 'Contrats', libelle: 'Gérer les contrats', description: 'Créer, modifier et terminer les contrats, donner l’accès au client ; les facturer exige aussi la gestion des factures', requiert: ['contrats-voir'] },
+  { cle: 'contrats-parametrer', domaine: 'Contrats', libelle: 'Paramétrer les contrats', description: 'Choisir les jours où un client peut modifier sa liste de bénéficiaires (onglet Réglages des Contrats)', requiert: ['contrats-voir'] },
   // indépendante de « contrats » : la Direction coche les deux pour voir aussi la page Bénéficiaires
   { cle: 'contrats-beneficiaires', domaine: 'Contrats', libelle: 'Consulter les bénéficiaires', description: 'Vérifier qui est couvert par un contrat client en cours, sans voir les montants ni gérer les contrats' },
   // Quota (module « quota ») : la page se consulte avec rh-voir ; les ventes à la main et les réglages sont à part

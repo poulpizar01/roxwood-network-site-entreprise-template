@@ -10,7 +10,9 @@ import {
   listerContrats, listeTypesContrat, modifierContrat, PARTIES_CONTRAT, PartieContrat, reprendreContrat, revoquerAccesContrat,
   supprimerContrat, terminerContrat,
 } from '../contrats.js';
-import { joursAccesContrats } from '../parametres.js';
+import { CLE_JOURS_ACCES, joursAccesContrats } from '../parametres.js';
+import { definirReglage } from '../../socle/reglages.js';
+import { JOURS_SEMAINE } from '../texte.js';
 import { Refus, traiter } from '../refus.js';
 import { permissionSi } from '../garde.js';
 
@@ -21,6 +23,14 @@ const voir = permissionSi('contrats-voir');
 contrats.get('/api/contrats', ...voir, async (_req, res) => {
   res.json({ contrats: await listerContrats(), types: await listeTypesContrat(), joursAcces: joursAccesContrats() });
 });
+
+// ---- réglages de la page : jours où un client peut modifier sa liste (lus avec GET /api/contrats) ----
+contrats.put('/api/contrats/reglages', ...permissionSi('contrats-parametrer'), traiter(async (req, res) => {
+  const recus = body(req).joursAcces;
+  if (!Array.isArray(recus) || !recus.every(j => JOURS_SEMAINE.includes(j as typeof JOURS_SEMAINE[number]))) throw new Refus('Jours invalides.');
+  await definirReglage(CLE_JOURS_ACCES, JOURS_SEMAINE.filter(j => recus.includes(j)).join(','));
+  res.json({ joursAcces: joursAccesContrats() });
+}));
 
 // ---- types de contrat : classement libre (nom, couleur), par partie (client ou fournisseur) — comme les types
 // d'agenda ou de sanction ----
