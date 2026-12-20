@@ -259,8 +259,9 @@ async function decider(c, vers) {
   OUVREUR_ENTRETIEN = document.activeElement;
   let modele;
   try {
-    modele = (await socle.api('/api/candidatures/reglages')).messages[d.type].texte;   // relu à chaque fois : le texte a pu changer
-    await preparerRecruteur(vers);
+    // le modèle est relu à chaque fois : le texte a pu changer
+    const [reglages] = await Promise.all([socle.api('/api/candidatures/reglages'), preparerRecruteur(vers)]);
+    modele = reglages.messages[d.type].texte;
   }
   catch (e) { gestion.message('zone-message-candidatures', e.message); return; }
   DECISION = { c, d, modele };

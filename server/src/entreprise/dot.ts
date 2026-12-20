@@ -67,8 +67,11 @@ export async function dernierReleve(iso: string) {
 }
 // Écriture d'une semaine non figée (relevé, mouvement, prime) : verrou de la semaine pris, puis « verrouillée ? » relu dans
 // la même transaction que l'écriture — le verrouillage prend le même verrou, aucune saisie ne se glisse après la photo figée.
-export const ecrireSemaine = <T>(iso: string, f: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> =>
-  prisma.$transaction(async tx => { refuserSiVerrouillee(await verrouSemaine(tx, iso)); return f(tx); });
+export async function ecrireSemaine<T>(iso: string, f: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+  const r = await prisma.$transaction(async tx => { refuserSiVerrouillee(await verrouSemaine(tx, iso)); return f(tx); });
+  enCours.clear();   // un calcul commencé avant cette saisie ne se reprend plus
+  return r;
+}
 export const enregistrerReleve = (iso: string, colonnes: string[], lignes: string[][], compteId: number) =>
   ecrireSemaine(iso, tx => tx.importCompta.create({ data: { type: 'tablettes', semaine: semaineDate(iso), colonnes, lignes, compteId } }));
 
@@ -103,8 +106,7 @@ export async function salariesDot(iso: string) {
   // dateArrivee et dateDepart sont des DATE (sans heure) : bornées en jours, pas aux instants de Paris de plageSemaine
   // (dimanche 22 h ou 23 h UTC, que la base ramènerait au dimanche)
   const lundi = semaineDate(iso), lundiSuivant = new Date(lundi.getTime() + 7 * 86_400_000);
-  const commissionsParEmploye = await commissionsSemaine(iso);
-  const recrutementsParEmploye = await recrutementsSemaine(iso);
+  const [commissionsParEmploye, recrutementsParEmploye] = await Promise.all([commissionsSemaine(iso), recrutementsSemaine(iso)]);
   const [employes, config, heuresParEmploye, remuGrades, primes] = await Promise.all([
     // les actifs, plus ceux partis pendant ou après la semaine (leur paie de la semaine travaillée ne se perd pas avec leur
     // désactivation) ; pas ceux arrivés après sa fin
@@ -167,6 +169,19 @@ export async function salariesDot(iso: string) {
   return { agents, tabletteTrouvee: !!releve };
 }
 
+// Page DOT : le résumé, le tableau et le graphique demandent ensemble la semaine affichée — un calcul EN COURS est repris,
+// jamais un résultat fini. Toute saisie (ecrireSemaine) l'oublie : une relecture qui la suit repart de la base.
+const enCours = new Map<string, ReturnType<typeof salariesDot>>();
+export function salariesDotEnCours(iso: string): ReturnType<typeof salariesDot> {
+  const deja = enCours.get(iso);
+  if (deja) return deja;
+  const calcul = salariesDot(iso);
+  enCours.set(iso, calcul);
+  const finir = () => { if (enCours.get(iso) === calcul) enCours.delete(iso); };
+  calcul.then(finir, finir);
+  return calcul;
+}
+
 // « Mon compte » : le même calcul de toute l'équipe sert, 15 s durant, à tous ceux qui ouvrent la page (un calcul en cours est
 // repris, pas relancé) : après une annonce de paie, un calcul par employé viderait le pool de connexions de la base
 const PARTAGE_MS = 15_000;
@@ -187,7 +202,7 @@ export function salariesDotPartage(iso: string): ReturnType<typeof salariesDot> 
 export async function resumeDot(iso: string, salariesPrecalcules?: Awaited<ReturnType<typeof salariesDot>>) {
   const [releve, ecritures, bareme, baremeRichesse, salaries] = await Promise.all([
     dernierReleve(iso), prisma.ecritureDot.findMany({ where: { semaine: semaineDate(iso) } }), prisma.baremeImposition.findMany({ orderBy: { seuilMin: 'asc' } }),
-    prisma.baremeRichesse.findMany({ orderBy: { seuilMin: 'asc' } }), salariesPrecalcules ?? salariesDot(iso),
+    prisma.baremeRichesse.findMany({ orderBy: { seuilMin: 'asc' } }), salariesPrecalcules ?? salariesDotEnCours(iso),
   ]);
   const nombreEmployes = salaries.agents.length;   // les salariés de la semaine, pas l'effectif du jour du calcul
   const caTablette = releve ? caBrutReleve(releve.colonnes, releve.lignes) : null;
@@ -234,21 +249,26 @@ export async function resumeDot(iso: string, salariesPrecalcules?: Awaited<Retur
 // correction change `majLe`). Comparée avant et après le calcul d'une déclaration à figer (construireEtVerrouiller).
 export async function empreinteSemaine(iso: string, db: Prisma.TransactionClient = prisma): Promise<string> {
   const { debut, fin } = plageSemaine(iso);
-  return JSON.stringify([
-    await ecrituresBrutes(iso, db),
-    (await db.importCompta.findFirst({ where: { type: 'tablettes', semaine: semaineDate(iso) }, orderBy: [{ importeLe: 'desc' }, { id: 'desc' }], select: { id: true } }))?.id ?? null,
-    await db.primeEmployeSemaine.findMany({ where: { semaine: semaineDate(iso) }, orderBy: { employeId: 'asc' }, select: { employeId: true, montant: true } }),
-    await db.run.aggregate({ where: { creeLe: { gte: debut, lt: fin } }, _count: { _all: true }, _max: { id: true, majLe: true } }),
-    await db.facture.aggregate({ where: { dateFacture: { gte: debut, lt: fin }, ...await facturesComptees(debut, fin, db) }, _count: { _all: true }, _max: { id: true }, _sum: { total: true } }),
-    await db.service.aggregate({ where: { debut: { gte: debut, lt: fin } }, _count: { _all: true }, _max: { majLe: true } }),
+  const lectures: (() => Promise<unknown>)[] = [
+    () => ecrituresBrutes(iso, db),
+    async () => (await db.importCompta.findFirst({ where: { type: 'tablettes', semaine: semaineDate(iso) }, orderBy: [{ importeLe: 'desc' }, { id: 'desc' }], select: { id: true } }))?.id ?? null,
+    async () => db.primeEmployeSemaine.findMany({ where: { semaine: semaineDate(iso) }, orderBy: { employeId: 'asc' }, select: { employeId: true, montant: true } }),
+    async () => db.run.aggregate({ where: { creeLe: { gte: debut, lt: fin } }, _count: { _all: true }, _max: { id: true, majLe: true } }),
+    async () => db.facture.aggregate({ where: { dateFacture: { gte: debut, lt: fin }, ...await facturesComptees(debut, fin, db) }, _count: { _all: true }, _max: { id: true }, _sum: { total: true } }),
+    async () => db.service.aggregate({ where: { debut: { gte: debut, lt: fin } }, _count: { _all: true }, _max: { majLe: true } }),
     // un émetteur changé ne bouge ni le nombre ni le total des factures
-    [...await commissionsSemaine(iso, db)],
-    [...await recrutementsSemaine(iso, db)],
+    async () => [...await commissionsSemaine(iso, db)],
+    async () => [...await recrutementsSemaine(iso, db)],
     // fiches (grade, statut, dates) et barèmes de paie (rémunérations, paliers communs, quotas) : une promotion ou un
     // changement de barème pendant le calcul changerait la paie figée
-    await db.employe.findMany({ orderBy: { id: 'asc' }, select: { id: true, gradeCle: true, statut: true, dateArrivee: true, dateDepart: true } }),
-    await paieGrades(db),
-  ]);
+    async () => db.employe.findMany({ orderBy: { id: 'asc' }, select: { id: true, gradeCle: true, statut: true, dateArrivee: true, dateDepart: true } }),
+    () => paieGrades(db),
+  ];
+  // hors transaction elles partent ensemble ; dans une transaction (une seule connexion, verrou tenu), l'une après l'autre
+  if (db === prisma) return JSON.stringify(await Promise.all(lectures.map(lire => lire())));
+  const lues: unknown[] = [];
+  for (const lire of lectures) lues.push(await lire());
+  return JSON.stringify(lues);
 }
 
 // Calcule le résumé, le tableau des salariés et les mouvements de la semaine, puis les fige dans une déclaration :
@@ -335,8 +355,9 @@ export async function graphiqueDot(iso: string) {
   // par lots de 3 : chaque semaine non verrouillée relance un calcul complet (employés, ventes, factures, services), douze
   // d'un coup monopoliseraient les connexions de la base le temps d'afficher le graphique
   const points: Awaited<ReturnType<typeof pointGraphique>>[] = [];
-  for (let i = 0; i < semaines.length; i += 3) {
-    points.push(...await Promise.all(semaines.slice(i, i + 3).map(async s => {
+  // en partant de la semaine demandée : son calcul démarre avec ceux du résumé et du tableau, qui le partagent
+  for (let apres = semaines.length; apres > 0; apres -= 3) {
+    points.unshift(...await Promise.all(semaines.slice(Math.max(0, apres - 3), apres).map(async s => {
       const fige = resumeFige.get(s);
       if (fige) return pointGraphique(s, fige, false);
       // sans relevé exploitable ni recette, le point est un trou quel que soit le reste : pas de calcul complet pour rien

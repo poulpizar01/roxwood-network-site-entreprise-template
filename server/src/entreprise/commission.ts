@@ -108,7 +108,7 @@ export async function detailCommission(f: { id: number; numeroFacture: string; a
   const fige = await semaineFigee(semaine);
   const trace = Array.isArray(f.emetteurJournal) ? (f.emetteurJournal as Trace[]).at(-1) : undefined;
   const [fiche, compte, avoir] = await Promise.all([
-    f.emetteurId === null ? null : prisma.employe.findUnique({ where: { id: f.emetteurId }, select: { prenom: true, nom: true } }),
+    f.emetteurId === null ? null : prisma.employe.findUnique({ where: { id: f.emetteurId }, select: { prenom: true, nom: true, statut: true } }),
     trace ? prisma.compte.findUnique({ where: { id: trace.compteId }, select: { nom: true, pseudo: true } }) : null,
     prisma.facture.findFirst({ where: { avoirDeId: f.id }, select: { id: true, numeroFacture: true, avoirDeId: true } }),
   ]);
@@ -117,6 +117,8 @@ export async function detailCommission(f: { id: number; numeroFacture: string; a
     taux: f.commissionTaux / 10,
     emetteurId: f.emetteurId,
     emetteurNom: f.emetteurId === null ? null : fiche ? `${fiche.prenom} ${fiche.nom}` : paye?.nom ?? 'Fiche supprimée',
+    // encore employé : la page dit pourquoi un émetteur ne figure plus parmi ceux qu'on peut choisir
+    emetteurActif: fiche?.statut === 'actif',
     // semaine figée : ce qu'elle a réellement compté ; ouverte : le calcul du moment
     montant: fige ? paye?.montant ?? 0 : montantCommission(f),
     semaine, verrouillee: !!fige,

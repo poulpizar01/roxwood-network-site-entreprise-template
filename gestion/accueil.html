@@ -69,7 +69,6 @@
         <section class="accueil-panneau cache" aria-labelledby="titre-semaine" id="panneau-semaine">
           <div class="accueil-panneau-entete">
             <h2 id="titre-semaine">Cette semaine</h2>
-            <a href="quota.html" class="cache" id="lien-quota">Voir le quota</a>
           </div>
           <ul class="accueil-liste accueil-chiffres" id="semaine"></ul>
         </section>
@@ -113,26 +112,25 @@
       // chaque bloc se charge seul : une erreur dans l'un n'empêche pas d'afficher les autres
       const equipe = socle.peut(moi, 'rh-voir'), avant = lundi(aujourdhui, -1);
       const avec = nom => !moi.modules || moi.modules.includes(nom), suivi = avec('quota');   // modules de site.json
-      const [taches, agenda, service, fiche, run, runAvant, fact, factAvant] = await Promise.allSettled([
+      const [taches, agenda, service, fiche, totaux] = await Promise.allSettled([
         socle.api('/api/accueil/a-traiter'),
         socle.api(`/api/agenda?debut=${aujourdhui}&fin=${dansUneSemaine}`),
         gestion.servicesEnCours(),
         socle.api('/api/moi/fiche'),
-        ...(equipe && suivi ? [`/api/run?semaine=${lundi(aujourdhui)}`, `/api/run?semaine=${avant}`,
-          ...(avec('facturation') ? [`/api/compta/factures/classement?semaine=${lundi(aujourdhui)}`, `/api/compta/factures/classement?semaine=${avant}`] : [])].map(u => socle.api(u)) : []),
+        equipe && suivi ? socle.api('/api/run/totaux') : null,
       ]);
 
       // cette semaine : chaque ligne n'apparaît que si sa donnée est arrivée ; panneau masqué s'il n'y en a aucune
       const lignes = [];
       const q = fiche.value?.quota;
-      const uniteVendue = q?.unite ?? run?.value?.unite ?? 'unités';   // réglée dans Paramètres → Quota
+      const uniteVendue = q?.unite ?? totaux.value?.unite ?? 'unités';   // réglée dans Paramètres → Quota
       const unites = n => `${n.toLocaleString('fr-FR')} ${uniteVendue}`;
       if (q) lignes.push(ligneChiffre('Mon run', q.unites, q.quota, unites));
-      if (run?.value) lignes.push(ligneChiffre('Run de l’équipe', run.value.uniteSemaine, run.value.objectifEquipe, unites, runAvant.value?.uniteSemaine, avant, 'quota.html'));
-      if (fact?.value) lignes.push(ligneChiffre('Facturé par l’équipe', fact.value.montantSemaine, fact.value.objectifEquipe, montant, factAvant.value?.montantSemaine, avant, socle.peut(moi, 'factures') ? 'facturation.html' : 'quota.html'));
+      const run = totaux.value?.run, fact = totaux.value?.facture;
+      if (run) lignes.push(ligneChiffre('Run de l’équipe', run.total, run.objectif, unites, run.avant, avant, 'quota.html'));
+      if (fact) lignes.push(ligneChiffre('Facturé par l’équipe', fact.total, fact.objectif, montant, fact.avant, avant, socle.peut(moi, 'factures') ? 'facturation.html' : 'quota.html?onglet=facture'));
       document.getElementById('semaine').innerHTML = lignes.join('');
       document.getElementById('panneau-semaine').classList.toggle('cache', !lignes.length);
-      document.getElementById('lien-quota').classList.toggle('cache', !equipe || !suivi);
 
       // à traiter : une ligne par action, vers la page qui la traite ; bloc masqué s'il n'y a rien
       const liste = taches.value?.taches || [];
@@ -189,7 +187,7 @@
       }
       document.getElementById('accueil-attente').remove();
       document.getElementById('accueil-corps').removeAttribute('aria-busy');
-      const erreur = [taches, run, fact].find(r => r?.status === 'rejected');
+      const erreur = [taches, totaux].find(r => r?.status === 'rejected');
       if (erreur) gestion.message('zone-message', `Une partie de l’accueil n’a pas pu se charger (${erreur.reason.message}). Rechargez la page dans un instant.`);
     });
   </script>

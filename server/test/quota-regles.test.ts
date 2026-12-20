@@ -10,9 +10,9 @@ import { prisma } from '../src/socle/db.js';
 import { declarerParametres } from '../src/socle/parametres.js';
 import { entreprise } from '../src/entreprise/index.js';
 import { salariesDot } from '../src/entreprise/dot.js';
-import { classementFactures, recevoirFactureMonitoring } from '../src/entreprise/facture.js';
+import { classementFactures, recevoirFactureMonitoring, totalFactures } from '../src/entreprise/facture.js';
 import { statsEmployeSemaine } from '../src/entreprise/paie.js';
-import { classementRuns, recevoirRun } from '../src/entreprise/run.js';
+import { classementRuns, recevoirRun, totalRuns } from '../src/entreprise/run.js';
 import { debutSemaineParis, finSemaineParis, instantLogBot, jourDeSemaineParis } from '../src/entreprise/texte.js';
 import { semaineDe } from '../src/entreprise/verrou-semaine.js';
 
@@ -160,6 +160,13 @@ test('le total de l’équipe compte aussi les ventes et paiements rattachés à
   const [runs, factures] = [await classementRuns('2024-08-19'), await classementFactures('2024-08-19')];
   assert.deepEqual([runs.uniteSemaine - r0, factures.montantSemaine - f0], [11, 1100]);
   assert.ok(!runs.employes.some(e => e.unites === 11) && !factures.employes.some(e => e.montant === 1100), 'sur aucune ligne d’employé');
+});
+
+test('les totaux de l’Accueil sont ceux des classements', async () => {
+  for (const lundi of ['2024-07-15', '2024-08-19']) {
+    assert.equal(await totalRuns(lundi), (await classementRuns(lundi)).uniteSemaine);
+    assert.equal(await totalFactures(lundi), (await classementFactures(lundi)).montantSemaine);
+  }
 });
 
 test('une semaine future demandée est ramenée à la semaine en cours (classements et simulateur)', async () => {

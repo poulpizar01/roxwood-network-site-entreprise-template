@@ -20,6 +20,10 @@ function ndGrammes(texte) {
 }
 
 // ---- client (champ commun : client-saisie.js) ----
+// la liste coûte (commandes, demandes, documents) : lue quand un client est à choisir, gardée le temps de la page
+let ND_LECTURE = null;
+const ndLireConnus = () => ND_LECTURE ||= socle.api("/api/compta/clients").then(r => { ND_CONNUS = r.clients; }).catch(() => { ND_LECTURE = null; });
+const ndOublierConnus = () => { ND_LECTURE = null; };   // un client Discord vient d'être enregistré
 function ndChoisirClient(client) {
   ND_CLIENT = client;
   ndModifie();
@@ -30,6 +34,7 @@ function ndChoisirClient(client) {
 }
 function dessinerClient() {
   const c = ND_CLIENT, demande = CREATION.demande;
+  if (!c) ndLireConnus();
   const salon = !!(c && (c.pseudo || c.ref || c.discordId)) || !!demande || !!FACTURE_COURANTE?.salonDiscord;
   champClient(nd("nd-client"), {
     client: c, connus: () => ND_CONNUS, changer: ndChoisirClient, verifier: "/api/compta/clients/verifier",
@@ -193,7 +198,6 @@ function ouvrirSaisie(f, creation) {
   dessinerClient();
   ndRemplirLignes(source?.details?.articles);
   ndValidite();
-  socle.api("/api/compta/clients").then(r => { ND_CONNUS = r.clients; }).catch(() => { ND_CONNUS = []; });
 }
 const accordDirect = () => !!(ND_CLIENT?.ref || ND_CLIENT?.discordId || CREATION.demande);
 

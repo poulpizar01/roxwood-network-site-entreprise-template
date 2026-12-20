@@ -5,7 +5,7 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import '../src/entreprise/index.js';   // d'abord : charge les modules dans l'ordre voulu (sinon dépendance circulaire)
 import { prisma } from '../src/socle/db.js';
-import { salariesDot, salariesDotPartage } from '../src/entreprise/dot.js';
+import { ecrireSemaine, salariesDot, salariesDotEnCours, salariesDotPartage, semaineCourante } from '../src/entreprise/dot.js';
 import { caBrutReleve, montantReleve } from '../src/entreprise/stats/releve.js';
 import { servicesEnSuspensSemaine } from '../src/entreprise/services.js';
 
@@ -62,6 +62,18 @@ test('salariesDotPartage : les ouvertures simultanées d’une même semaine par
   assert.equal(a, b);
   assert.ok((await a).agents.some(x => x.nom === 'Test actif'));
   assert.notEqual(salariesDotPartage('2026-10-26'), a, 'une autre semaine a son propre calcul');
+});
+
+test('salariesDotEnCours : un calcul en cours est repris, jamais après sa fin ni après une saisie', async () => {
+  const a = salariesDotEnCours(SEMAINE);
+  assert.equal(salariesDotEnCours(SEMAINE), a);
+  await a;
+  const b = salariesDotEnCours(SEMAINE);
+  assert.notEqual(b, a, 'un résultat fini ne se garde pas');
+  await ecrireSemaine(semaineCourante(), async () => {});
+  const c = salariesDotEnCours(SEMAINE);
+  assert.notEqual(c, b, 'une saisie oublie le calcul en cours');
+  await Promise.all([b, c]);
 });
 
 test('CA brut : somme des lignes arrondies, comme le CA total réalisé de chaque salarié', () => {

@@ -100,7 +100,8 @@ vitrine.put('/api/vitrine/etiquettes/:id', ...gererServices, traiter(async (req,
 // retirée des services qui la portaient : leur fiche redonne la liste à jour
 vitrine.delete('/api/vitrine/etiquettes/:id', ...gererServices, traiter(async (req, res) => {
   await supprimerEtiquette(intParam(req, 'id'));
-  res.json({ etiquettes: await listerEtiquettes(), services: await listerServices() });
+  const [etiquettes, services] = await Promise.all([listerEtiquettes(), listerServices()]);
+  res.json({ etiquettes, services });
 }));
 
 // ---- gestion : postes ouverts ----

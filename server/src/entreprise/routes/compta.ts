@@ -10,7 +10,7 @@ import { auDessusDe, gradeDe, peut } from '../../socle/droits.js';
 import { definirReglage } from '../../socle/reglages.js';
 import {
   ALIAS_NOM_SALARIES, CLE_SOLDE_BANCAIRE, TYPES_ECRITURE, construireEtVerrouiller, corrigerLigneTotale, dernierReleve, ecrituresBrutes,
-  ecrireSemaine, enregistrerReleve, estVerrouillee, graphiqueDot, marquerFichePaiePayee, publierFichesPaie, refuserSiVerrouillee, resumeDot, salariesDot, semaineCourante, semaineDate, semaineDemandee,
+  ecrireSemaine, enregistrerReleve, estVerrouillee, graphiqueDot, marquerFichePaiePayee, publierFichesPaie, refuserSiVerrouillee, resumeDot, salariesDotEnCours, semaineCourante, semaineDate, semaineDemandee,
 } from '../dot.js';
 import { CLE_SUITE_ACCORD, clientDeDetails, clientDesigne, clientsConnus, numeroCommande, pseudoClient, raisonSansCommande, suiteAccord, verifierClient, type ClientDiscord, type CompteDroits } from '../boutique.js';
 import { CLE_COMMISSION, detailCommission, lireTaux, regularisationsSemaine, tauxCommission, tracerEmetteur, verifierEmetteur } from '../commission.js';
@@ -248,7 +248,10 @@ async function contexteFactures(factures: { id: number; contratId: number | null
 
 // ---------- catalogue de prestations : raccourci de saisie d'un article (lu par qui saisit une facture ou un devis), et articles de la
 // boutique ; tenu par « catalogue » ----------
-compta.get('/api/compta/catalogue', ...lUneDe('factures', 'devis', 'catalogue'), async (_req, res) => { res.json({ catalogue: await listerCatalogue(), categories: await listeCategoriesCatalogue(), boutique: moduleActif('boutique'), stockage: storage.accepte }); });
+compta.get('/api/compta/catalogue', ...lUneDe('factures', 'devis', 'catalogue'), async (_req, res) => {
+  const [catalogue, categories] = await Promise.all([listerCatalogue(), listeCategoriesCatalogue()]);
+  res.json({ catalogue, categories, boutique: moduleActif('boutique'), stockage: storage.accepte });
+});
 
 compta.post('/api/compta/catalogue', ...gererCatalogue, traiter(async (req, res) => {
   const a = await ajouterArticleCatalogue(body(req));
@@ -305,13 +308,16 @@ compta.get('/api/compta/factures', ...voirDocuments, async (req, res) => {
   // avoirEmis (bouton « Créer un avoir » de la liste) : un avoir peut dater d'une autre semaine que l'originale (sa
   // date de facture n'est pas reprise de l'originale), donc pas déductible des seules lignes déjà chargées
   const ids = factures.map(f => f.id);
-  const avoirs = ids.length ? await prisma.facture.findMany({ where: { avoirDeId: { in: ids } }, select: { avoirDeId: true } }) : [];
-  const avoirsDe = new Set(avoirs.map(a => a.avoirDeId));
   // planPaiementId : règlement en plusieurs fois (page Échéanciers) ; son statut suit alors les échéances
-  const plans = ids.length ? await prisma.echeancier.findMany({ where: { factureId: { in: ids } }, select: { id: true, factureId: true } }) : [];
+  const [avoirs, plans, contexte, avecNoms] = await Promise.all([
+    ids.length ? prisma.facture.findMany({ where: { avoirDeId: { in: ids } }, select: { avoirDeId: true } }) : [],
+    ids.length ? prisma.echeancier.findMany({ where: { factureId: { in: ids } }, select: { id: true, factureId: true } }) : [],
+    contexteFactures(factures),
+    avecAuteurs(factures),
+  ]);
+  const avoirsDe = new Set(avoirs.map(a => a.avoirDeId));
   const planDe = new Map(plans.map(p => [p.factureId, p.id]));
-  const contexte = await contexteFactures(factures);
-  res.json({ ribParDefaut: ribParDefaut(), commission: tauxCommission() / 10, sansCommande: raisonSansCommande(), tronque: factures.length >= TAILLE, factures: (await avecAuteurs(factures)).map(f => ({ ...champsPage(f), avoirEmis: avoirsDe.has(f.id), planPaiementId: planDe.get(f.id) ?? null, ...contexte(f), signature: resumeSignature(f) })) });
+  res.json({ ribParDefaut: ribParDefaut(), commission: tauxCommission() / 10, sansCommande: raisonSansCommande(), tronque: factures.length >= TAILLE, factures: avecNoms.map(f => ({ ...champsPage(f), avoirEmis: avoirsDe.has(f.id), planPaiementId: planDe.get(f.id) ?? null, ...contexte(f), signature: resumeSignature(f) })) });
 });
 
 // onglet Réglages de la Facturation : le RIB proposé sur chaque nouvelle facture (aucune facture existante n'est modifiée)
@@ -345,7 +351,8 @@ compta.get('/api/compta/facturation/emetteurs', ...gererFactures, async (_req, r
 // Consultation : page Quota (gestion/quota.html, onglets Quota facture et Classements), permission rh-voir comme Run.
 compta.get('/api/compta/factures/classement', ...permission('rh-voir'), async (req, res) => {
   const semaine = typeof req.query.semaine === 'string' && jourValide(req.query.semaine) ? req.query.semaine : undefined;
-  res.json({ ...await classementFactures(semaine), paliers: (await paliersCommuns()).facture });
+  const [classement, paliers] = await Promise.all([classementFactures(semaine), paliersCommuns()]);
+  res.json({ ...classement, paliers: paliers.facture });
 });
 
 
@@ -371,9 +378,10 @@ compta.post('/api/compta/factures/signature/:jeton/refus', limiteSignature, trai
 compta.get('/api/compta/factures/:id', ...voirDocuments, async (req, res) => {
   const f = await prisma.facture.findUnique({ where: { id: intParam(req, 'id') } });
   if (!f || !naturesVisibles(req).includes(f.nature)) { res.status(404).json({ error: 'Facture introuvable.' }); return; }
-  const avoir = await prisma.facture.findFirst({ where: { avoirDeId: f.id }, select: { id: true } });
-  const contexte = await contexteFactures([f]);
-  res.json({ ...champsPage((await avecAuteurs([f]))[0]), commission: await detailCommission(f), avoirEmis: !!avoir, ...contexte(f), signature: resumeSignature(f) });
+  const [avoir, contexte, [avecNom], commission] = await Promise.all([
+    prisma.facture.findFirst({ where: { avoirDeId: f.id }, select: { id: true } }), contexteFactures([f]), avecAuteurs([f]), detailCommission(f),
+  ]);
+  res.json({ ...champsPage(avecNom), commission, avoirEmis: !!avoir, ...contexte(f), signature: resumeSignature(f) });
 });
 
 // un salon à saisir se signale à la page (salonRequis), qui ouvre sa fenêtre ; un échec de Discord garde son message
@@ -699,7 +707,7 @@ compta.put('/api/compta/dot/solde-bancaire', ...gerer, traiter(async (req, res) 
 compta.get('/api/compta/dot/salaries', ...voirDot, async (req, res) => {
   const semaine = semaineDemandee(req.query.semaine);
   const declaree = await prisma.declarationDot.findUnique({ where: { semaine: semaineDate(semaine) }, select: { salaries: true, publieeLe: true } });
-  if (!declaree) { res.json({ ...await salariesDot(semaine), semaine, verrouillee: false }); return; }
+  if (!declaree) { res.json({ ...await salariesDotEnCours(semaine), semaine, verrouillee: false }); return; }
   const salaries = declaree.salaries as { agents?: { employeId: number }[] };
   const paiements = await prisma.paiementFicheDot.findMany({ where: { semaine: semaineDate(semaine) }, select: { employeId: true } });
   const payes = new Set(paiements.map(p => p.employeId));
@@ -759,13 +767,13 @@ compta.put('/api/compta/dot/salaries/:employeId/prime', ...gerer, traiter(async 
 compta.get('/api/compta/dot/resume', ...voirDot, async (req, res) => {
   const semaine = semaineDemandee(req.query.semaine);
   const declaree = await prisma.declarationDot.findUnique({ where: { semaine: semaineDate(semaine) } });
-  const regularisations = await regularisationsSemaine(semaine);
-  const recrutementARecuperer = await regularisationsRecrutement(semaine);
+  const [regularisations, recrutementARecuperer, resume] = await Promise.all([
+    regularisationsSemaine(semaine), regularisationsRecrutement(semaine), declaree ? null : resumeDot(semaine),
+  ]);
   if (declaree) {
     res.json({ ...(declaree.resume as object), regularisations, recrutementARecuperer, semaine, verrouillee: true, verrouilleeLe: declaree.figeeLe, verrouilleeAuto: declaree.statut === 'auto' });
     return;
   }
-  const resume = await resumeDot(semaine);
   res.json({ ...resume, regularisations, recrutementARecuperer, verrouillee: false, enAttenteVerrouillage: semaine < semaineCourante() });
 });
 

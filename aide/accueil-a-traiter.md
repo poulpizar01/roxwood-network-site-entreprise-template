@@ -27,5 +27,5 @@ Si une partie de la page ne se charge pas, un message vous le dit. Rechargez la 
 
 **Cette semaine** donne votre run, avec une barre de progression vers l'objectif de votre grade.
 
-Avec le droit de consulter l'équipe, il ajoute le run de l'équipe et, si le site tient la facturation, le montant facturé par l'équipe, chacun avec l'écart par rapport à la semaine précédente. Cliquez sur une ligne pour ouvrir la page qui la détaille ; le lien **Voir le quota** ouvre la page Quota.
+Avec le droit de consulter l'équipe, il ajoute le run de l'équipe et, si le site tient la facturation, le montant facturé par l'équipe, chacun avec l'écart par rapport à la semaine précédente. Cliquez sur une ligne pour ouvrir la page qui la détaille.
 :::

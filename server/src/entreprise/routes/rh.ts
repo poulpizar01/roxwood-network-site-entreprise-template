@@ -143,7 +143,8 @@ rh.post('/api/rh/employes/:id/service/terminer', ...voir, exiger('modifier', 'Vo
 
 // sanctions : onglet dédié de Ressources humaines, toutes les fiches confondues
 rh.get('/api/rh/sanctions', ...permission('rh-sanctions-voir'), async (req, res) => {
-  res.json({ sanctions: await sanctionsVisibles(req.compte), types: await listeTypesSanction(), peutSanctionner: droitsRh(req.compte).has('sanctionner') });
+  const [sanctions, types] = await Promise.all([sanctionsVisibles(req.compte), listeTypesSanction()]);
+  res.json({ sanctions, types, peutSanctionner: droitsRh(req.compte).has('sanctionner') });
 });
 
 rh.post('/api/rh/employes/:id/sanctions', ...voir, exiger('sanctionner', 'Vous n’avez pas le droit de gérer les sanctions.'), traiter(async (req, res) => {

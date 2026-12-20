@@ -4,7 +4,7 @@
 const $v = id => document.getElementById(id);
 const nbVente = n => n.toLocaleString('fr-FR');
 const dateCourte = instant => new Date(instant).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', timeZone: 'Europe/Paris' });
-const heureCourte = instant => new Date(instant).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }).replace(':', ' h ');
+const heureCourte = instant => new Date(instant).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' });
 const optionsDe = (liste, choisi) => liste.map(([v, t]) => `<option value="${v}"${String(v) === String(choisi ?? '') ? ' selected' : ''}>${echapper(t)}</option>`).join('');
 
 // ---------- le panneau ----------
@@ -244,8 +244,7 @@ $v('f-reglages').addEventListener('submit', async ev => {
   if (erreur) { refuser(erreur); $v(champ).focus(); return; }
   try {
     await socle.api('/api/run/reglages', { method: 'PUT', body: { produits: BROUILLON, objectifRun: run, objectifFacture: fact } });
-    await ouvrirReglages(true);
-    await chargerRun();
+    await Promise.all([ouvrirReglages(true), chargerRun()]);
     gestion.notifier('Réglages enregistrés');
   } catch (e) { refuser(e.message); }
 });

@@ -21,7 +21,8 @@ const gerer = permissionSi('contrats');
 const voir = permissionSi('contrats-voir');
 
 contrats.get('/api/contrats', ...voir, async (_req, res) => {
-  res.json({ contrats: await listerContrats(), types: await listeTypesContrat(), joursAcces: joursAccesContrats() });
+  const [liste, types] = await Promise.all([listerContrats(), listeTypesContrat()]);
+  res.json({ contrats: liste, types, joursAcces: joursAccesContrats() });
 });
 
 // ---- réglages de la page : jours où un client peut modifier sa liste (lus avec GET /api/contrats) ----

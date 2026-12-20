@@ -9,10 +9,12 @@ import { body, intParam, permission } from '../../socle/http.js';
 import { permissionSi } from '../garde.js';
 import { paliersCommuns, uniteRun } from '../paie.js';
 import { traiter } from '../refus.js';
-import { classementRuns } from '../run.js';
+import { totalFactures } from '../facture.js';
+import { moduleActif } from '../modules.js';
+import { classementRuns, totalRuns } from '../run.js';
 import { tempsServiceSemaine } from '../services.js';
 import { debutSemaineParis, jourDeSemaineParis, jourValide, versDate } from '../texte.js';
-import { ajouterVente, detailVentes, droitSurVentes, enregistrerReglagesRun, lireReglagesRun, modifierVente, produitsRun, supprimerVente } from '../ventes.js';
+import { ajouterVente, detailVentes, droitSurVentes, enregistrerReglagesRun, lireReglagesRun, modifierVente, objectifEquipe, produitsRun, supprimerVente } from '../ventes.js';
 
 export const run = Router();
 
@@ -31,14 +33,16 @@ run.get('/api/run', ...permission('rh-voir'), async (req, res) => {
   const semaine = typeof req.query.semaine === 'string' && jourValide(req.query.semaine) ? req.query.semaine : undefined;
   // même semaine que classementRuns : tout se lit d'un coup
   const lundi = lundiDemande(semaine);
+  // lus une fois pour cette route et pour le classement (Promise.resolve : une requête Prisma ne part qu'à son « then »)
+  const actifs = Promise.resolve(prisma.employe.findMany({ where: { statut: 'actif' } })), lusProduits = Promise.resolve(produitsRun());
   const [classement, moi, service, paliers, produits, declaration, fiches] = await Promise.all([
-    classementRuns(semaine),
+    classementRuns(semaine, { employes: actifs, produits: lusProduits }),
     req.compte.discordId ? prisma.employe.findUnique({ where: { discordId: req.compte.discordId }, select: { id: true } }) : null,
     tempsServiceSemaine(lundi),
     paliersCommuns(),
-    produitsRun(),
+    lusProduits,
     prisma.declarationDot.findUnique({ where: { semaine: versDate(lundi) }, select: { semaine: true } }),
-    prisma.employe.findMany({ where: { statut: 'actif' }, select: { id: true, discordId: true, gradeCle: true } }),
+    actifs,
   ]);
   const peutGerer = peut(req.compte, 'ventes');
   const droits = new Map(fiches.map(f => [f.id, droitSurVentes(req.compte, f)]));
@@ -48,6 +52,18 @@ run.get('/api/run', ...permission('rh-voir'), async (req, res) => {
   const minutesServiceEquipe = employes.reduce((s, e) => s + e.minutesService, 0);
   res.json({ ...classement, employes, minutesServiceEquipe, moiId: moi?.id ?? null, paliers: paliers.run, unite: uniteRun(), peutGerer, figee: !!declaration,
     produits: produits.filter(p => !p.retire).map(({ retire, ...p }) => p) });
+});
+
+// Accueil : les seuls totaux de l'équipe, semaine en cours et précédente (facture : null sans le module facturation)
+run.get('/api/run/totaux', ...permission('rh-voir'), async (_req, res) => {
+  const lundi = debutSemaineParis(), veille = new Date(lundi.getTime() - 86_400_000);
+  const semaines = [jourDeSemaineParis(lundi), jourDeSemaineParis(debutSemaineParis(jourDeSemaineParis(veille)))];
+  const [[total, avant], factures] = await Promise.all([
+    Promise.all(semaines.map(totalRuns)),
+    moduleActif('facturation') ? Promise.all(semaines.map(totalFactures)) : null,
+  ]);
+  res.json({ unite: uniteRun(), run: { total, avant, objectif: objectifEquipe('run_objectif_hebdo') },
+    facture: factures && { total: factures[0], avant: factures[1], objectif: objectifEquipe('facture_objectif_hebdo') } });
 });
 
 // les ventes d'une personne sur la semaine ; employe=0 : celles du vendeur non reconnu

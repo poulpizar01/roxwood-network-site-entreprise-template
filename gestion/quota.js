@@ -331,6 +331,8 @@ document.querySelectorAll('.run-onglet').forEach(btn => {
   });
 });
 
+// ?onglet=facture (Accueil, « Facturé par l’équipe ») : ouvre directement cet onglet
+if (new URLSearchParams(location.search).get('onglet') === 'facture') document.querySelector('[data-run-onglet="quota-facture"]').click();
 majNavSemaine();
 gestion.coque('quota').then(moi => {
   AVEC_FACTURES = !moi.modules || moi.modules.includes('facturation');

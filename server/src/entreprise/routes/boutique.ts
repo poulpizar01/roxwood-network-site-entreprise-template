@@ -61,10 +61,14 @@ boutique.post('/api/boutique/moi/factures/:id/lue', traiter(async (req, res) => 
 // ---- gestion : page Commandes ----
 boutique.get('/api/commandes', ...voir, traiter(async (req, res) => {
   // catalogue (nom et prix) : de quoi ajouter un article à une commande depuis sa fiche
-  const catalogue = await prisma.catalogueFacture.findMany({ select: { id: true, nom: true, prix: true, poidsGrammes: true, disponible: true }, orderBy: [{ position: 'asc' }, { nom: 'asc' }] });
   // de quoi saisir et facturer : émetteurs et taux de commission seulement pour qui traite les commandes
   const gere = peut(req.compte, 'commandes');
-  res.json({ commandes: await listerCommandes(), reglages: reglagesBoutique(), catalogue, ...(gere ? { emetteurs: await emetteursPossibles(), commission: commissionPourcent() } : {}) });
+  const [catalogue, commandes, emetteurs] = await Promise.all([
+    prisma.catalogueFacture.findMany({ select: { id: true, nom: true, prix: true, poidsGrammes: true, disponible: true }, orderBy: [{ position: 'asc' }, { nom: 'asc' }] }),
+    listerCommandes(),
+    gere ? emetteursPossibles() : null,
+  ]);
+  res.json({ commandes, reglages: reglagesBoutique(), catalogue, ...(gere ? { emetteurs, commission: commissionPourcent() } : {}) });
 }));
 // « Nouvelle commande » : saisie par l'équipe, mêmes règles de prix que la boutique
 boutique.get('/api/commandes/clients', ...gerer, traiter(async (req, res) => { res.json({ clients: await clientsConnus(req.compte) }); }));

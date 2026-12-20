@@ -5,14 +5,14 @@
 // Idempotence : le socle écarte un envoi déjà traité, mais pas la reprise d'un envoi dont le marquage « traité » a échoué ;
 // idBot (empreinte du log, comme monitoring.invoice) l'assure ici — jobId n'identifie que le métier en jeu du vendeur.
 import crypto from 'node:crypto';
-import { Prisma } from '../generated/prisma/client.js';
+import { Prisma, type Employe } from '../generated/prisma/client.js';
 import type { EvenementBot } from '../socle/contrat.js';
 import { prisma } from '../socle/db.js';
 import { gradeDe, tousLesGrades } from '../socle/droits.js';
 import { nomComplet } from './rh.js';
 import { normaliser } from './services-duty.js';
 import { debutSemaineParis, finSemaineParis, instantLogBot, jourDeSemaineParis } from './texte.js';
-import { objectifEquipe, produitDeLItem, produitsRun, resumeVentes, verrouProduits } from './ventes.js';
+import { objectifEquipe, produitDeLItem, produitsRun, resumeVentes, runsComptes, verrouProduits } from './ventes.js';
 import { semaineDe, verrouSemaine } from './verrou-semaine.js';
 
 const texte = (v: unknown, max: number) => String(v ?? '').trim().slice(0, max);
@@ -115,18 +115,26 @@ export async function monQuota(employeId: number) {
   return { ...resumeVentes(produits, ventes), quota: quotas.find(q => q.cle === employe.gradeCle)?.quota ?? 0 };
 }
 
+// total de l'équipe seul (Accueil) : le même que uniteSemaine de classementRuns
+export async function totalRuns(lundi: string): Promise<number> {
+  const debut = debutSemaineParis(lundi);
+  const r = await prisma.run.aggregate({ where: { creeLe: { gte: debut, lt: finSemaineParis(debut) }, ...runsComptes }, _sum: { quantite: true } });
+  return r._sum.quantite ?? 0;
+}
+
 // Cumul des unités vendues (quantite) d'une semaine (la semaine en cours par défaut, ou une semaine passée choisie
 // par son lundi — jamais une semaine future : on reste sur la semaine en cours), comparé à l'objectif de chacun ;
 // objectifEquipe : réglage de toute l'équipe (page Quota, onglet Réglages), comparé au total de l'entreprise sur cette semaine.
-export async function classementRuns(semaineDemandee?: string) {
+// lus : fiches actives et produits que l'appelant charge déjà pour lui (routes/run.ts), pour ne pas les relire
+export async function classementRuns(semaineDemandee?: string, lus?: { employes: PromiseLike<Employe[]>; produits: PromiseLike<Awaited<ReturnType<typeof produitsRun>>> }) {
   const semaineCourante = debutSemaineParis();
   const debut = semaineDemandee ? debutSemaineParis(semaineDemandee) : semaineCourante;
   if (debut > semaineCourante) debut.setTime(semaineCourante.getTime());
   const fin = finSemaineParis(debut);
   const [employes, groupes, produits, quotas] = await Promise.all([
-    prisma.employe.findMany({ where: { statut: 'actif' } }),
+    lus?.employes ?? prisma.employe.findMany({ where: { statut: 'actif' } }),
     prisma.run.groupBy({ by: ['employeId', 'produitId', 'itemLabel', 'horsQuota'], where: { creeLe: { gte: debut, lt: fin }, supprimeeLe: null }, _sum: { quantite: true } }),
-    produitsRun(),
+    lus?.produits ?? produitsRun(),
     quotasRun(),
   ]);
   const quotaParGrade = new Map(quotas.map(q => [q.cle, q.quota]));

@@ -501,8 +501,10 @@ export async function listerCommandes() {
     prisma.salonClient.findMany({ where: { discordId: { in: [...new Set(commandes.flatMap(c => c.discordId ?? []))] } } }),
   ]);
   const salonDe = new Map(salons.map(s => [s.discordId, s.salonId]));
-  const saisies = await fichesDesComptes(commandes.flatMap(c => c.saisieParId ?? []));
-  const devis = await prisma.facture.findMany({ where: { id: { in: commandes.flatMap(c => c.devisId ?? []) } }, select: { id: true, numeroFacture: true, sousTotal: true, reduction: true } });
+  const [saisies, devis] = await Promise.all([
+    fichesDesComptes(commandes.flatMap(c => c.saisieParId ?? [])),
+    prisma.facture.findMany({ where: { id: { in: commandes.flatMap(c => c.devisId ?? []) } }, select: { id: true, numeroFacture: true, sousTotal: true, reduction: true } }),
+  ]);
   return commandes.map(({ discordId, cleSaisie: _k, saisieParId, devisId, ...c }) => {
     const avoir = c.payeeLe ? undefined : avoirs.find(a => a.avoirDeId === c.factureId);
     return {

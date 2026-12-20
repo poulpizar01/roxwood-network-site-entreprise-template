@@ -619,6 +619,13 @@ export async function facturesComptees(debut?: Date, fin?: Date, db: Prisma.Tran
   return { id: { notIn: exclues.map(f => f.id) }, nature: 'facture' };
 }
 
+// total de l'équipe seul (Accueil) : le même que montantSemaine de classementFactures
+export async function totalFactures(lundi: string): Promise<number> {
+  const debut = debutSemaineParis(lundi), fin = finSemaineParis(debut);
+  const r = await prisma.facture.aggregate({ where: { dateFacture: { gte: debut, lt: fin }, ...await facturesComptees(debut, fin) }, _sum: { total: true } });
+  return r._sum.total ?? 0;
+}
+
 // ---------- classement et quota de facturation (page Quota, onglet Quota facture / Classements) ----------
 // Seul un paiement constaté en jeu (monitoring.invoice, employeId résolu à la réception ci-dessus) crédite un
 // employé : une commande boutique (order.updated) n'identifie que le client, et une facture saisie à la main depuis

@@ -29,7 +29,7 @@ accueil.get('/api/accueil/a-traiter', ...valide, async (req, res) => {
   // décomptes indépendants : lancés ensemble, 0 (sans requête) quand le compte n'a pas le droit de les voir
   const sans = Promise.resolve(0);
   const boutique = moduleActif('boutique') && peut(c, 'commandes-voir');
-  const [comptes, bot, site, demandes, factures, contratsAFacturer, salons, absences, commandes, remboursements] = await Promise.all([
+  const [comptes, bot, site, demandes, factures, contratsAFacturer, salons, absences, commandes, remboursements, signatures] = await Promise.all([
     peut(c, 'comptes') ? prisma.compte.count({ where: { statut: 'attente' } }) : sans,
     rhCreer ? prisma.arriveeBot.count({ where: { resultat: { in: EN_SUSPENS } } }) : sans,
     recrutementSiteActif() && rhCreer ? nombreCandidaturesRecues() : sans,
@@ -50,9 +50,10 @@ accueil.get('/api/accueil/a-traiter', ...valide, async (req, res) => {
     // boutique : les commandes du site (mode bot : elles arrivent en factures) et l'argent dû aux clients, en mode bot aussi
     boutique && modeBoutique() === 'site' ? nombreCommandesRecues() : sans,
     boutique ? nombreRemboursements() : sans,
+    // contrats de travail : la personne qui a envoyé un document, et elle seule, voit sa signature
+    peut(c, 'rh-contrats-voir') ? signaturesAVoir(c) : [],
   ]);
-  // contrats de travail : la personne qui a envoyé un document, et elle seule, voit sa signature
-  if (peut(c, 'rh-contrats-voir')) for (const s of await signaturesAVoir(c)) taches.push({ cle: `contrat-${s.employeId}`, nombre: 1, texte: s.texte, lien: `rh.html?fiche=${s.employeId}&onglet=contrat` });
+  for (const s of signatures) taches.push({ cle: `contrat-${s.employeId}`, nombre: 1, texte: s.texte, lien: `rh.html?fiche=${s.employeId}&onglet=contrat` });
   if (comptes) taches.push({ cle: 'comptes', nombre: comptes, texte: `${pluriel(comptes, 'demande')} d’accès à valider`, lien: 'comptes.html' });
   if (bot) taches.push({ cle: 'candidatures', nombre: bot, texte: `${pluriel(bot, 'candidature')} à traiter`, lien: 'rh.html#rh-bot' });
   if (site) taches.push({ cle: 'recrutement', nombre: site, texte: `${pluriel(site, 'candidature')} reçue${site > 1 ? 's' : ''} sur le site`, lien: 'rh.html#recrutement' });

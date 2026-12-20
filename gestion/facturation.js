@@ -683,7 +683,7 @@ function remplirRecapitulatifLecture(f) {
 
 // ---- commission de l'émetteur (détail interne) ----
 let COMMISSION_TAUX = 0;   // taux du réglage, pour une facture en cours de création (venu de la liste, ou des Réglages)
-let EMETTEURS = [];
+let EMETTEURS = [], EMETTEURS_LUS = null;
 const pourcentFr = v => `${String(v).replace(".", ",")} %`;
 // `choisir` : le champ Émetteur est proposé (facture saisie à la main, toujours due, qui porte ou va porter un taux)
 async function preparerCommission(f, choisir) {
@@ -692,11 +692,12 @@ async function preparerCommission(f, choisir) {
   choisir = choisir && (f ? !!c?.taux : CREATION.nature !== "devis" && COMMISSION_TAUX > 0);
   champ.classList.toggle("cache", !choisir);
   if (choisir) {
-    try { EMETTEURS = (await socle.api("/api/compta/facturation/emetteurs")).emetteurs; }
-    catch (e) { EMETTEURS = []; gestion.message("zone-message-modale-facture", "La liste des émetteurs n’a pas pu se charger (" + e.message + "). Rouvrez la facture."); }
+    // chargés au premier besoin, gardés le temps de la page ; un échec n'est pas gardé
+    try { EMETTEURS = (await (EMETTEURS_LUS ||= socle.api("/api/compta/facturation/emetteurs"))).emetteurs; }
+    catch (e) { EMETTEURS_LUS = null; EMETTEURS = []; gestion.message("zone-message-modale-facture", "La liste des émetteurs n’a pas pu se charger (" + e.message + "). Rouvrez la facture."); }
     const liste = [...EMETTEURS];
-    // fiche partie depuis : elle reste affichée sur ses anciennes factures
-    if (c?.emetteurId && !liste.some(e => e.id === c.emetteurId)) liste.push({ id: c.emetteurId, nom: c.emetteurNom, grade: "n’est plus employé" });
+    // fiche partie ou sans compte Discord depuis : elle reste affichée sur ses anciennes factures
+    if (c?.emetteurId && !liste.some(e => e.id === c.emetteurId)) liste.push({ id: c.emetteurId, nom: c.emetteurNom, grade: c.emetteurActif ? "sans compte Discord relié" : "n’est plus employé" });
     // liste habillée et avec recherche (l'effectif peut être long), comme le choix d'un employé dans Sanctions
     remplirSelect(select, liste.map(e => ({ valeur: e.id, libelle: `${e.nom} — ${e.grade}` })), { placeholder: "Aucun émetteur", rechercher: true });
     select.value = c?.emetteurId ? String(c.emetteurId) : "";   // après le repeuplage, qui garderait le choix de la facture d'avant
@@ -826,11 +827,13 @@ document.getElementById("formulaire-facture").addEventListener("submit", async (
   try {
     if (FACTURE_COURANTE) {
       await socle.api(`/api/compta/factures/${FACTURE_COURANTE.id}`, { method: "PATCH", body: corps });
+      if (corps.client) ndOublierConnus();
       gestion.notifier(estDevis(FACTURE_COURANTE) ? "Devis enregistré ✓" : "Facture enregistrée ✓");
       await Promise.all([ouvrirFactureForm(FACTURE_COURANTE.id), chargerFactures()]);
     } else {
       const devis = CREATION.nature === "devis";
       const { id } = await socle.api("/api/compta/factures", { method: "POST", body: { ...corps, nature: CREATION.nature, demandeId: CREATION.demande?.id } });
+      if (corps.client) ndOublierConnus();
       gestion.notifier(devis ? "Devis créé ✓" : "Facture ajoutée ✓");
       choisirOnglet(devis ? "devis" : "factures");   // le document créé se retrouve dans sa liste
       await chargerFactures();
@@ -1054,7 +1057,9 @@ function majReglages() {
     <p>${raison === "bot" ? "Les commandes passent par le bot Discord (Commandes → Réglages)." : "La boutique est désactivée sur ce site."}${REGLAGES.suiteAccord === "commande" ? ` Votre choix « Créer une commande » est gardé : tant que cela dure, un devis accepté crée la facture, et le choix reprend dès que ${raison === "bot" ? "les commandes repassent par le site" : "la boutique est réactivée"}.` : " Un devis accepté crée la facture."}</p>
     ${raison === "bot" && peutFacturation("commandes-parametrer") ? '<a class="btn btn-fantome btn-petit" href="commandes.html#reglages">Réglages des Commandes</a>' : ""}`;
   const changes = changementsReglages(), etat = document.getElementById("fr-etat");
-  etat.textContent = changes.length ? `Pas encore enregistré : ${changes.join(", ")}.` : "Enregistré.";
+  // zone annoncée au lecteur d'écran : réécrite seulement quand le texte change, pas à chaque frappe
+  const texte = changes.length ? `Pas encore enregistré : ${changes.join(", ")}.` : "Enregistré.";
+  if (etat.textContent !== texte) etat.textContent = texte;
   etat.classList.toggle("fr-modifie", !!changes.length);
 }
 function afficherReglagesFacturation(r) {
