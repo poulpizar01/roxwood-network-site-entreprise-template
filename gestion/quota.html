@@ -9,6 +9,7 @@
   <!-- polices annoncées tout de suite : prêtes au premier affichage, le texte ne se redessine plus en arrivant -->
   <link rel="preload" href="/assets/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/theme.css">
+  <link rel="stylesheet" href="/assets/css/champs-date.css">
   <link rel="stylesheet" href="/gestion/gestion.css">
   <link rel="stylesheet" href="/tombola.css">
   <script src="/socle/socle.js"></script>
@@ -61,8 +62,8 @@
       </div>
 
       <div class="run-onglets" role="tablist" aria-label="Rubriques du suivi de quota">
-        <button type="button" class="run-onglet actif" role="tab" aria-selected="true" aria-controls="run-panneau-quota" data-run-onglet="quota-run"><svg class="ico" aria-hidden="true"><use href="#ico-chart"></use></svg> Quota run</button>
-        <button type="button" class="run-onglet" role="tab" aria-selected="false" aria-controls="facture-panneau-quota" data-run-onglet="quota-facture" data-module="facturation"><svg class="ico" aria-hidden="true"><use href="#ico-chart"></use></svg> Quota facture</button>
+        <button type="button" class="run-onglet actif" role="tab" aria-selected="true" aria-controls="run-panneau-quota" data-run-onglet="quota-run"><svg class="ico" aria-hidden="true"><use href="#ico-chart"></use></svg> <span class="libelle-long">Quota run</span><span class="libelle-court">Run</span></button>
+        <button type="button" class="run-onglet" role="tab" aria-selected="false" aria-controls="facture-panneau-quota" data-run-onglet="quota-facture" data-module="facturation"><svg class="ico" aria-hidden="true"><use href="#ico-chart"></use></svg> <span class="libelle-long">Quota facture</span><span class="libelle-court">Facture</span></button>
         <button type="button" class="run-onglet" role="tab" aria-selected="false" aria-controls="run-panneau-classement" data-run-onglet="classement"><svg class="ico" aria-hidden="true"><use href="#ico-star"></use></svg> Classements</button>
         <button type="button" class="run-onglet run-onglet--reglages" role="tab" aria-selected="false" aria-controls="run-panneau-reglages" data-run-onglet="reglages" data-exige="quota-parametrer"><svg class="ico" aria-hidden="true"><use href="#ico-gear"></use></svg> Réglages</button>
       </div>

@@ -12,7 +12,6 @@
   <link rel="stylesheet" href="/gestion/gestion.css">
   <script src="/socle/socle.js"></script>
   <script src="/gestion/gestion.js"></script>
-  <script src="/gestion/vendor/Sortable.min.js"></script>
   <title>Vitrine — {{nom}}</title>
 </head>
 <body class="page-agents">
@@ -267,10 +266,6 @@
       await chargerVitrine();
       if (focusId) $('vitrine-services').querySelector(`[data-id="${focusId}"] .vitrine-carte-poignee`)?.focus();
     }
-    triable($('vitrine-services'), {
-      ligne: '.vitrine-carte', poignee: '.vitrine-carte-poignee',
-      surReordre: item => enregistrerOrdreServices([...$('vitrine-services').querySelectorAll('[data-id]')].map(el => Number(el.dataset.id)), Number(item.dataset.id)),
-    });
     $('bouton-nouveau-service').addEventListener('click', () => ouvrirFiche(null));
 
     // ---- fiche ----
@@ -347,7 +342,6 @@
       points.forEach(p => $('service-inclus').appendChild(ligneInclus(p)));
       majCompteurInclus();
     }
-    triable($('service-inclus'), { ligne: '.service-point', poignee: '.service-point-poignee', surReordre: modifierFiche });
     $('service-inclus').addEventListener('click', e => {
       const b = e.target.closest('[data-point-retirer]');
       if (!b) return;
@@ -675,7 +669,6 @@
         $('presentation-info-ajouter').classList.toggle('cache', !PEUT_GERER_SERVICES);
       } catch (e) { gestion.message('zone-message-presentation', e.message); }
     }
-    triable(listeInfos, { ligne: '.presentation-info', poignee: '.service-point-poignee' });
     listeInfos.addEventListener('click', e => {
       const b = e.target.closest('[data-info-retirer]');
       if (!b) return;
@@ -711,6 +704,21 @@
       finally { bouton.disabled = false; }
     });
 
+    // Sortable (44 Ko) n'est chargé que pour un compte qui peut modifier : en lecture seule, rien ne se déplace
+    function installerTri() {
+      const s = document.createElement('script');
+      s.src = '/gestion/vendor/Sortable.min.js';
+      s.onload = () => {   // sans la bibliothèque, l'ordre reste simplement fixe
+        triable($('vitrine-services'), {
+          ligne: '.vitrine-carte', poignee: '.vitrine-carte-poignee',
+          surReordre: item => enregistrerOrdreServices([...$('vitrine-services').querySelectorAll('[data-id]')].map(el => Number(el.dataset.id)), Number(item.dataset.id)),
+        });
+        triable($('service-inclus'), { ligne: '.service-point', poignee: '.service-point-poignee', surReordre: modifierFiche });
+        triable(listeInfos, { ligne: '.presentation-info', poignee: '.service-point-poignee' });
+      };
+      document.head.appendChild(s);
+    }
+
     // ---- onglets Services / Recrutement / Présentation ----
     function ouvrirOngletVitrine(nom) {
       const surServices = nom === 'services';
@@ -728,6 +736,7 @@
     gestion.coque('vitrine').then(moi => {
       PEUT_VOIR_SERVICES = socle.peut(moi, 'vitrine-voir');
       PEUT_GERER_SERVICES = socle.peut(moi, 'vitrine');
+      if (PEUT_GERER_SERVICES) installerTri();
       PEUT_VOIR_POSTES = socle.peut(moi, 'postes-voir');
       PEUT_GERER_POSTES = socle.peut(moi, 'postes');
       document.querySelector('[data-vitrine-onglet="services"]').classList.toggle('cache', !PEUT_VOIR_SERVICES);
