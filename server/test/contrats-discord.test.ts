@@ -51,14 +51,22 @@ import { compta } from '../src/entreprise/routes/compta.js';
 import { valeurCookieIdentite } from '../src/socle/routes/discord-leger.js';
 import { envoyerLienSignature, factureSignable, infoLienSignature, signerFacture } from '../src/entreprise/facture.js';
 
-test('signature : lien à usage unique, 7 jours, copie figée, identité Discord enregistrée', async () => {
+test('signature : lien à usage unique, 7 jours, copie figée, identité Discord enregistrée', { skip: !botDiscordConfigure() && 'bot Discord non configuré' }, async () => {
   const c = await prisma.contrat.create({ data: { ...donnees, dateDebut: new Date('2026-01-05'), salonDiscordId: '999999999999999996' } });
   contrats.push(c.id);
   const f = await prisma.facture.create({ data: { source: 'manuel', numeroFacture: 'zz-test', clientNom: 'zz-test', total: 100, sousTotal: 100, contratId: c.id } });
   assert.equal(factureSignable(f), true);
   assert.equal(factureSignable({ contratId: null, source: 'monitoring', clientNom: 'X' }), false, 'un paiement en jeu n’a personne à qui envoyer un lien');
-  // l'envoi échoue (salon inconnu du bot simulé) mais le lien existe déjà : posé avant l'envoi
+  // envoi raté (salon inconnu du bot simulé) : aucun lien annoncé, et un lien déjà parti reste le bon
   await assert.rejects(envoyerLienSignature(f.id));
+  assert.equal((await prisma.facture.findUniqueOrThrow({ where: { id: f.id } })).signatureJeton, null, 'rien n’est parti');
+  const ancien = { signatureJeton: 'b'.repeat(48), signatureExpireLe: new Date(Date.now() + 60_000) };
+  await prisma.facture.update({ where: { id: f.id }, data: ancien });
+  await assert.rejects(envoyerLienSignature(f.id));
+  const garde = await prisma.facture.findUniqueOrThrow({ where: { id: f.id } });
+  assert.deepEqual({ signatureJeton: garde.signatureJeton, signatureExpireLe: garde.signatureExpireLe }, ancien, 'le lien précédent marche toujours');
+  await prisma.contrat.update({ where: { id: c.id }, data: { salonDiscordId: '900000000000000202' } });
+  await envoyerLienSignature(f.id);
   const pose = await prisma.facture.findUniqueOrThrow({ where: { id: f.id } });
   assert.ok(pose.signatureJeton && pose.signatureExpireLe);
   assert.ok(Math.abs(pose.signatureExpireLe.getTime() - (Date.now() + 7 * 24 * 3600e3)) < 60_000, 'valable 7 jours');

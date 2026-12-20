@@ -209,6 +209,9 @@ function corpsSaisie() {
     if (nd("modale-facture-form").hasAttribute("data-saisie-envoyee")) ndModifie();
     return null;
   }
+  // identifiant Discord tapé sans « Vérifier et choisir » : ni ignoré en silence, ni remplacé par le texte de la recherche
+  const idSaisi = !ND_CLIENT && nd("nd-nouveau-id")?.value.trim();
+  if (idSaisi) return refuser("Cliquez « Vérifier et choisir » pour l’identifiant Discord, ou effacez-le.", nd("nd-nouveau-id"));
   const saisi = nd("nd-client-recherche")?.value.trim();
   const client = ND_CLIENT || (saisi ? { nom: saisi, pseudo: null } : null);
   if (!client) return refuser("Indiquez le client : choisissez-le dans la liste ou tapez son nom.", nd("nd-client-recherche"));

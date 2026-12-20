@@ -199,8 +199,8 @@ export async function envoyerLienSignature(factureId: number, salonManuel = ''):
     : `Facture ${numero} — merci de la relire et de confirmer votre lecture en ligne (connexion Discord, lien valable 7 jours) : ${lien}`;
   try { await posterDocument(f, salonManuel, content, 'le lien'); }
   catch (e) {
-    // aucun salon : rien n'est parti, le lien d'avant (ou aucun) reste, la fiche n'annonce pas un envoi qui n'a pas eu lieu
-    if (e instanceof SalonRequis) await prisma.facture.updateMany({ where: { id: factureId, signatureJeton: jeton }, data: { signatureJeton: f.signatureJeton, signatureExpireLe: f.signatureExpireLe } });
+    // envoi raté (aucun salon, salon introuvable, Discord muet) : le lien d'avant (ou aucun) reste, la fiche n'annonce pas un envoi qui n'a pas eu lieu
+    await prisma.facture.updateMany({ where: { id: factureId, signatureJeton: jeton }, data: { signatureJeton: f.signatureJeton, signatureExpireLe: f.signatureExpireLe } });
     throw e;
   }
 }
