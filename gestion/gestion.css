@@ -300,7 +300,7 @@ label, .eyebrow-label {
   background: var(--bg-elevated); color: var(--text-faint); font-size: var(--fs-3); font-weight: 500;
 }
 .compta-sous-onglet .ico { width: 16px; height: 16px; }
-/* libellé raccourci sur téléphone : « Réglages du recrutement » passait seul sur une deuxième rangée */
+/* libellé raccourci sur téléphone : un onglet au nom long passait seul sur une deuxième rangée */
 .libelle-court { display: none; }
 @media (max-width: 560px) { .libelle-long { display: none; } .libelle-court { display: inline; } }
 .compta-sous-onglet:hover { color: var(--text); border-color: var(--border-light); }
@@ -1495,8 +1495,6 @@ small { font-size: max(var(--fs-1), 0.85em); }   /* jamais sous 12 px (le <small
 .rh-outils-droite select { min-height: 40px; }
 .rh-outils-droite .comptes-recherche { flex: 1 1 220px; }
 
-/* liste : colonnes triables, nom cliquable (= ouvrir la fiche) */
-.contrats-liste .comptes-entete, .contrats-liste .comptes-ligne { grid-template-columns: minmax(0, 1.6fr) minmax(130px, 0.9fr) minmax(130px, 0.9fr) 44px; }
 /* Sanctions : type en pastille teintée de sa couleur (bordure et point : pas de color-mix, navigateur en jeu ancien),
    rang dans l'historique de l'employé sous son nom, rouge dès la 3e */
 .sanction-type {
@@ -1799,11 +1797,6 @@ small { font-size: max(var(--fs-1), 0.85em); }   /* jamais sous 12 px (le <small
 
 @media (max-width: 760px) {
   .rh-cellule::before { content: attr(data-libelle); display: block; font-size: var(--fs-1); font-weight: 500; letter-spacing: 0.5px; text-transform: uppercase; color: var(--text-faint); }
-  .contrats-liste .comptes-ligne { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; grid-template-areas: "id id menu" "montant montant montant" "date date date"; }
-  .contrats-liste .comptes-ligne > .comptes-identite { grid-area: id; }
-  .contrats-liste .comptes-ligne > .rh-cellule:nth-of-type(1) { grid-area: montant; }
-  .contrats-liste .comptes-ligne > .rh-cellule:nth-of-type(2) { grid-area: date; }
-  .contrats-liste .comptes-ligne > .comptes-menu { grid-area: menu; }
   .services-liste .comptes-ligne { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; grid-template-areas: "id id menu" "debut fin fin" "cause cause cause"; }
   .services-liste .comptes-ligne > .comptes-identite { grid-area: id; }
   .services-liste .comptes-ligne > .rh-cellule:nth-of-type(1) { grid-area: debut; }
@@ -2191,8 +2184,8 @@ button.grades-poignee:focus-visible { outline: 2px solid var(--accent-dark); out
 .choix-discord .d8-select-enveloppe { flex: 1 1 200px; min-width: 0; }
 .choix-discord select { min-height: 40px; }
 @media (max-width: 760px) {
-  /* la bulle de messagerie occupe le coin droit : on lui laisse sa place, mention raccourcie */
-  .param-pied { padding-right: 72px; }
+  /* élément flottant ajouté par le site (body.avec-flottant) : on lui laisse le coin droit ; mention raccourcie */
+  body.avec-flottant .param-pied { padding-right: 72px; }
   .param-modifie-long { display: none; }
   .param-modifie-court { display: inline !important; }
 }
@@ -3272,7 +3265,7 @@ p.service-apercu-titre { margin-bottom: 8px; font-size: var(--fs-6); font-weight
 .piece-apercu .candidature-identite-apercu { max-width: 150px; }
 /* téléphone : la ligne d'une question passe à la ligne plutôt que d'écraser son libellé (« Téléph/one ») */
 @media (max-width: 760px) { .question-ligne { flex-wrap: wrap; } .question-texte { flex: 1 1 140px; overflow-wrap: break-word; } .question-regle { display: none; } }
-/* aperçu du formulaire avant enregistrement (Réglages du recrutement, étape 1 → étape 3) */
+/* aperçu du formulaire avant enregistrement (Employés → Réglages, étape 1 → étape 3) */
 .question-ligne--retiree { opacity: 0.55; border-style: dashed; }
 .question-ligne--retiree .question-texte strong { text-decoration: line-through; }
 .question-ligne--nouvelle, .question-ligne--modifiee { border-style: dashed; border-color: var(--accent); }

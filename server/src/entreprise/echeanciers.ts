@@ -419,7 +419,7 @@ type Tx = Prisma.TransactionClient;
 
 // Un contrat fournisseur n'a pas d'échéancier (on le paie, on ne le facture pas). `regenerer` : retire d'abord les
 // échéances sans facture pour les refaire au montant du contrat (changement du contrat) ; sinon (prolongation
-// quotidienne) ne fait qu'ajouter les périodes manquantes, sans toucher à un montant ajusté à la main.
+// toutes les 6 h) ne fait qu'ajouter les périodes manquantes, sans toucher à un montant ajusté à la main.
 export async function synchroniserEcheancierContrat(contrat: ContratSync, regenerer = true, tx?: Tx): Promise<void> {
   if (contrat.partie !== 'client') return;
   // sans transaction fournie, la suppression et la recréation des échéances ne se séparent pas : une erreur entre les
@@ -449,7 +449,7 @@ export async function synchroniserEcheancierContrat(contrat: ContratSync, regene
   if (lignes.length) await tx.echeance.createMany({ data: lignes, skipDuplicates: true });
 }
 
-// tâche quotidienne : prolonge les contrats reconduits tacitement (12 périodes d'avance), sans rien régénérer
+// tâche des 6 h : prolonge les contrats reconduits tacitement (12 périodes d'avance), sans rien régénérer
 export async function prolongerEcheanciers(): Promise<number> {
   const contrats = await prisma.contrat.findMany({ where: { partie: 'client', statut: 'actif', dateFin: null } });
   for (const c of contrats) await synchroniserEcheancierContrat(c, false);

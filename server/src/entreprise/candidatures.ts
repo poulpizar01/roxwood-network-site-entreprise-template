@@ -66,7 +66,7 @@ export function composerMessage(modele: string, valeurs: Record<string, string>,
   return (modele.replace(/\{(\w+)\}/g, (entier, v) => valeurs[v] ?? entier) + (c ? `\n\n${c}` : '')).slice(0, 2000);
 }
 
-// ---- réglages du recrutement (Employés → Réglages du recrutement, rh-parametrer) ----
+// ---- réglages du recrutement (Employés → Réglages, rh-parametrer) ----
 export const reglagesRecrutement = () => ({
   mode: modeRecrutement(), gradeArrivee: reglage(CLE_GRADE_ARRIVEE) ?? '',
   messages: Object.fromEntries(TYPES_MESSAGE.map(t => [t, { texte: modeleMessage(t), origine: MESSAGES_ORIGINE[t], variables: VARIABLES_MESSAGE[t] }])),

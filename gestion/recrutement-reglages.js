@@ -1,4 +1,4 @@
-/* GESTION — Réglages du recrutement (Employés → Réglages du recrutement), permission « rh-parametrer » : d'où viennent les candidatures
+/* GESTION — réglages du recrutement (Employés → Réglages), permission « rh-parametrer » : d'où viennent les candidatures
    (le bot Discord OU le site, jamais les deux) ; en mode bot, la fiche créée à l'acceptation (tableau du bot, rh.js) ; en mode site : 1. la
    fiche (grade, champs demandés au candidat), 2. les pièces jointes demandées, 3. le formulaire dans l'ordre — toutes les questions, celles de la
    fiche comprises, réordonnées au glisser-déposer. Puis les messages envoyés au candidat. Un seul « Enregistrer » pour 1, 2 et les messages ; l'ordre et les autres questions s'enregistrent d'eux-mêmes.

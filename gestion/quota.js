@@ -1,5 +1,5 @@
 /* GESTION — Quota : run (unités vendues en jeu) et factures (montant facturé depuis le site), cumulés depuis lundi
-   (heure de Paris), comparés à l'objectif de chacun (réglé dans la fiche de son grade, page Grades) et à l'objectif
+   (heure de Paris), comparés à l'objectif de chacun (réglé dans la fiche de son grade, page Paie) et à l'objectif
    de toute l'équipe (onglet Réglages). Les ventes d'une personne et la saisie à la main : quota-ventes.js. Trois onglets : Quota run et Quota facture (tout le monde, recherche par
    nom ou prénom — une entreprise peut compter une centaine d'employés, d'où un tableau dense plutôt que des cartes
    aérées) et Classements (top 5 de la semaine, run et factures côte à côte). Droits revérifiés par le serveur

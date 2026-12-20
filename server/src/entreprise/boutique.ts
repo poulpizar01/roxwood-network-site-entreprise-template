@@ -3,7 +3,7 @@
 // n'est payé en ligne. L'équipe la suit dans gestion/commandes.html, la fait avancer, la facture (facture de source
 // « boutique », envoyée dans le salon du client). Une commande payée puis annulée reçoit un avoir « à rembourser »,
 // qui passe à « payé » quand l'équipe confirme avoir rendu la somme en jeu. Les commandes arrivent du bot Discord OU du
-// site (Réglages des commandes), jamais des deux : en mode bot, la boutique du site est fermée et order.updated reprend.
+// site (Commandes → Réglages), jamais des deux : en mode bot, la boutique du site est fermée et order.updated reprend.
 import { Prisma, type Commande } from '../generated/prisma/client.js';
 import { config } from '../socle/config.js';
 import { prisma } from '../socle/db.js';
@@ -32,7 +32,7 @@ export const numeroCommande = (id: number) => String(id).padStart(4, '0');
 // un nom de personnage contenant @everyone ou du Markdown s'affiche tel quel dans Discord
 const brut = (s: string) => s.replace(/[\\*_~`|>@#[\]()-]/g, c => `\\${c}`);
 
-// ---------- réglages (Commandes → Réglages des commandes ; ouverture en tête de la page Commandes) ----------
+// ---------- réglages (Commandes → Réglages ; ouverture en tête de la page Commandes) ----------
 export const CLES = { mode: 'boutique.mode', ouverte: 'boutique.ouverte', message: 'boutique.message_fermee', frais: 'boutique.frais_livraison', offerte: 'boutique.livraison_offerte_des' };
 export type ModeBoutique = 'bot' | 'site';
 // « site » tant que rien n'est choisi : allumer le module, c'est vouloir la boutique du site

@@ -146,7 +146,7 @@ export async function classementRuns(semaineDemandee?: string, lus?: { employes:
       const resume = resumeVentes(produits, parEmploye.get(e.id) ?? []);
       const quota = quotaParGrade.get(e.gradeCle) ?? 0;
       const g = gradeDe(e.gradeCle);
-      return { id: e.id, nomComplet: nomComplet(e), grade: e.gradeCle, gradeLibelle: g?.libelle ?? e.gradeCle, position: g?.position ?? Number.MAX_SAFE_INTEGER, discordId: e.discordId, ...resume, quota };
+      return { id: e.id, nomComplet: nomComplet(e), grade: e.gradeCle, gradeLibelle: g?.libelle ?? e.gradeCle, position: g?.position ?? Number.MAX_SAFE_INTEGER, ...resume, quota };
     })
     .sort((a, b) => a.position - b.position || a.nomComplet.localeCompare(b.nomComplet, 'fr'));
   const classement = [...lignes].filter(l => l.unites > 0).sort((a, b) => b.unites - a.unites).slice(0, 5);
@@ -158,7 +158,7 @@ export async function classementRuns(semaineDemandee?: string, lus?: { employes:
     detailEquipe: resumeVentes(produits, ventes).produits,
     sansVendeur: parEmploye.has(null) ? resumeVentes(produits, parEmploye.get(null)!) : null,
     objectifEquipe: objectifEquipe('run_objectif_hebdo'),
-    employes: lignes.map(({ position, discordId, ...l }) => l),
-    classement: classement.map(({ position, discordId, produits, ...l }) => l),
+    employes: lignes.map(({ position, ...l }) => l),
+    classement: classement.map(({ position, produits, ...l }) => l),
   };
 }

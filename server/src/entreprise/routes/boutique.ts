@@ -1,7 +1,7 @@
 // ENTREPRISE — routes du module « boutique » (montées seulement s'il est allumé dans site.json). Public : catalogue, photo
 // d'un article, commande et « Mes commandes » (identité Discord vérifiée exigée, jamais la session). Gestion : page
 // Commandes. « commandes-voir » : lecture ; « commandes » : traiter (suppose commandes-voir), facturer comprise ;
-// « commandes-parametrer » : Réglages des commandes (bot ou site, frais de livraison).
+// « commandes-parametrer » : onglet Réglages de Commandes (bot ou site, frais de livraison).
 import { Router, type Response } from 'express';
 import { prisma } from '../../socle/db.js';
 import { peut } from '../../socle/droits.js';

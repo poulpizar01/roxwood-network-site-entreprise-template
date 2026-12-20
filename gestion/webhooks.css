@@ -3,8 +3,6 @@
 .webhooks-adresse > span { font-size: var(--fs-3); color: var(--text-faint); }
 .webhooks-adresse code { flex: 1 1 260px; min-width: 0; font-family: var(--mono); font-size: var(--fs-3); color: var(--text); overflow-wrap: anywhere; }
 
-.webhooks-liste .comptes-entete, .webhooks-liste .comptes-ligne { grid-template-columns: minmax(0, 1.5fr) minmax(130px, 0.7fr) minmax(170px, 1fr) 128px; }
-.webhooks-liste .comptes-ligne > :last-child { justify-self: end; }
 .webhooks-code { display: block; font-family: var(--mono); font-size: var(--fs-1); color: var(--text-faint); }
 .webhooks-role { display: block; font-size: var(--fs-2); color: var(--text-faint); }
 .webhooks-dernier { font-size: var(--fs-3); color: var(--text-muted); }
@@ -30,11 +28,3 @@
 .webhooks-historique { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
 .webhooks-historique li { font-size: var(--fs-3); color: var(--text); }
 .webhooks-historique time { display: block; font-size: var(--fs-2); color: var(--text-faint); }
-
-@media (max-width: 760px) {
-  .webhooks-liste .comptes-ligne { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "id action" "etat etat" "dernier dernier"; }
-  .webhooks-liste .comptes-ligne > :nth-child(1) { grid-area: id; }
-  .webhooks-liste .comptes-ligne > :nth-child(2) { grid-area: etat; }
-  .webhooks-liste .comptes-ligne > :nth-child(3) { grid-area: dernier; }
-  .webhooks-liste .comptes-ligne > :nth-child(4) { grid-area: action; }
-}

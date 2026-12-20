@@ -1055,7 +1055,7 @@ function majReglages() {
   zone.classList.toggle("cache", !raison);
   zone.innerHTML = !raison ? "" : `<strong>Créer une commande : impossible pour le moment</strong>
     <p>${raison === "bot" ? "Les commandes passent par le bot Discord (Commandes → Réglages)." : "La boutique est désactivée sur ce site."}${REGLAGES.suiteAccord === "commande" ? ` Votre choix « Créer une commande » est gardé : tant que cela dure, un devis accepté crée la facture, et le choix reprend dès que ${raison === "bot" ? "les commandes repassent par le site" : "la boutique est réactivée"}.` : " Un devis accepté crée la facture."}</p>
-    ${raison === "bot" && peutFacturation("commandes-parametrer") ? '<a class="btn btn-fantome btn-petit" href="commandes.html#reglages">Réglages des Commandes</a>' : ""}`;
+    ${raison === "bot" && peutFacturation("commandes-parametrer") ? '<a class="btn btn-fantome btn-petit" href="commandes.html#reglages">Réglages de la page Commandes</a>' : ""}`;
   const changes = changementsReglages(), etat = document.getElementById("fr-etat");
   // zone annoncée au lecteur d'écran : réécrite seulement quand le texte change, pas à chaque frappe
   const texte = changes.length ? `Pas encore enregistré : ${changes.join(", ")}.` : "Enregistré.";

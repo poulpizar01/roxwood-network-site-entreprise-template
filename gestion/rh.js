@@ -592,7 +592,7 @@ $rh('rh-bot-reglages').addEventListener('submit', async e => {
   } catch (err) { gestion.message('zone-message-rh-bot', err.message); }
 });
 
-// ---- onglets de la page, à plat : Effectif · Candidatures · Réglages du recrutement ----
+// ---- onglets de la page, à plat : Effectif · Candidatures · Réglages ----
 // Candidatures : celles du bot Discord OU du site (la direction choisit l'un, jamais les deux). Sans le module « recrutement » (site.json), ses
 // routes n'existent pas (404) : il ne reste que le bot, et les Réglages ne montrent que la fiche du bot.
 let MODE_SITE = false;   // le recrutement passe par le site (module « recrutement » + réglage), sinon par le bot Discord

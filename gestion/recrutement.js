@@ -1,11 +1,11 @@
-/* GESTION — recrutement sur le site (module « recrutement », mode « site »), dans les onglets Candidatures et Réglages du recrutement de la page Employés (rh.html),
+/* GESTION — recrutement sur le site (module « recrutement », mode « site »), dans les onglets Candidatures et Réglages de la page Employés (rh.html),
    permissions « rh-voir » (consulter, voter) et « rh-creer » (convoquer, accepter, refuser, annoter). Colonnes par statut ; une carte
    ouvre la fiche (tiroir). Changer de colonne : glisser la carte ou un bouton du pied — mêmes actions, jamais un autre chemin. Droits
    revérifiés par le serveur (entreprise/routes/candidatures.ts). rh.js l'appelle : window.recrutementSite.init(moi). */
 (() => {
 
 const $r = id => document.getElementById(id);
-// Sortable (44 Ko) ne sert qu'aux onglets Candidatures (mode site) et Réglages du recrutement : chargé à la première demande, pas avec la page
+// Sortable (44 Ko) ne sert qu'aux onglets Candidatures (mode site) et Réglages (recrutement) : chargé à la première demande, pas avec la page
 // (même recette que le catalogue de facturation.js) ; recrutement-reglages.js l'appelle aussi. Sans la bibliothèque, l'ordre reste fixe.
 let sortableChargement = null;
 window.chargerSortable = () => sortableChargement ||= new Promise(resolve => {
