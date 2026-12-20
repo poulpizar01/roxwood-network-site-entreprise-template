@@ -27,7 +27,8 @@ compte.get('/api/moi/fiches-paie', ...valide, async (req, res) => {
   const fiches = fiche ? await fichesPaiePubliees(fiche.id) : [];
   // les noms des recrues ne sont pas figés dans la déclaration : une fiche supprimée n'y laisse rien
   const noms = await nomsDesFiches(fiches.flatMap(f => f.recrutements?.map(l => l.employeId) ?? []));
-  res.json({ fiches: fiches.map(f => ({ ...f, recrues: f.recrutements?.map(l => noms.get(l.employeId) ?? 'Fiche supprimée') })) });
+  // les recrues par leur nom seulement : ni leurs identifiants de fiche ni le détail par embauche ne partent
+  res.json({ fiches: fiches.map(({ recrutements, ...f }) => ({ ...f, recrues: recrutements?.map(l => noms.get(l.employeId) ?? 'Fiche supprimée') })) });
 });
 
 // « Ma paie de la semaine » : ma seule ligne du tableau des salariés, calculée en direct (à 15 s près) ou figée si déjà validée

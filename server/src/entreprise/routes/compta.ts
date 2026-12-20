@@ -334,9 +334,10 @@ compta.put('/api/compta/facturation/reglages', ...permissionSi('facturation-para
 // sans l'ID Unique : seule la saisie d'une commande s'en sert (/api/commandes/clients)
 compta.get('/api/compta/clients', ...lUneDe('factures', 'devis'), traiter(async (req, res) => { res.json({ clients: (await clientsConnus(req.compte)).map(({ idUnique: _i, ...c }) => c) }); }));
 compta.post('/api/compta/clients/verifier', ...lUneDe('factures', 'devis'), traiter(async (req, res) => { res.json({ pseudo: (await verifierClient(body(req).discordId)).pseudo }); }));
-// les fiches que l'on peut choisir comme émetteur d'une facture (sans exiger l'accès aux Ressources humaines)
+// les fiches que l'on peut choisir comme émetteur d'une facture (sans exiger l'accès aux Ressources humaines) : actives et
+// reliées à Discord, les seules que verifierEmetteur accepte
 compta.get('/api/compta/facturation/emetteurs', ...gererFactures, async (_req, res) => {
-  const fiches = await prisma.employe.findMany({ where: { statut: 'actif' }, orderBy: [{ prenom: 'asc' }, { nom: 'asc' }], select: { id: true, prenom: true, nom: true, gradeCle: true } });
+  const fiches = await prisma.employe.findMany({ where: { statut: 'actif', discordId: { not: null } }, orderBy: [{ prenom: 'asc' }, { nom: 'asc' }], select: { id: true, prenom: true, nom: true, gradeCle: true } });
   res.json({ emetteurs: fiches.map(f => ({ id: f.id, nom: `${f.prenom} ${f.nom}`, grade: gradeDe(f.gradeCle)?.libelle ?? f.gradeCle })) });
 });
 
@@ -507,6 +508,10 @@ compta.post('/api/compta/factures', ...gererDocuments, traiter(async (req, res) 
   res.status(201).json({ id: f.id });
 }));
 
+// PATCH et avoir d'une même facture passent l'un après l'autre : ligne verrouillée jusqu'à la fin de la transaction, ce qui est
+// lu ensuite est à jour. Toujours APRÈS le verrou de semaine (même ordre que le changement de statut : jamais d'interblocage).
+const verrouillerFacture = (tx: Prisma.TransactionClient, id: number) => tx.$queryRaw`SELECT id FROM factures WHERE id = ${id} FOR UPDATE`;
+
 // Modification d'une facture existante : la date de facture et la date d'échéance se modifient sur toute facture
 // (bot ou saisie manuelle) — le bot ne fournit aucune des deux (docs/webhooks.md), la date de facture part donc de la
 // date de réception (valeur par défaut de la colonne) jusqu'à correction ici ; un renvoi du bot (changement de
@@ -561,6 +566,11 @@ compta.patch('/api/compta/factures/:id', ...gererDocuments, traiter(async (req, 
     // (verrou posé et état relu dans cette transaction : une validation de la DOT ne se glisse pas entre les deux)
     if (f.nature === 'facture' && (dateChangee || data !== dates || change)) {
       await exigerSemainesOuvertes(tx, [f.dateFacture, dates.dateFacture], 'La déclaration de l’ancienne ou de la nouvelle semaine est verrouillée : cette facture ne peut plus changer.');
+    }
+    // un avoir émis entre-temps reprend les anciens montants : plus rien d'autre que les dates ne s'écrit
+    await verrouillerFacture(tx, f.id);
+    if (f.source === 'manuel' && (data !== dates || change) && await tx.facture.findFirst({ where: { avoirDeId: f.id }, select: { id: true } })) {
+      throw new Refus('Un avoir vient d’être émis pour cette facture : rechargez la page.', 409);
     }
     await tx.facture.update({ where: { id: f.id }, data: { ...data, ...emetteur } });
   });
@@ -637,15 +647,20 @@ compta.post('/api/compta/factures/:id/avoir', ...gererFactures, traiter(async (r
   try {
     avoir = await prisma.$transaction(async tx => {
       if (await verrouSemaine(tx, semaineDe(dateAvoir))) throw new Refus('La déclaration de cette semaine est verrouillée : l’avoir, daté d’aujourd’hui, ne peut pas y être ajouté. Déverrouillez-la ou créez l’avoir à la semaine suivante.', 409);
+      // statut et montants relus, ligne verrouillée : repassée « en attente » ou modifiée entre-temps, c'est l'état du moment qui vaut
+      await verrouillerFacture(tx, f.id);
+      const o = await tx.facture.findUnique({ where: { id: f.id } });
+      if (!o) throw new Refus('Facture introuvable.', 404);
+      if (!STATUTS_PAYES.includes(o.statutPaiement)) throw new Refus('Seule une facture payée peut recevoir un avoir.', 403);
       const a = await tx.facture.create({
         data: {
-          source: f.source, avoirDeId: f.id, dateFacture: dateAvoir,
-          numeroFacture: `AVOIR-${f.numeroFacture || f.id}`,
-          clientNom: f.clientNom,
-          sousTotal: -f.sousTotal, livraison: -f.livraison, reduction: -f.reduction, total: -f.total,
+          source: o.source, avoirDeId: f.id, dateFacture: dateAvoir,
+          numeroFacture: `AVOIR-${o.numeroFacture || f.id}`,
+          clientNom: o.clientNom,
+          sousTotal: -o.sousTotal, livraison: -o.livraison, reduction: -o.reduction, total: -o.total,
           statutPaiement: 'PAYEE',
           compteId: req.compte.id,
-          employeId: f.employeId,   // l'avoir compense la facture d'origine dans le facturé de la même personne
+          employeId: o.employeId,   // l'avoir compense la facture d'origine dans le facturé de la même personne
         },
       });
       if (f.source === 'manuel') await tx.facture.update({ where: { id: f.id }, data: { statutPaiement: 'ANNULEE' } });

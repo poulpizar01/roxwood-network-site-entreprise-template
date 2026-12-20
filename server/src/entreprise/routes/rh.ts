@@ -8,14 +8,14 @@ import { auDessusDe, estAdmin, gradeDe, rang } from '../../socle/droits.js';
 import { actualiserGrades } from '../../socle/grades-imposes.js';
 import { body, couleur, entier, intParam, permission, text } from '../../socle/http.js';
 import { enregistrerImage, recevoirImage, retirerImage } from '../../socle/images.js';
-import { peutVoirPiece, peutLireNotes, arriveesBot, changerPieceIdentite, consignerHistorique, droitsRh, ecarter, fichePublique, gradesEmployes, historiqueDe, lignesHistorique, lireChamps, nomComplet, Refus, refusUnicite, reglerBot, supprimerFiche, traiterEnSuspens, trierEmployes, pasSaPropreFiche, saFicheEnAdmin, verifierDroitsDuCompte, verifierGradeSaFiche, verifierHierarchie, verifierUnicite, type DroitRh } from '../rh.js';
+import { peutVoirPiece, peutLireNotes, arriveesBot, changerPieceIdentite, consignerHistorique, droitsRh, ecarter, fichePublique, gradesEmployes, historiqueDe, lignesHistorique, lireChamps, nomComplet, Refus, refusUnicite, reglerBot, supprimerFiche, traiterEnSuspens, trierEmployes, pasSaPropreFiche, saFicheEnAdmin, verifierDroitsDuCompte, verifierGradeSaFiche, verifierHierarchie, verifierRepli, verifierUnicite, type DroitRh } from '../rh.js';
 import { reglage } from '../../socle/reglages.js';
 import { ajouterSanction, listeTypesSanction, retirerSanction, sanctionsVisibles } from '../sanctions.js';
 import { terminerServiceDe } from '../services.js';
 import { traiter } from '../refus.js';
 import { jourParis, jourValide, versDate } from '../texte.js';
 import { lireImage } from './apparence.js';
-import { attribuer, primeDe, primeRecrutement, recruteursPossibles, sansRecruteur } from '../prime-recrutement.js';
+import { attribuer, primeDe, recruteursPossibles, sansRecruteur } from '../prime-recrutement.js';
 
 export const rh = Router();
 const voir = permission('rh-voir');
@@ -105,7 +105,7 @@ rh.get('/api/rh/employes/:id/historique', ...voir, traiter(async (req, res) => {
 const recruter = exiger('creer', 'Vous n’avez pas le droit de gérer les recrutements.');
 rh.get('/api/rh/employes/:id/recrutement', ...voir, recruter, async (req, res) => {
   const id = intParam(req, 'id'), prime = await primeDe(id);
-  res.json({ recrutement: prime, montantActuel: primeRecrutement(), choix: prime ? (await recruteursPossibles(req.compte, false)).filter(f => f.id !== id) : [] });
+  res.json({ recrutement: prime, choix: prime ? (await recruteursPossibles(req.compte, false)).filter(f => f.id !== id) : [] });
 });
 rh.put('/api/rh/employes/:id/recrutement', ...voir, recruter, traiter(async (req, res) => {
   const b = body(req);
@@ -214,7 +214,7 @@ rh.post('/api/rh/employes', ...voir, exiger('creer', 'Vous n’avez pas le droit
     await consignerHistorique(tx, f.id, nomActeur(req), [{ type: 'creation', texte: 'Fiche créée' }], req.compte.id);
     return f;
   }).catch(refusUnicite);
-  await actualiserGrades([e.discordId]);
+  if (e.statut === 'actif') await actualiserGrades([e.discordId]);   // une fiche inactive n'impose rien
   res.status(201).json({ id: e.id });
 }));
 
@@ -247,12 +247,15 @@ rh.patch('/api/rh/employes/:id', ...voir, exiger('modifier', 'Vous n’avez pas 
     if (existante.statut !== 'actif') gradeExistePourReactivation(apres.gradeCle);   // réactivation par le champ Statut
     await verifierDroitsDuCompte(req.compte, apres.discordId, apres.gradeCle);
   }
+  // le compte relié jusqu'ici perd le grade de la fiche : départ par le champ Statut, ou ID Discord changé
+  const lache = existante.statut === 'actif' && (apres.statut !== 'actif' || apres.discordId !== existante.discordId) ? existante.discordId : null;
+  await verifierRepli(req.compte, lache);
   await verifierUnicite(champs, id);
   await prisma.$transaction(async tx => {
     await tx.employe.update({ where: { id }, data: champs });
     await consignerHistorique(tx, id, nomActeur(req), lignesHistorique(existante, champs), req.compte.id);
   }).catch(refusUnicite);
-  await actualiserGrades([existante.discordId, apres.discordId]);   // l'ancien compte relié perd le grade de la fiche
+  await actualiserGrades([lache, apres.statut === 'actif' ? apres.discordId : null]);   // l'ancien compte relié perd le grade de la fiche
   res.json({ ok: true });
 }));
 
@@ -276,6 +279,7 @@ async function changerStatut(req: Request, res: Response, statut: 'actif' | 'ina
     dateDepart = versDate(v);
     if (v > jourParis()) throw new Refus('La date de départ ne peut pas être dans le futur : saisissez le jour du départ ou une date passée.');
     if (e.dateArrivee && dateDepart < e.dateArrivee) throw new Refus('La date de départ ne peut pas précéder la date d’arrivée.');
+    await verifierRepli(req.compte, e.discordId);
   } else {   // réactiver redonne le grade de la fiche
     gradeExistePourReactivation(e.gradeCle);
     verifierHierarchie(req.compte, e, e.gradeCle);
@@ -291,6 +295,7 @@ async function changerStatut(req: Request, res: Response, statut: 'actif' | 'ina
 rh.post('/api/rh/employes/:id/desactiver', ...voir, exiger('desactiver', 'Vous n’avez pas le droit de désactiver un employé.'), traiter((req, res) => changerStatut(req, res, 'inactif')));
 rh.delete('/api/rh/employes/:id', ...voir, exiger('supprimer', 'Vous n’avez pas le droit de supprimer une fiche.'), traiter(async (req, res) => {
   const e = await ficheSousMonGrade(req);
+  if (e.statut === 'actif') await verifierRepli(req.compte, e.discordId);
   res.json({ ok: true, employe: await supprimerFiche(e.id) });
 }));
 rh.post('/api/rh/employes/:id/reactiver', ...voir, exiger('reactiver', 'Vous n’avez pas le droit de réactiver un employé.'), traiter((req, res) => changerStatut(req, res, 'actif')));

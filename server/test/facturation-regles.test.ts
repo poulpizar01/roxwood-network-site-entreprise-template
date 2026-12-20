@@ -151,6 +151,33 @@ test('avoir : seulement sur une facture payée, et un seul même si deux demande
   assert.equal((await prisma.facture.findUniqueOrThrow({ where: { id: payee.id } })).statutPaiement, 'ANNULEE');
 });
 
+// la requête part pendant qu'une autre transaction tient la facture : elle doit attendre puis juger l'état validé, pas celui d'avant
+async function pendant(id: number, ecrire: (tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0]) => Promise<unknown>, requete: () => Promise<Response>) {
+  let reponse!: Promise<Response>;
+  await prisma.$transaction(async tx => {
+    await tx.$queryRaw`SELECT id FROM factures WHERE id = ${id} FOR UPDATE`;
+    await ecrire(tx);
+    reponse = requete();
+    await new Promise(r => setTimeout(r, 500));
+  });
+  return (await reponse).status;
+}
+
+test('avoir et modification en même temps : le statut et l’avoir se relisent dans la transaction', async () => {
+  const semaine = jourDeSemaineParis(debutSemaineParis());
+  if (await prisma.declarationDot.findUnique({ where: { semaine: versDate(semaine) } })) return;
+  const payee = await doc({ statutPaiement: 'PAYEE' });
+  assert.equal(await pendant(payee.id,
+    tx => tx.facture.update({ where: { id: payee.id }, data: { statutPaiement: 'EN_ATTENTE' } }),
+    () => appeler('gest', 'POST', `/api/compta/factures/${payee.id}/avoir`, {})), 403, 'repassée « en attente » : pas d’avoir');
+  assert.equal(await prisma.facture.count({ where: { avoirDeId: payee.id } }), 0);
+  const modifiee = await doc({ statutPaiement: 'PAYEE' });
+  assert.equal(await pendant(modifiee.id,
+    tx => tx.facture.create({ data: { source: 'manuel', clientNom: `${CLIENT} avoir`, avoirDeId: modifiee.id, sousTotal: -1000, total: -1000, statutPaiement: 'PAYEE', dateFacture: new Date('2024-09-10T10:00:00Z') } }),
+    () => appeler('gest', 'PATCH', `/api/compta/factures/${modifiee.id}`, { dateFacture: '2024-09-10', clientNom: CLIENT, articles: [{ name: 'zz', quantity: 1, unitPrice: 5000 }] })), 409, 'avoir émis entre-temps : montants figés');
+  assert.equal((await prisma.facture.findUniqueOrThrow({ where: { id: modifiee.id } })).total, 1000);
+});
+
 // ---------- ligne de paie ----------
 test('ni prime ni « payé » sur sa propre ligne ; la ligne d’un autre se règle', async () => {
   assert.equal((await appeler('gest', 'PUT', `/api/compta/dot/salaries/${moi}/prime?semaine=${OUVERTE}`, { montant: 999 })).status, 403);
