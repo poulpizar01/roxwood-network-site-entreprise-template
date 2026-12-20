@@ -1,14 +1,14 @@
 ---
 titre: Modifier les réglages du site
 rubrique: parametres
-mots-cles: paramètres, réglages, discord, salon, catégorie, jours, contrats
+mots-cles: paramètres, réglages, discord, salon, catégorie
 ---
 La page Paramètres regroupe les liens et réglages du site. Ils sont rangés par onglet, et chaque réglage s'applique dès l'enregistrement.
 
 ## Modifier un onglet
 
 ::: etapes
-**Choisissez l'onglet.** Les onglets dépendent de votre site, par exemple **Discord** et **Contrats**.
+**Choisissez l'onglet.** Par exemple **Discord** ou **Images** ; les images s’enregistrent aussitôt, sans bouton.
 **Changez les valeurs.** Le texte « Modifications non enregistrées » apparaît en bas de page dès que vous touchez à un champ.
 **Cliquez sur** [Enregistrer]. Seul l'onglet affiché est enregistré.
 :::

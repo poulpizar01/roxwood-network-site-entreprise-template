@@ -14,6 +14,10 @@ Quand le jeu envoie un item qui n'est pas dans la liste, ses ventes comptent qua
 
 Retirer ou renommer un produit ne détache pas ses ventes passées. Ajouté de nouveau sous le même nom, un produit retiré les reprend. Une semaine validée dans la DOT ne change pas.
 
+::: attention Semaines non validées
+Changer les produits (par exemple **Compte dans le quota**) peut recompter les ventes des semaines non validées, les vôtres comprises, et donc changer les primes de chacun.
+:::
+
 ## L'objectif de l'équipe
 
 Le total que toute l'équipe vise chaque semaine. Vide : aucun objectif n'est affiché. Le quota de chaque grade et les primes se règlent dans la page Paie.

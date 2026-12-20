@@ -40,7 +40,7 @@ Les boutons du devis sont dans [-Actions], en bas de sa fiche.
 ::: si module:boutique
 ## En faire une commande
 
-[-Transformer en commande] crée une commande « Reçue » avec les articles, les prix et la réduction du devis ; seuls le retrait ou la livraison sont à préciser. Le devis passe à « Commandé » et ne change plus : préparation et facture se gèrent dans {chemin:Commandes}. Ce bouton demande aussi le droit de traiter les commandes, et n'apparaît pas quand les commandes passent par le bot Discord.
+[-Transformer en commande] crée une commande « Reçue » avec les articles, les prix et la réduction du devis ; seuls le retrait ou la livraison sont à préciser. En retrait sur place, les frais de livraison du devis sont retirés de la commande, donc de sa facture. Le devis passe à « Commandé » et ne change plus : préparation et facture se gèrent dans {chemin:Commandes}. Ce bouton demande aussi le droit de traiter les commandes, et n'apparaît pas quand les commandes passent par le bot Discord.
 
 Dans l'onglet **Réglages** de la facturation, « Après l'accord du client » peut le faire automatiquement.
 :::

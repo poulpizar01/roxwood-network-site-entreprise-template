@@ -19,7 +19,7 @@ Ce que le socle apporte, prêt à l'emploi :
 - **Images** : contrôle, réencodage WebP et dépôt sur le stockage distant (CDN) ;
 - **Webhooks du bot Discord entreprise** ([roxwood-network-entreprise](https://github.com/poulpizar01/roxwood-network-entreprise)) : signature vérifiée, dédoublonnage, branchement sur le code de l'entreprise ;
 - **Exploitation** : Docker (site, base, sauvegardes quotidiennes), nginx + HTTPS, plusieurs sites sur un même VPS, contrôle de santé, arrêt propre ;
-- **Règles et outils** pour Claude Code : [CLAUDE.md](../CLAUDE.md), commande `/audit`.
+- **Règles et outils** pour Claude Code : [CLAUDE.md](../CLAUDE.md), commandes `/audit` et `/conception`.
 
 Et un **point de départ** côté entreprise, à transformer : une vitrine sobre, une gestion avec connexion, accueil, mon compte, comptes, grades, un agenda complet (événements personnels, d’équipe et par grade, types et droits exacts dans la fiche des grades), et un exemple complet de modules métier (RH, sanctions, prises de service, quota, factures, échéanciers, DOT, paie, contrats, contrats de travail, et les modules facultatifs de `site.json` : vitrine, avis, demandes, recrutement, boutique, tombola) — détail de cet exemple dans [ENTREPRISE.md](../ENTREPRISE.md).
 
@@ -27,7 +27,7 @@ En bas de chaque vitrine : la signature **« Développé par Roxwood Network »*
 
 ## Créer un nouveau site
 1. **Nouveau dépôt** : sur GitHub, bouton **Use this template** → nom du dépôt du site. Le cloner sur le poste.
-2. **Identité** : remplir [`site.json`](../site.json). `nom` et `description` sont obligatoires, `couleur` (accent, `#rrggbb`) facultative ; `modules` : ne garder que les modules voulus (`vitrine avis demandes recrutement boutique quota tombola facturation contrats dot` ; `contrats` a besoin de `facturation`. Sans `facturation`, la boutique suit le paiement sur la commande et le quota ne garde que le run ; sans `dot`, ni paie à l’heure ni fiches de paie ; les données d’un module éteint restent en base. **Site existant** : ajouter les quatre derniers à `site.json` avant de reprendre cette mise à jour, sinon la comptabilité disparaît) — un module allumé publie ses pages et collecte des identités Discord ; le lien d’invitation au Discord de l’entreprise ne s’écrit pas ici : il se règle dans la gestion, Paramètres → Discord ; toute autre clé texte est libre (`slogan`, `secteur`, `adresse`, `horaires`…). Dans une page, `{{cle}}` insère la valeur, `{{Cle}}` la même avec une majuscule, `{{url}}` l'adresse du site (`BASE_URL`).
+2. **Identité** : remplir [`site.json`](../site.json). `nom` et `description` sont obligatoires, `couleur` (accent, `#rrggbb`) facultative ; `modules` : ne garder que les modules voulus (`vitrine avis demandes recrutement boutique quota tombola facturation contrats dot` ; `contrats` a besoin de `facturation`. Sans `facturation`, la boutique suit le paiement sur la commande et le quota ne garde que le run ; sans `dot`, ni paie à l’heure ni fiches de paie ; les données d’un module éteint restent en base.) — un module allumé publie ses pages et collecte des identités Discord ; le lien d’invitation au Discord de l’entreprise ne s’écrit pas ici : il se règle dans la gestion, Paramètres → Discord ; toute autre clé texte est libre (`slogan`, `secteur`, `adresse`, `horaires`…). Dans une page, `{{cle}}` insère la valeur, `{{Cle}}` la même avec une majuscule, `{{url}}` l'adresse du site (`BASE_URL`).
 3. **Direction artistique** : [`theme.css`](../theme.css) (couleurs, polices dans `assets/fonts/`, formes), chargé par toutes les pages. Puis la vitrine ([`index.html`](../index.html), [`assets/css/styles.css`](../assets/css/styles.css)) et la gestion ([`gestion/`](../gestion/)) : libres.
 4. **Visuels** (dans `assets/`) : `logo.png` (carré, fond transparent), `favicon.png`, `og-image.jpg` (1200 × 630). Ne pas toucher à `roxwood.png`.
 5. **Métier** : déclarer les permissions dans [`server/src/entreprise/permissions.ts`](../server/src/entreprise/permissions.ts), les tables dans [`entreprise.prisma`](../server/prisma/schema/entreprise.prisma), les routes dans `server/src/entreprise/routes/`, et brancher le tout dans [`server/src/entreprise/index.ts`](../server/src/entreprise/index.ts) (niveau d'accès des pages, routes, webhooks, liens et réglages de la page Paramètres).
@@ -54,6 +54,8 @@ git fetch modele && git merge modele/main --allow-unrelated-histories           
 ```
 Les conflits éventuels ne portent que sur les fichiers personnalisables (`site.json`, `theme.css`, `gestion/`, `server/src/entreprise/`…) : y garder la version du site. Une nouvelle migration du socle arrive avec la mise à jour : la prod l'applique au démarrage ; en dev, `docker compose exec app npx prisma migrate dev` (s'il propose de remettre la base de dev à zéro, accepter). Un site qui a modifié un fichier du socle perd cette garantie : corriger plutôt dans le modèle.
 
+**Note du 2026-12-12 (comptabilité en modules).** Sur un site créé avant cette date, ajouter `quota facturation contrats dot` aux `modules` de `site.json` avant de reprendre la mise à jour, sinon la comptabilité disparaît.
+
 ## Documentation
 | Sujet | Où |
 |---|---|
@@ -68,6 +70,10 @@ Les conflits éventuels ne portent que sur les fichiers personnalisables (`site.
 | Stockage des images (disque ou CDN), contrat attendu du service | [docs/stockage.md](stockage.md) |
 | Ordinateur en jeu (FolkOS) : affichage en iframe, connexion « IG » | [docs/folkos.md](folkos.md) |
 | Audits par angle : prompts, commande `/audit` dans Claude Code | [docs/audits.md](audits.md) |
+| Conception des pages : règles d'ergonomie, erreurs déjà commises, vérification (`/conception`) | [docs/design.md](design.md) |
+| Aide en ligne : écrire un article | [docs/aide.md](aide.md) |
+| Contrats de travail : documents propres au site | [docs/contrats-travail.md](contrats-travail.md) |
+| Cahier des charges de l'opérateur pour l'ordinateur en jeu (fait foi) | [docs/guide-dev-fbfa.md](guide-dev-fbfa.md) |
 
 ## Développement
 Prérequis : Docker Desktop.
@@ -92,4 +98,4 @@ docker compose up          # http://localhost:3000  ·  gestion : http://localho
 - `server/prisma/schema/` — `socle.prisma` + `entreprise.prisma` ; `server/prisma/migrations/` — migrations des deux
 - `server/test/` — tests (`socle-*.test.ts` : socle ; les autres : site)
 - `server/deploy/` — configuration nginx ; `compose.yaml` — site, base et sauvegardes ; `compose.override.yaml` — dev
-- `docs/` — documentation ; `.claude/skills/` — commandes Claude Code (`/audit`)
+- `docs/` — documentation ; `.claude/skills/` — commandes Claude Code (`/audit`, `/conception`)

@@ -100,10 +100,14 @@ Base de connaissance pour quiconque crée ou modifie une page, un composant ou u
   Vu : les cartes de Facturation et d'Employés collées au trait des onglets.
 - **Toute barre d'onglets porte une icône, une par onglet**, de la famille de traits du site (`<svg class="ico" aria-hidden="true"><use href="#ico-…"></use></svg>` devant le libellé), et l'icône nommée existe dans le sprite de la page. Un onglet sans icône dépare ses voisins ; un `href` vers un symbole absent n'affiche rien, sans erreur.
   Vu : Agenda, Contrats, Employés, Grades et Paramètres sans aucune icône, puis l'icône « briefcase » de l'onglet Recrutement de la Vitrine, citée mais jamais définie.
+- **Une même chose se choisit partout avec le même composant** : un seul champ pour choisir un client (`gestion/client-saisie.js`, commun aux factures, devis et commandes).
+  Vu : « Nouvelle commande » proposait « Compte Discord / Nom seul » alors que la facture avait son champ de recherche.
+- **Une recherche ignore les accents et les majuscules** (comparer des textes normalisés, `normalize('NFD')` sans les signes diacritiques).
+  Vu : dans une liste déroulante, « lea » ne trouvait pas « Léa ».
 
 ## 6. Dates, heures, périodes
 
-- **À la française, à l'heure de Paris** : champ texte jj/mm/aaaa et 24 h (un champ natif suit la langue du navigateur : « 02:00 PM ») ; une date invalide affiche une erreur claire et bloque l'enregistrement (`champDateFr`, `champHeureFr`, `assets/js/champs-date.js` : la page le charge par `<script src="/assets/js/champs-date.js">`). « Aujourd'hui » se calcule avec `timeZone: 'Europe/Paris'`.
+- **À la française, à l'heure de Paris** : champ texte jj/mm/aaaa et 24 h (un champ natif suit la langue du navigateur : « 02:00 PM ») ; une date invalide affiche une erreur claire et bloque l'enregistrement (`champDateFr`, `champHeureFr`, `assets/js/champs-date.js` : la page le charge par `<script src="/assets/js/champs-date.js">` ; une page de gestion y ajoute `<link rel="stylesheet" href="/assets/css/champs-date.css">`). « Aujourd'hui » se calcule avec `timeZone: 'Europe/Paris'`.
   Vu : une date saisie au hasard, aucune erreur, et rien d'enregistré.
 - **Un message d'erreur n'apparaît pas en quittant un champ** : il pousserait le bouton sur lequel on est en train de cliquer, et le clic tomberait à côté. En quittant le champ, seul son contour change (rien ne bouge) ; le message vient à l'envoi.
   Vu : « Ajouter » qui ne faisait rien après une date invalide corrigée — le message apparu au départ du champ avait déplacé le bouton.
@@ -135,6 +139,8 @@ Base de connaissance pour quiconque crée ou modifie une page, un composant ou u
 
 - **Un lien, un identifiant Discord, une adresse de service se règle dans Paramètres**, jamais dans le code ni le `.env` (réservé à l'infrastructure et aux secrets).
   Vu : les liens de quatre présentations écrits dans un script.
+- **Un réglage propre à une rubrique vit dans la page qu'il concerne, dans un onglet toujours nommé « Réglages »**, montré avec sa propre permission ; la page Paramètres garde ce qui vaut pour tout le site.
+  Vu : les jours d'accès des clients et l'objectif de l'équipe réglés dans Paramètres, loin des Contrats et du Quota.
 - **Un réglage Discord se choisit par son nom** (`discord: 'role' | 'salon' | 'categorie'`), l'identifiant n'est qu'un repli.
 - **Page Paramètres** : réglages rangés par onglet, enregistrés par onglet, état des lectures automatiques en tête de l'onglet concerné, « Modifications non enregistrées » visible et confirmation avant de changer d'onglet.
 
