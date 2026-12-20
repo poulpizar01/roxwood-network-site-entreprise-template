@@ -62,7 +62,7 @@ Un article dont il ne reste rien pour un lecteur (module éteint, tous ses passa
 ```
 
 - `[cle]` (facultative, entre crochets) : référence de zone — si la page réelle porte `data-zone="cle"` sur
-  l'élément concerné, la légende devient cliquable et entoure cet élément (D13, `surlignerZone`). Jamais affichée.
+  l'élément concerné, la légende devient cliquable et entoure cet élément (`surlignerZone`). Jamais affichée.
   Sans elle, la ligne reste une légende ordinaire, non cliquable.
 - `Libellé` est **toujours une phrase que la personne qui lit comprend** (« Terminer votre service »), jamais
   l'identifiant technique de la zone (« terminer-service ») : les deux sont volontairement séparés.

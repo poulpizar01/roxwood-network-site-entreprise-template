@@ -124,11 +124,11 @@
     function afficherQuota(quota) {
       if (!quota) { $('section-run').hidden = true; return; }
       $('section-run').hidden = false;
-      $('run-periode').textContent = `${quota.unite.replace(/^./, l => l.toUpperCase())} vendu${quota.unite === 'unités' ? 'e' : ''}s en jeu cette semaine.`;
+      $('run-periode').textContent = 'Unités vendues en jeu cette semaine.';
       const etat = etatQuota(quota), pourcentage = quota.quota > 0 ? Math.min(100, Math.round((quota.unites / quota.quota) * 100)) : 0;
       $('run-barre-conteneur').innerHTML = quota.quota > 0
-        ? `<div class="run-barre run-etat-${etat}" role="progressbar" aria-valuenow="${pourcentage}" aria-valuemin="0" aria-valuemax="100" aria-label="Mon objectif de run"><div class="run-barre-remplie run-etat-${etat}" style="width:${pourcentage}%"></div></div><span class="run-progression-texte">${nombre(quota.unites)} ${echapper(quota.unite)} sur ${nombre(quota.quota)}</span>`
-        : `<span class="run-progression-texte run-sans-objectif">${nombre(quota.unites)} ${echapper(quota.unite)} · pas d’objectif pour votre grade</span>`;
+        ? `<div class="run-barre run-etat-${etat}" role="progressbar" aria-valuenow="${pourcentage}" aria-valuemin="0" aria-valuemax="100" aria-label="Mon objectif de run"><div class="run-barre-remplie run-etat-${etat}" style="width:${pourcentage}%"></div></div><span class="run-progression-texte">${nombre(quota.unites)} unités sur ${nombre(quota.quota)}</span>`
+        : `<span class="run-progression-texte run-sans-objectif">${nombre(quota.unites)} unités · pas d’objectif pour votre grade</span>`;
       $('run-produits').hidden = !quota.produits.length;
       $('run-produits').innerHTML = `<dl>${quota.produits.map(p => `<div><dt>${echapper(p.nom)}${p.compte ? '' : '<small>Hors quota</small>'}</dt><dd>${nombre(p.quantite)}</dd></div>`).join('')}</dl>`;
     }

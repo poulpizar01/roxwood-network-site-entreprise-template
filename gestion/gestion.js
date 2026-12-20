@@ -289,7 +289,7 @@ function remplirSchemas(racine) {
   });
 }
 // Entoure un instant l'élément réel que l'aide vient de citer (data-zone="<nom>", posé par la page elle-même) : lien
-// entre l'explication et l'écran, sans visite guidée (D13). Rien si la page ne porte pas cette zone.
+// entre l'explication et l'écran, sans visite guidée. Rien si la page ne porte pas cette zone.
 function surlignerZone(nom, defiler = true) {
   if (!nom) return;
   let el;
@@ -465,7 +465,7 @@ function ouvrirAide(rubrique, articleInitial) {
     </div>`;
     corps.querySelectorAll('[data-slug]').forEach(b => {
       b.addEventListener('click', () => vueArticle(b.dataset.slug));
-      // survol ou focus clavier : entoure le vrai bouton sur la page (écran large seulement, D13)
+      // survol ou focus clavier : entoure le vrai bouton sur la page (écran large seulement)
       const zone = b.dataset.zoneAide;
       if (zone) {
         const montrer = () => { if (matchMedia('(min-width: 1024px)').matches) surlignerZone(zone, false); };
@@ -494,7 +494,7 @@ function ouvrirAide(rubrique, articleInitial) {
 }
 
 // ---- recherche : Ctrl K / Cmd K / « / » hors d'un champ. « Aller à » (pages) puis « Aide » (articles, questions) ;
-// à droite, aperçu du résultat choisi (schéma de la page avec les repères de ses étapes, étapes) — D12 ----
+// à droite, aperçu du résultat choisi (schéma de la page avec les repères de ses étapes, étapes) ----
 function ouvrirPaletteAide(pagesVisibles) {
   const fond = document.createElement('div');
   fond.className = 'modale-fond aide-palette-fond';

@@ -43,10 +43,8 @@ let SIM_SEMAINE = SIM_SEMAINE_COURANTE;
 let MOI, GRADES_ORDRE = [], PAIE_GRADES = [], EMPLOYES_SIM = [], EDITION = null, MODE_SIM = 'manuel', OUVREUR = null;
 // paliers communs ({ run, facture }), seuils qui servent de quota ({ domaine: { seuil: [grades] } }), unité vendue (« cartons »),
 // prix moyen constaté, affichage vitrine, grade d'arrivée : tout vient de GET /api/paie/grades
-let PALIERS = { run: [], facture: [] }, UTILISES = { run: {}, facture: {} }, UNITE = 'unités', PRIX_MOYEN = null, PRIMES_VITRINE = true, GRADE_ARRIVEE = null, PEUT_PALIERS = false;
-const unites = n => `${formaterNombre(n)} ${UNITE}`;
-// « colis », « repas »… sont invariables : retirer le « s » les amputerait (même liste que vitrine.ts)
-const singulier = u => /(^|\s)(colis|repas|bois|jus|tapis|bus|pas|os|bras|pois|radis|ananas|tas|sas)$/i.test(u) ? u : u.replace(/s$/, '');
+let PALIERS = { run: [], facture: [] }, UTILISES = { run: {}, facture: {} }, PRIX_MOYEN = null, PRIMES_VITRINE = true, GRADE_ARRIVEE = null, PEUT_PALIERS = false;
+const unites = n => `${formaterNombre(n)} unités`;
 const avecModule = nom => !MOI.modules || MOI.modules.includes(nom);
 // rang d'un grade (0 = sommet) ; même règle que le serveur (socle/droits.ts) et que la page Grades
 const rang = cle => { const i = GRADES_ORDRE.findIndex(g => g.cle === cle); return i < 0 ? GRADES_ORDRE.length : i; };
@@ -100,9 +98,6 @@ function afficherPaliers() {
     PALIERS[d].forEach(p => ajouterLignePalier(d, p.seuil, p.prime, true));
     majVidePaliers(d);
   }
-  $('entete-seuil-run').textContent = `Seuil (${UNITE})`;
-  $('aide-paliers-run').textContent = `${UNITE.charAt(0).toUpperCase()}${UNITE.slice(1)} vendu${UNITE === 'unités' ? 'e' : ''}s dans la semaine.`;
-  document.querySelectorAll('.unite-run').forEach(el => { el.textContent = UNITE; });
   $('paie-primes-vitrine').checked = PRIMES_VITRINE;
   // paliers communs à tous les grades : seul un administrateur les modifie, les autres les consultent
   $('paie-primes-vitrine').disabled = !PEUT_PALIERS;
@@ -122,7 +117,7 @@ function majVitrine() {
   const total = lirePaliers('run').length;
   const arrivee = PAIE_GRADES.find(g => g.cle === GRADE_ARRIVEE);
   $('paie-vitrine-chiffres').innerHTML = [
-    carteChiffre(`Prix moyen par ${echapper(singulier(UNITE))}`, PRIX_MOYEN ? formaterArgent(PRIX_MOYEN) : 'Aucune vente récente'),
+    carteChiffre(`Prix moyen par unité`, PRIX_MOYEN ? formaterArgent(PRIX_MOYEN) : 'Aucune vente récente'),
     carteChiffre('Quota à l’arrivée', arrivee ? (arrivee.quotaRun ? echapper(unites(arrivee.quotaRun)) : 'Aucun quota') : 'Non réglé'),
     carteChiffre('Paliers montrés', `${primes.length} sur ${total}`),
   ].join('');
@@ -147,9 +142,8 @@ function majVitrine() {
 const nb = n => Number(n).toLocaleString('fr-FR');
 const dol = n => `${nb(Math.round(n))} $`;
 function apercuVitrineHtml(primes, quotaArrivee) {
-  const u = echapper(UNITE);
-  const cartes = primes.map(l => `<li class="primes__palier"><strong>${nb(l.seuil)}</strong><span>${u}</span><b>+ ${dol(l.prime)}</b><small>de prime</small>${PRIX_MOYEN ? `<small>≈ ${dol(l.seuil * PRIX_MOYEN)} de ventes</small>` : ''}</li>`).join('');
-  const corps = `<div class="primes" id="primes-vitrine"><h3>Primes de la semaine</h3><p class="primes__intro">Paliers communs à tous les grades${quotaArrivee ? ` · à l’arrivée : ${nb(quotaArrivee)} ${u} par semaine, sans prime` : ''}.</p><ul class="primes__paliers">${cartes}</ul>${PRIX_MOYEN ? `<p class="primes__note">La prime s’ajoute à ce que rapportent les ventes (${dol(PRIX_MOYEN)} par ${singulier(u)} en moyenne).</p>` : ''}</div>`;
+  const cartes = primes.map(l => `<li class="primes__palier"><strong>${nb(l.seuil)}</strong><span>unités</span><b>+ ${dol(l.prime)}</b><small>de prime</small>${PRIX_MOYEN ? `<small>≈ ${dol(l.seuil * PRIX_MOYEN)} de ventes</small>` : ''}</li>`).join('');
+  const corps = `<div class="primes" id="primes-vitrine"><h3>Primes de la semaine</h3><p class="primes__intro">Paliers communs à tous les grades${quotaArrivee ? ` · à l’arrivée : ${nb(quotaArrivee)} unités par semaine, sans prime` : ''}.</p><ul class="primes__paliers">${cartes}</ul>${PRIX_MOYEN ? `<p class="primes__note">La prime s’ajoute à ce que rapportent les ventes (${dol(PRIX_MOYEN)} par unité en moyenne).</p>` : ''}</div>`;
   return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/assets/css/styles.css"></head><body><style>html,body{display:block!important;height:auto!important;overflow:visible!important}.section{border:0;padding:0}.wrap{max-width:none;padding:0}.primes{margin-top:0;max-width:none}.primes__paliers{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}</style><section class="section section--alt"><div class="wrap">${corps}</div></section></body></html>`;
 }
 
@@ -367,7 +361,7 @@ $('bouton-copier-simulateur').addEventListener('click', async () => {
 // ---------------------------------------------------------------------------
 async function chargerPaieGrades() {
   const r = await socle.api('/api/paie/grades');
-  PAIE_GRADES = r.grades; PALIERS = r.paliers; UTILISES = r.utilises; UNITE = r.unite; PRIX_MOYEN = r.prixMoyen; PRIMES_VITRINE = r.primesVitrine; GRADE_ARRIVEE = r.gradeArrivee; PEUT_PALIERS = !!r.peutModifierPaliers;
+  PAIE_GRADES = r.grades; PALIERS = r.paliers; UTILISES = r.utilises; PRIX_MOYEN = r.prixMoyen; PRIMES_VITRINE = r.primesVitrine; GRADE_ARRIVEE = r.gradeArrivee; PEUT_PALIERS = !!r.peutModifierPaliers;
   afficherPaliers();
   afficherGrades();
   // sans le module DOT, rien n'est payé : la carte n'existe pas

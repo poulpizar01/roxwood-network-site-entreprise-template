@@ -21,25 +21,25 @@ test('article sur une page « valide » : exige un compte validé, rien de plus'
   assert.equal(articleAide(null, 'accueil'), null);
 });
 
-test('article sur une page « connecte » (D9) : lisible avant validation', () => {
+test('article sur une page « connecte » : lisible avant validation', () => {
   _chargerArticlesDepuis({ bienvenue: '---\ntitre: Bienvenue\nrubrique: vitrine\n---\nPremiers pas.' });
   assert.ok(articleAide(ATTENTE, 'bienvenue'));
   assert.equal(articleAide(null, 'bienvenue'), null);
 });
 
-test('article sur une page à permission : hérite du niveau de la page (D3)', () => {
+test('article sur une page à permission : hérite du niveau de la page', () => {
   _chargerArticlesDepuis({ facturer: '---\ntitre: Facturer\nrubrique: facturation\n---\nTexte.' });
   assert.equal(articleAide(VALIDE, 'facturer'), null);       // compte validé mais sans la permission « parametres »
   assert.ok(articleAide(PROPRIETAIRE, 'facturer'));          // le super-admin a tout
 });
 
-test('permission en en-tête surcharge celle de la page (D3)', () => {
+test('permission en en-tête surcharge celle de la page', () => {
   _chargerArticlesDepuis({ reserve: '---\ntitre: Réglages avancés\nrubrique: accueil\npermission: parametres\n---\nTexte.' });
   assert.equal(articleAide(VALIDE, 'reserve'), null);        // accueil est « valide », mais l'article exige « parametres »
   assert.ok(articleAide(PROPRIETAIRE, 'reserve'));
 });
 
-test('passage réservé (::: si) retiré du HTML, jamais seulement masqué (D2, D8)', () => {
+test('passage réservé (::: si) retiré du HTML, jamais seulement masqué', () => {
   _chargerArticlesDepuis({
     mixte: ['---', 'titre: Mixte', 'rubrique: accueil', '---',
       'Visible de tous.', '',
@@ -51,7 +51,7 @@ test('passage réservé (::: si) retiré du HTML, jamais seulement masqué (D2, 
 
   const pourProprio = articleAide(PROPRIETAIRE, 'mixte')!;
   assert.match(pourProprio.html, /Visible seulement/);
-  assert.match(pourProprio.html, /Visible parce que vous avez/);   // bandeau D8
+  assert.match(pourProprio.html, /Visible parce que vous avez/);   // bandeau
 });
 
 test('passage réservé de plusieurs paragraphes : un seul bandeau, un seul cadre', () => {

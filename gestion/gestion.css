@@ -599,7 +599,7 @@ label.d8-switch::before { content: ""; position: absolute; inset: -1px 0; }
 .actions-icone--rond .ico { width: 15px; height: 15px; }
 /* une action qui détruit (supprimer une ligne) : neutre au repos comme toute autre icône, bascule au rouge au survol
    et au focus seulement — jamais rouge en permanence, qui alourdirait une liste entière. Même principe que les
-   boutons « retirer » des paliers de prime et des articles de facture (.facture-article-retirer). */
+   boutons « retirer » des paliers de prime (.facture-article-retirer). */
 .actions-icone--erreur:hover, .actions-icone--erreur:focus-visible { background: var(--erreur-soft); border-color: var(--erreur); color: var(--erreur); }
 
 /* ---- badges de statut (point + libellé) ---- */
@@ -657,7 +657,6 @@ label.d8-switch::before { content: ""; position: absolute; inset: -1px 0; }
 .facture-form-ligne { display: grid; grid-template-columns: 1.6fr 1fr; gap: 14px; }
 .facture-fieldset { margin: 0 0 20px; padding: 16px 18px 18px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg3); }
 .facture-fieldset legend { padding: 0 6px; margin: 0 0 4px -6px; font-size: var(--fs-5); font-weight: 500; color: var(--text); }
-.facture-form-montants { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .champ-dollar, .champ-pourcentage, .champ-kg { position: relative; }
 .champ-dollar input, .champ-pourcentage input { padding-right: 32px; }
 .champ-kg input { padding-right: 42px; }
@@ -668,27 +667,15 @@ label.d8-switch::before { content: ""; position: absolute; inset: -1px 0; }
 .facture-total-apercu-bloc { padding: 14px 18px 16px; border-radius: var(--radius); background: var(--bg2); border: 1px solid var(--border); margin: 0 0 4px; }
 .facture-totaux-titre { margin: 0 0 8px; font-size: var(--fs-5); font-weight: 500; color: var(--text); }
 
-/* Comptabilité → Factures : lignes d'articles de la saisie manuelle (description/quantité/prix unitaire), même forme
-   que ce que le bot envoie pour une commande Discord (order.updated, items[]) */
-.facture-articles-entete, .facture-article-ligne { display: grid; grid-template-columns: 1fr 70px 130px 36px; gap: 8px; }
-.facture-articles-entete { padding: 0 2px 6px; font-size: var(--fs-1); color: var(--text-faint); }
-.facture-article-ligne { align-items: center; margin-bottom: 8px; }
-.facture-article-ligne input {
-  width: 100%; min-height: 40px; padding: 8px 12px; border-radius: var(--radius-sm);
-  border: 1px solid var(--contour-champ); background: var(--bg2); color: var(--text); font: inherit; font-size: var(--fs-3);
-}
-.facture-article-ligne input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba({{couleur_rvb}}, 0.15); }
-.facture-article-ligne .champ-dollar input { padding-right: 28px; }
-.facture-article-ligne .champ-dollar::after { right: 10px; font-size: var(--fs-2); }
+/* « retirer » un palier de prime (page Paie) */
 .facture-article-retirer {
   display: flex; align-items: center; justify-content: center; width: 36px; height: 40px; border: 1px solid var(--border);
   border-radius: var(--radius-sm); background: var(--bg2); color: var(--text-faint); cursor: pointer;
 }
 .facture-article-retirer:hover, .facture-article-retirer:focus-visible { color: var(--erreur); border-color: var(--erreur); }
 .facture-article-retirer .ico { width: 16px; height: 16px; }
-.facture-article-ajouter { margin-top: 2px; }
 
-/* Paie → fiche grade : paliers de prime (seuil/prime), même forme que les lignes d'articles de facture ci-dessus */
+/* Paie → fiche grade : paliers de prime (seuil/prime) */
 .palier-lignes-entete, .palier-ligne { display: grid; grid-template-columns: 1fr 1fr 42px; gap: 10px; }
 .palier-lignes-entete { padding: 0 2px 8px; font-size: var(--fs-2); color: var(--text-faint); }
 .palier-ligne { align-items: center; margin-bottom: 10px; }
@@ -820,13 +807,7 @@ label.d8-switch::before { content: ""; position: absolute; inset: -1px 0; }
 }
 
 @media (max-width: 520px) {
-  .facture-form-ligne, .facture-form-montants { grid-template-columns: 1fr; }
-  .facture-articles-entete { display: none; }
-  .facture-article-ligne { grid-template-columns: 1fr 1fr; grid-template-areas: "nom nom" "qte prix" "retirer retirer"; }
-  .facture-article-ligne .facture-article-nom { grid-area: nom; }
-  .facture-article-ligne .facture-article-qte { grid-area: qte; }
-  .facture-article-ligne .champ-dollar { grid-area: prix; }
-  .facture-article-ligne .facture-article-retirer { grid-area: retirer; justify-self: end; }
+  .facture-form-ligne { grid-template-columns: 1fr; }
 }
 
 /* ======== comptabilité, notifications ======== */
@@ -1571,7 +1552,7 @@ small { font-size: max(var(--fs-1), 0.85em); }   /* jamais sous 12 px (le <small
 /* ---------- Quota (quota.html) : run (unités vendues) et factures (montant facturé), trois onglets (Quota run /
    Quota facture / Classements). Aucun tableau de recherche : il faudrait soit défiler de côté, soit cacher le nom
    derrière la bascule en cartes. ---------- */
-/* deux chiffres clés, chacun avec la progression de toute l'équipe vers son objectif (Paramètres → Quota) : le
+/* deux chiffres clés, chacun avec la progression de toute l'équipe vers son objectif (Quota → Réglages) : le
    nombre seul ne dit pas où on en est de la semaine, la barre en dessous le montre d'un coup d'œil. */
 .run-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 14px; margin: 18px 0 24px; }
 .run-stat {
@@ -2147,8 +2128,6 @@ button.grades-poignee:focus-visible { outline: 2px solid var(--accent-dark); out
 .grade-agenda-partage > .champ-aide { margin: 0 0 6px; }
 .grade-agenda-choix { display: grid; grid-template-columns: 1fr; gap: 4px; }
 .grade-agenda-choix .grade-permission { padding: 8px 4px; }
-.grade-agenda-matrice { overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-sm); }
-.grade-agenda-entete, .grade-agenda-ligne { display: grid; grid-template-columns: minmax(180px, 1.4fr) repeat(3, minmax(120px, 1fr)); align-items: center; gap: 4px; padding: 6px 10px; }
 .grade-agenda-entete { background: rgba({{couleur_rvb}}, 0.07); border-bottom: 1px solid var(--border); }
 .grade-agenda-entete > div { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .grade-agenda-entete > strong { align-self: start; padding-top: 6px; }
@@ -2169,7 +2148,6 @@ button.grades-poignee:focus-visible { outline: 2px solid var(--accent-dark); out
 @media (max-width: 760px) {
   .modale-fond#modale-grade, .modale-fond#modale-paie-grade { padding: 0; }
   .grade-corps { padding: 14px 18px 10px; }
-  .grade-agenda-entete, .grade-agenda-ligne { grid-template-columns: minmax(75px, 1fr) repeat(3, minmax(68px, 1fr)); gap: 2px; padding: 5px 4px; }
   .grade-agenda-entete label, .grade-agenda-ligne label { flex-direction: column; gap: 2px; padding: 4px 2px; font-size: var(--fs-1); }
   .grade-agenda-entete strong { font-size: var(--fs-1); }
   .grade-agenda-ligne label span { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; }
@@ -3049,8 +3027,6 @@ body.sans-module-quota [data-module~="quota"],
 body.sans-module-facturation [data-module~="facturation"],
 body.sans-module-contrats [data-module~="contrats"],
 body.sans-module-dot [data-module~="dot"] { display: none !important; }
-.facture-articles-boutons { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 2px; }
-.facture-articles-boutons .facture-article-ajouter { margin-top: 0; }
 
 /* ---- Échéanciers (gestion/echeanciers.js) : liste en lignes à ouvrir ; dans la fiche, une ligne par échéance, qui
    passe à la ligne sous une largeur réduite (jamais de défilement latéral) ---- */
@@ -3257,9 +3233,8 @@ p.service-apercu-titre { margin-bottom: 8px; font-size: var(--fs-6); font-weight
 /* ---- Recrutement → Réglages (recrutement-reglages.js) : origine, pièces jointes demandées, formulaire dans l'ordre ---- */
 .recrutement-origine { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; padding: 14px 18px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-card); margin-bottom: 18px; }
 .pieces-liste { display: flex; flex-direction: column; gap: 10px; }
-.piece-ligne { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(150px, 220px) 150px 44px; gap: 10px; align-items: center; }
+.piece-ligne { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(150px, 220px) minmax(170px, 220px) 44px; gap: 10px; align-items: center; }
 .piece-ligne--entete { font-size: var(--fs-2); font-weight: 600; color: var(--text-muted); padding: 0 2px; }
-.piece-ligne { grid-template-columns: minmax(0, 1.6fr) minmax(150px, 220px) minmax(170px, 220px) 44px; }
 .piece-ligne input[type="text"] { width: 100%; min-height: 48px; padding: 11px 14px; border-radius: var(--radius-sm); border: 1px solid var(--contour-champ); background: var(--bg2); color: var(--text); font-size: var(--fs-4); font-family: inherit; }
 .piece-ligne input[type="text"]:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba({{couleur_rvb}}, 0.15); }
 .questions-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
@@ -3673,11 +3648,6 @@ p.service-apercu-titre { margin-bottom: 8px; font-size: var(--fs-6); font-weight
 .fr-lecture { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: var(--fs-6); font-weight: 600; }
 .fr-lecture .ico { width: 16px; height: 16px; color: var(--text-faint); }
 .fr-pied .fr-modifie { color: var(--alerte); font-weight: 600; }
-[data-facturation-onglet="reglages"] .libelle-court { display: none; }
-@media (max-width: 600px) {
-  [data-facturation-onglet="reglages"] .libelle-long { display: none; }
-  [data-facturation-onglet="reglages"] .libelle-court { display: inline; }
-}
 /* listes de la saisie : sans puce ni retrait hérités, et les précisions en gris */
 #facture-saisie .nd-lignes { margin-left: 0; padding-left: 0; }
 #facture-saisie .nd-liste, #nc-client .nd-liste { margin-left: 0; padding-left: 6px; }

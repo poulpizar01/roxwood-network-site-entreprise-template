@@ -70,12 +70,11 @@ const entierEntre = (v: unknown, min: number, max: number, quoi: string): number
 };
 
 export async function optionsTombola() {
-  const { paliersCommuns, uniteRun } = await import('./paie.js');
+  const { paliersCommuns } = await import('./paie.js');
   const paliers = await paliersCommuns();
   return {
     employesPossible: moduleActif('quota'),
     facturation: moduleActif('facturation'),
-    unite: uniteRun(),
     paliers: { run: paliers.run.filter(p => p.seuil > 0).map(p => p.seuil), facture: paliers.facture.filter(p => p.seuil > 0).map(p => p.seuil) },
   };
 }
@@ -404,8 +403,8 @@ const s = (n: number) => (n > 1 ? 's' : '');
 const rang = (i: number) => (i ? `${i + 1}e lot` : '1er lot');
 
 // « Un ticket par palier de 1 500 unités vendues en run, du 14 au 20 décembre. »
-function regle(t: VueTombola, unite: string): string {
-  const parts = [t.palierRun ? `par palier de ${nombre(t.palierRun)} ${unite} ${unite === 'unités' ? 'vendues' : 'vendus'} en run` : '', t.palierFacture ? `par palier de ${nombre(t.palierFacture)}\u00a0$ facturés` : ''].filter(Boolean);
+function regle(t: VueTombola): string {
+  const parts = [t.palierRun ? `par palier de ${nombre(t.palierRun)} unités vendues en run` : '', t.palierFacture ? `par palier de ${nombre(t.palierFacture)}\u00a0$ facturés` : ''].filter(Boolean);
   const debut = versDate(t.semaine!), fin = new Date(debut.getTime() + 6 * JOUR);
   const du = debut.getUTCMonth() === fin.getUTCMonth() ? String(debut.getUTCDate()) : jourMois(debut);
   return `Un ticket ${parts.join(' et ')}, du ${du} au ${jourMois(fin)}.`;
@@ -424,11 +423,11 @@ function compteurHtml(t: VueTombola, grand: boolean): string {
   return `<div class="cp" role="img" aria-label="${restants} ticket${s(restants)} restant${s(restants)} sur ${total}"><span class="cp-k">Il reste</span><span class="cp-n">${nombre(restants)}</span><span class="cp-t">${grand ? `ticket${s(restants)} sur ` : 'sur '}${nombre(total)}</span><div class="trous" aria-hidden="true">${Array.from({ length: 20 }, (_, i) => (i < perces ? '<i class="p"></i>' : '<i></i>')).join('')}</div></div>`;
 }
 
-export function ticketHtml(t: VueTombola, { grand = false, unite = 'unités', vente = '' } = {}): string {
+export function ticketHtml(t: VueTombola, { grand = false, vente = '' } = {}): string {
   const tiree = !!t.tireeLe;
   const date = tiree ? `Tirée le ${jourLong(t.tireeLe!)}` : `Tirage le ${jourLong(t.dateTirage)}`;
   const pied = tiree ? ''
-    : !t.publique ? `<div class="tk-pied"><p>${esc(regle(t, unite))}</p></div>`
+    : !t.publique ? `<div class="tk-pied"><p>${esc(regle(t))}</p></div>`
     : grand ? `<div class="tk-pied">${vente ? `<p>${esc(vente)}</p>` : ''}<a class="vt-btn" href="#entreprise">Nous trouver <svg aria-hidden="true" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6 6 6-6 6"/></svg></a></div>` : '';
   const souche = tiree ? `<div class="tk-prix">${nombre(t.participants)}<span>participant${s(t.participants)}</span></div><div class="cp-t">Merci à tous</div>`
     : t.publique ? `<div class="tk-prix${taillePrix(t.prix!)}">${nombre(t.prix!)}\u00a0$<span>le ticket</span></div>${t.nbTickets ? compteurHtml(t, grand) : ''}`
@@ -440,8 +439,7 @@ export function ticketHtml(t: VueTombola, { grand = false, unite = 'unités', ve
 export async function ticketsQuota(): Promise<string> {
   const liste = await lire(affichees(false));
   if (!liste.length) return '';
-  const { uniteRun } = await import('./paie.js');
-  return `<div class="tk-autres">${liste.map(t => ticketHtml(t, { unite: uniteRun() })).join('')}</div>`;
+  return `<div class="tk-autres">${liste.map(t => ticketHtml(t)).join('')}</div>`;
 }
 
 export const tombolasVitrine = () => lire(affichees(true));

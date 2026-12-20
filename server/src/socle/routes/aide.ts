@@ -1,4 +1,4 @@
-// SOCLE — aide en ligne : lecture seule, ouverte à tout compte connecté (même en attente, D9 : les articles
+// SOCLE — aide en ligne : lecture seule, ouverte à tout compte connecté (même en attente : les articles
 // « Premiers pas » restent accessibles avant validation — le filtrage par page/permission s'applique quand même).
 import { Router } from 'express';
 import { avecCompte } from '../http.js';

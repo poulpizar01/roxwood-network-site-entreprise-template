@@ -1,4 +1,4 @@
-// Membres en service (src/entreprise/services-duty.ts) : lecture d'un événement « monitoring.duty » du bot entreprise,
+// ENTREPRISE — membres en service (src/entreprise/services-duty.ts) : lecture d'un événement « monitoring.duty » du bot entreprise,
 // forme reprise de son code (src/services/monitoringService.ts). Rien n'est deviné : une forme inattendue est ignorée.
 import test from 'node:test';
 import assert from 'node:assert/strict';

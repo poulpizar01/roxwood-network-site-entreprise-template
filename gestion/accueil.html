@@ -123,8 +123,7 @@
       // cette semaine : chaque ligne n'apparaît que si sa donnée est arrivée ; panneau masqué s'il n'y en a aucune
       const lignes = [];
       const q = fiche.value?.quota;
-      const uniteVendue = q?.unite ?? totaux.value?.unite ?? 'unités';   // réglée dans Paramètres → Quota
-      const unites = n => `${n.toLocaleString('fr-FR')} ${uniteVendue}`;
+      const unites = n => `${n.toLocaleString('fr-FR')} unités`;
       if (q) lignes.push(ligneChiffre('Mon run', q.unites, q.quota, unites));
       const run = totaux.value?.run, fact = totaux.value?.facture;
       if (run) lignes.push(ligneChiffre('Run de l’équipe', run.total, run.objectif, unites, run.avant, avant, 'quota.html'));

@@ -51,7 +51,7 @@
     const $ = id => document.getElementById(id);
     const ATTRIBUTS = { lien: 'type="url" placeholder="https://…"', origine: 'type="url" placeholder="https://…"', 'id-discord': 'type="text" inputmode="numeric"', 'ids-discord': 'type="text"' };
     const APPARENCE = 'Images';
-    const ICONE_ONGLET = { Discord: 'globe', Quota: 'chart', [APPARENCE]: 'grid' };   // un onglet déclaré par le site, inconnu ici : engrenage
+    const ICONE_ONGLET = { Discord: 'globe', [APPARENCE]: 'grid' };   // un onglet déclaré par le site, inconnu ici : engrenage
     let groupes = [], discord = { configure: false, roles: [], salons: [], categories: [] }, etatServices = null, modifie = false;
     // onglet demandé par l'adresse (?onglet=Discord, depuis l'Accueil), sinon le premier
     let onglet = new URLSearchParams(location.search).get('onglet');

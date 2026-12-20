@@ -7,7 +7,8 @@ import type { Prisma } from '../generated/prisma/client.js';
 
 // Permission déclarée par l'entreprise (src/entreprise/permissions.ts), cochée par grade dans la gestion
 // (ex. { cle: 'stocks', libelle: 'Gérer les stocks' }). Clé : minuscules, chiffres, tirets ; « admin », « comptes », « grades »,
-// « parametres » et « webhooks » sont réservées au socle. Fichier à part et sans import : le socle le lit avant de charger les routes.
+// « parametres » et « webhooks » sont réservées au socle. Fichier à part, qui n'importe que
+// ./modules.js et un type : le socle le lit avant de charger les routes.
 // domaine : titre sous lequel la page Grades range la permission (« Ressources humaines »…) ; sans domaine : « Autres ».
 // Dans un domaine, l'ordre de déclaration est l'ordre affiché : consulter, puis créer et modifier, puis retirer, puis
 // régler (l'ordre dans lequel on accorde des droits). Le libellé se comprend seul, sans répéter le domaine.
@@ -53,7 +54,8 @@ export type Entreprise = {
   pagesInactives?: string[];
   // pages de la racine du site (sans .html) d'un module désactivé : 404 aussi
   pagesPubliquesInactives?: string[];
-  // routes Express, sous /api/… (la session n'est ouverte que là) ; chacune protégée par une garde de socle/http.ts
+  // routes Express, sous /api/… (la session n'est ouverte que là), chacune protégée par une garde de socle/http.ts ;
+  // hors /api, seulement une route publique qui ne lit pas la session (accueil, sitemap.xml, images)
   routes: Router[];
   // Abonnements du bot, par type (`absence.updated`, `order.updated`, `monitoring.sale`, `custom`…) : chacun a sa
   // propre clé secrète, enregistrée depuis la page Webhooks de la gestion (chiffrée en base, socle/webhooks-cle.ts) —

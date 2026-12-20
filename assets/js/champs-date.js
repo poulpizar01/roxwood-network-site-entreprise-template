@@ -131,7 +131,7 @@ function ajouterSelecteurDate(input) {
     panneau.querySelectorAll('[data-jour]').forEach(b => b.addEventListener('click', () => { ecrireValeur(new Date(an, mois, Number(b.dataset.jour))); fermerDateOuverte(); }));
   }
 
-  // flèches : déplace le focus dans le mois affiché seulement (shortcut : pas de saut de mois sur un bord de grille,
+  // flèches : déplace le focus dans le mois affiché seulement (limite connue : pas de saut de mois sur un bord de grille,
   // peu gênant — Page précédente/suivante restent accessibles à la souris et au Tab)
   function deplacerFocus(decalageJours) {
     const actif = document.activeElement;

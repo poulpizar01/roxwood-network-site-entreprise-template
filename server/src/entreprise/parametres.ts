@@ -4,7 +4,7 @@
 //   - publics : liens des pages publiques (GET /api/liens, data-lien) ; un lien vide masque son bouton.
 import type { GroupeParametres } from '../socle/contrat.js';
 import { reglage } from '../socle/reglages.js';
-import { entierParametre, idsParametre, parametre } from '../socle/parametres.js';
+import { idsParametre, parametre } from '../socle/parametres.js';
 import { moduleActif } from '../socle/site.js';
 
 // Onglets de la page Paramètres : Discord (Apparence : propre à la page). Les aides parlent à la direction, pas à un
@@ -39,4 +39,3 @@ export const joursAccesContrats = (): string[] => reglage(CLE_JOURS_ACCES)?.spli
 // ---- lecture typée, pour le reste du site ----
 export { parametre };
 export const idsRegles = idsParametre;
-export const entierRegle = entierParametre;

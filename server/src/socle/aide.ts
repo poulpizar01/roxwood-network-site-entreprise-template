@@ -120,7 +120,7 @@ function rendreBloc(type: string, arg: string, lignes: string[]): { html: string
   }
   if (type === 'schema') {
     // « N [cle] Libellé : texte » — [cle] facultatif, jamais affiché : si la page réelle porte data-zone="cle", la
-    // coque entoure cet élément quand on clique la légende (D13). Le libellé, lui, est toujours une phrase lisible
+    // coque entoure cet élément quand on clique la légende. Le libellé, lui, est toujours une phrase lisible
     // (jamais l'identifiant technique de la zone) : « Type d'absence », pas « sorte-absence ».
     const legende = lignes.filter(Boolean).map(l => {
       const m = /^(\d+)\s+(?:\[([a-z0-9-]+)\]\s+)?([^:]+):\s*(.*)$/.exec(l.trim());
@@ -169,7 +169,7 @@ function rendreCorps(corps: string): { chunks: Chunk[]; intertitres: Intertitre[
           profondeur += t.startsWith('::: ') ? 1 : t === ':::' ? -1 : 0;
           sousLignes.push(lignes[i]);
         }
-        // shortcut: un « si » imbriqué dans un « si » perdrait sa propre permission (remplacée par celle du bloc englobant) ;
+        // limite connue : un « si » imbriqué dans un « si » perdrait sa propre permission (remplacée par celle du bloc englobant) ;
         // aucun article n'en a besoin pour l'instant — l'interdire proprement si ça arrive.
         const { chunks: sousChunks, intertitres: sousIntertitres } = rendreCorps(sousLignes.join('\n'));
         for (const c of sousChunks) chunks.push({ ...c, permission: permissionCourante });

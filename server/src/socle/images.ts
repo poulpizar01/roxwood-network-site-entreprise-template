@@ -167,7 +167,7 @@ async function nettoyerEnvoi(image: { cle: string; cleMini: string; local: boole
 export const confirmerEnvoi = (db: Pick<Prisma.TransactionClient, 'imageEnvoiInacheve'>, image: { cle: string }) =>
   db.imageEnvoiInacheve.deleteMany({ where: { cle: image.cle } });
 // Une table (hors suivi des envois et des retraits) contient-elle la clé, seule ou dans une adresse ou un JSON ?
-// shortcut: parcourt toutes les colonnes texte/json, pour les seuls envois non confirmés (≤ 20 par passe) ; à indexer si les tables deviennent énormes.
+// limite connue : parcourt toutes les colonnes texte/json, pour les seuls envois non confirmés (≤ 20 par passe) ; à indexer si les tables deviennent énormes.
 export async function cleReferencee(cle: string): Promise<boolean> {
   const base = cle.replace(/\.webp$/, '');   // la grande image ou sa miniature : une seule suffit à garder les deux fichiers
   const colonnes = await prisma.$queryRaw<{ t: string; c: string }[]>`

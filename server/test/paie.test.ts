@@ -56,21 +56,15 @@ test('prixMoyenUnite : total des ventes ÷ quantité, sans vente rien', () => {
   assert.equal(prixMoyenUnite(0, 0), null);
 });
 
-test('primesHtml : paliers, estimation des ventes, unité échappée', () => {
-  const html = primesHtml({ unite: 'car<tons', paliers: [{ seuil: 5000, prime: 5000 }], quotaArrivee: 4000, prixMoyen: 8 });
-  assert.ok(html.includes('car&lt;tons') && !html.includes('car<tons'));
+test('primesHtml : paliers, estimation des ventes', () => {
+  const html = primesHtml({ paliers: [{ seuil: 5000, prime: 5000 }], quotaArrivee: 4000, prixMoyen: 8 });
+  assert.ok(html.includes('<span>unités</span>') && html.includes('par unité en moyenne'));
   assert.ok(/≈\u00a040\s?000\u00a0\$ de ventes/.test(html) || html.includes('de ventes'));
   assert.ok(html.includes('à l’arrivée'));
-  const sans = primesHtml({ unite: 'cartons', paliers: [{ seuil: 5000, prime: 5000 }], quotaArrivee: 0, prixMoyen: null });
+  const sans = primesHtml({ paliers: [{ seuil: 5000, prime: 5000 }], quotaArrivee: 0, prixMoyen: null });
   assert.ok(!sans.includes('de ventes') && !sans.includes('à l’arrivée'));
 });
 
-test('primesHtml : singulier du prix moyen, mots invariables gardés entiers', () => {
-  const par = (unite: string) => primesHtml({ unite, paliers: [{ seuil: 10, prime: 5 }], quotaArrivee: 0, prixMoyen: 9 });
-  assert.ok(par('colis').includes('par colis en moyenne'));
-  assert.ok(par('sacs de repas').includes('par sacs de repas en moyenne'));
-  assert.ok(par('cartons').includes('par carton en moyenne'));
-});
 
 import { montantHoraire, verifierAdminPaliers } from '../src/entreprise/paie.js';
 

@@ -80,8 +80,6 @@ async function quotasParDomaine(db: Prisma.TransactionClient = prisma): Promise<
   return { run: new Map(run.map(l => [l.gradeCle, l.quota])), facture: new Map(facture.map(l => [l.gradeCle, l.quota])) };
 }
 
-// Les produits (page Quota) disent ce qui se vend : les totaux se comptent en « unités ».
-export const uniteRun = (): string => 'unités';
 
 // Prix moyen d'une unité vendue : total des ventes reçues du bot ÷ quantité, sur les 4 dernières semaines ; null sans vente.
 export function prixMoyenUnite(totalPrice: number, quantite: number): number | null {
@@ -171,7 +169,7 @@ export async function primesPourVitrine() {
   if (!paliers.length) return null;
   const arrivee = reglage(CLE_GRADE_ARRIVEE);
   const quotaArrivee = arrivee ? (await prisma.runsQuotaGrade.findUnique({ where: { gradeCle: arrivee } }))?.quota ?? 0 : 0;
-  return { unite: uniteRun(), paliers, quotaArrivee, prixMoyen: await prixMoyenRecent() };
+  return { paliers, quotaArrivee, prixMoyen: await prixMoyenRecent() };
 }
 
 export async function definirSalaireBase(gradeCle: string, salaireFixe: number | null, salaireActif: boolean): Promise<void> {

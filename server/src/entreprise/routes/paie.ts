@@ -10,7 +10,7 @@ import { CLE_PRIME_RECRUTEMENT, lireMontant, primeRecrutement } from '../prime-r
 import {
   calculerPaie, definirPaliersCommuns, definirQuotaGrade, definirSalaireBase, definirTauxHoraire, DOMAINES_PALIER,
   employesPourSimulateur, montantHoraire, normaliserPaliers, paieGrades, paliersCommuns, prixMoyenRecent, primesSurVitrine,
-  seuilsUtilises, statsEmployeSemaine, uniteRun, verifierAdminPaliers,
+  seuilsUtilises, statsEmployeSemaine, verifierAdminPaliers,
 } from '../paie.js';
 import { CLE_GRADE_ARRIVEE } from '../recrutement-mode.js';
 import { Refus, traiter } from '../refus.js';
@@ -30,7 +30,7 @@ paie.get('/api/paie/grades', ...voir, async (req, res) => {
   const utilisesJson = Object.fromEntries(DOMAINES_PALIER.map(d => [d, Object.fromEntries(utilises[d])]));
   res.json({
     grades: grades.map(({ paliersRun, paliersFacture, ...g }) => g), paliers, utilises: utilisesJson,
-    unite: uniteRun(), prixMoyen, primesVitrine: primesSurVitrine(), gradeArrivee: reglage(CLE_GRADE_ARRIVEE),
+    prixMoyen, primesVitrine: primesSurVitrine(), gradeArrivee: reglage(CLE_GRADE_ARRIVEE),
     peutModifierPaliers: estAdmin(req.compte),   // la page passe l'onglet Primes en lecture seule sinon
     primeRecrutement: moduleActif('dot') ? primeRecrutement() : null,
   });
@@ -120,5 +120,5 @@ paie.get('/api/paie/simuler', ...voir, traiter(async (req, res) => {
     paliersRun: config.paliersRun, runs, paliersFacture: paliers.facture, factures,
   });
   const paieHoraire = montantHoraire(minutesService, config.tauxHoraire);
-  res.json({ grade: gradeCle, gradeLibelle: config.libelle, runs, factures, source, debutSemaine, paliers, unite: uniteRun(), ...resultat, minutesService, paieHoraire, total: resultat.total + paieHoraire });
+  res.json({ grade: gradeCle, gradeLibelle: config.libelle, runs, factures, source, debutSemaine, paliers, ...resultat, minutesService, paieHoraire, total: resultat.total + paieHoraire });
 }));

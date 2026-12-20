@@ -37,7 +37,7 @@ const exigerValide: RequestHandler = (req, res, next) => {
 };
 
 // connecte : session ouverte (compte éventuellement en attente) ; avecCompte : + req.compte chargé, attente acceptée
-// (aide en ligne, D9 : les articles « Premiers pas » restent lisibles avant validation) ; valide : compte validé ;
+// (aide en ligne : les articles « Premiers pas » restent lisibles avant validation) ; valide : compte validé ;
 // permission : + la permission
 export const connecte = [exigerSession];
 export const avecCompte = [exigerSession, chargerCompte];

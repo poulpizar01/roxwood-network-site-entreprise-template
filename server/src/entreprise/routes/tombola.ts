@@ -8,15 +8,13 @@ import { ajouterParticipant, annulerTirage, creerTombola, detailTombola, listerT
 export const tombola = Router();
 
 tombola.get('/api/tombolas', ...permission('tombola-voir'), traiter(async (_req, res) => {
-  const [tombolas, { unite }] = await Promise.all([listerTombolas(), optionsTombola()]);
-  res.json({ tombolas, unite });
+  res.json({ tombolas: await listerTombolas() });
 }));
 // avant « :id » : la page Quota (rh-voir) n'a besoin d'aucun droit de tombola
 tombola.get('/api/tombolas/quota', ...permission('rh-voir'), traiter(async (_req, res) => { res.json({ html: await ticketsQuota() }); }));
 tombola.get('/api/tombolas/options', ...permission('tombola'), traiter(async (_req, res) => { res.json(await optionsTombola()); }));
 tombola.get('/api/tombolas/:id', ...permission('tombola-voir'), traiter(async (req, res) => {
-  const [detail, { unite }] = await Promise.all([detailTombola(intParam(req, 'id'), peut(req.compte, 'rh-voir')), optionsTombola()]);
-  res.json({ ...detail, unite });
+  res.json(await detailTombola(intParam(req, 'id'), peut(req.compte, 'rh-voir')));
 }));
 tombola.post('/api/tombolas', ...permission('tombola'), traiter(async (req, res) => { res.json({ id: await creerTombola(body(req)) }); }));
 tombola.put('/api/tombolas/:id', ...permission('tombola'), traiter(async (req, res) => {

@@ -1,4 +1,4 @@
-# Image du site (contexte = racine du dépôt, voir compose.yaml)
+# SOCLE — image du site (contexte = racine du dépôt, voir compose.yaml)
 
 # 1. construction : dépendances complètes, client Prisma, compilation TypeScript
 FROM node:22-alpine AS build

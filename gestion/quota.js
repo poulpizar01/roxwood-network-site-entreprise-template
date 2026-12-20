@@ -107,11 +107,10 @@ function celluleService(e) {
     </span>${e.servicesATraiter ? `<a class="quota-service-a-traiter" href="services.html">${e.servicesATraiter} à traiter</a>` : ''}`;
 }
 
-// unité vendue (« cartons », réglée dans Paramètres → Quota) et paliers de prime communs, envoyés avec le classement
-let UNITE_RUN = 'unités', PALIERS_RUN = [], PALIERS_FACTURE = [];
+// paliers de prime communs, envoyés avec le classement
+let PALIERS_RUN = [], PALIERS_FACTURE = [];
 const formaterQuantite = n => n.toLocaleString('fr-FR');
-// l'unité est un texte saisi et ce libellé part dans du HTML : échappée ici
-const unitesRun = n => `${formaterQuantite(n)} ${echapper(UNITE_RUN)}`;
+const unitesRun = n => `${formaterQuantite(n)} unités`;
 
 // prime déjà gagnée et prochain palier (les paliers sont communs à tous les grades) ; rien si aucun palier n'est réglé
 function lignePrime(valeur, paliers, format) {
@@ -242,7 +241,7 @@ function afficherPodium(marchesId, listeId, classement, moiId, valeurTexteDe) {
 }
 
 // barre de progression de toute l'équipe (chiffres clés en tête de page) : même code couleur que chaque ligne de
-// tableau, mais sur le total de la semaine comparé à l'objectif réglé dans Paramètres → Quota. Sans objectif réglé
+// tableau, mais sur le total de la semaine comparé à l'objectif réglé dans l'onglet Réglages. Sans objectif réglé
 // (0), rien à montrer : la barre reste masquée plutôt que vide ou à 0 %, ce qui laisserait croire à un objectif raté.
 function majBarreEquipe(barreId, valeur, quota) {
   const barre = $run(barreId);
@@ -262,7 +261,7 @@ async function chargerRun() {
       AVEC_FACTURES ? socle.api(`/api/compta/factures/classement?semaine=${RUN_SEMAINE}`) : { montantSemaine: 0, objectifEquipe: 0, employes: [], classement: [] },
     ]);
     RUN = run;
-    UNITE_RUN = run.unite; PALIERS_RUN = run.paliers || []; PALIERS_FACTURE = factures.paliers || [];
+    PALIERS_RUN = run.paliers || []; PALIERS_FACTURE = factures.paliers || [];
     RUN_SEMAINE = run.debutSemaine; // le serveur ramène une semaine future demandée à la semaine en cours
     majNavSemaine();
     MOI_ID_RUN = run.moiId;
@@ -277,10 +276,9 @@ async function chargerRun() {
     const enService = EMPLOYES_RUN.filter(e => e.enService).length;
     $run('service-stat-libelle').textContent = `cette semaine${enService ? ` · ${enService} en service` : ''}`;
     $run('run-stat-total').textContent = formaterQuantite(run.uniteSemaine);
-    const accord = run.unite === 'unités' ? 'e' : '';   // « unités vendues », « colis vendus » (comme tombola.ts)
     $run('run-stat-libelle').textContent = run.objectifEquipe > 0
-      ? `/ ${formaterQuantite(run.objectifEquipe)} ${run.unite} visé${accord}s cette semaine`
-      : `${run.unite} vendu${accord}s cette semaine`;
+      ? `/ ${formaterQuantite(run.objectifEquipe)} unités visées cette semaine`
+      : 'unités vendues cette semaine';
     $run('facture-stat-total').textContent = formaterMontant(factures.montantSemaine);
     $run('facture-stat-libelle').textContent = factures.objectifEquipe > 0
       ? `/ ${formaterMontant(factures.objectifEquipe)} visés cette semaine`

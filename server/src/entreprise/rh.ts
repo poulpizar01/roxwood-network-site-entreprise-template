@@ -535,7 +535,7 @@ export async function recevoirCandidature(e: EvenementBot): Promise<void> {
 
 // Les traitements d'un même ticket (livraisons simultanées du bot, retraitement depuis RH) passent un par un : file en
 // mémoire, comme salonClient (salon-dossier.ts), sans connexion à la base tenue ni délai qui la relâcherait.
-// shortcut: valable pour une seule instance du serveur (compose.yaml) ; passer à un verrou en base si le site en lance plusieurs.
+// limite connue : valable pour une seule instance du serveur (compose.yaml) ; passer à un verrou en base si le site en lance plusieurs.
 const filesTicket = new Map<string, Promise<unknown>>();
 function aLaFile<T>(ticketId: string, travail: () => Promise<T>): Promise<T> {
   const suite = (filesTicket.get(ticketId) ?? Promise.resolve()).catch(() => {}).then(travail);

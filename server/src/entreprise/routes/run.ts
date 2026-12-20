@@ -7,7 +7,7 @@ import { prisma } from '../../socle/db.js';
 import { peut } from '../../socle/droits.js';
 import { body, intParam, permission } from '../../socle/http.js';
 import { permissionSi } from '../garde.js';
-import { paliersCommuns, uniteRun } from '../paie.js';
+import { paliersCommuns } from '../paie.js';
 import { traiter } from '../refus.js';
 import { totalFactures } from '../facture.js';
 import { moduleActif } from '../modules.js';
@@ -50,7 +50,7 @@ run.get('/api/run', ...permission('rh-voir'), async (req, res) => {
     ...e, droit: peutGerer ? droits.get(e.id) : 'lecture', minutesService: service.minutes.get(e.id) ?? 0, servicesATraiter: service.aTraiter.get(e.id) ?? 0, enService: service.enService.has(e.id),
   }));
   const minutesServiceEquipe = employes.reduce((s, e) => s + e.minutesService, 0);
-  res.json({ ...classement, employes, minutesServiceEquipe, moiId: moi?.id ?? null, paliers: paliers.run, unite: uniteRun(), peutGerer, figee: !!declaration,
+  res.json({ ...classement, employes, minutesServiceEquipe, moiId: moi?.id ?? null, paliers: paliers.run, peutGerer, figee: !!declaration,
     produits: produits.filter(p => !p.retire).map(({ retire, ...p }) => p) });
 });
 
@@ -62,7 +62,7 @@ run.get('/api/run/totaux', ...permission('rh-voir'), async (_req, res) => {
     Promise.all(semaines.map(totalRuns)),
     moduleActif('facturation') ? Promise.all(semaines.map(totalFactures)) : null,
   ]);
-  res.json({ unite: uniteRun(), run: { total, avant, objectif: objectifEquipe('run_objectif_hebdo') },
+  res.json({ run: { total, avant, objectif: objectifEquipe('run_objectif_hebdo') },
     facture: factures && { total: factures[0], avant: factures[1], objectif: objectifEquipe('facture_objectif_hebdo') } });
 });
 

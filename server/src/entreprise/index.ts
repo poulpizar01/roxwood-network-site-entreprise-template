@@ -48,7 +48,7 @@ const routesBoutique = moduleActif('boutique') ? [(await import('./routes/boutiq
 
 export const entreprise: Entreprise = {
   // niveau d'accès de chaque page de gestion/ (sans .html) : 'public', 'connecte', 'valide' ou une permission.
-  // Non déclarée = compte validé. index, attente et refuse sont réglées par le socle.
+  // Non déclarée = compte validé. index, attente, refuse, aide, parametres et webhooks sont réglées par le socle.
   pages: {
     accueil: 'valide',
     compte: 'valide',
@@ -126,7 +126,7 @@ export const entreprise: Entreprise = {
     await tx.agendaDroitsGrade.deleteMany({ where: { gradeCle } });
     // le grade d'arrivée des recrutements : recréer un grade sous la même clé ne doit pas le redonner aux nouveaux arrivants
     // dans la transaction : un grade dont la suppression échoue garde son réglage. Le cache de réglages n'a pas de crochet après validation :
-    // shortcut: rechargé 3 s plus tard (juste ou annulé, il relit la base), à remplacer si le socle expose un « après commit »
+    // limite connue : rechargé 3 s plus tard (juste ou annulé, il relit la base), à remplacer si le socle expose un « après commit »
     if (reglage('rh.grade_arrivee') === gradeCle) {
       await tx.reglage.deleteMany({ where: { cle: 'rh.grade_arrivee' } });
       setTimeout(() => { chargerReglages().catch(e => console.error('[rh] rechargement des réglages', e)); }, 3000).unref();

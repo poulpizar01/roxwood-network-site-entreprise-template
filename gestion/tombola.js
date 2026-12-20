@@ -45,9 +45,9 @@ const tableau = (colonnes, lignes, pied, vide) => `<div class="carte-table"><tab
     <tbody>${lignes.map(l => `<tr>${l.map((v, i) => `<td${droite(colonnes[i])}>${v}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${colonnes.length}" class="run-vide">${vide}</td></tr>`}</tbody>
     <tfoot><tr>${pied.map((v, i) => `<th${droite(colonnes[i])}${i && v !== '' ? ` data-libelle="${colonnes[i][0]}"` : ''}>${v}</th>`).join('')}</tr></tfoot></table></div>`;
 
-const ventes = (t, e) => [t.palierRun ? `${nb(e.unites)} ${echapper(t.unite)}` : '', t.palierFacture ? `${nb(e.montant)} $` : ''].filter(Boolean).join(' · ');
+const ventes = (t, e) => [t.palierRun ? `${nb(e.unites)} unités` : '', t.palierFacture ? `${nb(e.montant)} $` : ''].filter(Boolean).join(' · ');
 function regle(t) {
-  const paliers = [t.palierRun ? `par palier de ${nb(t.palierRun)} ${t.unite}` : '', t.palierFacture ? `par palier de ${nb(t.palierFacture)} $ facturés` : ''].filter(Boolean).join(' et ');
+  const paliers = [t.palierRun ? `par palier de ${nb(t.palierRun)} unités` : '', t.palierFacture ? `par palier de ${nb(t.palierFacture)} $ facturés` : ''].filter(Boolean).join(' et ');
   const sur = t.palierRun && t.palierFacture ? 'les ventes run et les factures' : t.palierFacture ? 'les factures' : 'les ventes run';
   const fin = ajouterJours(t.semaine, 6);
   const du = t.semaine.slice(5, 7) === fin.slice(5, 7) ? Number(t.semaine.slice(8)) : moisJour(t.semaine);
@@ -83,7 +83,7 @@ function dessinerDetail(t) {
     const chiffres = t.employes[0]?.unites !== undefined, col = v => (chiffres ? [v] : []);
     table = tableau([['Employé'], ...col([t.palierRun ? 'Ventes de la semaine' : 'Facturé de la semaine']), ['Tickets', 1]],
       t.employes.map(e => [echapper(e.nom), ...col(chiffres && ventes(t, e)), nb(e.tickets)]),
-      [pl(t.participants, 'participant'), ...col([t.palierRun ? `Palier : ${nb(t.palierRun)} ${echapper(t.unite)}` : '', t.palierFacture ? `Palier : ${nb(t.palierFacture)} $` : ''].filter(Boolean).join(' · ')), nb(t.tickets)],
+      [pl(t.participants, 'participant'), ...col([t.palierRun ? `Palier : ${nb(t.palierRun)} unités` : '', t.palierFacture ? `Palier : ${nb(t.palierFacture)} $` : ''].filter(Boolean).join(' · ')), nb(t.tickets)],
       'Aucun employé actif pour le moment.');
     note = regle(t);
   }
@@ -217,7 +217,7 @@ async function ouvrirTombola(t) {
   $t('t-quota').replaceChildren(new Option('', !t?.palierFacture ? 'run' : t.palierRun ? 'deux' : 'facture'));
   remplirSelect('t-quota', [{ valeur: 'run', libelle: 'Run' }, ...(options.facturation ? [{ valeur: 'facture', libelle: 'Factures' }, { valeur: 'deux', libelle: 'Run et factures' }] : [])]);
   $t('t-quota').closest('.champ').classList.toggle('cache', !options.facturation);   // run seul : rien à choisir
-  for (const [id, domaine, unite] of [['t-palier-run', 'run', options.unite], ['t-palier-facture', 'facture', '$']]) {
+  for (const [id, domaine, unite] of [['t-palier-run', 'run', 'unités'], ['t-palier-facture', 'facture', '$']]) {
     const choisi = domaine === 'run' ? t?.palierRun : t?.palierFacture;
     const paliers = [...new Set([...options.paliers[domaine], ...(choisi ? [choisi] : [])])].sort((a, b) => a - b);
     $t(id).replaceChildren(...(choisi ? [new Option('', choisi)] : []));

@@ -222,7 +222,7 @@
     // photo choisie pendant la création : gardée ici, envoyée juste après la création du service (il n'a pas encore d'identifiant)
     let photoEnAttente = null, apercuEnAttente = null;
     let postes = { postes: [] };
-    // deux onglets sans droit commun (D11, round 2) : vitrine-voir/vitrine pour Services, postes-voir/postes pour
+    // deux onglets sans droit commun : vitrine-voir/vitrine pour Services, postes-voir/postes pour
     // Recrutement — posés par gestion.coque('vitrine').then(moi => …) ci-dessous
     let PEUT_VOIR_SERVICES = false, PEUT_GERER_SERVICES = false, PEUT_VOIR_POSTES = false, PEUT_GERER_POSTES = false;
     // miniature : grille et fiche affichent au plus 340 px, jamais la photo pleine taille (jusqu'à 1 Mo, pensée pour
@@ -731,7 +731,7 @@
     }
     document.querySelectorAll('[data-vitrine-onglet]').forEach(btn => btn.addEventListener('click', () => ouvrirOngletVitrine(btn.dataset.vitrineOnglet)));
 
-    // page ouverte à tout compte validé (D11, round 2) : deux onglets sans droit commun, chacun masqué et chargé
+    // page ouverte à tout compte validé : deux onglets sans droit commun, chacun masqué et chargé
     // séparément selon son propre droit de lecture
     gestion.coque('vitrine').then(moi => {
       PEUT_VOIR_SERVICES = socle.peut(moi, 'vitrine-voir');
