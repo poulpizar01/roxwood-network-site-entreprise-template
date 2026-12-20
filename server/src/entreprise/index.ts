@@ -106,6 +106,7 @@ export const entreprise: Entreprise = {
     await tx.contrat.updateMany({ where: { compteId }, data: { compteId: null } });
     await tx.declarationDot.updateMany({ where: { compteId }, data: { compteId: null } });
     await tx.demande.updateMany({ where: { prisEnChargeParId: compteId }, data: { prisEnChargeParId: null } });
+    await tx.commande.updateMany({ where: { saisieParId: compteId }, data: { saisieParId: null } });
     await tx.candidatureVote.deleteMany({ where: { compteId } });
     await tx.participantTombola.updateMany({ where: { compteId }, data: { compteId: null, saisiPar: '' } });
     await tx.echeancier.updateMany({ where: { compteId }, data: { compteId: null } });

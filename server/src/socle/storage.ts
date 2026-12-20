@@ -22,7 +22,10 @@ async function cdn(method: 'PUT' | 'DELETE', key: string, body?: Buffer, mimeTyp
     method, body: body && new Uint8Array(body), signal: AbortSignal.timeout(30000),
     headers: { Authorization: `Bearer ${token}`, ...(mimeType && { 'Content-Type': mimeType }) },
   });
-  if (!r.ok && !(method === 'DELETE' && r.status === 404)) throw new Error(`stockage ${method} ${key} : HTTP ${r.status}`);
+  const echec = !r.ok && !(method === 'DELETE' && r.status === 404);
+  // corps que personne ne lira : annulé, sinon la connexion reste retenue
+  if (echec || method === 'DELETE') await r.body?.cancel().catch(() => {});
+  if (echec) throw new Error(`stockage ${method} ${key} : HTTP ${r.status}`);
   return r;
 }
 

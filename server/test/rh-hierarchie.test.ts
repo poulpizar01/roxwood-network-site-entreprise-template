@@ -144,3 +144,49 @@ test('corriger ou ignorer une anomalie exige rh-voir avec rh-modifier', async ()
   for (const [methode, chemin] of [['PUT', '/api/services/999999999'], ['POST', '/api/services/999999999/ignorer']])
     assert.equal((await fetch(url + chemin, { method: methode, headers: { 'x-compte': String(id) } })).status, 403);
 });
+
+test('grade de repli : désactiver, supprimer ou délier une fiche qui ferait remonter le compte exige « comptes » et un grade sous le sien', async () => {
+  const ROLE = '990000000000000190', PERSONNE = '990000000000000107', SANS = '990000000000000108';
+  const cles = { haut: 'zz-test-role-haut', agent: 'zz-test-agent' };
+  await prisma.grade.createMany({ data: [
+    { cle: cles.haut, libelle: 'Test rôle haut', position: 896, permissions: [], roleDiscordId: ROLE },
+    { cle: cles.agent, libelle: 'Test agent', position: 903, permissions: ['rh-voir', 'rh-modifier', 'rh-desactiver', 'rh-supprimer'] },
+    { cle: 'zz-test-repli-bas', libelle: 'Test repli bas', position: 904, permissions: [] },
+  ] });
+  await chargerGrades();
+  const { id } = await prisma.compte.create({ data: { discordId: SANS, pseudo: 'zz-test-sans-comptes', statut: 'valide', gradeCle: cles.agent } });
+  const cible = await prisma.compte.create({ data: { discordId: PERSONNE, pseudo: 'zz-test-repli', statut: 'valide', gradeCle: 'zz-test-repli-bas', rolesDiscord: [ROLE] } });
+  const fiche = await prisma.employe.create({ data: { idUnique: 'zz-test-8', idUniqueNormalise: 'zz-test-8', prenom: 'Test', nom: 'Repli', gradeCle: 'zz-test-repli-bas', discordId: PERSONNE } });
+  const essais = [['POST', `/api/rh/employes/${fiche.id}/desactiver`, {}], ['PATCH', `/api/rh/employes/${fiche.id}`, { discordId: '' }], ['PATCH', `/api/rh/employes/${fiche.id}`, { statut: 'inactif' }], ['DELETE', `/api/rh/employes/${fiche.id}`, undefined]] as const;
+  try {
+    // le repli qui fait seulement perdre le grade (aucun rôle Discord) ne demande rien
+    const parti = await prisma.compte.create({ data: { discordId: '990000000000000191', pseudo: 'zz-test-depart', statut: 'valide', gradeCle: 'zz-test-repli-bas' } });
+    const sienne = await prisma.employe.create({ data: { idUnique: 'zz-test-9', idUniqueNormalise: 'zz-test-9', prenom: 'Test', nom: 'Depart', gradeCle: 'zz-test-repli-bas', discordId: parti.discordId } });
+    assert.equal((await fetch(url + `/api/rh/employes/${sienne.id}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ discordId: '' }) })).status, 200);
+    // sans « comptes », puis avec mais le rôle Discord mène au-dessus de l'acteur
+    for (const compte of [String(id), undefined]) {
+      for (const [methode, chemin, corps] of essais) {
+        if (!compte && methode === 'DELETE') continue;   // l'acteur n'a pas rh-supprimer
+        if (!compte && chemin.endsWith('desactiver')) continue;   // ni rh-desactiver
+        const r = await fetch(url + chemin, { method: methode, headers: { 'content-type': 'application/json', ...(compte && { 'x-compte': compte }) }, body: corps && JSON.stringify(corps) });
+        if (!compte && (corps as { statut?: string } | undefined)?.statut) continue;   // statut : refusé faute de rh-desactiver
+        assert.equal(r.status, 409, `${methode} ${chemin} ${compte ?? 'acteur'}`);
+      }
+    }
+    assert.equal((await prisma.compte.findUniqueOrThrow({ where: { id: cible.id } })).gradeCle, 'zz-test-repli-bas');
+    const apres = await prisma.employe.findUniqueOrThrow({ where: { id: fiche.id } });
+    assert.deepEqual([apres.statut, apres.discordId], ['actif', PERSONNE]);
+    // sans rôle plus haut, rien ne change : le départ reste permis sans « comptes »
+    await prisma.compte.update({ where: { id: cible.id }, data: { gradeCle: null, rolesDiscord: [] } });
+    const r = await fetch(`${url}/api/rh/employes/${fiche.id}/desactiver`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-compte': String(id) }, body: '{}' });
+    assert.equal(r.status, 200);
+  } finally {
+    const fiches = await prisma.employe.findMany({ where: { idUnique: { in: ['zz-test-8', 'zz-test-9'] } }, select: { id: true } });
+    await prisma.historiqueEmploye.deleteMany({ where: { employeId: { in: fiches.map(f => f.id) } } });
+    await prisma.employe.deleteMany({ where: { idUnique: { in: ['zz-test-8', 'zz-test-9'] } } });
+    await prisma.compte.deleteMany({ where: { discordId: { in: [PERSONNE, SANS, '990000000000000191'] } } });
+    await prisma.grade.deleteMany({ where: { cle: { in: [...Object.values(cles), 'zz-test-repli-bas'] } } });
+    await chargerGrades();
+  }
+});
+

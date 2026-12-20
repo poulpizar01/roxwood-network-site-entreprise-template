@@ -106,4 +106,4 @@ Puis : la permission `stocks` dans `entreprise/permissions.ts`, le routeur dans 
 
 Règles : adresses sous `/api/` (en français, au pluriel : `/api/factures/:id`) ; une garde en tête ; corps lus avec `body()` / `text()` / `entier()` ; `404` pour un identifiant inconnu (`intParam` rend `-1` pour un identifiant illisible) ; erreurs destinées à l'utilisateur en phrases ; aucune donnée renvoyée au-delà de ce que la page affiche.
 
-Une route d'envoi d'image : `...permission('x'), ...recevoirImage`, puis `await enregistrerImage('dossier', req.file)` (voir `socle/images.ts` et [stockage.md](stockage.md)). Une image refusée lève `ImageRefusee`, transformée en `400` avec son message.
+Une route d'envoi d'image : `...permission('x'), ...recevoirImage`, puis `await enregistrerImage('dossier', req.file)` (voir `socle/images.ts` et [stockage.md](stockage.md)). Une image refusée lève `ImageRefusee`, transformée en `400` avec son message. La transaction qui enregistre la clé appelle aussi `confirmerEnvoi(tx, image)` : sans lui, le site la recherche une heure plus tard dans toute la base.

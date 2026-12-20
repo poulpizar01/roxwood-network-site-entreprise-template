@@ -9,7 +9,7 @@ import type { Compte } from '../generated/prisma/client.js';
 import { prisma } from '../socle/db.js';
 import { auDessusDe, gradeDe, peutAccorder, permissionsDe } from '../socle/droits.js';
 import { botDiscordConfigure, ErreurDiscord, ID_DISCORD, posterMessage } from '../socle/discord.js';
-import { enregistrerImage, type ImageEnregistree } from '../socle/images.js';
+import { confirmerEnvoi, enregistrerImage, type ImageEnregistree } from '../socle/images.js';
 import { definirReglage, reglage } from '../socle/reglages.js';
 import { site } from '../socle/site.js';
 import type { IdentiteVerifiee } from '../socle/routes/discord-leger.js';
@@ -234,6 +234,7 @@ export async function creerCandidature(b: Record<string, unknown>, identite: Ide
       if (await tx.candidature.count({ where: { discordId: identite.id, statut: { in: ['recue', 'entretien'] } } })) {
         throw new Refus('Vous avez déjà une candidature en cours d’examen : l’équipe y répond avant que vous puissiez en envoyer une autre.', 409);
       }
+      for (const { image } of enregistrees) await confirmerEnvoi(tx, image);
       return tx.candidature.create({ data: {
         ...champs, reponses: reponses as unknown as Prisma.InputJsonValue, discordId: identite.id, pseudoDiscord: identite.pseudo.slice(0, 100),
         pieces: { create: enregistrees.map(({ piece, image }, position) => ({ libelle: piece.libelle, versFiche: piece.versFiche, cle: image.cle, url: image.url, cleMini: image.cleMini, urlMini: image.urlMini, position })) },

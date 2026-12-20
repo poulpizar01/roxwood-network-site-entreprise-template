@@ -32,7 +32,9 @@ export async function sanctionsVisibles(acteur: Compte) {
   const gerer = droitsRh(acteur).has('sanctionner');
   return lignes.map(s => {
     const e = employes.get(s.employeId)!;
-    return { ...publique(s), employeId: s.employeId, employeNom: nomComplet(e), retirable: gerer && retirableSur(acteur, e) };
+    // jamais l'auteur à l'intéressé (comme « Mon compte », routes/compte.ts) ; null : masqué, '' : compte supprimé
+    const sienne = !acteur.proprietaire && !!e.discordId && e.discordId === acteur.discordId;
+    return { ...publique(s), ...(sienne && { auteurNom: null }), employeId: s.employeId, employeNom: nomComplet(e), retirable: gerer && retirableSur(acteur, e) };
   });
 }
 

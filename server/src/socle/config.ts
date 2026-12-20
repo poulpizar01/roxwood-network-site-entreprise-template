@@ -75,6 +75,10 @@ if (folkosSso.some(Boolean) && !folkosSso.every(Boolean)) fail('FOLKOS_ID_BASE, 
 // sans iframe autorisée, la connexion IG mènerait à une page que FolkOS ne peut pas afficher
 if (folkosSso.every(Boolean) && !folkosHote) fail('FOLKOS_ID_BASE dans .env exige FOLKOS_HOTE (le site doit pouvoir s’afficher dans l’ordinateur en jeu)');
 
+// il entre dans les chemins de l'API Discord : une valeur mal recopiée couperait synchro et connexions (vide admis en dev)
+const guildId = required('DISCORD_GUILD_ID');
+if (guildId && !/^\d{15,22}$/.test(guildId)) fail(`DISCORD_GUILD_ID dans .env : « ${guildId} » n'est pas un ID de serveur Discord valide`);
+
 // racine du dépôt (index.html, gestion/, assets/…) : dist/socle/ ou src/socle/ → server/ → racine
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
@@ -92,7 +96,7 @@ export const config = {
   discord: {
     clientId: required('DISCORD_CLIENT_ID'),
     clientSecret: required('DISCORD_CLIENT_SECRET'),
-    guildId: required('DISCORD_GUILD_ID'),
+    guildId,
     // facultatif : jeton du bot qui lit la liste des rôles du serveur (page Grades, roles-discord.ts)
     botToken: (env.DISCORD_BOT_TOKEN || '').trim(),
     // « simulation » : aucun appel à Discord, réponses fictives (discord-simulation.ts), développement seulement

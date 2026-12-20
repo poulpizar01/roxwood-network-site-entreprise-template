@@ -63,7 +63,7 @@ function ligneSanction(s) {
     <span class="ligne-cellule" data-libelle="Type">${pastilleType(s.type)}</span>
     <span class="ligne-cellule" data-libelle="Date">${dateHeure(s.creeLe)}</span>
     <span class="ligne-cellule" data-libelle="Note">${s.note ? echapper(s.note) : '—'}</span>
-    <span class="ligne-cellule" data-libelle="Ajoutée par">${echapper(s.auteurNom) || 'Compte supprimé'}</span>
+    <span class="ligne-cellule" data-libelle="Ajoutée par">${s.auteurNom === null ? 'Non communiqué' : echapper(s.auteurNom) || 'Compte supprimé'}</span>
     ${actions ? `<div class="comptes-menu ligne-actions">
       <button type="button" class="comptes-menu-bouton" aria-haspopup="menu" aria-expanded="false" aria-label="Actions pour ${echapper(s.employeNom)}">${gestion.ico('points')}</button>
       <div class="comptes-menu-liste cache" role="menu">${actions}</div>

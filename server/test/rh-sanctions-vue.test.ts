@@ -48,3 +48,9 @@ test('page Sanctions : les grades sous le sien et la sienne seulement ; on ne re
   const liste = (await appel('chef', '/api/rh/sanctions')).sanctions as { note: string; retirable: boolean }[];
   assert.deepEqual(liste.filter(s => s.note.startsWith('zz-sv')).map(s => [s.note, s.retirable]).sort(), [['zz-sv-agent', true], ['zz-sv-soi', false]]);
 });
+
+test('page Sanctions : l’intéressé ne lit pas l’auteur de ses propres sanctions', async () => {
+  const liste = (await appel('chef', '/api/rh/sanctions')).sanctions as { note: string; auteurNom: string | null }[];
+  assert.equal(liste.find(s => s.note === 'zz-sv-soi')?.auteurNom, null);
+  assert.equal(liste.find(s => s.note === 'zz-sv-agent')?.auteurNom, '');
+});

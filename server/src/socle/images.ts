@@ -2,7 +2,8 @@
 // Une route d'envoi de l'entreprise s'écrit :
 //   router.post('/api/articles/:id/photo', ...permission('catalogue'), ...recevoirImage, async (req, res) => {
 //     const image = await enregistrerImage('articles', req.file);   // { cle, url, cleMini, urlMini, largeur, hauteur }
-//     … enregistrer les quatre premiers champs en base ; à la suppression : retirerImage(image)
+//     … enregistrer les quatre premiers champs en base et, dans la même transaction, confirmerEnvoi(tx, image) ;
+//     à la suppression : retirerImage(image)
 //   });
 // Seul un fichier envoyé au site entre sur le stockage. Dans l'ordinateur en jeu, une image donnée par son adresse est
 // d'abord rendue au navigateur (routes/image-lien.ts), puis envoyée comme un fichier : ces routes ne changent pas.
@@ -15,6 +16,7 @@ import sharp, { type Metadata } from 'sharp';
 import { limits } from './limites.js';
 import { storage } from './storage.js';
 import { prisma } from './db.js';
+import type { Prisma } from '../generated/prisma/client.js';
 
 // à garder sous le plafond mémoire du conteneur (APP_MEMORY)
 const MAX_PIXELS = 25_000_000;
@@ -146,7 +148,8 @@ async function traiter(dossier: string, fichier: Express.Multer.File, creneau: C
     const url = await storage.put(cle, grande.data);
     const urlMini = await storage.put(cleMini, mini);
     // la ligne reste : l'appelant n'a pas encore enregistré la clé, et un arrêt du processus entre les deux laisserait un
-    // fichier orphelin sans trace. La purge (une heure plus tard) l'efface si une table référence la clé, sinon supprime le fichier.
+    // fichier orphelin sans trace. L'appelant l'efface avec son écriture (confirmerEnvoi) ; restée là une heure, la purge
+    // l'efface si une table référence la clé, sinon supprime le fichier.
     return { cle, url, cleMini, urlMini, largeur: grande.info.width, hauteur: grande.info.height };
   } catch (e) {
     await nettoyerEnvoi(aNettoyer).catch(() => {}); // la tâche réessaie si le stockage ne répond pas
@@ -160,8 +163,11 @@ async function nettoyerEnvoi(image: { cle: string; cleMini: string; local: boole
   await Promise.all([storage.remove(image.cle, adresse), storage.remove(image.cleMini, adresse)]);
   await prisma.imageEnvoiInacheve.deleteMany({ where: { cle: image.cle } });
 }
+// À appeler dans la transaction qui enregistre la clé : le suivi devient inutile, et la purge n'a pas à la chercher.
+export const confirmerEnvoi = (db: Pick<Prisma.TransactionClient, 'imageEnvoiInacheve'>, image: { cle: string }) =>
+  db.imageEnvoiInacheve.deleteMany({ where: { cle: image.cle } });
 // Une table (hors suivi des envois et des retraits) contient-elle la clé, seule ou dans une adresse ou un JSON ?
-// shortcut: parcourt toutes les colonnes texte/json, une fois par envoi (≤ 20 par passe) ; à indexer si les tables deviennent énormes.
+// shortcut: parcourt toutes les colonnes texte/json, pour les seuls envois non confirmés (≤ 20 par passe) ; à indexer si les tables deviennent énormes.
 export async function cleReferencee(cle: string): Promise<boolean> {
   const base = cle.replace(/\.webp$/, '');   // la grande image ou sa miniature : une seule suffit à garder les deux fichiers
   const colonnes = await prisma.$queryRaw<{ t: string; c: string }[]>`

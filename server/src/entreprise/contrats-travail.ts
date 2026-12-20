@@ -9,7 +9,7 @@ import { prisma } from '../socle/db.js';
 import { appelBot, botDiscordConfigure, ErreurDiscord, ID_DISCORD, posterMessage } from '../socle/discord.js';
 import { gradeDe, peut, tousLesGrades } from '../socle/droits.js';
 import { actualiserGrades } from '../socle/grades-imposes.js';
-import { enregistrerImage, retirerImage, type ImageEnregistree } from '../socle/images.js';
+import { confirmerEnvoi, enregistrerImage, retirerImage, type ImageEnregistree } from '../socle/images.js';
 import type { IdentiteVerifiee } from '../socle/routes/discord-leger.js';
 import { choisirTicket, douteTicket, texteDoute, type Doute } from './agenda-regles.js';
 import { DOCUMENTS, type Champ, type Condition, type ModeleDocument } from './contrats-travail-documents.js';
@@ -205,6 +205,7 @@ export async function enregistrer(acteur: Compte, e: Employe, id: number | null,
       await retirer(tx, [cible]);
       d = await tx.documentContrat.update({ where: { id }, data });
     }
+    if (piece) await confirmerEnvoi(tx, piece);
     const quoi = action === 'signer' ? 'signé (nom écrit à la main)' : action === 'envoyer' ? 'envoyé pour signature' : id === null ? 'créé' : 'modifié';
     await consignerHistorique(tx, e.id, nomActeur, [{ type: 'contrat', texte: `${titreDe(d)} : ${quoi}` }], acteur.id);
     return d;

@@ -12,7 +12,7 @@ import { Router, type Request } from 'express';
 import { config } from '../../socle/config.js';
 import { prisma } from '../../socle/db.js';
 import { permission } from '../../socle/http.js';
-import { enregistrerImage, recevoirImage, retirerImage } from '../../socle/images.js';
+import { confirmerEnvoi, enregistrerImage, recevoirImage, retirerImage } from '../../socle/images.js';
 import { storage } from '../../socle/storage.js';
 import { Refus, traiter } from '../refus.js';
 import { viderCacheAccueil } from '../cache-accueil.js';
@@ -55,7 +55,10 @@ export function lireImage(url: string): Promise<Buffer> {
 
 // corps d'une réponse lu au plus jusqu'à max octets (jamais tout un fichier énorme en mémoire avant le contrôle)
 async function lireBorne(r: Response, max: number): Promise<Buffer> {
-  if (Number(r.headers.get('content-length') ?? 0) > max) throw new Error('image trop lourde');
+  if (Number(r.headers.get('content-length') ?? 0) > max) {
+    await r.body?.cancel().catch(() => {});
+    throw new Error('image trop lourde');
+  }
   const morceaux: Uint8Array[] = [];
   let total = 0;
   for await (const m of r.body as unknown as AsyncIterable<Uint8Array>) {
@@ -76,7 +79,10 @@ async function lireImageUneFois(url: string): Promise<Buffer> {
     if (new URL(url).origin !== new URL(config.storage.url).origin) throw new Error('adresse hors du stockage');
     // délai court (une page attend ce logo) ; pas de redirection suivie : l'origine contrôlée ci-dessus reste la seule
     const r = await fetch(url, { signal: AbortSignal.timeout(4_000), redirect: 'error', headers: { Accept: 'image/webp' } });
-    if (!r.ok) throw new Error(`stockage : HTTP ${r.status}`);
+    if (!r.ok) {
+      await r.body?.cancel().catch(() => {});
+      throw new Error(`stockage : HTTP ${r.status}`);
+    }
     octets = await lireBorne(r, OCTETS_MAX);
   }
   // jamais servi sans contrôle : seul un fichier WebP (ce que le socle enregistre) passe
@@ -160,8 +166,10 @@ export async function changerImage(cle: string, nouvelle: (Ligne & { compteId: n
       if (!(trouve as unknown[]).length) throw new Refus(table === 'service' ? 'Service introuvable.' : 'Article introuvable.', 404);
     }
     const avant = await tx.apparenceImage.findUnique({ where: { cle } });
-    if (nouvelle) await tx.apparenceImage.upsert({ where: { cle }, create: { cle, ...nouvelle }, update: nouvelle });
-    else if (avant) await tx.apparenceImage.delete({ where: { cle } });
+    if (nouvelle) {
+      await tx.apparenceImage.upsert({ where: { cle }, create: { cle, ...nouvelle }, update: nouvelle });
+      await confirmerEnvoi(tx, { cle: nouvelle.cleImage });
+    } else if (avant) await tx.apparenceImage.delete({ where: { cle } });
     if (avant) await tx.imageRetiree.create({ data: { cle: avant.cleImage, url: avant.url, cleMini: avant.cleMini, urlMini: avant.urlMini } });
   });
   reglees = null;

@@ -66,6 +66,15 @@ test('ticket resté en attente plus de 30 jours, puis accepté : ses réponses c
   assert.ok(a.reponses && a.recuLe > new Date(Date.now() - 60_000));
 });
 
+test('refusée puis acceptée de nouveau après 30 jours : les nouvelles réponses sont gardées, « Retraiter » reste possible', async () => {
+  await envoi('retour');
+  await envoi('retour', 'REJECTED');
+  await vieillir('retour', 40);
+  await envoi('retour');
+  const a = await ligne('retour');
+  assert.ok(a.reponses && a.recuLe > new Date(Date.now() - 60_000));
+});
+
 test('ID du recruteur : gardé en suspens seulement', async () => {
   assert.equal((await ligne('attente')).recruteurDiscordId, RECRUTEUR);
   await ecarter((await ligne('attente')).id);

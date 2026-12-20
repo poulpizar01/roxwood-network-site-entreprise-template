@@ -8,10 +8,11 @@ import { recrutementSiteActif } from './recrutement-mode.js';
 import { completerDepuisBot, enregistrerEmbauche, ficheActiveDe, nommerFiches } from './prime-recrutement.js';
 import crypto from 'node:crypto';
 import { Prisma, type Compte, type Employe } from '../generated/prisma/client.js';
-import type { ImageEnregistree } from '../socle/images.js';
+import { confirmerEnvoi, type ImageEnregistree } from '../socle/images.js';
 import { prisma } from '../socle/db.js';
 import { auDessusDe, estAdmin, gradeDe, peut, peutAccorder, permissionsDe, rang, tousLesGrades } from '../socle/droits.js';
 import { actualiserGrades } from '../socle/grades-imposes.js';
+import { gradeALaConnexion } from '../socle/grade-connexion.js';
 import { definirReglage, reglage } from '../socle/reglages.js';
 import type { EvenementBot } from '../socle/contrat.js';
 import { debutSemaineParis, finSemaineParis, jourParis, jourValide, normaliserPseudo, normaliserTexte, versDate, versJour } from './texte.js';
@@ -108,6 +109,7 @@ export async function changerPieceIdentite(id: number, nouvelle: ImageEnregistre
     await tx.employe.update({ where: { id }, data: nouvelle
       ? { pieceIdentiteCle: nouvelle.cle, pieceIdentiteUrl: nouvelle.url, pieceIdentiteCleMini: nouvelle.cleMini, pieceIdentiteUrlMini: nouvelle.urlMini }
       : { pieceIdentiteCle: null, pieceIdentiteUrl: null, pieceIdentiteCleMini: null, pieceIdentiteUrlMini: null } });
+    if (nouvelle) await confirmerEnvoi(tx, nouvelle);
     if (avant.pieceIdentiteCle) await tx.imageRetiree.create({ data: { cle: avant.pieceIdentiteCle, url: avant.pieceIdentiteUrl ?? '', cleMini: avant.pieceIdentiteCleMini ?? '', urlMini: avant.pieceIdentiteUrlMini ?? '' } });
     await consignerHistorique(tx, id, auteur, [{ type: 'piece', texte: texteHistorique ?? (nouvelle ? (avant.pieceIdentiteCle ? 'Pièce d’identité remplacée' : 'Pièce d’identité ajoutée') : 'Pièce d’identité retirée') }], compteId);
   });
@@ -165,7 +167,7 @@ export async function supprimerFiche(id: number): Promise<string> {
     await tx.employe.delete({ where: { id } });
     return e;
   });
-  await actualiserGrades([nom.discordId]);   // son compte retombe sur son rôle Discord
+  if (nom.statut === 'actif') await actualiserGrades([nom.discordId]);   // son compte retombe sur son rôle Discord
   return nomComplet(nom);
 }
 
@@ -337,6 +339,20 @@ export async function verifierDroitsDuCompte(acteur: Compte, discordId: string |
   }
 }
 
+// Fiche qui cesse d'imposer son grade (départ, suppression, autre ID Discord) : le compte retombe sur son rôle Discord
+// (actualiserGrades), parfois plus haut. S'il change ainsi de grade, mêmes conditions que pour un grade donné.
+export async function verifierRepli(acteur: Compte, discordId: string | null | undefined): Promise<void> {
+  if (!discordId || acteur.proprietaire) return;
+  const c = await prisma.compte.findUnique({ where: { discordId }, select: { statut: true, gradeCle: true, rolesDiscord: true } });
+  if (c?.statut !== 'valide') return;
+  const repli = gradeALaConnexion(tousLesGrades(), c.rolesDiscord, null, false).grade;
+  // seule la remontée est contrôlée : un départ qui fait perdre ou baisser le grade reste libre
+  const rang = (cle: string | null) => { const i = tousLesGrades().findIndex(g => g.cle === cle); return i < 0 ? Infinity : i; };
+  if (rang(repli) >= rang(c.gradeCle)) return;
+  if (!peut(acteur, 'comptes')) throw new Refus('Sans cette fiche, le compte relié remonterait au grade de son rôle Discord. Il faut aussi la permission « Gérer les comptes ».', 409);
+  if (!auDessusDe(acteur, repli)) throw new Refus('Sans cette fiche, le compte relié reprendrait le grade de son rôle Discord, égal ou supérieur au vôtre : demandez à un supérieur, ou retirez d’abord ce rôle dans Discord.', 409);
+}
+
 // unicité (ID Unique sans casse, ID Discord, pseudo) : message clair avant l'écriture ; la base garantit le reste
 export async function verifierUnicite(c: Champs, idExclu = 0, tx: Prisma.TransactionClient = prisma): Promise<void> {
   const verifs: [unknown, Prisma.EmployeWhereInput, string][] = [
@@ -483,15 +499,18 @@ async function creerDepuisCandidature(c: Candidature): Promise<Resultat> {
 // n'est plus jamais modifié. `quand` : date de l'événement du bot appliqué (absente pour une action dans le site).
 async function consigner(c: Candidature, r: Resultat, quand?: Date | null, depuis: string[] = EN_SUSPENS) {
   // `recuLe` date les deux durées de conservation : ni un renvoi du bot ni « Retraiter » ne la repoussent. Seule exception,
-  // un ticket connu en attente ou refusé mais jamais accepté (`accepteLe` vide) : ses réponses arrivent maintenant
-  const deja = await prisma.arriveeBot.findUnique({ where: { ticketId: c.ticketId }, select: { accepteLe: true, recuLe: true } });
-  const perimees = !!deja?.accepteLe && deja.recuLe < limiteReponses();
+  // un ticket jamais accepté (`accepteLe` vide), ou
+  // remis en attente ou refusé depuis : ses réponses arrivent maintenant
+  const deja = await prisma.arriveeBot.findUnique({ where: { ticketId: c.ticketId }, select: { accepteLe: true, recuLe: true, resultat: true } });
+  // acceptée de nouveau après un refus ou un retour en entretien (`ecartee`, réponses alors effacées) : nouvelle acceptation
+  const nouvelle = !!deja && (!deja.accepteLe || deja.resultat === 'ecartee');
+  const perimees = !!deja && !nouvelle && deja.recuLe < limiteReponses();
   // l'ID du recruteur et les réponses ne servent qu'à « Retraiter » : gardés pour un ticket en suspens seulement
   const enSuspens = EN_SUSPENS.includes(r.resultat);
   const data = {
     discordId: c.discordId, nomRecu: c.nomRecu, recruteurDiscordId: enSuspens ? c.recruteurDiscordId : '', resultat: r.resultat, motif: r.motif.slice(0, 400), employeId: r.employeId ?? null,
     reponses: enSuspens && !perimees ? (c.reponses as unknown as Prisma.InputJsonValue) : Prisma.DbNull, accepteLe: c.accepteLe,
-    ...(deja && !deja.accepteLe && { recuLe: new Date() }),
+    ...(nouvelle && { recuLe: new Date() }),
     ...(quand && { evenementLe: quand }),
   };
   await prisma.arriveeBot.upsert({ where: { ticketId: c.ticketId }, create: { ticketId: c.ticketId, ...data }, update: {} });
