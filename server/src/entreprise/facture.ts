@@ -27,6 +27,8 @@ import { exigerSemainesOuvertes, semaineDe, verrouSemaine } from './verrou-semai
 
 const texte = (v: unknown, max: number) => String(v ?? '').trim().slice(0, max);
 const entier = (v: unknown): number => { const n = Math.round(Number(v)); return Number.isFinite(n) ? n : 0; };
+// taux de taxe d'un paiement en jeu : décimal (7,5 %), gardé à deux chiffres après la virgule
+const taux = (v: unknown): number => { const n = Math.round(Number(v) * 100) / 100; return Number.isFinite(n) ? n : 0; };
 
 // ---------- envoi d'une facture sur Discord : dans le salon du contrat seulement ----------
 // Une facture liée à un contrat (créée depuis son échéancier) utilise le salon posé sur le contrat ; une facture sans
@@ -85,10 +87,20 @@ export class SalonRequis extends Refus {}
 type DocumentEnvoye = { contratId: number | null; demandeId: number | null; details?: unknown };
 // salon du client Discord, vérifié et recréé au besoin (salon-dossier.ts) ; null : il ne peut pas y en avoir (bot absent,
 // catégorie non réglée ou refusée par Discord). Une panne de Discord se dit comme telle : un salon saisi n'y changerait rien.
+// Ouvrir le salon enchaîne plusieurs appels Discord, derrière les tâches en cours du même client : on n'attend pas jusqu'à
+// la coupure de nginx (60 s), après laquelle l'envoi continuerait et un second clic enverrait deux messages. La création se
+// poursuit : l'envoi suivant trouve le salon.
+const ATTENTE_SALON_MS = 20_000;
+async function sansTropAttendre<T>(tache: Promise<T>): Promise<T> {
+  let minuterie: NodeJS.Timeout | undefined;
+  const limite = new Promise<never>((_, refuser) => { minuterie = setTimeout(() => refuser(new Refus('Discord est lent : le salon du client n’est pas encore prêt et rien n’a été envoyé. Réessayez dans une minute.', 503)), ATTENTE_SALON_MS); });
+  try { return await Promise.race([tache, limite]); }
+  finally { clearTimeout(minuterie); }
+}
 async function salonDuClient(client: { discordId: string; pseudoDiscord: string }): Promise<string | null> {
   // sans « demandes » ni « boutique », pas de réglage de catégorie (parametres.ts) : seul un salon déjà connu peut servir
   if (!moduleActif('demandes') && !moduleActif('boutique')) return (await prisma.salonClient.findUnique({ where: { discordId: client.discordId } }))?.salonId ?? null;
-  try { return await salonClient(client.discordId, client.pseudoDiscord); }
+  try { return await sansTropAttendre(salonClient(client.discordId, client.pseudoDiscord)); }
   catch (e) {
     if (!(e instanceof ErreurDiscord)) throw e;
     if (e.statut === 0 || e.statut === 429 || e.statut >= 500) throw new Refus('Discord ne répond pas pour le moment : réessayez dans un instant.', 502);
@@ -214,8 +226,8 @@ async function factureDuJeton(jeton: string) {
 // `id` : le numéro affiché quand le devis n'en a pas (la copie figée, elle, ne le garde pas)
 export async function infoLienSignature(jeton: string) { const f = await factureDuJeton(jeton); return { ...champsDocument(f), id: f.id }; }
 
-// un devis établi pour une demande ne reçoit de réponse que de la personne qui l'a envoyée (identité Discord comparée) ; sans demande,
-// toute personne qui a le lien (comme la confirmation de lecture d'une facture)
+// un devis qui désigne un client Discord (details) ou vient d'une demande ne reçoit de réponse que de cette personne (identité
+// Discord comparée) ; sans l'un ni l'autre, de toute personne qui a le lien (comme la confirmation de lecture d'une facture)
 async function verifierDemandeur(f: { demandeId: number | null; details?: unknown }, identite: IdentiteVerifiee): Promise<void> {
   const client = clientDeDetails(f.details);
   if (client && client.discordId !== identite.id) throw new Refus('Ce devis a été établi pour une autre personne : connectez-vous avec le compte Discord auquel il a été envoyé.', 403);
@@ -229,7 +241,8 @@ const pseudoSur = (p: string) => p.replace(/[\\*_~`|>@#[\]()-]/g, c => `\\${c}`)
 
 // signature : copie figée du document + identité Discord du signataire, jeton effacé (usage unique), puis confirmation
 // dans le salon du contrat. Conditionnée au jeton encore posé : deux signatures simultanées n'en valident qu'une.
-// Un devis qui reçoit son bon pour accord devient aussitôt la facture (copie figée = le devis tel que le client l'a lu).
+// Un devis qui reçoit son bon pour accord devient aussitôt la facture, ou une commande selon le réglage « Après l'accord du
+// client » (il reste alors un devis, au statut COMMANDE). Copie figée = le devis tel que le client l'a lu.
 export async function signerFacture(jeton: string, identite: IdentiteVerifiee): Promise<{ commande?: string }> {
   const f = await factureDuJeton(jeton);
   const devis = f.nature === 'devis';
@@ -581,7 +594,7 @@ export async function recevoirFactureMonitoring(e: EvenementBot): Promise<void> 
           jobId: texte(p.jobId, 100),
           playerDiscord: discordId,
           playerName: nom,
-          taxPercent: entier(parsed.taxPercent),
+          taxPercent: taux(parsed.taxPercent),
           description: texte(p.description, 500),
         },
       },

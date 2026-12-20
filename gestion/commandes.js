@@ -82,7 +82,20 @@
         <div class="colonne-statut-cartes" data-statut="${s}">${l.length ? l.map(c => carte(c, vu)).join('') : `<p class="colonne-statut-vide">${s === 'terminee' ? 'Les commandes terminées y restent un jour, puis passent dans l’Historique.' : 'Aucune.'}</p>`}</div></div>`;
     }).join('');
     $('#nb-cours').textContent = C.filter(c => enCours(c) && c.statut !== 'terminee').length || '';
-    if (peut('commandes')) glisserColonnes('#commandes-colonnes', { carte: '.cm-carte', transitions: TRANSITIONS, surDepot: (item, _de, vers) => changer(C.find(c => c.id === Number(item.dataset.id)), vers) });
+    installerGlisser();
+  }
+
+  // Sortable (44 Ko) n'est chargé que pour un compte qui peut faire avancer les commandes
+  let sortable = null;
+  async function installerGlisser() {
+    if (!peut('commandes')) return;
+    sortable ||= new Promise(resolve => {
+      const s = document.createElement('script');
+      s.src = '/gestion/vendor/Sortable.min.js';
+      s.onload = s.onerror = () => resolve(typeof Sortable !== 'undefined');   // sans la bibliothèque, la fiche suffit
+      document.head.appendChild(s);
+    });
+    if (await sortable) glisserColonnes('#commandes-colonnes', { carte: '.cm-carte', transitions: TRANSITIONS, surDepot: (item, _de, vers) => changer(C.find(c => c.id === Number(item.dataset.id)), vers) });
   }
 
   function historique() {
@@ -144,7 +157,7 @@
         <p class="champ-aide" id="t-salon-aide">Le salon du client, partagé avec ses demandes. Dans Discord (mode développeur) : clic droit sur le salon → « Copier l’identifiant ».</p></div>` : '';
     const enEdition = modifiable && brouillon?.id === c.id;
     const articles = enEdition ? edition(c)
-      : `<div class="cm-bloc-titre"><h3>Articles</h3>${modifiable ? '<button type="button" class="btn btn-fantome btn-petit" data-modifier>Modifier</button>' : ''}</div><table class="cm-table" data-tableau-fixe><tbody>${lignes}${c.reduction ? `<tr><td class="q"></td><td>Réduction ${pourcentReduction(c)}\u00a0%</td>${colPoids('')}<td class="n">−${dollars(c.reduction)}</td></tr>` : ''}${c.reception === 'livraison' ? `<tr><td class="q"></td><td>Livraison</td>${colPoids('')}<td class="n">${c.livraison ? dollars(c.livraison) : 'offerte'}</td></tr>` : ''}<tr><td></td><td>Total</td>${colPoids(poids ? `${kg(poids.total)}${poids.sans.length ? ' au moins' : ''}` : '')}<td class="n">${dollars(c.total)}</td></tr></tbody></table>${sansPoids}${figee}`;
+      : `<div class="cm-bloc-titre"><h3>Articles</h3>${modifiable ? '<button type="button" class="btn btn-fantome btn-petit" data-modifier>Modifier</button>' : ''}</div><table class="cm-table" data-tableau-fixe><tbody>${lignes}${c.reduction ? `<tr><td class="q"></td><td>Réduction ${pourcentReduction(c)}\u00a0%</td>${colPoids('')}<td class="n">−${dollars(c.reduction)}</td></tr>` : ''}${c.reception === 'livraison' || c.livraison > 0 ? `<tr><td class="q"></td><td>Livraison</td>${colPoids('')}<td class="n">${c.livraison ? dollars(c.livraison) : 'offerte'}</td></tr>` : ''}<tr><td></td><td>Total</td>${colPoids(poids ? `${kg(poids.total)}${poids.sans.length ? ' au moins' : ''}` : '')}<td class="n">${dollars(c.total)}</td></tr></tbody></table>${sansPoids}${figee}`;
     $('#t-corps').innerHTML = `
       <section class="cm-bloc"><h3>Statut</h3>${statut}</section>
       ${c.devis ? `<section class="cm-bloc"><h3>Origine</h3><div class="cm-encadre cm-origine-devis"><p><b>Devis ${echapper(c.devis.numero || `n° ${c.devis.id}`)}</b>Prix${c.reduction ? ' et réduction repris' : ' repris'} du devis, tels qu’acceptés.</p>${peut('devis-voir') ? `<a class="btn btn-fantome" href="/gestion/facturation.html?facture=${Number(c.devis.id)}">Voir le devis</a>` : ''}</div></section>` : ''}

@@ -12,8 +12,9 @@ const ABSENCES_REFUSEES_JOURS = 30, DEVIS_CLOS_JOURS = 30;
 const AGENDA_JOURS = 365, CANDIDATURES_JOURS = 365, SERVICES_JOURS = 365, DEMANDES_JOURS = 365, AVIS_REFUSES_JOURS = 365, RELEVES_GARDES = 20;
 
 // devis refusés (pseudo Discord de qui a refusé compris) ou expirés : 30 jours après le refus ou la date de validité. Un devis
-// accepté est devenu une facture (nature « facture »), jamais touché, ou une commande (purgerCommandes) ; un devis en attente
-// sans date n'expire pas, il reste.
+// accepté est devenu une facture (nature « facture »), jamais touché ici, ou une commande : il reste alors nature « devis »,
+// statut COMMANDE, lié à elle, et ne part qu'avec elle (purgerCommandes). Ne viser ici que REFUSE et EN_ATTENTE. Un devis en
+// attente sans date n'expire pas, il reste.
 export async function purgerDevis(): Promise<number> {
   const avant = new Date(Date.now() - DEVIS_CLOS_JOURS * JOUR);
   const { count } = await prisma.facture.deleteMany({ where: { nature: 'devis', OR: [

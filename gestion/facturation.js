@@ -863,7 +863,7 @@ function transformerEnCommande(f) {
   fond.className = "modale-fond modale-compacte";
   fond.innerHTML = `<div class="modale modale-compacte" style="max-width:480px;" role="dialog" aria-modal="true" aria-labelledby="tc-titre">
     <div class="modale-entete"><h2 class="modale-titre" id="tc-titre">Transformer le devis ${echapper(numero)} en commande ?</h2><button type="button" data-non aria-label="Fermer">${gestion.ico("fermer")}</button></div>
-    <p class="tc-resume">Une commande « Reçue » est créée pour <b>${echapper(f.clientNom) || "ce client"}</b> avec ${nb > 1 ? `les ${nb} articles` : "l’article"} et les prix du devis${pc ? `, réduction de ${pc}\u00a0% comprise` : ""} : <b class="nowrap">${formaterArgentStats(f.total)}</b>.</p>
+    <p class="tc-resume">Une commande « Reçue » est créée pour <b>${echapper(f.clientNom) || "ce client"}</b> avec ${nb > 1 ? `les ${nb} articles` : "l’article"} et les prix du devis${pc ? `, réduction de ${pc}\u00a0% comprise` : ""} : <b class="nowrap" id="tc-total"></b>.</p>
     <p class="champ-aide tc-client">${f.clientDiscord ? `@${echapper(f.clientDiscord)} suivra la commande dans « Mes commandes » et reçoit un message dans son salon Discord.`
       : f.demandeId ? "Le client de la demande suivra la commande dans « Mes commandes » et reçoit un message dans son salon Discord."
       : "Client sans compte Discord (devis saisi à la main) : la commande se suivra dans la gestion seulement."}</p>
@@ -872,12 +872,16 @@ function transformerEnCommande(f) {
         <button type="button" class="segment-mode-bouton" role="radio" data-reception="retrait">Retrait sur place</button>
         <button type="button" class="segment-mode-bouton" role="radio" data-reception="livraison">Livraison</button></div></div>
     <div class="champ"><label for="tc-precision">Précision <small>facultatif</small></label><input type="text" id="tc-precision" maxlength="500" placeholder="Ex. heure de passage">
-      <p class="champ-aide">Livraison : les frais du devis (${formaterArgentStats(f.livraison)}) sont repris tels quels. Le devis passe à « Commandé » et ne peut plus devenir une facture : elle se fera depuis la commande.</p></div>
+      <p class="champ-aide">${f.livraison > 0 ? `Frais de livraison du devis (<span class="nowrap">${formaterArgentStats(f.livraison)}</span>) : comptés en livraison, retirés en retrait sur place. ` : ""}Le devis passe à « Commandé » et ne peut plus devenir une facture : elle se fera depuis la commande.</p></div>
     <p class="champ-erreur cache" id="tc-erreur" role="alert"></p>
     <button type="button" class="btn btn-or tc-creer" data-oui>Créer la commande</button>
   </div>`;
   let reception = f.livraison > 0 ? "livraison" : "retrait";
-  const choisir = () => fond.querySelectorAll("[data-reception]").forEach(b => { const actif = b.dataset.reception === reception; b.classList.toggle("actif", actif); b.setAttribute("aria-checked", String(actif)); });
+  // le total annoncé est celui de la commande créée : sans frais de livraison en retrait (creerCommandeDepuisDevis)
+  const choisir = () => {
+    fond.querySelectorAll("[data-reception]").forEach(b => { const actif = b.dataset.reception === reception; b.classList.toggle("actif", actif); b.setAttribute("aria-checked", String(actif)); });
+    fond.querySelector("#tc-total").textContent = formaterArgentStats(reception === "retrait" ? f.total - f.livraison : f.total);
+  };
   const fermer = () => { document.removeEventListener("keydown", clavier, true); fond.remove(); verrouillerDefilement(false); avant?.focus?.(); };
   const clavier = e => {
     if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); fermer(); }

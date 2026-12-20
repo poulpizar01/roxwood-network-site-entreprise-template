@@ -129,3 +129,9 @@ test('facturesComptees(debut, fin) : borné à la période, même résultat que 
   assert.equal(await somme(await facturesComptees(debut, fin)), 20);
   assert.equal(await somme(await facturesComptees()), 20);
 });
+
+test('le taux de taxe d’un paiement en jeu garde ses décimales', async () => {
+  await recevoirFactureMonitoring(evenement(paiement({ logTimestamp: '2024-03-05T09:59:00.000Z' }, { payerName: 'zz-test taxe', taxPercent: 7.5 })));
+  const f = await prisma.facture.findFirst({ where: { clientNom: 'zz-test taxe' } });
+  assert.equal((f?.details as { taxPercent?: number }).taxPercent, 7.5);
+});

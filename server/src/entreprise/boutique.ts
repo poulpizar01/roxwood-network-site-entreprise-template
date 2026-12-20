@@ -93,6 +93,8 @@ export function calculerCommande(demandees: unknown, catalogue: ArticleCatalogue
   });
   const sousTotal = lignes.reduce((t, l) => t + l.prix * l.quantite, 0);
   const livraison = fraisLivraison(sousTotal, reception, r);
+  // colonnes entières : au-delà, l'écriture échouerait en 500
+  if (sousTotal + livraison > 2_147_483_647) throw new Refus('Le total de la commande dépasse 2 147 483 647 $ : réduisez les quantités.');
   return { lignes, sousTotal, livraison, total: sousTotal + livraison };
 }
 
@@ -329,11 +331,14 @@ export function lignesDeDevis(details: unknown): LigneCommande[] | null {
 
 type DevisSource = { id: number; numeroFacture: string; clientNom: string; sousTotal: number; livraison: number; reduction: number; total: number };
 export async function creerCommandeDepuisDevis(tx: Prisma.TransactionClient, devis: DevisSource, lignes: LigneCommande[], o: { client: ClientDiscord | null; reception?: 'retrait' | 'livraison'; precision?: string; compteId: number | null; journal: string }) {
+  // en retrait sur place, aucun frais de livraison : ceux du devis sortent de la commande (et donc de sa facture)
+  const mode = o.reception ?? (devis.livraison > 0 ? 'livraison' : 'retrait');
+  const livraison = mode === 'retrait' ? 0 : devis.livraison;
   return tx.commande.create({
     data: {
       origine: 'devis', devisId: devis.id, saisieParId: o.compteId, discordId: o.client?.discordId ?? null, pseudoDiscord: o.client?.pseudo ?? null,
-      nom: (devis.clientNom || o.client?.pseudo || 'Client').slice(0, 80), reception: o.reception ?? (devis.livraison > 0 ? 'livraison' : 'retrait'), precision: o.precision ?? '',
-      lignes, sousTotal: devis.sousTotal, reduction: devis.reduction, livraison: devis.livraison, total: devis.total,
+      nom: (devis.clientNom || o.client?.pseudo || 'Client').slice(0, 80), reception: mode, precision: o.precision ?? '',
+      lignes, sousTotal: devis.sousTotal, reduction: devis.reduction, livraison, total: devis.total - devis.livraison + livraison,
       journal: [entreeJournal(o.journal)],
     },
   });
@@ -518,7 +523,7 @@ async function fichesDesComptes(ids: number[]): Promise<Map<number, number>> {
   return new Map(comptes.flatMap(c => { const f = fiches.find(x => x.discordId === c.discordId); return f ? [[c.id, f.id] as const] : []; }));
 }
 export async function emetteursPossibles() {
-  const fiches = await prisma.employe.findMany({ where: { statut: 'actif' }, orderBy: [{ prenom: 'asc' }, { nom: 'asc' }], select: { id: true, prenom: true, nom: true } });
+  const fiches = await prisma.employe.findMany({ where: { statut: 'actif', discordId: { not: null } }, orderBy: [{ prenom: 'asc' }, { nom: 'asc' }], select: { id: true, prenom: true, nom: true } });
   return fiches.map(f => ({ id: f.id, nom: `${f.prenom} ${f.nom}` }));
 }
 export const commissionPourcent = () => tauxCommission() / 10;

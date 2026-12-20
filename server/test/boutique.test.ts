@@ -3,7 +3,7 @@
 // pas à l'écran.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { detailsClient, calculerCommande, etapesClient, fraisLivraison, lignesModifiees, memeSaisie, messageCommande, pseudoClient, reductionProportionnelle } from '../src/entreprise/boutique.js';
+import { creerCommandeDepuisDevis, detailsClient, calculerCommande, etapesClient, fraisLivraison, lignesModifiees, memeSaisie, messageCommande, pseudoClient, reductionProportionnelle } from '../src/entreprise/boutique.js';
 
 const CATALOGUE = [
   { id: 1, nom: 'Kit de réparation', prix: 450, poidsGrammes: 2500, enBoutique: true, disponible: true },
@@ -122,4 +122,24 @@ test('pseudoClient : jamais l’identifiant Discord à la place d’un pseudo ma
   assert.equal(pseudoClient({ discordId, discordPseudo: discordId }), null);
   assert.equal(pseudoClient({ discordId, discordPseudo: 'jean' }), 'jean');
   assert.equal(pseudoClient({}), null);
+});
+
+test('calculerCommande : un total qui ne tient pas dans un entier est refusé, pas écrit', () => {
+  const cher = [{ id: 1, nom: 'Or', prix: 2_147_483_647, enBoutique: true, disponible: true }];
+  assert.equal(calculerCommande([{ id: 1, quantite: 1 }], cher, 'retrait', R).total, 2_147_483_647);
+  assert.throws(() => calculerCommande([{ id: 1, quantite: 2 }], cher, 'retrait', R), /dépasse/);
+  // la livraison compte dans la limite
+  assert.throws(() => calculerCommande([{ id: 1, quantite: 1 }], cher, 'livraison', { fraisLivraison: 1, livraisonOfferteDes: null }), /dépasse/);
+});
+
+test('devis → commande : aucun frais de livraison en retrait, ceux du devis sinon', async () => {
+  const tx = { commande: { create: async ({ data }: { data: Record<string, unknown> }) => data } } as unknown as Parameters<typeof creerCommandeDepuisDevis>[0];
+  const devis = { id: 1, numeroFacture: 'D-1', clientNom: 'Client', sousTotal: 1000, livraison: 200, reduction: 100, total: 1100 };
+  const creer = async (reception?: 'retrait' | 'livraison') => {
+    const c = await creerCommandeDepuisDevis(tx, devis, [], { client: null, reception, compteId: null, journal: 'zz' });
+    return [c.reception, c.livraison, c.total];
+  };
+  assert.deepEqual(await creer('retrait'), ['retrait', 0, 900]);
+  assert.deepEqual(await creer('livraison'), ['livraison', 200, 1100]);
+  assert.deepEqual(await creer(), ['livraison', 200, 1100]);   // accord en ligne : la réception suit le devis
 });
