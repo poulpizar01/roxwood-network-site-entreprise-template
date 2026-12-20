@@ -3570,13 +3570,13 @@ p.service-apercu-titre { margin-bottom: 8px; font-size: var(--fs-6); font-weight
 .nd-ligne label { margin: 0; text-transform: none; letter-spacing: 0; }
 .nd-ligne label i { display: none; }
 .nd-ligne label > span { display: block; }
-.nd-ligne input { width: 100%; min-height: 40px; padding: 6px 8px; border: 1px solid var(--contour-champ); border-radius: var(--radius-sm); background: var(--bg2); color: var(--text); font: inherit; }
+.nd-ligne input, .nd-ligne textarea { width: 100%; min-height: 40px; padding: 6px 8px; border: 1px solid var(--contour-champ); border-radius: var(--radius-sm); background: var(--bg2); color: var(--text); font: inherit; }
 .nd-ligne .champ-dollar input { padding-right: 26px; }
 .nd-ligne .champ-kg input { padding-right: 30px; }
 .nd-ligne .champ-dollar::after, .nd-ligne .champ-kg::after { right: 9px; font-size: var(--fs-2); }
 .nd-nom { min-width: 0; overflow-wrap: anywhere; }
 .nd-nom b { display: block; line-height: 1.25; }
-.nd-nom input.nd-libre { font-weight: 600; }
+.nd-nom textarea.nd-libre { display: block; font-weight: 600; line-height: 1.25; padding-block: 9px; resize: none; overflow: hidden; }
 /* ligne libre : sa description, saisie, prend toute la largeur ; quantité et prix passent dessous, sous leurs colonnes */
 @media (min-width: 601px) {
   .nd-ligne:not([data-article]) > .nd-nom { grid-column: 1 / -2; grid-row: 1; }

@@ -22,5 +22,5 @@ La prime reste due si la recrue part, sauf si les ressources humaines la retiren
 
 ## Corriger après la validation de la semaine
 
-La semaine validée ne change pas. Le nouveau recruteur est payé sur la première semaine ouverte, et la DOT signale le montant à récupérer auprès de l'ancien, une seule fois, dans la semaine où vous corrigez. Rien n'est retenu automatiquement.
+La semaine validée ne change pas. Le nouveau recruteur est payé sur la première semaine ouverte, et la DOT signale le montant à récupérer auprès de l'ancien, une seule fois, dans la semaine où vous corrigez. Si l'ancien redevient recruteur puis est de nouveau remplacé, la somme est signalée à nouveau, avec la date du premier signalement : vérifiez qu'elle n'a pas déjà été récupérée. Rien n'est retenu automatiquement.
 :::

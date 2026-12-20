@@ -44,6 +44,18 @@ function dessinerClient() {
 }
 
 // ---- articles ----
+// la description libre grandit avec son texte (field-sizing n'existe pas dans le navigateur du jeu) ; l'observateur couvre
+// l'affichage du tiroir et les changements de largeur
+function ndHauteur(t) {
+  t.style.height = "auto";
+  t.style.height = `${t.scrollHeight + t.offsetHeight - t.clientHeight}px`;
+}
+const ND_LARGEURS = new WeakMap();
+const ND_HAUTEURS = new ResizeObserver(entrees => entrees.forEach(({ target }) => {
+  if (ND_LARGEURS.get(target) === target.offsetWidth) return;
+  ND_LARGEURS.set(target, target.offsetWidth);
+  requestAnimationFrame(() => ndHauteur(target));
+}));
 function ndLigne(a) {
   const li = document.createElement("li");
   li.className = "nd-ligne";
@@ -52,11 +64,13 @@ function ndLigne(a) {
   const prix = Number(a.unitPrice) || 0;
   const origine = !a.articleId ? "ligne libre" : cat && cat.prix !== prix ? `${formaterArgentStats(cat.prix)} au catalogue` : "catalogue";
   const nom = a.name || "";
-  li.innerHTML = `<span class="nd-nom">${a.articleId ? `<b>${echapper(nom)}</b>` : `<input type="text" class="nd-libre" maxlength="200" autocomplete="off" value="${echapper(nom)}" placeholder="Description" aria-label="Description de l’article">`}<small>${origine}</small></span>
+  li.innerHTML = `<span class="nd-nom">${a.articleId ? `<b>${echapper(nom)}</b>` : `<textarea class="nd-libre" rows="1" maxlength="200" autocomplete="off" placeholder="Description" aria-label="Description de l’article">${echapper(nom)}</textarea>`}<small>${origine}</small></span>
     <label><i>Quantité</i><input type="number" class="nd-qte" min="1" max="9999" step="1" value="${a.quantity > 0 ? Number(a.quantity) : 1}" aria-label="Quantité"></label>
     <label><i>Prix unitaire</i><span class="champ-dollar"><input type="number" class="nd-prix" min="0" step="1" value="${prix}" aria-label="Prix unitaire"></span></label>
     ${ND_DEVIS ? `<label><i>Poids</i><span class="champ-kg"><input type="text" inputmode="decimal" class="nd-poids" maxlength="14" autocomplete="off" value="${a.weightGrams > 0 ? String(a.weightGrams / 1000).replace(".", ",") : ""}" placeholder="—" aria-label="Poids en kilos"></span></label>` : ""}
     <button type="button" class="nd-retirer" aria-label="Retirer ${echapper(nom) || "cet article"}">${ndIco("trash")}</button>`;
+  const libre = li.querySelector("textarea.nd-libre");
+  if (libre) ND_HAUTEURS.observe(libre);
   return li;
 }
 function ndRemplirLignes(articles) {
@@ -90,10 +104,16 @@ nd("nd-lignes").addEventListener("click", e => {
   ndModifie(); majSaisie();
   nd("nd-article").focus({ preventScroll: true });
 });
-nd("nd-lignes").addEventListener("input", () => majSaisie());
+nd("nd-lignes").addEventListener("input", e => {
+  if (e.target.matches("textarea.nd-libre")) {
+    if (/[\r\n]/.test(e.target.value)) e.target.value = e.target.value.replace(/[\r\n]+/g, " ");
+    ndHauteur(e.target);
+  }
+  majSaisie();
+});
 // Entrée dans une ligne : retour à la recherche (jamais l'envoi du formulaire)
 nd("facture-saisie").addEventListener("keydown", e => {
-  if (e.key === "Enter" && e.target.matches("#nd-lignes input, .nd-supplement input")) { e.preventDefault(); nd("nd-article").focus(); }
+  if (e.key === "Enter" && e.target.matches("#nd-lignes input, #nd-lignes textarea, .nd-supplement input")) { e.preventDefault(); nd("nd-article").focus(); }
 });
 
 const ndArticles = () => [...document.querySelectorAll("#nd-lignes .nd-ligne")].map(li => ({

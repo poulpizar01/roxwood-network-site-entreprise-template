@@ -76,6 +76,8 @@ test('trop-versé : né une fois, jamais redaté par les corrections suivantes',
   // semaine 2 validée, puis B → C : A reste signalé en semaine 2, seul B naît en semaine 3
   assert.deepEqual(noterTropVerses(s2, [a, b], 3, '2024-01-15'), [...s2, { recruteurId: 2, payee: '2024-01-08', signalee: '2024-01-15' }]);
   assert.deepEqual(noterTropVerses(s2, [a], 1, '2024-01-15'), s2);   // retour à A : rien de nouveau
+  // A rétabli puis remplacé à nouveau : signalé de nouveau, avec la date du premier signalement
+  assert.deepEqual(noterTropVerses(s2, [a], 2, '2024-01-22', 1), [{ recruteurId: 1, payee: s2[0].payee, signalee: '2024-01-22', dejaSignalee: '2024-01-08' }]);
 });
 
 test('prime désactivée : rien n’est enregistré, et l’activer ne paie pas le passé', async () => {

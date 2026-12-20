@@ -331,6 +331,8 @@ $c('tiroir-contrat').addEventListener('click', async e => {
 });
 
 // facturer : une facture par échéance due (le serveur revérifie, jamais deux fois la même période)
+// dans le tiroir s'il est resté ouvert sur ce contrat : la page est cachée derrière
+const direErreur = (c, texte) => gestion.message(CONTRAT_OUVERT === c.id ? 'zone-message-tiroir-contrat' : 'zone-message-contrats', texte);
 async function facturerContrat(c) {
   const a = c.aFacturer, p = PERIODES[c.periodicite];
   if (!a || !c.echeancierId) return;
@@ -343,8 +345,7 @@ async function facturerContrat(c) {
   } catch (e) {
     // arrêt possible après une partie des factures : la fiche est relue avant le message (le rechargement l'efface)
     await chargerContrats();
-    // dans le tiroir s'il est resté ouvert sur ce contrat : la page est cachée derrière
-    gestion.message(CONTRAT_OUVERT === c.id ? 'zone-message-tiroir-contrat' : 'zone-message-contrats', e.message);
+    direErreur(c, e.message);
   }
 }
 
@@ -354,7 +355,7 @@ async function copierAcces(c, nouveau) {
     const copie = await copierTexte(lien);
     gestion.notifier(copie ? (nouveau ? 'Lien créé et copié ✓' : 'Lien copié ✓') : 'Lien créé, mais la copie a échoué : réessayez « Copier le lien ».');
     if (nouveau) chargerContrats();
-  } catch (e) { gestion.message('zone-message-contrats', `Impossible de créer le lien : ${e.message}`); }
+  } catch (e) { direErreur(c, `Impossible de créer le lien : ${e.message}`); }
 }
 async function revoquerAcces(c) {
   if (!await gestion.confirmer('Le lien actuel ne fonctionnera plus. Vous pourrez en créer un nouveau, à transmettre au client.', 'Révoquer le lien du client ?', 'Révoquer le lien', { danger: true })) return;
@@ -362,7 +363,7 @@ async function revoquerAcces(c) {
     await socle.api(`/api/contrats/${c.id}/acces`, { method: 'DELETE' });
     gestion.notifier('Lien révoqué ✓');
     chargerContrats();
-  } catch (e) { gestion.message('zone-message-contrats', e.message); }
+  } catch (e) { direErreur(c, e.message); }
 }
 async function reprendreContrat(c) {
   const p = PERIODES[c.periodicite];
@@ -371,7 +372,7 @@ async function reprendreContrat(c) {
     await socle.api(`/api/contrats/${c.id}/reprendre`, { method: 'POST', body: {} });
     gestion.notifier('Contrat repris ✓');
     chargerContrats();
-  } catch (e) { gestion.message('zone-message-contrats', e.message); }
+  } catch (e) { direErreur(c, e.message); }
 }
 async function supprimerContrat(c) {
   if (!await gestion.confirmer(`Le contrat, sa liste de bénéficiaires et le lien du client sont effacés. Les factures déjà émises restent dans Facturation. Pour simplement l’arrêter, utilisez « Mettre fin au contrat ».`, `Supprimer le contrat avec ${c.partenaire} ?`, 'Supprimer le contrat', { danger: true })) return;
@@ -380,7 +381,7 @@ async function supprimerContrat(c) {
     fermerTiroir();
     gestion.notifier('Contrat supprimé ✓');
     chargerContrats();
-  } catch (err) { gestion.message('zone-message-contrats', err.message); }
+  } catch (err) { direErreur(c, err.message); }
 }
 
 // ---- mettre fin : à la fin de la période en cours (préavis habituel) ou aujourd'hui ----

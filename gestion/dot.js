@@ -214,7 +214,7 @@ function afficherRecrutementARecuperer(liste) {
   if (!liste.length) return;
   const total = liste.reduce((s, x) => s + x.montant, 0), n = liste.length;
   document.getElementById("dot-recrutement-recuperer-titre").textContent = `${n} prime${n > 1 ? "s" : ""} de recrutement à récupérer hors paie, ${formaterArgentStats(total)}`;
-  document.getElementById("dot-recrutement-recuperer-liste").innerHTML = liste.map(x => `<li><strong>${echapper(x.nom)}</strong> · ${formaterArgentStats(x.montant)} · recrue : <a href="rh.html?fiche=${x.recrueId}">${echapper(x.recrue)}</a>, payée semaine du ${dateLongue(x.semaine)}</li>`).join("");
+  document.getElementById("dot-recrutement-recuperer-liste").innerHTML = liste.map(x => `<li><strong>${echapper(x.nom)}</strong> · ${formaterArgentStats(x.montant)} · recrue : <a href="rh.html?fiche=${x.recrueId}">${echapper(x.recrue)}</a>, payée semaine du ${dateLongue(x.semaine)}${x.dejaSignalee ? ` · <strong>déjà signalée la semaine du ${dateLongue(x.dejaSignalee)} : vérifiez qu’elle n’a pas été récupérée avant de la retirer</strong>` : ""}</li>`).join("");
 }
 
 // Compte de résultat : produits, charges, impôt, affectation. Chaque ligne porte sa part du CA brut (barre fine,
