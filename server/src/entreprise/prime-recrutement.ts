@@ -96,10 +96,12 @@ export const ficheActiveDe = async (discordId: string): Promise<number | null> =
 
 type Prime = Prisma.PrimeRecrutementGetPayload<object>;
 type AgentFige = { employeId: number; nom: string; recrutements?: Ligne[] };
-/** Ce que les déclarations figées ont réellement versé pour cette embauche. */
-async function versements(db: Prisma.TransactionClient, p: Pick<Prime, 'employeId' | 'embaucheLe'>) {
-  const figees = await db.declarationDot.findMany({ where: { semaine: { gte: versDate(semaineDe(p.embaucheLe)) } }, orderBy: { semaine: 'asc' }, select: { semaine: true, salaries: true } });
-  return figees.flatMap(d => ((d.salaries as { agents?: AgentFige[] }).agents ?? []).flatMap(a => (a.recrutements ?? [])
+const declarationsDepuis = (db: Prisma.TransactionClient, embaucheLe: Date) =>
+  db.declarationDot.findMany({ where: { semaine: { gte: versDate(semaineDe(embaucheLe)) } }, orderBy: { semaine: 'asc' }, select: { semaine: true, salaries: true } });
+/** Ce que les déclarations figées ont réellement versé pour cette embauche (rien avant sa semaine). */
+function versements(figees: Awaited<ReturnType<typeof declarationsDepuis>>, p: Pick<Prime, 'employeId' | 'embaucheLe'>) {
+  const depuis = semaineDe(p.embaucheLe);
+  return figees.filter(d => versJour(d.semaine) >= depuis).flatMap(d => ((d.salaries as { agents?: AgentFige[] }).agents ?? []).flatMap(a => (a.recrutements ?? [])
     .filter(l => l.employeId === p.employeId).map(l => ({ recruteurId: a.employeId, nom: a.nom, montant: l.montant, semaine: versJour(d.semaine) }))));
 }
 
@@ -111,7 +113,7 @@ export const semaineRetenue = (actuelle: string, actuelleFigee: boolean, dejaVer
 async function appliquer(tx: Prisma.TransactionClient, p: Prime, recruteurId: number | null, sansPrime: boolean, motif: string, auteur: string, compteId?: number) {
   const actuelle = versJour(p.semaine);
   const figee = await verrouSemaine(tx, actuelle);
-  const deja = recruteurId === null ? null : (await versements(tx, p)).find(v => v.recruteurId === recruteurId)?.semaine ?? null;
+  const deja = recruteurId === null ? null : versements(await declarationsDepuis(tx, p.embaucheLe), p).find(v => v.recruteurId === recruteurId)?.semaine ?? null;
   // sans recruteur, rien à payer : la semaine reste celle connue
   const semaine = recruteurId === null ? actuelle : semaineRetenue(actuelle, figee, deja, figee && !deja ? await premiereOuverte(tx, semaineDe(new Date())) : actuelle);
   await tx.primeRecrutement.update({ where: { id: p.id }, data: { recruteurId, sansPrime, motif, semaine: versDate(semaine), corrigeLe: new Date() } });
@@ -166,14 +168,12 @@ export type RegularisationRecrutement = { recrueId: number; recrue: string; nom:
 export async function regularisationsRecrutement(iso: string): Promise<RegularisationRecrutement[]> {
   const debut = debutSemaineParis(iso);
   const corrigees = await prisma.primeRecrutement.findMany({ where: { corrigeLe: { gte: debut, lt: finSemaineParis(debut) } }, orderBy: { id: 'asc' } });
-  const sorties: RegularisationRecrutement[] = [];
-  for (const p of corrigees) {
-    const trop = (await versements(prisma, p)).filter(v => v.recruteurId !== p.recruteurId);
-    if (!trop.length) continue;
-    const recrue = await prisma.employe.findUnique({ where: { id: p.employeId }, select: { prenom: true, nom: true, idUnique: true } });
-    for (const v of trop) sorties.push({ recrueId: p.employeId, recrue: recrue ? nomFiche(recrue) : 'Fiche supprimée', nom: v.nom, montant: v.montant, semaine: v.semaine });
-  }
-  return sorties;
+  if (!corrigees.length) return [];
+  // les déclarations et les fiches sont lues une fois pour toutes les corrections, pas une fois par prime
+  const figees = await declarationsDepuis(prisma, new Date(Math.min(...corrigees.map(p => p.embaucheLe.getTime()))));
+  const trop = corrigees.flatMap(p => versements(figees, p).filter(v => v.recruteurId !== p.recruteurId).map(v => ({ ...v, recrueId: p.employeId })));
+  const noms = await nomsDesFiches([...new Set(trop.map(v => v.recrueId))]);
+  return trop.map(({ recrueId, nom, montant, semaine }) => ({ recrueId, recrue: noms.get(recrueId) ?? 'Fiche supprimée', nom, montant, semaine }));
 }
 
 export async function nomsDesFiches(ids: number[]): Promise<Map<number, string>> {

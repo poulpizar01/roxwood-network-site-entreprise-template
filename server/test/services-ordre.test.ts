@@ -51,6 +51,19 @@ test('une fiche inactive reliée à l’ID Discord n’est pas créditée des he
   assert.equal(s!.employeId, null);
 });
 
+test('rattachement par le seul nom en jeu : noté une fois dans l’historique de la fiche', async () => {
+  const d = '900000000000000928';
+  const f = await prisma.employe.create({ data: { idUnique: 'zz-test-duty-nom', idUniqueNormalise: 'zz-test-duty-nom', prenom: 'zz-test', nom: 'parnom', gradeCle: 'zz-test', dateArrivee: new Date('2026-01-05T00:00:00Z') } });
+  const parNom = (direction: 'in' | 'out', t: string) => ({ ...duty(d, direction, t) as object, payload: { playerDiscord: d, playerName: 'zz-test parnom', logTimestamp: t, parsed: { direction } } }) as never;
+  await recevoirDuty(parNom('in', min(90)));
+  await recevoirDuty(parNom('out', min(60)));
+  await recevoirDuty(parNom('in', min(30)));
+  assert.equal((await lignes(d))[0]!.employeId, f.id);
+  const h = await prisma.historiqueEmploye.findMany({ where: { employeId: f.id } });
+  assert.equal(h.length, 1); assert.match(h[0]!.texte, /seul nom en jeu.*900000000000000928/);
+  await prisma.historiqueEmploye.deleteMany({ where: { employeId: f.id } });
+});
+
 test('la vraie fin remplace une fin saisie à la main : plus tôt, ou une heure après au plus', async () => {
   const manuel = async (discordId: string, debut: number, finManuelle: number) => {
     await prisma.service.create({ data: { serviceId: `zz-test-${discordId}`, employeNom: 'zz-test', discordId, debut: new Date(min(debut)), fin: new Date(min(finManuelle)), finSource: 'manuel' } });

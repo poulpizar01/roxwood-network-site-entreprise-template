@@ -11,10 +11,11 @@
 //   - même événement renvoyé par le bot : sans effet (identifiant tiré de la personne et de l'heure).
 // Seuls les événements signés du bot arrivent ici (socle/routes/webhooks.ts) ; leur contenu est revérifié (services-duty.ts).
 import type { EvenementBot } from '../socle/contrat.js';
+import type { Prisma } from '../generated/prisma/client.js';
 import { prisma } from '../socle/db.js';
 import { parisVersDate } from './agenda-regles.js';
 import { Refus } from './refus.js';
-import { nomComplet, verifierHierarchie } from './rh.js';
+import { consignerHistorique, nomComplet, verifierHierarchie } from './rh.js';
 import { lireDuty, normaliser, type EvenementDuty } from './services-duty.js';
 import { debutSemaineParis, finSemaineParis, jourParis, versDate, versJour } from './texte.js';
 import { semaineDe, verrouSemaine } from './verrou-semaine.js';
@@ -28,6 +29,15 @@ export function trouverFiche(employes: (Fiche & { statut?: string })[], ev: Even
   if (!nom) return null;
   const f = employes.filter(e => e.statut === 'actif' && !e.discordId && normaliser(`${e.prenom} ${e.nom}`) === nom);
   return f.length === 1 ? f[0]! : null;
+}
+
+// Fiche trouvée par le seul nom en jeu : ses heures seront payées alors que rien ne la relie au compte Discord du journal.
+// Noté dans son historique, une fois par compte, pour que RH le vérifie.
+async function consignerParNom(tx: Prisma.TransactionClient, fiche: Fiche | null, discordId: string): Promise<void> {
+  if (!fiche || fiche.discordId === discordId) return;
+  const texte = `Service rattaché à cette fiche d’après le seul nom en jeu (compte Discord ${discordId}) : vérifiez, puis renseignez l’ID Discord de la fiche.`;
+  if (await tx.historiqueEmploye.count({ where: { employeId: fiche.id, texte } })) return;
+  await consignerHistorique(tx, fiche.id, 'Bot Discord', [{ type: 'service', texte }]);
 }
 
 // Le bot rejoue ses envois en échec dans le désordre (après une coupure du site) : chaque événement est remis à sa place
@@ -54,6 +64,7 @@ async function enregistrer(ev: EvenementDuty, fiche: Fiche | null): Promise<void
       });
       // une prise plus tardive est déjà arrivée : ce service s'arrête au plus tard à elle (une vraie fin reçue ensuite corrige)
       const suivante = await tx.service.findFirst({ where: { ...personne, debut: { gt: ev.instant } }, orderBy: { debut: 'asc' } });
+      await consignerParNom(tx, fiche, ev.discordId);
       await tx.service.create({
         data: {
           serviceId: ev.serviceId, employeNom: nom, discordId: ev.discordId, employeId: fiche?.id ?? null, debut: ev.instant,
@@ -75,6 +86,7 @@ async function enregistrer(ev: EvenementDuty, fiche: Fiche | null): Promise<void
       return;
     }
     if (await tx.service.findFirst({ where: { ...personne, fin: ev.instant, finSource: 'bot' } })) return;   // même fin renvoyée
+    await consignerParNom(tx, fiche, ev.discordId);
     await tx.service.create({ data: { serviceId: `${ev.serviceId}-fin`, employeNom: nom, discordId: ev.discordId, employeId: fiche?.id ?? null, debut: ev.instant, fin: ev.instant, causeFin: 'Fin de service', finSource: 'bot', anomalie: 'fin_sans_debut' } });
   });
 }

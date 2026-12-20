@@ -45,7 +45,7 @@ const declarees: Permission[] = [
   { cle: 'contrats-beneficiaires', domaine: 'Contrats', libelle: 'Consulter les bénéficiaires', description: 'Vérifier qui est couvert par un contrat client en cours, sans voir les montants ni gérer les contrats' },
   // Quota (module « quota ») : la page se consulte avec rh-voir ; les ventes à la main et les réglages sont à part
   { cle: 'ventes', domaine: 'Quota', libelle: 'Gérer les ventes', description: 'Ajouter à la main une vente que le jeu n’a pas transmise, la modifier ou la supprimer, et choisir l’employé d’un vendeur non reconnu ; jamais pour un grade égal ou supérieur, ni les siennes (sauf administrateur)', requiert: ['rh-voir'] },
-  { cle: 'quota-parametrer', domaine: 'Quota', libelle: 'Régler le quota', description: 'Tenir la liste des produits vendus en run et les objectifs de toute l’équipe', requiert: ['rh-voir'] },
+  { cle: 'quota-parametrer', domaine: 'Quota', libelle: 'Régler le quota', description: 'Tenir la liste des produits vendus en run et les objectifs de toute l’équipe. Changer les produits peut recompter les ventes des semaines non validées, les siennes comprises, et donc changer les primes de chacun', requiert: ['rh-voir'] },
   // Paie et DOT : chacune une lecture (« voir ») et une écriture qui l'entraîne
   { cle: 'paie-voir', domaine: 'Paie', libelle: 'Consulter la paie', description: 'Voir le salaire, le taux horaire et le quota de chaque grade, les paliers de prime, et utiliser le simulateur' },
   { cle: 'paie', domaine: 'Paie', libelle: 'Gérer la paie', description: 'Modifier le salaire, le taux horaire et le quota des grades sous le sien ; les paliers de prime communs sont réservés à l’administrateur', requiert: ['paie-voir'] },
