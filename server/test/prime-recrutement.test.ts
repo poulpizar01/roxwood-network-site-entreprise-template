@@ -10,7 +10,7 @@ import { prisma } from '../src/socle/db.js';
 import { chargerGrades } from '../src/socle/droits.js';
 import { definirReglage, reglage } from '../src/socle/reglages.js';
 import { construireEtVerrouiller, fichesPaiePubliees, publierFichesPaie, resumeDot, salariesDot, semaineCourante } from '../src/entreprise/dot.js';
-import { attribuer, CLE_PRIME_RECRUTEMENT, lireMontant, primeDe, regularisationsRecrutement, sansRecruteur, semaineRetenue } from '../src/entreprise/prime-recrutement.js';
+import { attribuer, CLE_PRIME_RECRUTEMENT, lireMontant, noterTropVerses, primeDe, regularisationsRecrutement, sansRecruteur, semaineRetenue } from '../src/entreprise/prime-recrutement.js';
 import { CLE_MODE } from '../src/entreprise/recrutement-mode.js';
 import { historiqueDe, recevoirCandidature, REGLAGES_BOT, supprimerFiche } from '../src/entreprise/rh.js';
 import { versDate } from '../src/entreprise/texte.js';
@@ -67,6 +67,15 @@ test('montant saisi et semaine retenue', () => {
   assert.equal(semaineRetenue('2024-01-01', false, null, '2024-02-05'), '2024-01-01');
   assert.equal(semaineRetenue('2024-01-01', true, null, '2024-02-05'), '2024-02-05');
   assert.equal(semaineRetenue('2024-02-05', true, '2024-01-01', '2024-03-04'), '2024-01-01');   // déjà payé : jamais deux fois
+});
+
+test('trop-versé : né une fois, jamais redaté par les corrections suivantes', () => {
+  const a = { recruteurId: 1, semaine: '2024-01-01' }, b = { recruteurId: 2, semaine: '2024-01-08' };
+  const s2 = noterTropVerses([], [a], 2, '2024-01-08');   // A payé en semaine 1, la prime passe à B
+  assert.deepEqual(s2, [{ recruteurId: 1, payee: '2024-01-01', signalee: '2024-01-08' }]);
+  // semaine 2 validée, puis B → C : A reste signalé en semaine 2, seul B naît en semaine 3
+  assert.deepEqual(noterTropVerses(s2, [a, b], 3, '2024-01-15'), [...s2, { recruteurId: 2, payee: '2024-01-08', signalee: '2024-01-15' }]);
+  assert.deepEqual(noterTropVerses(s2, [a], 1, '2024-01-15'), s2);   // retour à A : rien de nouveau
 });
 
 test('prime désactivée : rien n’est enregistré, et l’activer ne paie pas le passé', async () => {
@@ -151,6 +160,13 @@ test('semaine validée : fiche figée, correction payée plus tard, trop-versé 
   assert.deepEqual((await regularisationsRecrutement(semaine)).map(r => r.montant), [500]);
   await attribuer(compteDir, id, { recruteurId: camille, sansPrime: false, motif: 'Finalement non' });
   assert.equal((await primeDe(id))!.semaine, semaine, 'déjà payée : pas une seconde fois');
+  assert.deepEqual(await regularisationsRecrutement(semaine), []);
+  await attribuer(compteDir, id, { recruteurId: hugo, sansPrime: false, motif: 'Si, Hugo' });
+  assert.deepEqual((await regularisationsRecrutement(semaine)).map(r => r.montant), [500], 'une seule ligne, pas une par correction');
+  // la même correction, datée d'une semaine passée : une nouvelle correction ne la fait pas réapparaître ici
+  const p = await prisma.primeRecrutement.findUniqueOrThrow({ where: { employeId: id } });
+  await prisma.primeRecrutement.update({ where: { id: p.id }, data: { tropVerses: (p.tropVerses as object[]).map(t => ({ ...t, signalee: '2024-01-01' })) } });
+  await attribuer(compteDir, id, { recruteurId: null, sansPrime: true, motif: 'Plus personne' });
   assert.deepEqual(await regularisationsRecrutement(semaine), []);
 });
 

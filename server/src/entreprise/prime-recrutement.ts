@@ -110,13 +110,22 @@ function versements(figees: Awaited<ReturnType<typeof declarationsDepuis>>, p: P
 export const semaineRetenue = (actuelle: string, actuelleFigee: boolean, dejaVersee: string | null, ouverte: string): string =>
   dejaVersee ?? (actuelleFigee ? ouverte : actuelle);
 
+// Trop-versé : un paiement figé (recruteur, semaine payée) et la semaine de la correction qui l'a fait naître. Sans nom ni
+// montant : la déclaration figée les porte.
+export type TropVerse = { recruteurId: number; payee: string; signalee: string };
+const memeVersement = (t: TropVerse, v: { recruteurId: number; semaine: string }) => t.recruteurId === v.recruteurId && t.payee === v.semaine;
+/** Traces après une correction : un versement n'est signalé qu'une fois, les corrections suivantes ne le redatent pas. Pure (testée). */
+export const noterTropVerses = (traces: TropVerse[], verses: { recruteurId: number; semaine: string }[], recruteurId: number | null, signalee: string): TropVerse[] =>
+  verses.reduce((liste, v) => v.recruteurId === recruteurId || liste.some(t => memeVersement(t, v)) ? liste : [...liste, { recruteurId: v.recruteurId, payee: v.semaine, signalee }], traces);
+
 async function appliquer(tx: Prisma.TransactionClient, p: Prime, recruteurId: number | null, sansPrime: boolean, motif: string, auteur: string, compteId?: number) {
   const actuelle = versJour(p.semaine);
   const figee = await verrouSemaine(tx, actuelle);
-  const deja = recruteurId === null ? null : versements(await declarationsDepuis(tx, p.embaucheLe), p).find(v => v.recruteurId === recruteurId)?.semaine ?? null;
+  const verses = versements(await declarationsDepuis(tx, p.embaucheLe), p);
+  const deja = verses.find(v => v.recruteurId === recruteurId)?.semaine ?? null;
   // sans recruteur, rien à payer : la semaine reste celle connue
   const semaine = recruteurId === null ? actuelle : semaineRetenue(actuelle, figee, deja, figee && !deja ? await premiereOuverte(tx, semaineDe(new Date())) : actuelle);
-  await tx.primeRecrutement.update({ where: { id: p.id }, data: { recruteurId, sansPrime, motif, semaine: versDate(semaine), corrigeLe: new Date() } });
+  await tx.primeRecrutement.update({ where: { id: p.id }, data: { recruteurId, sansPrime, motif, semaine: versDate(semaine), corrigeLe: new Date(), tropVerses: noterTropVerses(p.tropVerses as TropVerse[], verses, recruteurId, semaineDe(new Date())) } });
   await tracer(tx, p.employeId, auteur, `${recruteurId !== null ? `Recruteur : ${refFiche(recruteurId)}, prime de ${dollars(p.montant)}` : sansPrime ? 'Sans prime de recrutement' : 'Recruteur retiré, à attribuer'}${motif ? `. Motif : ${motif}` : ''}`, compteId);
 }
 
@@ -164,14 +173,17 @@ export async function recrutementsSemaine(iso: string, db: Prisma.TransactionCli
 }
 
 export type RegularisationRecrutement = { recrueId: number; recrue: string; nom: string; montant: number; semaine: string };
-/** Corrections faites pendant cette semaine sur une prime déjà versée dans une semaine validée : à récupérer hors paie. */
+/** Trop-versés nés d'une correction faite pendant cette semaine : à récupérer hors paie. Masqué tant que la personne payée est de nouveau le recruteur. */
 export async function regularisationsRecrutement(iso: string): Promise<RegularisationRecrutement[]> {
   const debut = debutSemaineParis(iso);
-  const corrigees = await prisma.primeRecrutement.findMany({ where: { corrigeLe: { gte: debut, lt: finSemaineParis(debut) } }, orderBy: { id: 'asc' } });
+  const corrigees = await prisma.primeRecrutement.findMany({ where: { corrigeLe: { gte: debut } }, orderBy: { id: 'asc' } });
   if (!corrigees.length) return [];
   // les déclarations et les fiches sont lues une fois pour toutes les corrections, pas une fois par prime
   const figees = await declarationsDepuis(prisma, new Date(Math.min(...corrigees.map(p => p.embaucheLe.getTime()))));
-  const trop = corrigees.flatMap(p => versements(figees, p).filter(v => v.recruteurId !== p.recruteurId).map(v => ({ ...v, recrueId: p.employeId })));
+  // corrigeLe (dernière correction) ne sert qu'à écarter les lignes sans trace possible cette semaine
+  const trop = corrigees.flatMap(p => versements(figees, p)
+    .filter(v => v.recruteurId !== p.recruteurId && (p.tropVerses as TropVerse[]).some(t => t.signalee === iso && memeVersement(t, v)))
+    .map(v => ({ ...v, recrueId: p.employeId })));
   const noms = await nomsDesFiches([...new Set(trop.map(v => v.recrueId))]);
   return trop.map(({ recrueId, nom, montant, semaine }) => ({ recrueId, recrue: noms.get(recrueId) ?? 'Fiche supprimée', nom, montant, semaine }));
 }

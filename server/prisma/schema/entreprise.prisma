@@ -422,6 +422,7 @@ model PrimeRecrutement {
   motif       String    @default("") @db.VarChar(200)
   embaucheLe  DateTime  @map("embauche_le") @db.Timestamptz(6)
   corrigeLe   DateTime? @map("corrige_le") @db.Timestamptz(6)
+  tropVerses  Json      @default("[]") @map("trop_verses") // [{ recruteurId, payee, signalee }] : un par versement à récupérer
 
   @@index([semaine])
   @@map("primes_recrutement")
