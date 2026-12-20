@@ -108,9 +108,11 @@ function dessinerTiroir() {
   const liste = c.echeances.length
     ? `<ul class="echeancier-liste" aria-label="Échéances, de la plus ancienne à la plus récente">${c.echeances.map(e => ligneEcheance(e, c)).join('')}</ul>`
     : '<p class="champ-aide">Aucune échéance pour le moment. « Ajouter une échéance » en crée une.</p>';
+  const masquees = c.nombreEcheances - c.echeances.length;
+  const bornee = masquees > 0 ? `<p class="champ-aide">${masquees} échéance${masquees > 1 ? 's plus anciennes ou plus lointaines ne sont pas affichées' : ' plus ancienne ou plus lointaine n’est pas affichée'} ; les totaux les comptent.</p>` : '';
   const aide = c.contrat ? '<p class="champ-aide">Ces échéances suivent le contrat : changez ses dates ou son montant depuis la page Contrats. Le montant d’une échéance non facturée se corrige ici.</p>' : '';
   $c('tiroir-echeancier-corps').innerHTML = sectionTotaux(c)
-    + `<section class="tiroir-section" aria-labelledby="titre-echeances-echeancier"><h3 id="titre-echeances-echeancier">Échéances</h3>${aide}${liste}</section>`
+    + `<section class="tiroir-section" aria-labelledby="titre-echeances-echeancier"><h3 id="titre-echeances-echeancier">Échéances</h3>${aide}${bornee}${liste}</section>`
     + (c.notes ? `<section class="tiroir-section" aria-labelledby="titre-notes-echeancier"><h3 id="titre-notes-echeancier">Notes</h3><p class="contrat-notes">${echapper(c.notes)}</p></section>` : '');
   const libre = !c.contrat, facturation = c.type === 'facturation';
   // pied : ce qu'on peut faire de ce plan. Sans droit, un pied vide disparaît.
@@ -187,7 +189,7 @@ async function facturer(c) {
   if (ok) gestion.message('zone-message-tiroir-echeancier', '');
 }
 async function supprimerEcheancier(c) {
-  if (!await gestion.confirmer(`Le plan et ses ${c.echeances.length} échéance${c.echeances.length > 1 ? 's' : ''} sont supprimés.${c.type === 'paiement' ? ' La facture reste.' : ' Les factures déjà créées restent.'}`,
+  if (!await gestion.confirmer(`Le plan et ses ${c.nombreEcheances} échéance${c.nombreEcheances > 1 ? 's' : ''} sont supprimés.${c.type === 'paiement' ? ' La facture reste.' : ' Les factures déjà créées restent.'}`,
     'Supprimer cet échéancier ?', 'Supprimer l’échéancier')) return;
   if (await action(socle.api(`/api/echeanciers/${c.id}`, { method: 'DELETE' }), 'zone-message-tiroir-echeancier', 'Échéancier supprimé ✓')) fermerTiroir();
 }

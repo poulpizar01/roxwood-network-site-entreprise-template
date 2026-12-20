@@ -27,6 +27,8 @@ const AVANCE_RECONDUCTION = 12;   // échéances générées d'avance pour un co
 const ENTIER_MAX = 2_147_483_647;
 export const JOURS_MAX_CONTRAT = 3660;   // ≈ 10 ans : ancienneté et durée au-delà desquelles rien n'est généré
 const LOT_FACTURATION = 120;   // factures par transaction : bien sous son délai de 5 s
+const DELAI_REPRISE = 10 * 60e3;   // reprise d'un contrat : des milliers de périodes, une requête ou deux chacune
+const AFFICHEES = 60;   // échéances passées, et à venir, gardées dans la réponse de la liste
 
 // ---- pur : répartition d'un total en N échéances, générateur de dates ----
 // La dernière échéance absorbe l'arrondi : la somme des parts est toujours exactement égale au total.
@@ -96,6 +98,16 @@ function totaux(type: TypeEcheancier, echeances: ReturnType<typeof versEcheance>
   return { prevu, montantFacture, montantRegle, reste: echeances.filter(e => e.statut === 'a-facturer').reduce((s, e) => s + e.montant, 0) };
 }
 
+// réponse bornée (un contrat journalier gagne 365 échéances par an) : tout ce qui reste à facturer, les dernières passées
+// et les prochaines. Les totaux se calculent avant, sur la liste entière.
+function echeancesAffichees<T extends { statut: string }>(liste: T[]): T[] {
+  const gardees = new Set([
+    ...liste.filter(e => e.statut === 'facturee' || e.statut === 'payee').slice(-AFFICHEES),
+    ...liste.filter(e => e.statut === 'a-venir').slice(0, AFFICHEES),
+  ]);
+  return liste.filter(e => e.statut === 'a-facturer' || gardees.has(e));
+}
+
 export async function listerEcheanciers() {
   const aujourdhui = jourParis();
   const lignes = await prisma.echeancier.findMany({
@@ -107,7 +119,9 @@ export async function listerEcheanciers() {
   // compteId (auteur de la saisie) reste côté serveur ; `details` n'est jamais sélectionné (discordId, ticket, salon du bot)
   return lignes.map(({ echeances, compteId: _auteur, ...e }) => {
     const liste = echeances.map(x => versEcheance(e.type as TypeEcheancier, x, aujourdhui, avoirs));
-    return { ...e, echeances: liste, ...totaux(e.type as TypeEcheancier, liste), aFacturerOuARegler: liste.some(x => x.statut === 'a-facturer' || x.statut === 'a-regler') };
+    // un plan de paiement reste entier : 120 versements au plus, et la page doit voir ceux déjà réglés
+    const affichees = e.type === 'paiement' ? liste : echeancesAffichees(liste);
+    return { ...e, echeances: affichees, nombreEcheances: liste.length, ...totaux(e.type as TypeEcheancier, liste), aFacturerOuARegler: liste.some(x => x.statut === 'a-facturer' || x.statut === 'a-regler') };
   });
 }
 
@@ -479,6 +493,7 @@ export async function reprendreContratsExistants(): Promise<{ contrats: number; 
       }
       const avoirs = await facturesAvecAvoir(factures.map(f => f.id));
       const dateDebut = versJour(c.dateDebut), p = c.periodicite as Periodicite;
+      // une seule transaction (aucune période visible, donc facturable, avant d'être reliée), au délai élargi
       await prisma.$transaction(async tx => {
         await synchroniserEcheancierContrat(c, false, tx);   // crée l'échéancier et ses périodes ; relié ci-dessous
         const echeancier = await tx.echeancier.findUniqueOrThrow({ where: { contratId: c.id } });
@@ -505,7 +520,7 @@ export async function reprendreContratsExistants(): Promise<{ contrats: number; 
             }
           }
         }
-      });
+      }, { timeout: DELAI_REPRISE });
     } catch (err) { console.error(`[echeanciers] reprise du contrat ${c.id}`, err); }
   }
   return { contrats: contrats.length, liees, ignorees };

@@ -339,7 +339,11 @@ async function facturerContrat(c) {
     const { factureIds } = await socle.api(`/api/echeanciers/${c.echeancierId}/facturer`, { method: 'POST', body: { ids: [] } });
     gestion.notifier(`${pluriel(factureIds.length, 'facture créée', 'factures créées')} ✓`);
     chargerContrats();
-  } catch (e) { gestion.message('zone-message-contrats', e.message); }
+  } catch (e) {
+    // arrêt possible après une partie des factures : la fiche est relue avant le message (le rechargement l'efface)
+    await chargerContrats();
+    gestion.message('zone-message-contrats', e.message);
+  }
 }
 
 async function copierAcces(c, nouveau) {

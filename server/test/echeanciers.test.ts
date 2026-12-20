@@ -79,6 +79,34 @@ test('reprise : périodes facturées reliées, annulées et avoirs libérés, ho
   assert.deepEqual(await lignes(c.id), avantRejeu);
 });
 
+test('reprise : des milliers de périodes facturées tiennent dans la transaction du contrat, au démarrage suivant aussi', async t => {
+  const debut = ajouter(-3599);
+  const c = await nouveauContrat({ periodicite: 'journalier', dateDebut: versDate(debut) });
+  const f = await prisma.facture.create({
+    data: { source: 'manuel', numeroFacture: 'zz-test', clientNom: 'zz-test client', total: 3_600_000, statutPaiement: 'PAYEE', contratId: c.id, periodeDebut: versDate(debut), periodeFin: versDate(jourParis()) },
+  });
+  const erreurs = t.mock.method(console, 'error');   // un contrat en échec est seulement journalisé
+  await reprendreContratsExistants();
+  await reprendreContratsExistants();
+  assert.equal(erreurs.mock.callCount(), 0);
+  assert.equal(await prisma.echeance.count({ where: { factureId: f.id } }), 3600);
+});
+
+test('liste : réponse bornée aux échéances récentes et à venir, totaux sur toutes', async () => {
+  const c = await nouveauContrat({ periodicite: 'journalier', dateDebut: versDate(ajouter(-199)) });
+  await synchroniserEcheancierContrat(c);
+  const { id } = await prisma.echeancier.findUniqueOrThrow({ where: { contratId: c.id } });
+  const lire = async () => (await listerEcheanciers()).find(x => x.id === id)!;
+  assert.equal((await lire()).echeances.length, 200 + 12, 'rien de ce qui reste à facturer n’est masqué');
+  const f = await prisma.facture.create({ data: { source: 'manuel', numeroFacture: 'zz-test', clientNom: 'zz-test client', total: 200_000, statutPaiement: 'PAYEE', contratId: c.id } });
+  await prisma.echeance.updateMany({ where: { echeancierId: id, datePrevue: { lte: versDate(jourParis()) } }, data: { factureId: f.id } });
+  const l = await lire();
+  assert.equal(l.echeances.length, 60 + 12, 'les 60 dernières facturées et les 12 à venir');
+  assert.equal(l.echeances[0].datePrevue, ajouter(-59));
+  assert.equal(l.nombreEcheances, 212);
+  assert.equal(l.montantRegle, 200_000);
+});
+
 test('facturer : une facture par échéance due, jamais deux fois ; une facture annulée rouvre son échéance', async () => {
   const c = await nouveauContrat();
   await synchroniserEcheancierContrat(c);
