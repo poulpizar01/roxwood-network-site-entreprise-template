@@ -150,7 +150,6 @@
     </div>
   </div>
 
-  <script src="/gestion/vendor/Sortable.min.js"></script>
   <script>
     let moi, grades = [], permissions = [], droitsAgenda = [], edition = null, nouveauCleMatrice = null, gradeCreeEnCours = false, effectifs = null, ouvreur = null;
     // rôles du serveur Discord, lus sur Discord (vide sans DISCORD_BOT_TOKEN : l'identifiant se saisit à la main)
@@ -409,10 +408,20 @@
       afficher();
       if (focusCle) document.querySelector(`[data-cle="${CSS.escape(focusCle)}"] .grades-poignee`)?.focus();
     }
-    triable($('liste-grades'), {
-      ligne: '.grades-ligne:not(.verrouille)', poignee: '.grades-poignee',
-      surReordre: item => enregistrerOrdre([...$('liste-grades').children].map(li => li.dataset.cle), item.dataset.cle),
-    });
+    // Sortable (44 Ko) n'est chargé que si l'on a un grade à déplacer
+    let ordreInstalle = false;
+    function installerOrdre() {
+      if (ordreInstalle || !grades.some(gerable)) return;
+      ordreInstalle = true;
+      const s = document.createElement('script');
+      s.src = '/gestion/vendor/Sortable.min.js';
+      s.onload = () => triable($('liste-grades'), {
+        ligne: '.grades-ligne:not(.verrouille)', poignee: '.grades-poignee',
+        surReordre: item => enregistrerOrdre([...$('liste-grades').children].map(li => li.dataset.cle), item.dataset.cle),
+      });
+      s.onerror = () => gestion.message('zone-message', 'Le changement d’ordre des grades n’a pas pu se charger : rechargez la page.');
+      document.head.appendChild(s);
+    }
     $('liste-grades').addEventListener('click', e => {
       const b = e.target.closest('[data-ouvrir]');
       if (b) ouvrir(grades.find(g => g.cle === b.closest('[data-cle]').dataset.cle));
@@ -606,6 +615,7 @@
       ($('role-liste').closest('.d8-select-enveloppe') || $('role-liste')).classList.toggle('cache', !roles.length);
       $('role').classList.toggle('cache', !!roles.length);
       afficher();
+      installerOrdre();
     }
 
     $('nouveau').addEventListener('click', () => ouvrir(null));

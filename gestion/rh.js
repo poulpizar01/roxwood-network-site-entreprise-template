@@ -241,22 +241,33 @@ function choisirOngletFiche(nom) {
   $rh('fiche-rh-pied').classList.toggle('cache', nom === 'contrat' || !$rh('fiche-rh-pied').childElementCount);   // le contrat a ses propres boutons
   if (nom === 'contrat') contratsTravail.charger(FICHE_OUVERTE);
   $rh('employe-enregistrer')?.classList.toggle('cache', nom !== 'profil');   // l'enregistrement ne concerne que le profil
-  if (nom === 'activite') { chargerJournal(); chargerRecrutement(); }
+  if (nom === 'activite') chargerActivite();
 }
 // ---- prime de recrutement de la fiche (rh-creer) : qui l'a recrutée, corriger ou renoncer ----
-let RECRUTEMENT = null, RECRUTEMENT_FICHE = null;
-async function chargerRecrutement() {
-  const id = FICHE_OUVERTE, bloc = $rh('employe-recrutement');
-  // relu pour la même fiche (après enregistrement), le bloc reste affiché : le masquer ferait perdre le focus au bouton
-  if (id !== RECRUTEMENT_FICHE) bloc.classList.add('cache');
+let RECRUTEMENT = null, ACTIVITE_FICHE = null;
+// les deux réponses sont attendues puis affichées d'un coup : l'une arrivant après l'autre la pousserait
+async function chargerActivite() {
+  const id = FICHE_OUVERTE, attente = $rh('employe-activite-attente'), journal = $rh('employe-journal').closest('section');
+  // relu pour la même fiche (après enregistrement), tout reste affiché : le masquer ferait perdre le focus au bouton
+  if (id !== ACTIVITE_FICHE) { $rh('employe-recrutement').classList.add('cache'); journal.classList.add('cache'); attente.classList.remove('cache'); }
   gestion.message('zone-message-recruteur', '');
-  if (!id || !aDroitRh('creer')) return;
+  const dessins = await Promise.all([lireRecrutement(id), lireJournal(id)]);
+  if (id !== FICHE_OUVERTE) return;   // une autre fiche s'est ouverte pendant les requêtes
+  dessins.forEach(dessiner => dessiner());
+  attente.classList.add('cache'); journal.classList.remove('cache');
+  ACTIVITE_FICHE = id;
+}
+// chaque lecture rend la fonction qui l'affiche
+async function lireRecrutement(id) {
+  const bloc = $rh('employe-recrutement'), masquer = () => bloc.classList.add('cache');
+  if (!id || !aDroitRh('creer')) return masquer;
   let r;
-  try { r = await socle.api(`/api/rh/employes/${id}/recrutement`); } catch { bloc.classList.add('cache'); return; }
-  const p = r.recrutement;
-  if (id !== FICHE_OUVERTE) return;
-  if (!p) { bloc.classList.add('cache'); return; }
-  RECRUTEMENT = p; RECRUTEMENT_FICHE = id;
+  try { r = await socle.api(`/api/rh/employes/${id}/recrutement`); } catch { return masquer; }
+  return r.recrutement ? () => dessinerRecrutement(r) : masquer;
+}
+function dessinerRecrutement(r) {
+  const p = r.recrutement, bloc = $rh('employe-recrutement');
+  RECRUTEMENT = p;
   const montant = `${p.montant.toLocaleString('fr-FR')}\u00a0$`;
   const semaine = new Date(`${p.semaine}T12:00:00Z`).toLocaleDateString('fr-FR', { timeZone: 'UTC', day: 'numeric', month: 'long' });
   $rh('employe-recrutement-etat').textContent = p.sansPrime ? `Sans prime${p.motif ? ` : ${p.motif}` : ''}.`
@@ -277,20 +288,19 @@ $rh('employe-recruteur-enregistrer').addEventListener('click', async () => {
   try {
     await socle.api(`/api/rh/employes/${id}/recrutement`, { method: 'PUT', body: { recruteurId: v && v !== 'sans' ? Number(v) : null, sansPrime: v === 'sans', motif } });
     gestion.notifier('Recrutement enregistré ✓');
-    chargerJournal(); chargerRecrutement(); chargerRh();
+    chargerActivite(); chargerRh();
   } catch (e) { gestion.message('zone-message-recruteur', e.message); }
 });
 
-async function chargerJournal() {
-  const id = FICHE_OUVERTE, liste = $rh('employe-journal');
-  liste.innerHTML = '<li><span>Chargement…</span></li>';
+async function lireJournal(id) {
+  const liste = $rh('employe-journal');
   try {
     const { historique } = await socle.api(`/api/rh/employes/${id}/historique`);
-    if (id !== FICHE_OUVERTE) return;   // une autre fiche s'est ouverte pendant la requête
-    liste.innerHTML = historique.length
+    const html = historique.length
       ? historique.map(h => `<li><span>${echapper(new Date(h.creeLe).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Paris' }))}</span><strong>${echapper(h.texte)}</strong>${h.auteur ? `<small>par ${echapper(h.auteur)}</small>` : ''}</li>`).join('')
       : '<li><span>Rien d’enregistré pour l’instant : l’historique s’écrit à chaque changement de la fiche.</span></li>';
-  } catch (e) { if (id === FICHE_OUVERTE) liste.innerHTML = `<li><span>${echapper(e.message)}</span></li>`; }
+    return () => { liste.innerHTML = html; };
+  } catch (e) { return () => { liste.innerHTML = `<li><span>${echapper(e.message)}</span></li>`; }; }
 }
 document.querySelectorAll('[data-fiche-onglet]').forEach(b => {
   b.addEventListener('click', () => choisirOngletFiche(b.dataset.ficheOnglet));

@@ -19,25 +19,36 @@
   <div class="ecran-connexion">
     <div class="carte-connexion">
       <div class="logo-connexion"><img src="/assets/logo-mini.png" alt="" width="64" height="64"><span>{{nom}}</span></div>
-      <h1 class="connexion-titre" id="titre">Demande envoyée ✓</h1>
-      <p style="text-align:center;font-size:var(--fs-3);" id="texte">Votre compte Discord a bien été reconnu. Un responsable doit maintenant valider votre accès. Revenez un peu plus tard.</p>
+      <!-- titre, texte et actions invisibles (place réservée) tant que le statut n’est pas connu : un compte refusé ne voit jamais ceux d’une demande en cours -->
+      <h1 class="connexion-titre" id="titre" style="visibility:hidden;">Demande envoyée ✓</h1>
+      <p style="text-align:center;font-size:var(--fs-3);visibility:hidden;" id="texte">Votre compte Discord a bien été reconnu. Un responsable doit maintenant valider votre accès. Revenez un peu plus tard.</p>
       <div id="zone-message"></div>
       <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:18px;">
         <button class="btn btn-fantome" style="flex:1;" type="button" id="quitter">Se déconnecter</button>
-        <button class="btn btn-danger" style="flex:1;" type="button" id="retirer">Retirer ma demande</button>
+        <button class="btn btn-danger" style="flex:1;visibility:hidden;" type="button" id="retirer">Retirer ma demande</button>
       </div>
       <p style="text-align:center;margin-top:18px;"><a href="/" style="font-size:var(--fs-3);color:var(--text-faint);"><svg class="fleche" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg> Retour au site</a></p>
     </div>
   </div>
   <script>
+    const el = id => document.getElementById(id);
+    const reveler = (...ids) => ids.forEach(id => { el(id).style.visibility = ''; });
     socle.moi().then(moi => {
-      if (moi.statut === 'valide') location.href = 'accueil.html';
+      if (moi.statut === 'valide') { location.href = 'accueil.html'; return; }
       if (moi.statut === 'refuse') {
-        document.getElementById('retirer').style.display = 'none';   // un refus ne s'efface pas en supprimant son compte
-        document.getElementById('titre').textContent = 'Demande refusée';
-        document.getElementById('texte').textContent = 'Votre demande d’accès a été refusée. Pour en parler, contactez un responsable sur Discord.';
-      }
-    }).catch(() => {});
+        el('retirer').style.display = 'none';   // un refus ne s'efface pas en supprimant son compte
+        el('texte').style.minHeight = `${el('texte').offsetHeight}px`;
+        el('titre').textContent = 'Demande refusée';
+        el('texte').textContent = 'Votre demande d’accès a été refusée. Pour en parler, contactez un responsable sur Discord.';
+        reveler('titre', 'texte');
+      } else reveler('titre', 'texte', 'retirer');
+    }).catch(e => {
+      el('retirer').style.display = 'none';
+      el('titre').textContent = 'Statut indisponible';
+      el('texte').textContent = 'Impossible de vérifier où en est votre demande. Rechargez la page dans un instant.';
+      reveler('titre', 'texte');
+      gestion.message('zone-message', e.message);
+    });
     document.getElementById('quitter').addEventListener('click', () => socle.deconnexion());
     document.getElementById('retirer').addEventListener('click', async () => {
       if (!await gestion.confirmer('Votre compte sera supprimé du site. Vous pourrez refaire une demande plus tard.', 'Retirer votre demande ?', 'Retirer ma demande')) return;

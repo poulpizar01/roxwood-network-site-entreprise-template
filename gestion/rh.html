@@ -257,6 +257,9 @@
         </div>
         <div id="employe-panneau-activite" role="tabpanel" aria-labelledby="onglet-fiche-activite" class="cache">
           <div class="champ-aide" id="employe-historique"></div>
+          <p class="champ-aide cache" id="employe-service"></p>
+          <!-- recrutement et historique arrivent ensemble (rh.js) : rien de déjà affiché n’est poussé -->
+          <p class="champ-aide cache" id="employe-activite-attente">Chargement…</p>
           <section class="tiroir-section cache" id="employe-recrutement" aria-labelledby="titre-employe-recrutement">
             <h3 id="titre-employe-recrutement">Recrutement</h3>
             <p id="employe-recrutement-etat"></p>
@@ -265,8 +268,7 @@
             <div id="zone-message-recruteur" role="status"></div>
             <button type="button" class="btn btn-or" id="employe-recruteur-enregistrer">Enregistrer</button>
           </section>
-          <p class="champ-aide cache" id="employe-service"></p>
-          <section class="tiroir-section" aria-labelledby="titre-employe-journal">
+          <section class="tiroir-section cache" aria-labelledby="titre-employe-journal">
             <h3 id="titre-employe-journal">Historique de la fiche</h3>
             <ul class="rh-historique" id="employe-journal"></ul>
           </section>

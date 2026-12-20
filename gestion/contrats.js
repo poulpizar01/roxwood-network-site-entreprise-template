@@ -299,6 +299,7 @@ function dessinerTiroir() {
 function ouvrirTiroir(id) {
   CONTRAT_OUVERT = id;
   OUVREUR_TIROIR = document.activeElement;
+  gestion.message('zone-message-tiroir-contrat', '');
   dessinerTiroir();
   $c('tiroir-contrat').classList.remove('cache');
   $c('tiroir-contrat-corps').scrollTop = 0;
@@ -342,7 +343,8 @@ async function facturerContrat(c) {
   } catch (e) {
     // arrêt possible après une partie des factures : la fiche est relue avant le message (le rechargement l'efface)
     await chargerContrats();
-    gestion.message('zone-message-contrats', e.message);
+    // dans le tiroir s'il est resté ouvert sur ce contrat : la page est cachée derrière
+    gestion.message(CONTRAT_OUVERT === c.id ? 'zone-message-tiroir-contrat' : 'zone-message-contrats', e.message);
   }
 }
 

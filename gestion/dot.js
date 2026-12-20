@@ -403,9 +403,12 @@ function majAlertesPlafonds() {
       if (!p || !v || v <= maxE) return;
       const hors = v > maxP;
       cible.classList.add(hors ? "dot-plafond-hors" : "dot-plafond-depasse");
-      const message = hors
+      let message = hors
         ? `Au-dessus du plafond patron de la tranche (${formaterArgentStats(maxP)}) : à réduire avant de déclarer.`
         : `Au-dessus du plafond employé (${formaterArgentStats(maxE)}) : permis seulement pour un patron (${formaterArgentStats(maxP)} au plus).`;
+      // le montant contrôlé dépasse celui de la cellule quand s'y ajoutent commission ou recrutement : dire ce qu'il compte
+      const ajouts = cle === "salaire" ? [a.commission && "commission", a.recrutement && "recrutement"].filter(Boolean) : [];
+      if (ajouts.length) message = `Salaire${ajouts.length > 1 ? `, ${ajouts[0]}` : ""} et ${ajouts.at(-1)} : ${formaterArgentStats(v)}, a${message.slice(1)}`;
       cible.title = message;
       texte.textContent = message;
     });

@@ -1193,6 +1193,8 @@ function pleinEcran(bouton, boite) {
 // Notification d'une action, en bas de l'écran ; une seule à la fois (empilées, elles masquaient la page)
 function notifier(texte, type = 'succes', annuler) {
   if (type === 'erreur') saisieRefusee();
+  // envoi réussi : la saisie mise de côté est enregistrée, un refus sans rapport ne doit pas la réveiller
+  else document.querySelectorAll('[data-saisie-envoyee]').forEach(f => f.removeAttribute('data-saisie-envoyee'));
   let zone = document.getElementById('notifications');
   if (!zone) {
     zone = document.createElement('div');

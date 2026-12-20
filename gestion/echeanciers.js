@@ -173,7 +173,12 @@ $c('tiroir-echeancier').addEventListener('click', e => {
 
 async function action(promesse, zone, succes) {
   try { await promesse; if (succes) gestion.notifier(succes); await chargerEcheanciers(); return true; }
-  catch (e) { gestion.message(zone, e.message); return false; }
+  catch (e) {
+    // arrêt possible après une partie des factures : la page est relue avant le message
+    await chargerEcheanciers();
+    gestion.message(zone, e.message);
+    return false;
+  }
 }
 
 // ---- facturer : une facture par échéance (le serveur revérifie, jamais deux fois la même) ----

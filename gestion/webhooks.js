@@ -16,9 +16,12 @@ document.querySelectorAll('[data-webhooks-onglet]').forEach(btn => {
     if (nom === 'journal') chargerJournal();
   });
 });
+// un événement porte le même nom que son abonnement ; le code vient en second (type inconnu : le code seul)
+const libelleType = t => ABONNEMENTS.find(a => a.type === t)?.libelle || t;
+const nomEtCode = t => libelleType(t) === t ? t : `${libelleType(t)} (${t})`;
 // filtres posés avant de basculer l'onglet : son clic déclenche chargerJournal(), qui les lit tels quels
 function allerAuJournal(type, traite) {
-  if (type) { remplirSelect('filtre-type', [{ valeur: type, libelle: type }], { placeholder: 'Tous les types' }); document.getElementById('filtre-type').value = type; }
+  if (type) { remplirSelect('filtre-type', [{ valeur: type, libelle: nomEtCode(type) }], { placeholder: 'Tous les événements' }); document.getElementById('filtre-type').value = type; }
   if (traite) document.getElementById('filtre-traite').value = traite;
   document.getElementById('onglet-journal').click();
 }
@@ -76,7 +79,7 @@ function ligneAbonnement(a) {
 function afficherAbonnements() {
   document.getElementById('liste-abonnements').innerHTML = ABONNEMENTS.length
     ? ABONNEMENTS.map(ligneAbonnement).join('')
-    : '<p class="comptes-vide">Aucun type de webhook déclaré par le site.</p>';
+    : '<p class="comptes-vide">Aucun type d’événement déclaré par le site.</p>';
 }
 async function chargerAbonnements() {
   try { ABONNEMENTS = (await socle.api('/api/webhooks/abonnements')).abonnements || []; afficherAbonnements(); }
@@ -249,19 +252,19 @@ document.getElementById('liste-abonnements').addEventListener('click', async e =
 let WEBHOOKS = [];
 
 const TRI_WEBHOOKS = gestion.tableauTriable('table-webhooks', {
-  type: (a, b) => a.type.localeCompare(b.type, 'fr', { sensitivity: 'base' }),
+  type: (a, b) => libelleType(a.type).localeCompare(libelleType(b.type), 'fr', { sensitivity: 'base' }),
   recuLe: (a, b) => new Date(a.recuLe) - new Date(b.recuLe),
   traite: (a, b) => Number(a.traite) - Number(b.traite),
 }, () => { majEnteteJournal(); afficherJournal(); }, { cle: 'recuLe', sens: -1 });
 function majEnteteJournal() {
   document.getElementById('entete-webhooks').innerHTML =
-    `<th>${TRI_WEBHOOKS.bouton('type', 'Type')}</th><th>${TRI_WEBHOOKS.bouton('recuLe', 'Date')}</th><th>${TRI_WEBHOOKS.bouton('traite', 'État')}</th>`;
+    `<th>${TRI_WEBHOOKS.bouton('type', 'Événement')}</th><th>${TRI_WEBHOOKS.bouton('recuLe', 'Date')}</th><th>${TRI_WEBHOOKS.bouton('traite', 'État')}</th>`;
 }
 majEnteteJournal();
 
 function ligneWebhook(w) {
   return `<tr>
-    <td class="cellule-titre"><button type="button" class="table-lien" data-ouvrir-webhook="${w.id}">${echapper(w.type)}</button></td>
+    <td class="cellule-titre"><button type="button" class="table-lien" data-ouvrir-webhook="${w.id}">${echapper(libelleType(w.type))}</button>${libelleType(w.type) === w.type ? '' : `<span class="webhooks-code">${echapper(w.type)}</span>`}</td>
     <td>${dateHeure(w.recuLe)}</td>
     <td><span class="puce ${w.traite ? 'puce-ok' : 'puce-off'}">${w.traite ? 'Traité' : 'En échec'}</span></td>
   </tr>`;
@@ -270,7 +273,7 @@ function afficherJournal() {
   const triees = TRI_WEBHOOKS.appliquer(WEBHOOKS);
   document.getElementById('corps-table-webhooks').innerHTML = triees.length
     ? triees.map(ligneWebhook).join('')
-    : '<tr><td colspan="3"><p class="comptes-vide">Aucun webhook pour ces critères.</p></td></tr>';
+    : '<tr><td colspan="3"><p class="comptes-vide">Aucun événement pour ces critères.</p></td></tr>';
 }
 async function chargerJournal() {
   document.getElementById('zone-message').textContent = '';
@@ -284,12 +287,12 @@ async function chargerJournal() {
     WEBHOOKS = r.webhooks || [];
     // types vus, pour peupler le filtre sans dépendre de ce que le bot envoie en ce moment
     const types = [...new Set(WEBHOOKS.map(w => w.type))].sort();
-    remplirSelect('filtre-type', types.map(t => ({ valeur: t, libelle: t })), { placeholder: 'Tous les types' });
+    remplirSelect('filtre-type', types.map(t => ({ valeur: t, libelle: nomEtCode(t) })), { placeholder: 'Tous les événements' });
     majEnteteJournal();
     afficherJournal();
-  } catch (e) { gestion.message('zone-message', `Impossible de charger les webhooks : ${String(e.message).replace(/[.]+$/, '')}. Rechargez la page ; si le problème continue, prévenez la personne qui s’occupe du site.`); }
+  } catch (e) { gestion.message('zone-message', `Impossible de charger les événements reçus : ${String(e.message).replace(/[.]+$/, '')}. Rechargez la page ; si le problème continue, prévenez la personne qui s’occupe du site.`); }
 }
-remplirSelect('filtre-type', [], { placeholder: 'Tous les types' });   // reconstruit avec les vrais types au premier chargement
+remplirSelect('filtre-type', [], { placeholder: 'Tous les événements' });   // reconstruit avec les vrais types au premier chargement
 remplirSelect('filtre-traite', [
   { valeur: 'non', libelle: 'En échec (non traités)' },
   { valeur: 'oui', libelle: 'Traités' },
@@ -305,8 +308,8 @@ document.getElementById('corps-table-webhooks').addEventListener('click', async 
   const w = WEBHOOKS.find(x => x.id === Number(b.dataset.ouvrirWebhook));
   if (!w) return;
   OUVREUR_TIROIR = document.activeElement;
-  document.getElementById('tiroir-webhook-titre').textContent = w.type;
-  document.getElementById('tiroir-webhook-sous-titre').innerHTML = `<span>${dateHeure(w.recuLe)}</span><span class="puce ${w.traite ? 'puce-ok' : 'puce-off'}">${w.traite ? 'Traité' : 'En échec'}</span>`;
+  document.getElementById('tiroir-webhook-titre').textContent = libelleType(w.type);
+  document.getElementById('tiroir-webhook-sous-titre').innerHTML = `${libelleType(w.type) === w.type ? '' : `<span class="webhooks-type">${echapper(w.type)}</span>`}<span>${dateHeure(w.recuLe)}</span><span class="puce ${w.traite ? 'puce-ok' : 'puce-off'}">${w.traite ? 'Traité' : 'En échec'}</span>`;
   // le contenu n'est pas dans la liste (jusqu'à 64 Ko par événement en échec) : il se lit à l'ouverture
   document.getElementById('tiroir-webhook-corps').innerHTML = '<p>Chargement…</p>';
   document.getElementById('tiroir-webhook').classList.remove('cache');
