@@ -98,7 +98,8 @@ function totaux(type: TypeEcheancier, echeances: ReturnType<typeof versEcheance>
   return { prevu, montantFacture, montantRegle, reste: echeances.filter(e => e.statut === 'a-facturer').reduce((s, e) => s + e.montant, 0) };
 }
 
-// réponse bornée (un contrat journalier gagne 365 échéances par an) : tout ce qui reste à facturer, les dernières passées
+// réponse bornée pour les plans d'un contrat (un contrat journalier gagne 365 échéances par an) ; un plan manuel reste entier,
+// sinon ses échéances lointaines ne seraient plus modifiables : tout ce qui reste à facturer, les dernières passées
 // et les prochaines. Les totaux se calculent avant, sur la liste entière.
 function echeancesAffichees<T extends { statut: string }>(liste: T[]): T[] {
   const gardees = new Set([
@@ -120,7 +121,7 @@ export async function listerEcheanciers() {
   return lignes.map(({ echeances, compteId: _auteur, ...e }) => {
     const liste = echeances.map(x => versEcheance(e.type as TypeEcheancier, x, aujourdhui, avoirs));
     // un plan de paiement reste entier : 120 versements au plus, et la page doit voir ceux déjà réglés
-    const affichees = e.type === 'paiement' ? liste : echeancesAffichees(liste);
+    const affichees = e.type === 'paiement' || !e.contrat ? liste : echeancesAffichees(liste);
     return { ...e, echeances: affichees, nombreEcheances: liste.length, ...totaux(e.type as TypeEcheancier, liste), aFacturerOuARegler: liste.some(x => x.statut === 'a-facturer' || x.statut === 'a-regler') };
   });
 }

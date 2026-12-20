@@ -179,9 +179,12 @@ async function prevenirInvitations(invitations: InvitationAgenda[], ev: Paramete
   const salons = lireSalons(), file: InvitationAgenda[] = [];
   // les tickets partagés sont écartés avant tout envoi : la réponse doit les annoncer tous, pas en perdre en arrière-plan
   const doutes: { id: number; nom: string; doute: Doute }[] = [], vus = new Map<string, Promise<string | null>>();
-  // ensemble et non un par un : cette étape précède le délai de réponse, un Discord lent le dépasserait à elle seule
+  // par lots et non un par un : cette étape précède le délai de réponse, un Discord lent le dépasserait à elle seule ;
+  // des lots et non tout à la fois, sinon Discord refuse (429) et chaque membre compte comme inconnu
   const tickets = await salons;
-  const controles = await Promise.all(invitations.map(async inv => ({ inv, doute: await douteDe(tickets, inv.discordId, vus) })));
+  const controles: { inv: InvitationAgenda; doute: Doute | null }[] = [];
+  for (let i = 0; i < invitations.length; i += EN_PARALLELE)
+    controles.push(...await Promise.all(invitations.slice(i, i + EN_PARALLELE).map(async inv => ({ inv, doute: await douteDe(tickets, inv.discordId, vus) }))));
   for (const { inv, doute } of controles) {
     if (doute && confirme[inv.id] !== doute.cle) doutes.push({ id: inv.id, nom: inv.nom, doute });
     else file.push(inv);
