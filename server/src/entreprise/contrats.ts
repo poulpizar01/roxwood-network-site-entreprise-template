@@ -13,7 +13,7 @@ import {
   contratTermine, finPeriodeEnCours, prochaineEcheance, verifierPlage,
   PERIODICITES, type Periodicite,
 } from './contrats-periodes.js';
-import { contratAEcheancesFacturees, echeanciersDeContrats, synchroniserEcheancierContrat } from './echeanciers.js';
+import { contratAEcheancesFacturees, echeanciersDeContrats, JOURS_MAX_CONTRAT, synchroniserEcheancierContrat } from './echeanciers.js';
 import { joursAccesContrats } from './parametres.js';
 import { Refus } from './refus.js';
 import { JOURS_SEMAINE, jourParis, jourSemaineParis, jourValide, versDate, versJour } from './texte.js';
@@ -51,14 +51,15 @@ async function lireChamps(b: Record<string, unknown>, existant?: LigneContrat & 
   const dateDebut = b.dateDebut;
   // une date de début trop ancienne (faute de frappe sur l'année) ferait générer, puis facturer, une échéance par période
   // depuis cette date. Date verrouillée par une facture : elle ne peut plus être corrigée, on la laisse passer
-  if (!existant?.factures && (versDate(jourParis()).getTime() - versDate(dateDebut).getTime()) / 864e5 > 3660)
+  // (la génération des échéances reste bornée à 10 ans, echeanciers.ts)
+  if (!existant?.factures && (versDate(jourParis()).getTime() - versDate(dateDebut).getTime()) / 864e5 > JOURS_MAX_CONTRAT)
     throw new Refus('La date de début ne peut pas remonter à plus de 10 ans.');
   const dateFin = b.dateFin === null || b.dateFin === undefined || b.dateFin === '' ? null : b.dateFin;
   if (dateFin !== null && !jourValide(dateFin)) throw new Refus('La date de fin est invalide (jj/mm/aaaa).');
   if (dateFin !== null && dateFin < dateDebut) throw new Refus('La date de fin ne peut pas précéder la date de début.');
   // une date de fin trop éloignée (faute de frappe sur l'année) ferait générer des dizaines de milliers d'échéances
   // d'un coup (échéancier journalier) à chaque modification du contrat
-  if (dateFin !== null && (versDate(dateFin).getTime() - versDate(dateDebut).getTime()) / 864e5 > 3660)
+  if (dateFin !== null && (versDate(dateFin).getTime() - versDate(dateDebut).getTime()) / 864e5 > JOURS_MAX_CONTRAT)
     throw new Refus('La date de fin ne peut pas dépasser 10 ans après la date de début.');
   // les périodes déjà facturées se calent sur la date de début et la périodicité : les changer décalerait tout
   if (existant?.factures && (periodicite !== existant.periodicite || dateDebut !== versJour(existant.dateDebut)))

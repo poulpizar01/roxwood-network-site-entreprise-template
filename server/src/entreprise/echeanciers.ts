@@ -25,6 +25,8 @@ const texte = (v: unknown, max: number) => String(v ?? '').trim().slice(0, max);
 const STATUTS_PAYES = ['PAID', 'PAYEE'];
 const AVANCE_RECONDUCTION = 12;   // échéances générées d'avance pour un contrat sans date de fin
 const ENTIER_MAX = 2_147_483_647;
+export const JOURS_MAX_CONTRAT = 3660;   // ≈ 10 ans : ancienneté et durée au-delà desquelles rien n'est généré
+const LOT_FACTURATION = 120;   // factures par transaction : bien sous son délai de 5 s
 
 // ---- pur : répartition d'un total en N échéances, générateur de dates ----
 // La dernière échéance absorbe l'arrondi : la somme des parts est toujours exactement égale au total.
@@ -285,7 +287,9 @@ export async function etendre(echeancierId: number, nombre: number, rythme: unkn
 // ---- facturer : une facture par échéance choisie (jamais deux fois la même, factureId verrouille la ligne) ----
 // `ids` vide : toutes les échéances dues (non facturées ou libérées, date prévue passée ou du jour). Une sélection
 // précise peut inclure une échéance pas encore due. compteId null : sans auteur humain (facturation automatique, 9.3).
-export async function facturerEcheances(echeancierId: number, ids: number[], compteId: number | null): Promise<number[]> {
+// Par paquets, une transaction chacun (un contrat ancien a des milliers d'échéances) : un paquet en échec laisse les
+// précédents facturés, et `crees` (rempli après chaque paquet enregistré) les donne à l'appelant malgré l'erreur.
+export async function facturerEcheances(echeancierId: number, ids: number[], compteId: number | null, crees: number[] = []): Promise<number[]> {
   const e = await echeancierOu404(echeancierId);
   if (e.type !== 'facturation') throw new Refus('Seul un échéancier de facturation se facture.');
   const aujourdhui = jourParis();
@@ -294,12 +298,12 @@ export async function facturerEcheances(echeancierId: number, ids: number[], com
   const choisies = ids.length ? libres.filter(x => ids.includes(x.id)) : libres.filter(x => versJour(x.datePrevue) <= aujourdhui);
   if (!choisies.length) throw new Refus(ids.length ? 'Une échéance choisie a déjà été facturée. Rechargez la page.' : 'Aucune échéance n’est due pour le moment.', ids.length ? 409 : 400);
   if (ids.length && choisies.length < new Set(ids).size) throw new Refus('Une échéance choisie a déjà été facturée ou n’existe plus. Rechargez la page.', 409);
-  const crees: number[] = [];
-  await prisma.$transaction(async tx => {
+  const facturerLot = (lot: typeof choisies) => prisma.$transaction(async tx => {
     if (e.contratId !== null) await tx.$queryRaw`SELECT id FROM contrats WHERE id = ${e.contratId} FOR UPDATE`;
     // factures datées d'aujourd'hui : la semaine en cours ne doit pas être figée par la DOT (contrat verrouillé d'abord, comme la saisie)
     await exigerSemainesOuvertes(tx, [new Date()], 'La déclaration de cette semaine est verrouillée : les échéances ne peuvent pas y être facturées.');
-    for (const x of choisies) {
+    const factures: number[] = [];
+    for (const x of lot) {
       const f = await tx.facture.create({
         data: {
           source: 'manuel', clientNom: e.partenaire, sousTotal: x.montant, livraison: 0, reduction: 0, total: x.montant,
@@ -307,13 +311,20 @@ export async function facturerEcheances(echeancierId: number, ids: number[], com
           contratId: e.contratId, periodeDebut: x.periodeDebut, periodeFin: x.periodeFin,
         },
       });
-      // reconditionné sur l'état lu (non facturée, ou facture libérée) : un double clic ou une nouvelle tentative
-      // simultanée ne facture jamais deux fois la même échéance
-      const { count } = await tx.echeance.updateMany({ where: { id: x.id, factureId: x.factureId }, data: { factureId: f.id } });
-      if (!count) throw new Refus('Une échéance choisie a déjà été facturée. Rechargez la page.', 409);
-      crees.push(f.id);
+      // reconditionné sur l'état lu (non facturée ou libérée, même montant) : un double clic, une nouvelle tentative
+      // simultanée ou un montant ajusté entre deux paquets ne facture jamais deux fois ni à l'ancien prix
+      const { count } = await tx.echeance.updateMany({ where: { id: x.id, factureId: x.factureId, montant: x.montant }, data: { factureId: f.id } });
+      if (!count) throw new Refus('Une échéance choisie a déjà été facturée ou modifiée. Rechargez la page.', 409);
+      factures.push(f.id);
     }
+    return factures;
   });
+  try {
+    for (let i = 0; i < choisies.length; i += LOT_FACTURATION) crees.push(...await facturerLot(choisies.slice(i, i + LOT_FACTURATION)));
+  } catch (err) {
+    if (err instanceof Refus && crees.length) throw new Refus(`${crees.length} facture(s) créée(s), puis arrêt. ${err.message}`, 409);
+    throw err;
+  }
   return crees;
 }
 
@@ -333,9 +344,9 @@ export async function facturerEtEnvoyerAutomatique(): Promise<{ facturees: numbe
   let facturees = 0, envoyees = 0, erreurs = 0;
   for (const { id, echeances } of echeanciers) {
     if (!echeances.some(x => !verrouillee(x, avoirs) && versJour(x.datePrevue) <= aujourdhui)) continue;
-    let crees: number[];
-    try { crees = await facturerEcheances(id, [], null); }
-    catch (err) { erreurs++; console.error(`[echeanciers] facturation automatique (échéancier ${id})`, err); continue; }
+    const crees: number[] = [];   // les paquets enregistrés avant une erreur sont envoyés quand même
+    try { await facturerEcheances(id, [], null, crees); }
+    catch (err) { erreurs++; console.error(`[echeanciers] facturation automatique (échéancier ${id})`, err); }
     facturees += crees.length;
     for (const factureId of crees) {
       try { if (await envoyerFactureSurDiscord(factureId)) envoyees++; }
@@ -412,7 +423,11 @@ export async function synchroniserEcheancierContrat(contrat: ContratSync, regene
   if (horizon < 0) return;
   const existantes = new Set((await tx.echeance.findMany({ where: { echeancierId: echeancier.id }, select: { periodeDebut: true } })).map(x => versJour(x.periodeDebut)));
   const lignes = [];
-  for (let n = 0; n <= horizon; n++) {
+  // date de début ancienne et verrouillée par une facture (ou d'avant la borne) : rien avant 10 ans, jamais plus de lignes
+  const plancher = versJour(new Date(versDate(aujourdhui).getTime() - JOURS_MAX_CONTRAT * 864e5));
+  const premier = Math.max(0, indexPeriode(dateDebut, periodicite, plancher));
+  const dernier = Math.min(horizon, premier + JOURS_MAX_CONTRAT + AVANCE_RECONDUCTION);
+  for (let n = premier; n <= dernier; n++) {
     const p = periode(dateDebut, periodicite, n);
     if (existantes.has(p.debut)) continue;
     lignes.push({ echeancierId: echeancier.id, datePrevue: versDate(p.debut), periodeDebut: versDate(p.debut), periodeFin: versDate(p.fin), montant: contrat.montant });

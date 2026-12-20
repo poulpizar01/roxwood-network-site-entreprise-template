@@ -32,7 +32,7 @@ const lignes = async (contratId: number) => prisma.echeance.findMany({ where: { 
 
 after(async () => {
   await prisma.echeancier.deleteMany({ where: { OR: [{ contratId: { in: contrats } }, { partenaire: { startsWith: 'zz-test' } }] } });
-  await prisma.facture.deleteMany({ where: { numeroFacture: { startsWith: 'zz-test' } } });
+  await prisma.facture.deleteMany({ where: { OR: [{ numeroFacture: { startsWith: 'zz-test' } }, { contratId: { in: contrats } }] } });
   await prisma.contrat.deleteMany({ where: { id: { in: contrats } } });
   await prisma.$disconnect();
 });
@@ -112,6 +112,24 @@ test('modifier le contrat régénère les échéances non facturées et garde le
   const l = await lignes(c.id);
   assert.equal(l.find(x => x.factureId === premiere)?.montant, 1000, 'la facturée garde son montant');
   assert.ok(l.filter(x => !x.factureId).every(x => x.montant === 1500), 'les autres repartent du nouveau montant');
+});
+
+test('date de début ancienne déjà en base : les échéances restent bornées à 10 ans', async () => {
+  const c = await nouveauContrat({ periodicite: 'journalier', dateDebut: versDate('1026-01-01') });
+  await synchroniserEcheancierContrat(c);
+  const l = await lignes(c.id);
+  assert.equal(l.length, 3660 + 13, '10 ans en arrière, aujourd’hui, 12 d’avance');
+  assert.equal(versJour(l[0].datePrevue), ajouter(-3660));
+});
+
+test('facturer par paquets : toutes les échéances dues, jamais deux fois même en simultané', async () => {
+  const c = await nouveauContrat({ periodicite: 'journalier', dateDebut: versDate(ajouter(-299)) });
+  await synchroniserEcheancierContrat(c);
+  const { id } = await prisma.echeancier.findUniqueOrThrow({ where: { contratId: c.id } });
+  const essais = await Promise.allSettled([facturerEcheances(id, [], null), facturerEcheances(id, [], null)]);
+  assert.deepEqual(essais.map(x => x.status).sort(), ['fulfilled', 'rejected']);
+  assert.equal(await prisma.facture.count({ where: { contratId: c.id } }), 300);
+  assert.equal((await lignes(c.id)).filter(x => x.factureId !== null).length, 300);
 });
 
 test('date de fin à plus de 10 ans refusée ; un contrat fournisseur n’a pas d’échéancier', async () => {
