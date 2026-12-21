@@ -191,7 +191,7 @@ function afficherGrades() {
     const tagHoraire = g.tauxHoraire > 0 ? `<span class="grades-tag accent" data-module="dot">${formaterArgent(g.tauxHoraire)} / heure</span>` : '';
     const tagRun = g.quotaRun ? `<span class="grades-tag accent">Quota : ${echapper(unites(g.quotaRun))}</span>` : `<span class="grades-tag">Pas de quota de run</span>`;
     const tagFacture = g.quotaFacture ? `<span class="grades-tag accent" data-module="facturation">Quota : ${formaterArgent(g.quotaFacture)} facturés</span>` : '';
-    return `<li class="grades-ligne${peut ? '' : ' verrouille'}" data-cle="${echapper(g.cle)}">
+    return `<li class="grades-ligne ligne-triable${peut ? '' : ' verrouille'}" data-cle="${echapper(g.cle)}">
       <button type="button" class="grades-principal" data-ouvrir-paie>
         <span class="grades-info">
           <span class="pastille-grade" style="background:${echapper(couleurDe(g.cle))}"></span>
