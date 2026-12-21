@@ -205,10 +205,18 @@ function afficherGrades() {
   document.querySelectorAll('[data-ouvrir-paie]').forEach(btn => btn.addEventListener('click', () => { OUVREUR = btn; ouvrirTiroirPaie(btn.closest('[data-cle]').dataset.cle); }));
 }
 
-// liste des paliers d'un domaine pour le choix du quota : « Aucun quota » puis chaque palier avec sa prime
-function optionsQuota(domaine, courant) {
-  const libelle = p => domaine === 'facture' ? formaterArgent(p.seuil) : unites(p.seuil);
-  return `<option value="0">Aucun quota</option>` + PALIERS[domaine].map(p => `<option value="${p.seuil}"${p.seuil === courant ? ' selected' : ''}>${echapper(libelle(p))} · ${p.prime > 0 ? `+${formaterArgent(p.prime)}` : 'sans prime'}</option>`).join('');
+function remplirQuota(domaine, courant) {
+  const select = $(`paie-quota-${domaine}`);
+  const libelleSeuil = p => domaine === 'facture' ? formaterArgent(p.seuil) : unites(p.seuil);
+  remplirSelect(select, [
+    { valeur: 0, libelle: 'Aucun quota' },
+    ...PALIERS[domaine].map(p => ({
+      valeur: p.seuil,
+      libelle: `${libelleSeuil(p)} · ${p.prime > 0 ? `+${formaterArgent(p.prime)}` : 'sans prime'}`,
+    })),
+  ]);
+  select.value = String(courant ?? 0);
+  if (select.selectedIndex < 0) select.value = '0';
 }
 
 function ouvrirTiroirPaie(cle) {
@@ -220,8 +228,8 @@ function ouvrirTiroirPaie(cle) {
   $('paie-salaire-actif').checked = g.salaireActif;
   $('paie-salaire-fixe').value = g.salaireFixe ?? 0;
   $('paie-taux-horaire').value = g.tauxHoraire ?? 0;
-  $('paie-quota-run').innerHTML = optionsQuota('run', g.quotaRun);
-  $('paie-quota-facture').innerHTML = optionsQuota('facture', g.quotaFacture);
+  remplirQuota('run', g.quotaRun);
+  remplirQuota('facture', g.quotaFacture);
   // La lecture seule bloque les champs et retire le pied d'enregistrement.
   const lecture = !modifiable(cle);
   $('formulaire-paie-grade').querySelectorAll('input, select').forEach(el => { el.disabled = lecture || (el.id === 'paie-salaire-fixe' && !g.salaireActif); });
@@ -241,6 +249,7 @@ function ouvrirTiroirPaie(cle) {
   $('fermer-tiroir-paie').focus();
 }
 function fermerTiroirPaie() {
+  fermerSelectOuvert();
   $('tiroir-paie-grade').classList.add('cache');
   if (OUVREUR?.isConnected) OUVREUR.focus();
 }
