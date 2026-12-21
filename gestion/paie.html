@@ -167,45 +167,66 @@
   <div class="modale-fond tiroir-fond cache" id="tiroir-paie-grade" data-echap>
     <div class="tiroir tiroir-paie" role="dialog" aria-modal="true" aria-labelledby="titre-tiroir-paie">
       <div class="tiroir-entete">
-        <span class="pastille-grade" id="paie-pastille-titre" aria-hidden="true" style="width:14px;height:14px;margin:4px 0 0;"></span>
+        <span class="pastille-grade" id="paie-pastille-titre" aria-hidden="true"></span>
         <div class="tiroir-identite"><h2 id="titre-tiroir-paie"><span id="paie-titre-texte">Paie</span></h2></div>
         <button type="button" id="fermer-tiroir-paie" aria-label="Fermer"><svg class="ico" aria-hidden="true"><use href="#ico-fermer"></use></svg></button>
       </div>
       <div class="tiroir-corps">
         <form id="formulaire-paie-grade" novalidate>
-          <div id="zone-message-modale-paie" class="grade-zone-message"></div>
-          <div class="paie-salaire-carte">
-            <label class="d8-switch"><input type="checkbox" id="paie-salaire-actif" aria-label="Salaire de base actif pour ce grade"><span class="d8-switch-piste"></span></label>
-            <div class="paie-salaire-texte">
-              <span class="paie-salaire-titre">Salaire de base</span>
-              <p class="champ-aide">Versé chaque semaine à qui a ce grade, en plus des primes.</p>
-            </div>
-            <div class="champ-dollar paie-salaire-montant"><input type="number" id="paie-salaire-fixe" min="0" max="1000000" step="1" value="0" disabled aria-label="Salaire de base par semaine"></div>
-            <span class="paie-salaire-unite" aria-hidden="true">/ semaine</span>
-          </div>
+          <div id="zone-message-modale-paie" role="status"></div>
+          <p id="paie-lecture-seule" class="champ-aide cache"></p>
 
-          <div class="paie-salaire-carte" style="margin-top:12px;" data-module="dot">
-            <div class="paie-salaire-texte">
-              <label class="paie-salaire-titre" for="paie-taux-horaire">Taux horaire</label>
-              <p class="champ-aide">Versé pour chaque heure de service du compte (prises et fins de service reçues du bot). 0 : pas de paie à l’heure.</p>
+          <section class="paie-section" aria-labelledby="titre-paie-remuneration">
+            <h3 id="titre-paie-remuneration">Rémunération</h3>
+            <div class="paie-remuneration">
+              <div>
+                <div class="paie-remuneration-entete">
+                  <label class="paie-libelle" for="paie-salaire-fixe">Salaire de base</label>
+                  <label class="d8-switch">
+                    <input type="checkbox" id="paie-salaire-actif" aria-label="Activer le salaire de base">
+                    <span class="d8-switch-piste"></span>
+                  </label>
+                </div>
+                <p class="champ-aide" id="aide-paie-salaire">Versé chaque semaine, en plus des primes.</p>
+              </div>
+              <div class="champ paie-montant">
+                <div class="champ-dollar">
+                  <input type="number" id="paie-salaire-fixe" min="0" max="1000000" step="1" value="0" disabled aria-describedby="aide-paie-salaire">
+                </div>
+                <span class="paie-salaire-unite" aria-hidden="true">/ semaine</span>
+              </div>
             </div>
-            <div class="champ-dollar paie-salaire-montant"><input type="number" id="paie-taux-horaire" min="0" max="100000" step="1" value="0"></div>
-            <span class="paie-salaire-unite" aria-hidden="true">/ heure</span>
-          </div>
 
-          <div class="champ paie-quota">
-            <label for="paie-quota-run">Quota de run</label>
-            <select id="paie-quota-run"></select>
-            <p class="champ-aide" id="aide-quota-run">Le palier que ce grade doit atteindre chaque semaine, choisi dans l’onglet Primes.</p>
-          </div>
-          <div class="champ paie-quota" data-module="facturation">
-            <label for="paie-quota-facture">Quota de factures</label>
-            <select id="paie-quota-facture"></select>
-            <p class="champ-aide" id="aide-quota-facture">Le palier de factures à atteindre chaque semaine. Seules les factures constatées en jeu comptent, créditées à qui les a enregistrées.</p>
-          </div>
+            <div class="paie-remuneration" data-module="dot">
+              <div>
+                <label class="paie-libelle" for="paie-taux-horaire">Taux horaire</label>
+                <p class="champ-aide" id="aide-paie-taux">Versé pour les heures de service enregistrées par le bot. À 0 $, aucun paiement horaire.</p>
+              </div>
+              <div class="champ paie-montant">
+                <div class="champ-dollar">
+                  <input type="number" id="paie-taux-horaire" min="0" max="100000" step="1" value="0" aria-describedby="aide-paie-taux">
+                </div>
+                <span class="paie-salaire-unite" aria-hidden="true">/ heure</span>
+              </div>
+            </div>
+          </section>
+
+          <section class="paie-section" aria-labelledby="titre-paie-quotas">
+            <h3 id="titre-paie-quotas">Quotas hebdomadaires</h3>
+            <div class="champ paie-quota">
+              <label class="paie-libelle" for="paie-quota-run">Quota de run</label>
+              <select id="paie-quota-run" aria-describedby="aide-quota-run"></select>
+              <p class="champ-aide" id="aide-quota-run"></p>
+            </div>
+            <div class="champ paie-quota" data-module="facturation">
+              <label class="paie-libelle" for="paie-quota-facture">Quota de factures</label>
+              <select id="paie-quota-facture" aria-describedby="aide-quota-facture"></select>
+              <p class="champ-aide" id="aide-quota-facture"></p>
+            </div>
+          </section>
         </form>
       </div>
-      <div class="tiroir-pied pied-centre">
+      <div class="tiroir-pied pied-centre" id="paie-pied">
         <button type="submit" form="formulaire-paie-grade" class="btn btn-or pied-principal" data-exige="paie" id="enregistrer-paie">Enregistrer</button>
       </div>
     </div>

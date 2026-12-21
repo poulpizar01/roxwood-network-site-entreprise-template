@@ -710,17 +710,8 @@ label.d8-switch::before { content: ""; position: absolute; inset: -1px 0; }
 .palier-echelle-etiquette strong { display: block; font-size: var(--fs-1); color: var(--text); }
 .palier-echelle-etiquette.atteint strong { color: var(--accent-dark); }
 
-/* Paie → fiche grade : salaire de base (interrupteur + montant sur une ligne), et les deux échelles de primes
-   (run, facture) côte à côte dans les cartes de .accueil-panneaux dès que la fiche est assez large. */
-/* la fiche paie est courte (pas de permissions, pas de droits d'agenda à cocher comme la fiche grade) : elle n'a pas
-   besoin de la hauteur fixe de .modale-grade (pensée pour un contenu long et variable) — hauteur au contenu, sinon le
-   peu de champs flotte dans un grand vide. Les champs eux-mêmes sont agrandis pour remplir l'espace au lieu de le
-   laisser vide : plus proches d'un gros chiffre qu'on règle que d'un formulaire administratif dense. */
-
+/* Prime de recrutement : montant commun à tous les grades. */
 .paie-salaire-carte { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; padding: 24px 28px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-card); }
-.paie-salaire-carte .d8-switch { width: 52px; height: 28px; }
-.paie-salaire-carte .d8-switch-piste::after { width: 20px; height: 20px; }
-.paie-salaire-carte .d8-switch input:checked + .d8-switch-piste::after { transform: translateX(24px); }
 .paie-salaire-texte { flex: 1 1 200px; min-width: 0; }
 .paie-salaire-titre { display: block; font-family: var(--display); font-size: var(--fs-6); color: var(--text); margin-bottom: 3px; }
 .paie-salaire-texte .champ-aide { margin: 0; }
@@ -747,14 +738,29 @@ label.d8-switch::before { content: ""; position: absolute; inset: -1px 0; }
 .palier-apercu-chip small { color: var(--text-faint); }
 .run-progression-prime { display: block; margin-top: 2px; }
 .paie-actions { display: flex; justify-content: flex-end; margin-top: 18px; }
-/* fiche d'un grade : tiroir plus étroit que celui de la page Grades (quelques champs, pas de grille de droits) */
-.tiroir-paie { width: min(560px, 100%); }
-.tiroir-paie label { text-transform: none; letter-spacing: 0; }
-.tiroir-paie .paie-quota { margin-top: 20px; }
-.tiroir-paie .paie-salaire-carte { gap: 12px 18px; padding: 20px 22px; }
-.tiroir-paie .paie-salaire-montant { flex: 0 1 170px; min-width: 130px; }
-.tiroir-paie .paie-salaire-montant input { min-height: 48px; font-size: var(--fs-6); }
-.tiroir-paie select:disabled { opacity: .6; cursor: not-allowed; }
+/* Paie → fiche d'un grade : le montant et sa période occupent la même colonne. */
+.tiroir-paie .tiroir-entete { align-items: center; }
+#paie-pastille-titre { flex: 0 0 14px; height: 14px; margin: 0; }
+.tiroir-paie .paie-section { padding: 16px; border: 1px solid var(--border); border-radius: var(--radius); }
+.tiroir-paie .paie-section + .paie-section { margin-top: 16px; }
+.tiroir-paie .paie-section h3 { margin: 0 0 14px; font-size: var(--fs-6); }
+.tiroir-paie .paie-libelle { color: var(--text); font-size: var(--fs-4); font-weight: 600; text-transform: none; letter-spacing: 0; }
+.tiroir-paie .paie-section .champ { min-width: 0; margin: 0; }
+.tiroir-paie .paie-section .champ-aide { margin: 6px 0 0; color: var(--text-faint); font-size: var(--fs-2); }
+.tiroir-paie #paie-lecture-seule { margin: 0 0 14px; color: var(--text-faint); font-size: var(--fs-2); }
+.paie-remuneration { display: grid; grid-template-columns: minmax(0, 1fr) 210px; align-items: center; gap: 10px 16px; }
+.paie-remuneration-entete { display: flex; align-items: center; gap: 12px; }
+.tiroir-paie .paie-remuneration + .paie-remuneration, .tiroir-paie .paie-quota + .paie-quota {
+  margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border);
+}
+.paie-montant { display: grid; grid-template-columns: minmax(0, 1fr) 64px; align-items: center; gap: 8px; }
+.paie-montant input { padding-right: 36px; text-align: right; font-variant-numeric: tabular-nums; }
+.tiroir-paie input:disabled, .tiroir-paie select:disabled { opacity: .6; cursor: not-allowed; }
+.tiroir-paie input:disabled + .d8-switch-piste { opacity: .6; }
+@media (max-width: 480px) {
+  .paie-remuneration { grid-template-columns: minmax(0, 1fr); }
+  .paie-montant { width: 100%; max-width: 240px; }
+}
 @media (max-width: 560px) {
   .palier-lignes--quota { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 42px; }
   .palier-lignes--quota .palier-utilise { grid-column: 1 / -1; grid-row: 2; }

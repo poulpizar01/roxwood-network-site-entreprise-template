@@ -222,15 +222,22 @@ function ouvrirTiroirPaie(cle) {
   $('paie-taux-horaire').value = g.tauxHoraire ?? 0;
   $('paie-quota-run').innerHTML = optionsQuota('run', g.quotaRun);
   $('paie-quota-facture').innerHTML = optionsQuota('facture', g.quotaFacture);
-  // lecture seule : champs bloqués (l'enregistrement est masqué par data-exige, le serveur refuse de toute façon) ; sans palier, rien à choisir
+  // La lecture seule bloque les champs et retire le pied d'enregistrement.
   const lecture = !modifiable(cle);
   $('formulaire-paie-grade').querySelectorAll('input, select').forEach(el => { el.disabled = lecture || (el.id === 'paie-salaire-fixe' && !g.salaireActif); });
-  $('aide-quota-run').textContent = lecture ? 'Vous ne réglez que les grades sous le vôtre.' : PALIERS.run.length ? 'Le palier que ce grade doit atteindre chaque semaine, choisi dans l’onglet Primes.' : 'Aucun palier de run n’est encore réglé : ajoutez-en dans l’onglet Primes.';
-  $('aide-quota-facture').textContent = lecture ? 'Vous ne réglez que les grades sous le vôtre.' : PALIERS.facture.length ? 'Le palier de factures à atteindre chaque semaine. Seules les factures constatées en jeu comptent, créditées à qui les a enregistrées.' : 'Aucun palier de factures n’est encore réglé : ajoutez-en dans l’onglet Primes.';
+  $('aide-quota-run').textContent = PALIERS.run.length ? 'Le palier que ce grade doit atteindre chaque semaine, choisi dans l’onglet Primes.' : 'Aucun palier de run n’est encore réglé : ajoutez-en dans l’onglet Primes.';
+  $('aide-quota-facture').textContent = PALIERS.facture.length ? 'Le palier de factures à atteindre chaque semaine. Seules les factures constatées en jeu comptent, créditées à qui les a enregistrées.' : 'Aucun palier de factures n’est encore réglé : ajoutez-en dans l’onglet Primes.';
   if (!lecture) { $('paie-quota-run').disabled = !PALIERS.run.length; $('paie-quota-facture').disabled = !PALIERS.facture.length; }
-  $('enregistrer-paie').classList.toggle('cache', lecture);
+  const noteLecture = $('paie-lecture-seule');
+  noteLecture.classList.toggle('cache', !lecture);
+  if (lecture) noteLecture.textContent = socle.peut(MOI, 'paie')
+    ? 'Lecture seule. Vous ne pouvez modifier que les grades sous le vôtre.'
+    : 'Lecture seule.';
+  $('paie-pied').classList.toggle('cache', lecture);
   gestion.message('zone-message-modale-paie', '');
-  $('tiroir-paie-grade').classList.remove('cache');
+  const tiroir = $('tiroir-paie-grade');
+  tiroir.classList.remove('cache');
+  tiroir.querySelector('.tiroir-corps').scrollTop = 0;
   $('fermer-tiroir-paie').focus();
 }
 function fermerTiroirPaie() {
