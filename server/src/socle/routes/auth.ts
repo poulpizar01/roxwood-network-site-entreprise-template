@@ -7,6 +7,7 @@ import { tousLesGrades } from '../droits.js';
 import { gradeALaConnexion } from '../grade-connexion.js';
 import { gradesImposes } from '../grades-imposes.js';
 import { arrivee, cheminSur, noncesFolkos } from '../folkos-sso.js';
+import { estRetourVerification, terminerVerification } from './discord-leger.js';
 
 const DISCORD_API = 'https://discord.com/api/v10';
 const REDIRECT_URI = `${config.baseUrl}/auth/discord/callback`;
@@ -65,6 +66,8 @@ auth.get('/auth/discord', async (req, res) => {
 });
 
 auth.get('/auth/discord/callback', async (req, res) => {
+  // même adresse pour la vérification Discord légère des pages publiques : reconnue à son state (discord-leger.ts)
+  if (estRetourVerification(req)) { await terminerVerification(req, res); return; }
   try {
     const { code, state, error } = req.query;
     // state obligatoire : sans connexion lancée depuis ce navigateur (rien en session), un retour forgé est refusé

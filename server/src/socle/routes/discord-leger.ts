@@ -1,7 +1,8 @@
 // SOCLE — vérification Discord légère, pour les pages publiques qui doivent savoir QUI agit (signer une facture, déposer
 // une candidature) sans créer de compte ni de session : l'identité vient de Discord (OAuth, scope « identify » seul), jamais
 // d'une saisie libre. Un seul cookie signé de 15 minutes (`discord_leger`, sous /api) : connecté sur une page, on l'est
-// sur les autres. Une adresse de retour de plus à déclarer dans le portail Discord : <BASE_URL>/api/discord/callback.
+// sur les autres. Discord revient sur la même adresse que la connexion à la gestion (<BASE_URL>/auth/discord/callback) :
+// une seule URL de retour par site dans le portail Discord.
 // En dev (DEV_LOGIN=1), « Connecter mon Discord » pose directement une identité fictive, avec les mêmes verrous que la
 // connexion de dev (requête arrivée directement sur la machine, jamais en production). Utilisation côté site :
 // `identiteVerifiee(req)` (routes) et `/api/discord/connecter?next=/chemin` (lien de connexion).
@@ -12,9 +13,11 @@ import { ID_DISCORD } from '../discord.js';
 
 const DISCORD_API = 'https://discord.com/api/v10';
 const PREFIXE = '/api/discord';
-const REDIRECT_URI = `${config.baseUrl}${PREFIXE}/callback`;
+const REDIRECT_URI = `${config.baseUrl}/auth/discord/callback`;
 const DUREE_MS = 900_000;   // 15 minutes : le temps de relire et de valider
 const COOKIE_OPTS = { httpOnly: true, sameSite: 'lax' as const, secure: config.baseUrl.startsWith('https'), path: '/api' };
+// state et page de retour : lus seulement par l'adresse de retour, hors de /api
+const COOKIE_RETOUR_OPTS = { ...COOKIE_OPTS, path: '/auth/discord/callback' };
 const COOKIE_NOM = 'discord_leger', COOKIE_STATE = 'discord_leger_state', COOKIE_RETOUR = 'discord_leger_next';
 const DEV_ID = '900000000000000801', DEV_PSEUDO = 'dev-discord';
 
@@ -75,20 +78,25 @@ discordLeger.get(`${PREFIXE}/connecter`, (req, res) => {
     return;
   }
   const state = crypto.randomBytes(16).toString('hex');
-  res.cookie(COOKIE_STATE, state, { ...COOKIE_OPTS, maxAge: 600_000 });
-  res.cookie(COOKIE_RETOUR, retour, { ...COOKIE_OPTS, maxAge: 600_000 });
+  res.cookie(COOKIE_STATE, state, { ...COOKIE_RETOUR_OPTS, maxAge: 600_000 });
+  res.cookie(COOKIE_RETOUR, retour, { ...COOKIE_RETOUR_OPTS, maxAge: 600_000 });
   const url = new URL(`${DISCORD_API}/oauth2/authorize`);
   url.search = new URLSearchParams({ client_id: config.discord.clientId, redirect_uri: REDIRECT_URI, response_type: 'code', scope: 'identify', state, prompt: 'none' }).toString();
   res.redirect(url.toString());
 });
 
-discordLeger.get(`${PREFIXE}/callback`, async (req, res) => {
+// Retour de Discord : même adresse que la connexion à la gestion (une seule URL par site dans le portail Discord).
+// routes/auth.ts reconnaît ce parcours à son state, gardé dans un cookie à part, et lui passe la main.
+export const estRetourVerification = (req: Request) =>
+  typeof req.query.state === 'string' && !!req.query.state && req.query.state === lireCookie(req.headers.cookie, COOKIE_STATE);
+
+export async function terminerVerification(req: Request, res: Response) {
   const retour = lireRetour(lireCookie(req.headers.cookie, COOKIE_RETOUR));
-  res.clearCookie(COOKIE_RETOUR, COOKIE_OPTS);
+  res.clearCookie(COOKIE_RETOUR, COOKIE_RETOUR_OPTS);
   try {
     const { code, state } = req.query;
     const stateCookie = lireCookie(req.headers.cookie, COOKIE_STATE);
-    res.clearCookie(COOKIE_STATE, COOKIE_OPTS);
+    res.clearCookie(COOKIE_STATE, COOKIE_RETOUR_OPTS);
     if (typeof code !== 'string' || typeof state !== 'string' || !state || state !== stateCookie) { res.redirect(versRetour(retour, 'erreur')); return; }
     const delai = () => AbortSignal.timeout(10000);
     const tokenRes = await fetch(`${DISCORD_API}/oauth2/token`, {
@@ -104,7 +112,7 @@ discordLeger.get(`${PREFIXE}/callback`, async (req, res) => {
     poserIdentiteVerifiee(res, user.id, user.username);
     res.redirect(versRetour(retour, 'ok'));
   } catch (e) { console.error('[discord léger] vérification', e); res.redirect(versRetour(retour, 'erreur')); }
-});
+}
 
 // qui est connecté (pour afficher « Connecté en tant que … ») ; jamais l'identité d'un autre
 discordLeger.get(`${PREFIXE}/moi`, (req, res) => { res.json({ discord: identiteVerifiee(req) }); });
