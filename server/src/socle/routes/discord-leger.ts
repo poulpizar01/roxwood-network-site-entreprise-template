@@ -1,21 +1,22 @@
 // SOCLE — vérification Discord légère, pour les pages publiques qui doivent savoir QUI agit (signer une facture, déposer
 // une candidature) sans créer de compte ni de session : l'identité vient de Discord (OAuth, scope « identify » seul), jamais
 // d'une saisie libre. Un seul cookie signé de 15 minutes (`discord_leger`, sous /api) : connecté sur une page, on l'est
-// sur les autres. Une adresse de retour de plus à déclarer dans le portail Discord : <BASE_URL>/api/discord/callback.
+// sur les autres. Le relais revient sur /api/discord/retour après l’autorisation Discord.
 // En dev (DEV_LOGIN=1), « Connecter mon Discord » pose directement une identité fictive, avec les mêmes verrous que la
 // connexion de dev (requête arrivée directement sur la machine, jamais en production). Utilisation côté site :
 // `identiteVerifiee(req)` (routes) et `/api/discord/connecter?next=/chemin` (lien de connexion).
 import crypto from 'node:crypto';
 import { Router, type Request, type Response } from 'express';
+import { newRelayAttempt, oauthTtlMs, readRelayAttempt, readRelayCookie, redeemRelayTicket, registerRelayAttempt, relayCookie, relayHeaders, sealRelayAttempt } from '../discord-oauth-relay.js';
 import { config } from '../config.js';
 import { ID_DISCORD } from '../discord.js';
 
 const DISCORD_API = 'https://discord.com/api/v10';
 const PREFIXE = '/api/discord';
-const REDIRECT_URI = `${config.baseUrl}${PREFIXE}/callback`;
+const RELAY_COOKIE = '__Host-fbfa-oauth-verification';
 const DUREE_MS = 900_000;   // 15 minutes : le temps de relire et de valider
 const COOKIE_OPTS = { httpOnly: true, sameSite: 'lax' as const, secure: config.baseUrl.startsWith('https'), path: '/api' };
-const COOKIE_NOM = 'discord_leger', COOKIE_STATE = 'discord_leger_state', COOKIE_RETOUR = 'discord_leger_next';
+const COOKIE_NOM = 'discord_leger';
 const DEV_ID = '900000000000000801', DEV_PSEUDO = 'dev-discord';
 
 export type IdentiteVerifiee = { id: string; pseudo: string };
@@ -66,7 +67,7 @@ const versRetour = (retour: string, etat: 'ok' | 'erreur') => `${config.baseUrl}
 
 export const discordLeger = Router();
 
-discordLeger.get(`${PREFIXE}/connecter`, (req, res) => {
+discordLeger.get(`${PREFIXE}/connecter`, async (req, res) => {
   const retour = lireRetour(req.query.next);
   if (config.devLogin) {
     if (!requeteLocale(req)) { res.status(403).send('Connexion de dev réservée à la machine locale.'); return; }
@@ -74,26 +75,47 @@ discordLeger.get(`${PREFIXE}/connecter`, (req, res) => {
     res.redirect(versRetour(retour, 'ok'));
     return;
   }
-  const state = crypto.randomBytes(16).toString('hex');
-  res.cookie(COOKIE_STATE, state, { ...COOKIE_OPTS, maxAge: 600_000 });
-  res.cookie(COOKIE_RETOUR, retour, { ...COOKIE_OPTS, maxAge: 600_000 });
-  const url = new URL(`${DISCORD_API}/oauth2/authorize`);
-  url.search = new URLSearchParams({ client_id: config.discord.clientId, redirect_uri: REDIRECT_URI, response_type: 'code', scope: 'identify', state, prompt: 'none' }).toString();
-  res.redirect(url.toString());
+  const relay = config.discord.relay;
+  res.set(relayHeaders);
+  if (!relay) { res.redirect(versRetour(retour, 'erreur')); return; }
+  try {
+    const attempt = newRelayAttempt(retour);
+    const params = await registerRelayAttempt(relay, 'verification', attempt);
+    const url = new URL(`${DISCORD_API}/oauth2/authorize`);
+    url.search = new URLSearchParams({ client_id: config.discord.clientId, response_type: 'code', scope: 'identify', prompt: 'none', ...params }).toString();
+    res.cookie(RELAY_COOKIE, sealRelayAttempt(relay, 'verification', attempt), { ...relayCookie, maxAge: oauthTtlMs });
+    res.redirect(url.toString());
+  } catch {
+    res.redirect(versRetour(retour, 'erreur'));
+  }
 });
 
-discordLeger.get(`${PREFIXE}/callback`, async (req, res) => {
-  const retour = lireRetour(lireCookie(req.headers.cookie, COOKIE_RETOUR));
-  res.clearCookie(COOKIE_RETOUR, COOKIE_OPTS);
+discordLeger.get(`${PREFIXE}/retour`,
+  async (req, res) => {
+    res.set(relayHeaders);
+    if (req.method !== 'GET') { res.status(405).end(); return; }
+    const relay = config.discord.relay;
+    const raw = readRelayCookie(req.headers.cookie, RELAY_COOKIE);
+    if (raw) res.clearCookie(RELAY_COOKIE, relayCookie);
+    const attempt = relay && readRelayAttempt(relay, 'verification', raw);
+    const retour = lireRetour(attempt ? attempt.context : undefined);
+    if (!relay || !attempt) { res.redirect(versRetour(retour, 'erreur')); return; }
+    try {
+      const result = await redeemRelayTicket(relay, 'verification', attempt, req.query.ticket);
+      if (!result || !('code' in result)) { res.redirect(versRetour(retour, 'erreur')); return; }
+      await terminerVerification(res, retour, result.code, result.redirectUri, result.verifier);
+    } catch {
+      res.redirect(versRetour(retour, 'erreur'));
+    }
+  },
+);
+
+async function terminerVerification(res: Response, retour: string, code: string, redirectUri: string, verifier: string) {
   try {
-    const { code, state } = req.query;
-    const stateCookie = lireCookie(req.headers.cookie, COOKIE_STATE);
-    res.clearCookie(COOKIE_STATE, COOKIE_OPTS);
-    if (typeof code !== 'string' || typeof state !== 'string' || !state || state !== stateCookie) { res.redirect(versRetour(retour, 'erreur')); return; }
     const delai = () => AbortSignal.timeout(10000);
     const tokenRes = await fetch(`${DISCORD_API}/oauth2/token`, {
       method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: delai(),
-      body: new URLSearchParams({ client_id: config.discord.clientId, client_secret: config.discord.clientSecret, grant_type: 'authorization_code', code, redirect_uri: REDIRECT_URI }),
+      body: new URLSearchParams({ client_id: config.discord.clientId, client_secret: config.discord.clientSecret, grant_type: 'authorization_code', code, redirect_uri: redirectUri, code_verifier: verifier }),
     });
     if (!tokenRes.ok) { res.redirect(versRetour(retour, 'erreur')); return; }
     const { access_token } = await tokenRes.json() as { access_token: string };
@@ -104,7 +126,7 @@ discordLeger.get(`${PREFIXE}/callback`, async (req, res) => {
     poserIdentiteVerifiee(res, user.id, user.username);
     res.redirect(versRetour(retour, 'ok'));
   } catch (e) { console.error('[discord léger] vérification', e); res.redirect(versRetour(retour, 'erreur')); }
-});
+}
 
 // qui est connecté (pour afficher « Connecté en tant que … ») ; jamais l'identité d'un autre
 discordLeger.get(`${PREFIXE}/moi`, (req, res) => { res.json({ discord: identiteVerifiee(req) }); });
