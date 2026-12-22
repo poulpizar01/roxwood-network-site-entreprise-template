@@ -11,7 +11,7 @@ Les commandes ci-dessous visent un VPS Debian / Ubuntu, avec un utilisateur qui 
 
 ### 1. Avant de commencer
 - **Domaine** : un enregistrement DNS `A` (et `AAAA` si le VPS a une IPv6) du domaine vers l'IP du VPS. Vérifier avec `dig +short <domaine>` : certbot échoue tant que le domaine ne pointe pas sur la machine.
-- **Application Discord** : créée et configurée (voir [Application Discord](#application-discord)), avec la redirection `https://auth.fbfa.fr/discord/connexion/callback`.
+- **Application Discord** : créée et configurée (voir [Application Discord](#application-discord)), avec la redirection `https://<domaine>/auth/discord/callback`.
 - **Stockage des images** (si le site en reçoit) : adresse et jeton du service (voir [docs/stockage.md](../docs/stockage.md)).
 
 ### 2. Préparer le VPS (une seule fois par machine)
@@ -132,8 +132,7 @@ Une sauvegarde contient les données de l'entreprise et les identifiants Discord
 Une par site.
 1. https://discord.com/developers/applications → New Application (nom de l'entreprise)
 2. OAuth2 → Client ID / Client Secret → `DISCORD_CLIENT_ID` / `DISCORD_CLIENT_SECRET` dans `.env`
-3. OAuth2 → Redirects → ajouter `https://auth.fbfa.fr/discord/connexion/callback` **et** `https://auth.fbfa.fr/discord/verification/callback` (vérification Discord légère des pages publiques, sans compte)
-4. Déclarer le site et ses routes `/retour` dans [fbfa-auth](https://github.com/poulpizar01/fbfa-auth), puis renseigner `DISCORD_OAUTH_RELAY_URL`, `DISCORD_OAUTH_RELAY_SITE` et `DISCORD_OAUTH_RELAY_SECRET`.
+3. OAuth2 → Redirects → ajouter `https://<domaine>/auth/discord/callback` **et** `https://<domaine>/api/discord/callback` (vérification Discord légère des pages publiques, sans compte)
 4. `DISCORD_GUILD_ID` = ID du serveur Discord de l'entreprise (mode développeur → clic droit sur le serveur → Copier l'identifiant). Seuls ses membres peuvent se connecter.
 5. `SUPER_ADMIN_DISCORD_IDS` (`.env`) : IDs Discord qui se connectent directement, validés d'office avec toutes les permissions quel que soit leur grade (revérifié à chaque connexion), sans devoir appartenir au serveur Discord de l'entreprise.
 6. Grades : Gestion → Grades. Pour y choisir les rôles Discord par leur nom (liste lue sur Discord, toujours à jour) : dans la même application, onglet Bot → Reset Token → `DISCORD_BOT_TOKEN` dans `.env`, puis inviter ce bot sur le serveur (OAuth2 → URL Generator, scope `bot`, aucune permission pour le socle ; un site qui s'en sert pour autre chose indique les droits à ajouter). Aucune « intention privilégiée » n'est nécessaire. Les salons et catégories proposés dans Paramètres sont ceux que le bot peut voir : un salon qui manque dans la liste est un salon que le bot ne voit pas. Sans lui, l'identifiant d'un rôle se copie en mode développeur (Paramètres du serveur → Rôles → clic droit → Copier l'identifiant). Rôles et grades sont relus à chaque connexion et, avec ce jeton, toutes les 10 minutes : un rôle retiré sur Discord compte aussitôt, et un membre parti du serveur est déconnecté. Sans jeton, seulement à la connexion suivante (7 jours au plus, durée d'une session).

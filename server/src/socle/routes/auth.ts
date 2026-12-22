@@ -1,6 +1,6 @@
 // SOCLE — connexion Discord (OAuth2), connexion de dev locale et déconnexion.
-import { Router, type Request, type Response } from 'express';
-import { newRelayAttempt, oauthTtlMs, readRelayAttempt, readRelayCookie, redeemRelayTicket, registerRelayAttempt, relayCookie, relayHeaders, sealRelayAttempt } from '../discord-oauth-relay.js';
+import crypto from 'node:crypto';
+import { Router, type Request } from 'express';
 import { config } from '../config.js';
 import { prisma } from '../db.js';
 import { tousLesGrades } from '../droits.js';
@@ -9,7 +9,7 @@ import { gradesImposes } from '../grades-imposes.js';
 import { arrivee, cheminSur, noncesFolkos } from '../folkos-sso.js';
 
 const DISCORD_API = 'https://discord.com/api/v10';
-const RELAY_COOKIE = '__Host-fbfa-oauth-connexion';
+const REDIRECT_URI = `${config.baseUrl}/auth/discord/callback`;
 const SCOPES = 'identify guilds.members.read';
 // pages où mènent la connexion (noms imposés aux sites : voir CLAUDE.md)
 export const PAGE_ACCUEIL = '/gestion/accueil.html', PAGE_ATTENTE = '/gestion/attente.html', PAGE_CONNEXION = '/gestion/';
@@ -56,48 +56,29 @@ auth.get('/auth/discord', async (req, res) => {
     res.redirect(next || PAGE_ACCUEIL);
     return;
   }
-  const relay = config.discord.relay;
-  res.set(relayHeaders);
-  if (!relay) { res.redirect(`${PAGE_CONNEXION}?erreur=oauth`); return; }
-  try {
-    const attempt = newRelayAttempt(next && next.length <= 512 ? next : '');
-    const params = await registerRelayAttempt(relay, 'connexion', attempt);
-    const url = new URL(`${DISCORD_API}/oauth2/authorize`);
-    url.search = new URLSearchParams({ client_id: config.discord.clientId, response_type: 'code', scope: SCOPES, prompt: 'none', ...params }).toString();
-    res.cookie(RELAY_COOKIE, sealRelayAttempt(relay, 'connexion', attempt), { ...relayCookie, maxAge: oauthTtlMs });
-    res.redirect(url.toString());
-  } catch {
-    res.redirect(`${PAGE_CONNEXION}?erreur=oauth`);
-  }
+  const state = crypto.randomBytes(16).toString('hex');
+  req.session.oauthState = state;
+  if (next) req.session.oauthNext = next; else delete req.session.oauthNext;
+  const url = new URL(`${DISCORD_API}/oauth2/authorize`);
+  url.search = new URLSearchParams({ client_id: config.discord.clientId, redirect_uri: REDIRECT_URI, response_type: 'code', scope: SCOPES, state, prompt: 'none' }).toString();
+  res.redirect(url.toString());
 });
 
-auth.get('/auth/discord/retour',
-  async (req, res) => {
-    res.set(relayHeaders);
-    if (req.method !== 'GET') { res.status(405).end(); return; }
-    const relay = config.discord.relay;
-    const raw = readRelayCookie(req.headers.cookie, RELAY_COOKIE);
-    if (raw) res.clearCookie(RELAY_COOKIE, relayCookie);
-    const attempt = relay && readRelayAttempt(relay, 'connexion', raw);
-    if (!relay || !attempt) { res.redirect(`${PAGE_CONNEXION}?erreur=oauth`); return; }
-    try {
-      const result = await redeemRelayTicket(relay, 'connexion', attempt, req.query.ticket);
-      if (!result || !('code' in result)) { res.redirect(`${PAGE_CONNEXION}?erreur=oauth`); return; }
-      await terminerConnexion(req, res, result.code, result.redirectUri, result.verifier, CHEMIN_SUR.test(attempt.context) ? attempt.context : undefined);
-    } catch {
-      res.redirect(`${PAGE_CONNEXION}?erreur=oauth`);
-    }
-  },
-);
-
-async function terminerConnexion(req: Request, res: Response, code: string, redirectUri: string, verifier: string, next?: string) {
+auth.get('/auth/discord/callback', async (req, res) => {
   try {
+    const { code, state, error } = req.query;
+    // state obligatoire : sans connexion lancée depuis ce navigateur (rien en session), un retour forgé est refusé
+    if (error || typeof code !== 'string' || typeof state !== 'string' || !state || state !== req.session.oauthState) { res.redirect(`${PAGE_CONNEXION}?erreur=oauth`); return; }
+    delete req.session.oauthState;
+    const next = req.session.oauthNext;   // lu avant ouvrirSession() : elle régénère la session (fixation), qui l'efface
+    delete req.session.oauthNext;
+
     // 1. code → jeton (10 s au plus par appel : un Discord qui ne répond pas ne laisse pas la connexion pendue)
     const delai = () => AbortSignal.timeout(10000);
     const tokenRes = await fetch(`${DISCORD_API}/oauth2/token`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ client_id: config.discord.clientId, client_secret: config.discord.clientSecret, grant_type: 'authorization_code', code, redirect_uri: redirectUri, code_verifier: verifier }),
+      body: new URLSearchParams({ client_id: config.discord.clientId, client_secret: config.discord.clientSecret, grant_type: 'authorization_code', code, redirect_uri: REDIRECT_URI }),
       signal: delai(),
     });
     if (!tokenRes.ok) { res.redirect(`${PAGE_CONNEXION}?erreur=jeton`); return; }
@@ -154,7 +135,7 @@ async function terminerConnexion(req: Request, res: Response, code: string, redi
     console.error(e);
     res.redirect(`${PAGE_CONNEXION}?erreur=serveur`);
   }
-}
+});
 
 // « Se connecter IG » : SSO FolkOS (ordinateur en jeu), si configuré. Le broker de l'opérateur ouvre cette adresse avec
 // ?folkos_ticket=… (usage unique) ; seule la réponse du validateur (/sso/verify) fait foi, jamais le ticket lui-même.

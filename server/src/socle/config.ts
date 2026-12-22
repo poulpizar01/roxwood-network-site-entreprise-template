@@ -2,7 +2,6 @@
 // Une valeur vide (« NOM= », comme dans .env.example) compte comme absente : le serveur s'arrête ici avec un message
 // clair, plutôt que de démarrer et d'échouer à la première requête. Les variables propres à l'entreprise se lisent
 // dans src/entreprise/ avec les mêmes aides (adresse, fail), exportées ci-dessous.
-import { relayConfig } from './discord-oauth-relay.js';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -98,7 +97,6 @@ export const config = {
     clientId: required('DISCORD_CLIENT_ID'),
     clientSecret: required('DISCORD_CLIENT_SECRET'),
     guildId,
-    relay: relayConfig(env, baseUrl),
     // facultatif : jeton du bot qui lit la liste des rôles du serveur (page Grades, roles-discord.ts)
     botToken: (env.DISCORD_BOT_TOKEN || '').trim(),
     // « simulation » : aucun appel à Discord, réponses fictives (discord-simulation.ts), développement seulement

@@ -68,7 +68,7 @@ server {
         proxy_set_header X-Forwarded-Host $host;
     }
 
-    location ~* ^/(auth/(folkos|discord/retour)|api/discord/retour)/?$ {
+    location ~* ^/auth/folkos/?$ {
         error_log /dev/null;  # les diagnostics nginx bruts peuvent inclure la query string du ticket
         limit_req zone=__SITE_ID__ burst=120 nodelay;
         limit_req_status 429;
