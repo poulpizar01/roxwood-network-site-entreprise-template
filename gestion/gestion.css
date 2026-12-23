@@ -3614,7 +3614,7 @@ p.service-apercu-titre { margin-bottom: 8px; font-size: var(--fs-6); font-weight
 .tc-creer { width: 100%; }
 @media (max-width: 600px) {
   .nd-lignes { margin-top: 10px; }
-  .nd-ligne, .nd-lignes--sans-poids .nd-ligne { grid-template-columns: repeat(3, minmax(0, 1fr)) 44px; grid-template-areas: "nom nom nom x" "q p g ."; }
+  .nd-ligne, .nd-lignes--sans-poids .nd-ligne { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr) minmax(0, 1.1fr) 44px; grid-template-areas: "nom nom nom x" "q p g ."; }
   .nd-lignes--sans-poids .nd-ligne { grid-template-areas: "nom nom nom x" "q p p ."; }
   .nd-ligne > button { margin-top: 0; }
   .nd-retirer { width: 44px; height: 44px; }
