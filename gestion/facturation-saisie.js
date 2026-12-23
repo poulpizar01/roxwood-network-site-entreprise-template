@@ -75,7 +75,7 @@ function ndLigne(a) {
 }
 function ndRemplirLignes(articles) {
   const ul = nd("nd-lignes");
-  ul.innerHTML = `<li class="nd-tete" aria-hidden="true"><span>Article</span><span>Qté</span><span>Prix</span>${ND_DEVIS ? "<span>Poids</span>" : ""}<span></span></li>`;
+  ul.innerHTML = "";
   ul.classList.toggle("nd-lignes--sans-poids", !ND_DEVIS);
   (Array.isArray(articles) ? articles : []).forEach(a => ul.appendChild(ndLigne(a)));
 }

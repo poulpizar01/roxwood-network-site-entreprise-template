@@ -3568,13 +3568,17 @@ p.service-apercu-titre { margin-bottom: 8px; font-size: var(--fs-6); font-weight
 .nd-liste .ico { width: 16px; height: 16px; flex-shrink: 0; }
 .nd-nouveau { margin: 18px 0 0; }
 .nd-lignes { margin: 12px 0 0; padding: 0; list-style: none; }
-.nd-tete, .nd-ligne { display: grid; grid-template-columns: minmax(0, 1fr) 62px 104px 86px 36px; gap: 8px; align-items: center; margin: 0; }
-.nd-lignes--sans-poids .nd-tete, .nd-lignes--sans-poids .nd-ligne { grid-template-columns: minmax(0, 1fr) 62px 118px 36px; }
-.nd-tete { padding: 8px 0 4px; font-size: var(--fs-2); color: var(--text-faint); }
-.nd-tete:only-child { display: none; }
-.nd-ligne { padding: 5px 0; border-top: 1px solid var(--border); }
+/* une seule forme de ligne, à toute largeur : l'article en haut sur toute la largeur (avec la corbeille), puis quantité, prix et poids
+   dessous, chacun avec son libellé — pas d'en-tête commun, qui s'éloignait des champs dès qu'il y avait plusieurs lignes */
+.nd-ligne { display: grid; grid-template-columns: minmax(72px, 96px) minmax(88px, 132px) minmax(88px, 120px) minmax(0, 1fr) 36px; grid-template-areas: "nom nom nom nom x" "q p g . ."; gap: 6px 8px; align-items: start; margin: 0; padding: 10px 0; border-top: 1px solid var(--border); }
+.nd-lignes--sans-poids .nd-ligne { grid-template-areas: "nom nom nom nom x" "q p . . ."; }
+.nd-ligne > :nth-child(1) { grid-area: nom; }
+.nd-ligne > :nth-child(2) { grid-area: q; }
+.nd-ligne > :nth-child(3) { grid-area: p; }
+.nd-ligne > label:nth-child(4) { grid-area: g; }
+.nd-ligne > button { grid-area: x; margin-top: 2px; }
 .nd-ligne label { margin: 0; text-transform: none; letter-spacing: 0; }
-.nd-ligne label i { display: none; }
+.nd-ligne label i { display: block; margin-bottom: 3px; font-style: normal; font-size: var(--fs-2); color: var(--text-faint); }
 .nd-ligne label > span { display: block; }
 .nd-ligne input, .nd-ligne textarea { width: 100%; min-height: 40px; padding: 6px 8px; border: 1px solid var(--contour-champ); border-radius: var(--radius-sm); background: var(--bg2); color: var(--text); font: inherit; }
 .nd-ligne .champ-dollar input { padding-right: 26px; }
@@ -3583,16 +3587,9 @@ p.service-apercu-titre { margin-bottom: 8px; font-size: var(--fs-6); font-weight
 .nd-nom { min-width: 0; overflow-wrap: anywhere; }
 .nd-nom b { display: block; line-height: 1.25; }
 .nd-nom textarea.nd-libre { display: block; font-weight: 600; line-height: 1.25; padding-block: 9px; resize: none; overflow: hidden; }
-/* ligne libre : sa description, saisie, prend toute la largeur ; quantité et prix passent dessous, sous leurs colonnes */
-@media (min-width: 601px) {
-  .nd-ligne:not([data-article]) > .nd-nom { grid-column: 1 / -2; grid-row: 1; }
-  .nd-ligne:not([data-article]) > :nth-child(2) { grid-column: 2; grid-row: 2; }
-  .nd-ligne:not([data-article]) > :nth-child(3) { grid-column: 3; grid-row: 2; }
-  .nd-ligne:not([data-article]) > label:nth-child(4) { grid-column: 4; grid-row: 2; }
-  .nd-ligne:not([data-article]) > button { grid-column: -2; grid-row: 1; }
-}
-.nd-nom small { display: block; line-height: 1.3; font-size: var(--fs-2); color: var(--text-faint); }
-.nd-retirer { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--erreur); cursor: pointer; }
+.nd-nom small { display: block; margin-top: 4px; line-height: 1.3; font-size: var(--fs-2); color: var(--text-faint); }
+.nd-retirer { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 1px solid transparent; border-radius: var(--radius-sm); background: none; color: var(--text-muted); cursor: pointer; }
+.nd-retirer:hover, .nd-retirer:focus-visible { border-color: var(--erreur); background: var(--erreur-soft); color: var(--erreur); outline: none; }
 .nd-retirer .ico { width: 16px; height: 16px; }
 .nd-supplement { display: flex; align-items: center; gap: 10px; margin: 10px 0 0; padding: 8px 12px; border-radius: var(--radius); background: var(--bg3); font-size: var(--fs-3); }
 .nd-supplement label { margin: 0; text-transform: none; letter-spacing: 0; font-size: var(--fs-3); }
@@ -3616,16 +3613,11 @@ p.service-apercu-titre { margin-bottom: 8px; font-size: var(--fs-6); font-weight
 .fr-label { display: block; margin-bottom: 6px; }
 .tc-creer { width: 100%; }
 @media (max-width: 600px) {
-  .nd-tete { display: none; }
   .nd-lignes { margin-top: 10px; }
-  .nd-ligne, .nd-lignes--sans-poids .nd-ligne { grid-template-columns: repeat(3, minmax(0, 1fr)) 36px; grid-template-areas: "nom nom nom x" "q p g x"; }
-  .nd-lignes--sans-poids .nd-ligne { grid-template-areas: "nom nom nom x" "q p p x"; }
-  .nd-ligne > :nth-child(1) { grid-area: nom; padding-top: 4px; }
-  .nd-ligne > :nth-child(2) { grid-area: q; }
-  .nd-ligne > :nth-child(3) { grid-area: p; }
-  .nd-ligne > label:nth-child(4) { grid-area: g; }
-  .nd-ligne > button { grid-area: x; }
-  .nd-ligne label i { display: block; font-style: normal; font-size: 12px; color: var(--text-faint); }
+  .nd-ligne, .nd-lignes--sans-poids .nd-ligne { grid-template-columns: repeat(3, minmax(0, 1fr)) 44px; grid-template-areas: "nom nom nom x" "q p g ."; }
+  .nd-lignes--sans-poids .nd-ligne { grid-template-areas: "nom nom nom x" "q p p ."; }
+  .nd-ligne > button { margin-top: 0; }
+  .nd-retirer { width: 44px; height: 44px; }
   #nd-validite { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; border-radius: 20px; }
 }
 
