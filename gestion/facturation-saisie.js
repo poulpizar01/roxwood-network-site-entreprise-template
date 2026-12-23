@@ -7,6 +7,7 @@ let ND_CONNUS = [];         // clients connus : commandes, demandes, devis et fa
 let ND_VALIDITE = "0";      // "0" sans limite, "7", "15", "30" jours, ou "autre" (date choisie)
 let ND_DETAIL = false;      // n° et date d'un devis affichés (« modifier »)
 let ND_DEVIS = false;
+const ND_MONTANT_MAX = 99999999;   // prix unitaire et livraison ; même plafond côté serveur (routes/compta.ts, MONTANT_MAX)
 
 const ndModifie = () => nd("modale-facture-form").setAttribute("data-saisie", "");
 const ndKg = grammes => (grammes / 1000).toLocaleString("fr-FR", { maximumFractionDigits: 3 });
@@ -56,6 +57,13 @@ const ND_HAUTEURS = new ResizeObserver(entrees => entrees.forEach(({ target }) =
   ND_LARGEURS.set(target, target.offsetWidth);
   requestAnimationFrame(() => ndHauteur(target));
 }));
+// un champ numérique ne retient pas son min/max à la frappe : borné ici, sinon l'aperçu affiche des montants que le serveur refuse
+function ndBorner(champ) {
+  if (champ.value === "") return;
+  const n = Number(champ.value);
+  if (champ.max !== "" && n > Number(champ.max)) champ.value = champ.max;
+  else if (champ.min !== "" && n < Number(champ.min)) champ.value = champ.min;
+}
 function ndLigne(a) {
   const li = document.createElement("li");
   li.className = "nd-ligne";
@@ -66,7 +74,7 @@ function ndLigne(a) {
   const nom = a.name || "";
   li.innerHTML = `<span class="nd-nom">${a.articleId ? `<b>${echapper(nom)}</b>` : `<textarea class="nd-libre" rows="1" maxlength="200" autocomplete="off" placeholder="Description" aria-label="Description de l’article">${echapper(nom)}</textarea>`}<small>${origine}</small></span>
     <label><i>Quantité</i><input type="number" class="nd-qte" min="1" max="9999" step="1" value="${a.quantity > 0 ? Number(a.quantity) : 1}" aria-label="Quantité"></label>
-    <label><i>Prix unitaire</i><span class="champ-dollar"><input type="number" class="nd-prix" min="0" step="1" value="${prix}" aria-label="Prix unitaire"></span></label>
+    <label><i>Prix unitaire</i><span class="champ-dollar"><input type="number" class="nd-prix" min="0" max="${ND_MONTANT_MAX}" step="1" value="${prix}" aria-label="Prix unitaire"></span></label>
     ${ND_DEVIS ? `<label><i>Poids</i><span class="champ-kg"><input type="text" inputmode="decimal" class="nd-poids" maxlength="14" autocomplete="off" value="${a.weightGrams > 0 ? String(a.weightGrams / 1000).replace(".", ",") : ""}" placeholder="—" aria-label="Poids en kilos"></span></label>` : ""}
     <button type="button" class="nd-retirer" aria-label="Retirer ${echapper(nom) || "cet article"}">${ndIco("trash")}</button>`;
   const libre = li.querySelector("textarea.nd-libre");
@@ -100,11 +108,14 @@ ndListe(nd("nd-article"), nd("nd-article-liste"), texte => {
 nd("nd-lignes").addEventListener("click", e => {
   const b = e.target.closest(".nd-retirer");
   if (!b) return;
-  b.closest(".nd-ligne").remove();
+  const ligne = b.closest(".nd-ligne"), voisine = ligne.nextElementSibling || ligne.previousElementSibling;
+  ligne.remove();
   ndModifie(); majSaisie();
-  nd("nd-article").focus({ preventScroll: true });
+  // le focus ne se perd pas avec le bouton retiré ; la recherche (dont la liste s'ouvre au focus) seulement s'il ne reste aucune ligne
+  (voisine?.querySelector(".nd-retirer") || nd("nd-article")).focus({ preventScroll: true });
 });
 nd("nd-lignes").addEventListener("input", e => {
+  if (e.target.matches('input[type="number"]')) ndBorner(e.target);
   if (e.target.matches("textarea.nd-libre")) {
     if (/[\r\n]/.test(e.target.value)) e.target.value = e.target.value.replace(/[\r\n]+/g, " ");
     ndHauteur(e.target);
@@ -142,7 +153,7 @@ document.querySelectorAll("[data-nd-sans]").forEach(b => b.addEventListener("cli
   ndSupplement(b.dataset.ndSans, false);
   ndModifie(); majSaisie();
 }));
-["facture-livraison", "facture-reduction"].forEach(id => nd(id).addEventListener("input", () => majSaisie()));
+["facture-livraison", "facture-reduction"].forEach(id => nd(id).addEventListener("input", () => { ndBorner(nd(id)); majSaisie(); }));
 
 // ---- validité, n° et dates ----
 function ndPlusJours(iso, n) {

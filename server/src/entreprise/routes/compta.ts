@@ -417,15 +417,19 @@ compta.post('/api/compta/factures/:id/discord', ...gererDocuments, traiter(async
 // le sous-total ; une ligne sans nom compte quand même (sinon une quantité et un prix déjà saisis disparaîtraient du
 // total pour un oubli de libellé), avec un nom par défaut pour ne pas laisser une ligne vide dans le détail de la
 // facture. Partagé par la création et la modification d'une facture manuelle (mêmes règles, mêmes messages).
-function construireLigneFacture(b: Record<string, unknown>, client: ClientDiscord | null, devis: boolean) {
+// plafond d'un prix unitaire et de la livraison : le même que celui du formulaire (facturation-saisie.js, ND_MONTANT_MAX)
+export const MONTANT_MAX = 99_999_999;
+export function construireLigneFacture(b: Record<string, unknown>, client: ClientDiscord | null, devis: boolean) {
   const clientNom = String(b.clientNom ?? '').trim().slice(0, 200);
   if (!clientNom) throw new Refus('Le nom du client est obligatoire.');
-  const montant = (v: unknown) => { const n = Math.round(Number(v)); return Number.isFinite(n) && n >= 0 && n <= 2_147_483_647 ? n : null; };
+  const montant = (v: unknown) => { const n = Math.round(Number(v)); return Number.isFinite(n) && n >= 0 && n <= MONTANT_MAX ? n : null; };
   const articles = (Array.isArray(b.articles) ? b.articles : [])
     .map((a: unknown) => {
       const o = a as Record<string, unknown>;
       const name = String(o?.name ?? '').trim().slice(0, 200) || 'Article';
       const quantity = Math.round(Number(o?.quantity));
+      // une ligne sans prix valide est ignorée, mais un prix trop grand se dit : il ne doit pas disparaître en silence
+      if (Number(o?.unitPrice) > MONTANT_MAX) throw new Refus('Le prix unitaire est limité à 99 999 999 $.');
       const unitPrice = montant(o?.unitPrice);
       const poids = Math.round(Number(o?.weightGrams)), article = Number(o?.articleId);
       return Number.isInteger(quantity) && quantity > 0 && quantity <= 9999 && unitPrice !== null
@@ -436,7 +440,7 @@ function construireLigneFacture(b: Record<string, unknown>, client: ClientDiscor
   if (devis && articles.length > 50) throw new Refus('50 lignes au plus par devis.');
   const sousTotal = articles.reduce((s: number, a: { quantity: number; unitPrice: number }) => s + a.quantity * a.unitPrice, 0);
   const livraison = montant(b.livraison ?? 0);
-  if (livraison === null || sousTotal > 2_147_483_647) throw new Refus('Les montants doivent être des nombres positifs.');
+  if (livraison === null) throw new Refus('La livraison doit être un montant de 0 à 99 999 999 $.');
   if (sousTotal + livraison > 2_147_483_647) throw new Refus('Le total de la facture dépasse 2 147 483 647 $ : réduisez les quantités, les prix ou la livraison.');
   const pourcentage = Number(b.reductionPourcentage ?? 0);
   if (!Number.isFinite(pourcentage) || pourcentage < 0 || pourcentage > 100) throw new Refus('La réduction doit être un pourcentage entre 0 et 100.');
