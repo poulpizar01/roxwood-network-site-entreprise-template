@@ -613,15 +613,53 @@ function imageBadgeStatut(noeudBadge) {
   ctx.fillText(texte, w / 2, h / 2 + 1);
   return { url: canvas.toDataURL("image/png"), w, h };
 }
+// Bloc RIB dessiné sur un canvas, comme le badge : html2canvas descend son texte par rapport au cadre et à l'icône.
+function imageBlocRib(noeud) {
+  const cs = getComputedStyle(noeud), svg = noeud.querySelector("svg"), span = noeud.querySelector("span"), fort = noeud.querySelector("strong");
+  const dpr = Math.min(devicePixelRatio || 1, 2) * 2;
+  const w = noeud.offsetWidth, h = noeud.offsetHeight;
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.ceil(w * dpr); canvas.height = Math.ceil(h * dpr);
+  const ctx = canvas.getContext("2d");
+  ctx.scale(dpr, dpr);
+  const bord = parseFloat(cs.borderTopWidth) || 0;
+  ctx.strokeStyle = cs.borderTopColor; ctx.lineWidth = bord;
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(bord / 2, bord / 2, w - bord, h - bord, parseFloat(cs.borderTopLeftRadius) || 0); else ctx.rect(bord / 2, bord / 2, w - bord, h - bord);
+  ctx.stroke();
+  const r = noeud.getBoundingClientRect(), rs = svg.getBoundingClientRect();
+  ctx.save();
+  ctx.translate(rs.left - r.left, rs.top - r.top); ctx.scale(rs.width / 24, rs.height / 24);
+  ctx.fillStyle = getComputedStyle(svg).fill;
+  ctx.fill(new Path2D(svg.querySelector("path").getAttribute("d")));
+  ctx.restore();
+  const ss = getComputedStyle(span), sf = getComputedStyle(fort), x = span.getBoundingClientRect().left - r.left;
+  const intro = "RIB : ";
+  ctx.textBaseline = "middle"; ctx.fillStyle = ss.color;
+  ctx.font = `${ss.fontWeight} ${ss.fontSize} ${ss.fontFamily}`;
+  ctx.fillText(intro, x, h / 2 + 1);
+  const largeur = ctx.measureText(intro).width;
+  ctx.font = `${sf.fontWeight} ${sf.fontSize} ${sf.fontFamily}`;
+  ctx.fillText(fort.textContent, x + largeur, h / 2 + 1);
+  return { url: canvas.toDataURL("image/png"), w, h };
+}
 async function imageDepuisApercu(noeud) {
   const html2canvas = await chargerHtml2Canvas();
   const dpr = Math.min(devicePixelRatio || 1, 2);   // net sans générer une image inutilement lourde
   if (document.fonts?.ready) await document.fonts.ready;   // métriques de police correctes avant de dessiner le badge
   const badgeNoeud = noeud.querySelector(".facture-doc-statut");
   const badge = badgeNoeud ? imageBadgeStatut(badgeNoeud) : null;
+  const ribNoeud = noeud.querySelector(".facture-doc-rib");
+  const rib = ribNoeud ? imageBlocRib(ribNoeud) : null;
   const canvas = await html2canvas(noeud, {
     scale: dpr, backgroundColor: getComputedStyle(noeud).backgroundColor,
     onclone: doc => {
+      const rb = rib && doc.querySelector(".facture-doc-rib");
+      if (rb) {
+        const note = rb.nextElementSibling;   // la règle « .facture-doc-rib + .facture-doc-note » ne voit plus l'image
+        if (note?.classList.contains("facture-doc-note")) Object.assign(note.style, { borderTop: "0", paddingTop: "0", marginTop: "22px" });
+        rb.outerHTML = `<img src="${rib.url}" alt="RIB" style="width:${rib.w}px;height:${rib.h}px;display:block;margin-top:26px;">`;
+      }
       // l'ombre portée (plusieurs couches floutées, var(--shadow)) rend comme un bloc gris plein : html2canvas ne
       // sait pas flouter un box-shadow. Retirée sur le clone qu'il capture, jamais sur l'aperçu affiché à l'écran.
       const carte = doc.querySelector(".facture-doc");
