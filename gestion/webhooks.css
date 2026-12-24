@@ -62,3 +62,4 @@
 .coffres-incompris p { margin: 0 0 12px; font-size: var(--fs-3); color: var(--text-muted); }
 .coffres-incompris .liste-lignes { --cols: 150px minmax(0, 1fr) minmax(0, 2fr); }
 .coffres-texte { overflow-wrap: anywhere; }
+.ligne-coffre--edition .btn-danger:not(:hover) { background: var(--bg2); }   /* contraste sur le fond de la ligne */

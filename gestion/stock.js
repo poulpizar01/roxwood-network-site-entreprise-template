@@ -210,7 +210,8 @@ async function signalerComptage() {
   if (!enInventaire() || c === '') { $('inv-autres').textContent = ''; return; }
   try {
     const { autres } = await socle.api(`/api/stock/coffres/${c}/comptage`, { method: 'POST' });
-    if (c === coffreInv) $('inv-autres').textContent = autres.length ? `${autres.join(', ')} ${autres.length > 1 ? 'comptent' : 'compte'} aussi ce coffre en ce moment.` : '';
+    const texte = autres.length ? `${autres.join(', ')} ${autres.length > 1 ? 'comptent' : 'compte'} aussi ce coffre en ce moment.` : '';
+    if (c === coffreInv && $('inv-autres').textContent !== texte) $('inv-autres').textContent = texte;   // inchangé : un lecteur d'écran ne le relit pas chaque minute
   } catch { /* simple avertissement : l'enregistrement contrôle de toute façon */ }
 }
 async function enregistrerInventaire(confirme = false) {
