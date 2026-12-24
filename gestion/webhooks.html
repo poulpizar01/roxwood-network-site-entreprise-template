@@ -35,6 +35,7 @@
     </div>
 
     <section id="panneau-abonnements" role="tabpanel" aria-labelledby="onglet-abonnements">
+      <div id="a-nommer"></div>
       <div class="webhooks-adresse">
         <span>Adresse à donner au bot</span>
         <code id="adresse-bot">{{url}}/webhooks/bot</code>
@@ -48,6 +49,7 @@
     </section>
 
     <section id="panneau-journal" role="tabpanel" aria-labelledby="onglet-journal" class="cache">
+      <div id="incompris"></div>
       <div class="comptes-outils filtres-select">
         <select id="filtre-type" aria-label="Filtrer par événement"></select>
         <select id="filtre-traite" aria-label="Filtrer par état"></select>
@@ -90,6 +92,22 @@
   </div>
 </div>
 
+<!-- Coffres du module « stock » (webhooks-coffres.js) : liste, nom et accès de chacun, ou étapes pour en relier un. -->
+<div class="modale-fond tiroir-fond cache" id="tiroir-coffres" data-echap>
+  <div class="tiroir" role="dialog" aria-modal="true" aria-labelledby="tiroir-coffres-titre">
+    <div class="tiroir-entete">
+      <div class="tiroir-identite">
+        <h2 id="tiroir-coffres-titre"></h2>
+        <p class="tiroir-sous-titre" id="tiroir-coffres-sous-titre"></p>
+      </div>
+      <button type="button" id="fermer-tiroir-coffres" aria-label="Fermer"><svg class="ico" aria-hidden="true"><use href="#ico-fermer"></use></svg></button>
+    </div>
+    <div class="tiroir-corps" id="tiroir-coffres-corps"></div>
+    <div class="tiroir-pied" id="tiroir-coffres-pied"></div>
+  </div>
+</div>
+
+  <script src="/gestion/webhooks-coffres.js"></script>
   <script src="/gestion/webhooks.js"></script>
 </body>
 </html>

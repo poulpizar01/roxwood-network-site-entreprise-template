@@ -26,6 +26,12 @@ Le tiroir affiche la date, l'état (**Traité** ou **En échec**) et le contenu 
 - Si la clé a changé dans le bot, utilisez **Remplacer la clé**.
 - Si le contenu semble incomplet, signalez-le à la personne qui s'occupe du site.
 
+::: si module:stock
+## Messages de coffre non compris
+
+En haut de l'onglet **Événements reçus**, cette liste montre, s'il y en a, les messages de coffre dont le bot n'a pas su lire l'objet ou la quantité. Le stock n'en tient pas compte. Transmettez leur texte à la personne qui s'occupe du bot : il s'efface au bout de 30 jours.
+:::
+
 ::: info
 Le tableau se trie par colonne : Type, Date et État.
 :::

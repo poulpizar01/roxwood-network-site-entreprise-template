@@ -25,6 +25,8 @@ export const MODULES: Record<string, { pages: Record<string, string>; permission
   quota: { pages: { quota: 'rh-voir' }, permissions: ['ventes', 'quota-parametrer'], api: ['/api/run', '/api/compta/factures/classement'] },
   // tombolas publiques et, avec « quota », des employés (leurs tickets sont montrés sur la page Quota)
   tombola: { pages: { tombola: 'tombola-voir' }, permissions: ['tombola-voir', 'tombola', 'tombola-annuler'] },
+  // stock des coffres, alimenté par les logs que le bot envoie (monitoring.storage)
+  stock: { pages: { stock: 'stock-voir' }, permissions: ['stock-voir', 'stock'], api: ['/api/stock'] },
   // factures, devis, échéanciers ; le catalogue (onglet de la même page) sert aussi à la boutique
   facturation: {
     pages: { facturation: 'factures-voir|devis-voir|catalogue', 'facture-signature': 'public', echeanciers: 'factures-voir' },

@@ -15,6 +15,7 @@ import { modeBoutique, nombreCommandesRecues, nombreRemboursements } from '../bo
 import { moduleActif } from '../modules.js';
 import { recrutementSiteActif } from '../recrutement-mode.js';
 import { nombreSalonsIntrouvables } from '../salon-discord.js';
+import { aTraiterStock } from '../stock.js';
 import { debutSemaineParis } from '../texte.js';
 
 export const accueil = Router();
@@ -29,7 +30,7 @@ accueil.get('/api/accueil/a-traiter', ...valide, async (req, res) => {
   // décomptes indépendants : lancés ensemble, 0 (sans requête) quand le compte n'a pas le droit de les voir
   const sans = Promise.resolve(0);
   const boutique = moduleActif('boutique') && peut(c, 'commandes-voir');
-  const [comptes, bot, site, demandes, factures, contratsAFacturer, salons, absences, commandes, remboursements, signatures] = await Promise.all([
+  const [comptes, bot, site, demandes, factures, contratsAFacturer, salons, absences, commandes, remboursements, signatures, stock] = await Promise.all([
     peut(c, 'comptes') ? prisma.compte.count({ where: { statut: 'attente' } }) : sans,
     rhCreer ? prisma.arriveeBot.count({ where: { resultat: { in: EN_SUSPENS } } }) : sans,
     recrutementSiteActif() && rhCreer ? nombreCandidaturesRecues() : sans,
@@ -52,6 +53,8 @@ accueil.get('/api/accueil/a-traiter', ...valide, async (req, res) => {
     boutique ? nombreRemboursements() : sans,
     // contrats de travail : la personne qui a envoyé un document, et elle seule, voit sa signature
     peut(c, 'rh-contrats-voir') ? signaturesAVoir(c) : [],
+    // stock : seulement les coffres que ce compte voit ; nommer un coffre se fait dans Bot Discord
+    moduleActif('stock') ? aTraiterStock(c) : { objets: 0, manquants: 0, aNommer: 0 },
   ]);
   for (const s of signatures) taches.push({ cle: `contrat-${s.employeId}`, nombre: 1, texte: s.texte, lien: `rh.html?fiche=${s.employeId}&onglet=contrat` });
   if (comptes) taches.push({ cle: 'comptes', nombre: comptes, texte: `${pluriel(comptes, 'demande')} d’accès à valider`, lien: 'comptes.html' });
@@ -64,5 +67,8 @@ accueil.get('/api/accueil/a-traiter', ...valide, async (req, res) => {
   if (contratsAFacturer) taches.push({ cle: 'contrats', nombre: contratsAFacturer, texte: `${pluriel(contratsAFacturer, 'contrat')} à facturer`, lien: 'contrats.html?a-facturer=1' });
   if (salons) taches.push({ cle: 'salon-contrats', nombre: salons, texte: `${pluriel(salons, 'contrat')} avec un salon Discord introuvable`, lien: 'contrats.html', alerte: true });
   if (absences) taches.push({ cle: 'absences', nombre: absences, texte: `${pluriel(absences, 'absence')} à valider`, lien: 'agenda.html' });
+  if (stock.manquants) taches.push({ cle: 'stock-manquant', nombre: stock.manquants, texte: `Mouvement manquant dans ${pluriel(stock.manquants, 'coffre')}`, lien: 'stock.html', alerte: true });
+  if (stock.objets) taches.push({ cle: 'stock-objets', nombre: stock.objets, texte: `${stock.objets} ${stock.objets > 1 ? 'nouveaux objets' : 'nouvel objet'} à inventorier`, lien: 'stock.html' });
+  if (stock.aNommer) taches.push({ cle: 'stock-coffres', nombre: stock.aNommer, texte: `${pluriel(stock.aNommer, 'coffre')} à nommer`, lien: 'webhooks.html?coffres=1' });
   res.json({ taches });
 });

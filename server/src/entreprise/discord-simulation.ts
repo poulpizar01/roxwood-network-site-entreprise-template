@@ -5,7 +5,9 @@
 import { config } from '../socle/config.js';
 import { prisma } from '../socle/db.js';
 import { ajouterPersonnesSimulees } from '../socle/discord-simulation.js';
+import { moduleActif } from './modules.js';
 import { recevoirDuty } from './services.js';
+import { recevoirMouvement } from './stock-reception.js';
 
 const employes = async () => (await prisma.employe.findMany({ where: { statut: 'actif', discordId: { not: null } }, select: { discordId: true, prenom: true, nom: true } }))
   .filter(e => /^\d{15,21}$/.test(e.discordId!)).map(e => ({ discordId: e.discordId!, nom: `${e.prenom} ${e.nom}` }));
@@ -16,15 +18,35 @@ const duty = (e: { discordId: string; nom: string }, direction: 'in' | 'out', qu
   payload: { playerDiscord: e.discordId, playerName: e.nom, jobId: 'simulation', description: `${direction === 'in' ? 'prise' : 'fin'} de service (simulation)`, parsed: { direction } },
 });
 
+// Faux coffres (module « stock ») : un mouvement tel que le bot 1.2 l'envoie. L'ID de message contient son heure, comme sur
+// Discord ; le numéro de suite reprend celui que le site a déjà reçu (saut : un mouvement perdu, pour voir l'alerte).
+const COFFRES = [{ numero: 'sim-1' }, { numero: 'sim-2' }, { salonId: '700000000000000001' }, { salonId: '700000000000000002' }];
+const OBJETS = ['Kit de réparation', 'Bidon d’essence', 'Menu poulet', 'Carton', 'Argent', 'Lampe torche'];
+const hasard = <T>(l: T[]): T => l[Math.floor(Math.random() * l.length)];
+let rangMessage = 0;
+async function mouvementCoffre(personnage: string, quand: number, saut = 0): Promise<void> {
+  const k = hasard(COFFRES), objet = hasard(OBJETS), messageId = String(((BigInt(quand) - 1420070400000n) << 22n) + BigInt(++rangMessage % 4096));
+  const connu = await prisma.coffreStock.findUnique({ where: k.numero ? { numero: k.numero } : { salonId: k.salonId! }, select: { derniereSuite: true } });
+  await recevoirMouvement({ guildId: config.discord.guildId, eventType: 'monitoring.storage', sentAt: new Date().toISOString(), payload: { description: 'mouvement (simulation)', mouvement: {
+    version: 1, etat: 'reconnu', salonId: k.salonId ?? '700000000000000000', coffre: k.numero ? { type: 'entreprise', numero: k.numero, position: null } : { type: 'supplementaire' },
+    objet: { nom: objet, cle: null, serie: null }, sens: Math.random() < 0.6 ? 'entree' : 'sortie', quantite: Math.ceil(Math.random() * (objet === 'Argent' ? 50_000 : 12)),
+    auteur: { discordId: null, personnage }, date: new Date(quand).toISOString(), dateSource: 'log', messageId, embedIndex: 0, suite: (connu?.derniereSuite ?? 0) + 1 + saut } } });
+}
+
 // toutes les 2 minutes, une personne prend ou quitte son service ; au démarrage, la moitié de l'équipe pas encore en
 // service le prend, avec des heures étalées sur la dernière heure et demie
 export function simulerBotsDiscord(): void {
   if (!config.discord.simulation) return;
   ajouterPersonnesSimulees(employes);
-  let premier = true;
+  let premier = true, premierStock = true;
   const tic = async () => {
     try {
       const liste = await employes();
+      if (moduleActif('stock')) {
+        const vide = premierStock && !(await prisma.coffreStock.count());   // base neuve : une journée de mouvements, dont un perdu
+        premierStock = false;
+        for (let i = vide ? 60 : 1; i > 0; i--) await mouvementCoffre(hasard(liste)?.nom ?? 'Camille Durand', Date.now() - (i - 1) * 20 * 60_000, vide && i === 30 ? 1 : 0);
+      }
       if (!liste.length) return;
       const ouverts = new Set((await prisma.service.findMany({ where: { fin: null }, select: { discordId: true } })).map(x => x.discordId));
       if (premier) {

@@ -70,7 +70,7 @@ function ligneAbonnement(a) {
       : menuAbonnement(a);
   return `<div class="ligne-liste" data-type="${echapper(a.type)}">
     <div class="ligne-identite"><div class="ligne-nom"><strong>${echapper(a.libelle)}</strong>
-      <span class="webhooks-role">${echapper(a.description)}</span><span class="webhooks-code">${echapper(a.type)}</span></div></div>
+      <span class="webhooks-role">${echapper(a.description)}</span><span class="webhooks-code">${echapper(a.type)}</span>${a.type === 'monitoring.storage' ? '<div class="gerer-ligne" data-coffres></div>' : ''}</div></div>
     <span class="ligne-cellule" data-libelle="État"><span class="puce ${classe}">${libelleEtat}</span></span>
     <span class="ligne-cellule" data-libelle="Dernier événement reçu"><span class="webhooks-dernier">${echapper(dernier)}${echecs}</span></span>
     ${action}
@@ -80,6 +80,7 @@ function afficherAbonnements() {
   document.getElementById('liste-abonnements').innerHTML = ABONNEMENTS.length
     ? ABONNEMENTS.map(ligneAbonnement).join('')
     : '<p class="comptes-vide">Aucun type d’événement déclaré par le site.</p>';
+  window.afficherCoffres?.();   // coffres du stock (webhooks-coffres.js)
 }
 async function chargerAbonnements() {
   try { ABONNEMENTS = (await socle.api('/api/webhooks/abonnements')).abonnements || []; afficherAbonnements(); }
@@ -276,6 +277,7 @@ function afficherJournal() {
     : '<tr><td colspan="3"><p class="comptes-vide">Aucun événement pour ces critères.</p></td></tr>';
 }
 async function chargerJournal() {
+  window.afficherIncompris?.();
   document.getElementById('zone-message').textContent = '';
   try {
     const params = new URLSearchParams();
@@ -331,4 +333,4 @@ document.getElementById('tiroir-webhook').addEventListener('click', e => { if (e
 
 // cartes plutôt que colonnes quand la place réellement disponible manque (menu, barre de défilement)
 gestion.listeEnCartes(document.getElementById('abonnements'), 720);
-gestion.coque('webhooks').then(m => { moi = m; return chargerAbonnements(); });
+gestion.coque('webhooks').then(m => { moi = m; return chargerAbonnements(); }).then(() => window.demarrerCoffres?.(moi));
