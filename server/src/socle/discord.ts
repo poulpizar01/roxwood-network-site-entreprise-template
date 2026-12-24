@@ -65,7 +65,7 @@ export async function posterMessage(salonId: string, contenu: { content?: string
     corps = formulaire;
   }
   const m = await appelBot('POST', `/channels/${salonId}/messages`, corps).catch(e => {
-    throw image && e instanceof ErreurDiscord && e.statut === 403 ? new ErreurDiscord(403, 'Le bot ne peut pas envoyer ce fichier : donnez-lui « Envoyer des messages » et « Joindre des fichiers » dans ce salon.', e.code) : e;
+    throw image && e instanceof ErreurDiscord && e.statut === 403 ? new ErreurDiscord(403, 'Le bot ne peut pas envoyer ce fichier : donnez-lui « Envoyer des messages » et « Joindre des fichiers » dans ce salon.', e.code) : e;
   }) as { id?: unknown } | null;
   return m && ID_DISCORD.test(String(m.id)) ? String(m.id) : null;
 }

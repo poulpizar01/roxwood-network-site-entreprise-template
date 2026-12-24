@@ -26,7 +26,7 @@ import { changerImage, lireImage, retirerOuNettoyer } from './apparence.js';
 import { storage } from '../../socle/storage.js';
 import { moduleActif } from '../../socle/site.js';
 import { paliersCommuns } from '../paie.js';
-import { ajouterArticleCatalogue, ajouterCategorieCatalogue, listeCategoriesCatalogue, renommerCategorieCatalogue, supprimerCategorieCatalogue, ordonnerCatalogue, classementFactures, contratsAvecSalon, CLE_RIB, devisExpire, lireRib, RIB_MAX, ribParDefaut, commanderDevis, envoyerFactureManuel, envoyerLienSignature, SalonRequis, factureSignable, infoLienSignature, listerCatalogue, refuserDevis, refuserDevisEnLigne, remettreDevisEnAttente, resumeSignature, signerFacture, transformerDevis, modifierArticleCatalogue, supprimerArticleCatalogue } from '../facture.js';
+import { ajouterArticleCatalogue, ajouterCategorieCatalogue, listeCategoriesCatalogue, renommerCategorieCatalogue, supprimerCategorieCatalogue, ordonnerCatalogue, classementFactures, contratsAvecSalon, CLE_RIB, devisExpire, lireRib, RIB_MAX, ribParDefaut, commanderDevis, envoyerFactureManuel, envoyerLienSignature, noterEnvoi, SalonRequis, factureSignable, infoLienSignature, listerCatalogue, refuserDevis, refuserDevisEnLigne, remettreDevisEnAttente, resumeSignature, signerFacture, transformerDevis, modifierArticleCatalogue, supprimerArticleCatalogue } from '../facture.js';
 import { Refus, traiter } from '../refus.js';
 import { absente, permissionSi } from '../garde.js';
 import { permissionsInactives } from '../modules.js';
@@ -199,7 +199,7 @@ const STATUTS_PAYES = ['PAID', 'PAYEE'];   // valeurs de statutPaiement valant �
 // liste et fiche : seuls les champs que lisent les pages partent (liste blanche : un champ ajouté à la table reste privé —
 // jeton de signature, copie figée, identifiants internes), et de details, pas ceux du bot ni les ID Discord
 const CHAMPS_PAGE = ['id', 'source', 'nature', 'numeroFacture', 'clientNom', 'sousTotal', 'livraison', 'reduction', 'total', 'statutPaiement', 'rib', 'dateFacture', 'dateEcheance',
-  'contratId', 'periodeDebut', 'periodeFin', 'demandeId', 'commandeId', 'avoirDeId', 'issueDuDevis', 'devisRefuseLe', 'devisRefusePar', 'saisiePar', 'details'];
+  'contratId', 'periodeDebut', 'periodeFin', 'demandeId', 'commandeId', 'avoirDeId', 'issueDuDevis', 'devisRefuseLe', 'devisRefusePar', 'saisiePar', 'envoiProbleme', 'details'];
 const DETAILS_INTERNES = ['ticketId', 'channelId', 'playerDiscord', 'discordId', 'discordPseudo', 'jobId', 'sentAt'];
 function champsPage(f: Record<string, unknown>) {
   const d = f.details;
@@ -229,13 +229,13 @@ async function contexteFactures(factures: { id: number; contratId: number | null
   const auteurs = await prisma.compte.findMany({ where: { id: { in: commandes.flatMap(c => c.saisieParId ?? []) } }, select: { id: true, nom: true, pseudo: true } });
   const parId = new Map(demandes.map(d => [d.id, d]));
   const clientsAvecSalon = new Set(salonsClients.map(s => s.discordId));
-  return (f: { id: number; details?: unknown; contratId: number | null; demandeId: number | null; nature: string; statutPaiement: string; dateEcheance: Date | null; source: string; clientNom: string; avoirDeId: number | null }) => {
+  return (f: { id: number; details?: unknown; salonDiscordId: string | null; contratId: number | null; demandeId: number | null; nature: string; statutPaiement: string; dateEcheance: Date | null; source: string; clientNom: string; avoirDeId: number | null }) => {
     const d = f.demandeId !== null ? parId.get(f.demandeId) : undefined;
     const duContrat = f.contratId !== null && avecSalon.has(f.contratId);
     return {
       demandeNom: d?.nom ?? null,
       expire: devisExpire(f),
-      salonDiscord: duContrat || !!d?.salonDiscordId || clientsAvecSalon.has(clientDeDetails(f.details)?.discordId ?? ''),
+      salonDiscord: duContrat || !!f.salonDiscordId || !!d?.salonDiscordId || clientsAvecSalon.has(clientDeDetails(f.details)?.discordId ?? ''),
       // client Discord choisi à la saisie : le pseudo seul, jamais l'identifiant
       clientDiscord: pseudoClient(f.details),
       commande: (() => {
@@ -405,6 +405,14 @@ compta.post('/api/compta/factures/:id/signature', ...gererDocuments, traiter(asy
   exigerDroitSur(req, (await documentOu404(req)).nature);
   try { await envoyerLienSignature(intParam(req, 'id'), String(body(req).salonId ?? '')); }
   catch (e) { echecEnvoi(res, e); return; }
+  res.json({ ok: true });
+}));
+
+// « Ignorer » un envoi mal parti : l'alerte quitte la fiche et l'Accueil, rien n'est envoyé
+compta.delete('/api/compta/factures/:id/envoi-probleme', ...gererDocuments, traiter(async (req, res) => {
+  const f = await documentOu404(req);
+  exigerDroitSur(req, f.nature);
+  await noterEnvoi(f.id, null);
   res.json({ ok: true });
 }));
 

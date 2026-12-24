@@ -470,7 +470,7 @@ async function actionFactureLigne(id, route, { libelle, confirmation, corps }) {
     await chargerFactures();
     if (FACTURE_COURANTE?.id === id) await ouvrirFactureForm(id);
   } catch (e) {
-    // aucun salon utilisable : son identifiant est demandé (jamais mémorisé), puis l'envoi repart
+    // aucun salon utilisable : son identifiant est demandé (gardé avec le document), puis l'envoi repart
     if (e.data?.salonRequis) {
       const salonId = await demanderSalonDiscord({ titre: route === "signature" ? "Demander l’accord du client" : "Envoyer sur Discord", texte: e.message });
       if (salonId) await actionFactureLigne(id, route, { libelle, corps: { salonId } });
@@ -668,6 +668,7 @@ async function ouvrirFactureForm(id, creation = { nature: "facture", demande: nu
   noteContratFacture(f?.contratId ? { debut: f.periodeDebut?.slice(0, 10), fin: f.periodeFin?.slice(0, 10) } : null);
   etatSignatureFacture(f);
   banniereCommande(f);
+  banniereEnvoi(f);
   document.getElementById("titre-modale-facture-form").textContent = f ? `${devis ? "Devis" : "Facture"} ${numeroDocument(f)}` : devis ? "Nouveau devis" : "Nouvelle facture";
 
   // provenance, détail de la source et statut : seulement pour une facture existante
@@ -754,6 +755,22 @@ document.getElementById("formulaire-facture").addEventListener("submit", async (
     boutons.forEach(b => { b.disabled = false; });
   }
 });
+
+// envoi que personne ne surveillait (facture automatique, réponse du client, commande facturée) mal parti : la raison, jusqu'à un
+// envoi réussi ou « Ignorer »
+function banniereEnvoi(f) {
+  const zone = document.getElementById("facture-envoi"), peutAgir = f && peutFacturation(estDevis(f) ? "devis" : "factures");
+  zone.classList.toggle("cache", !f?.envoiProbleme);
+  zone.innerHTML = f?.envoiProbleme ? `<div class="contrat-bandeau contrat-bandeau--erreur">${gestion.ico("alerte")}
+    <p><strong>Mal parti sur Discord</strong>${echapper(f.envoiProbleme)}${peutAgir ? `<br>Une fois le problème réglé : « Envoyer sur Discord ».</p>
+    <button type="button" class="btn btn-fantome btn-petit" id="facture-envoi-ignorer">Ignorer</button>` : "</p>"}</div>` : "";
+  document.getElementById("facture-envoi-ignorer")?.addEventListener("click", async () => {
+    try { await socle.api(`/api/compta/factures/${f.id}/envoi-probleme`, { method: "DELETE" }); }
+    catch (e) { gestion.message("zone-message-modale-facture", "Action impossible : " + e.message); return; }
+    f.envoiProbleme = null; banniereEnvoi(f);
+    document.getElementById("fermer-modale-facture-form").focus();
+  });
+}
 
 // devis devenu commande : bandeau en tête de sa fiche
 function banniereCommande(f) {

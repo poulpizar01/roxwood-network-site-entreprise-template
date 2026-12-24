@@ -2548,6 +2548,8 @@ button.ligne-liste:focus-visible { background: rgba({{couleur_rvb}}, 0.07); outl
 .tiroir-section .champ-aide { margin: 10px 0 0; }
 /* bandeau d'état durable : terminé (neutre, une fin normale n'est pas une erreur) ou fin proche (ambre) */
 .contrat-bandeau { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg3); }
+#facture-envoi { margin-bottom: 16px; }
+#facture-envoi .btn { flex: none; }
 .contrat-bandeau .ico { flex: 0 0 auto; width: 20px; height: 20px; margin-top: 1px; color: var(--text-muted); }
 .contrat-bandeau p { margin: 0; font-size: var(--fs-3); color: var(--text-muted); }
 .contrat-bandeau strong { display: block; color: var(--text); }

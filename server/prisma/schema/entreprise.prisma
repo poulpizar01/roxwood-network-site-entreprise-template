@@ -214,6 +214,10 @@ model Facture {
   signatureDocumentFige Json?     @map("signature_document_fige")
   signatureDiscordId    String?   @map("signature_discord_id") @db.VarChar(22)
   signatureDiscordPseudo String?  @map("signature_discord_pseudo") @db.VarChar(100)
+  // Discord (facture.ts) : salon saisi à la main pour ce document, repris aux envois suivants et pour la réponse du client ;
+  // dernier envoi sans surveillance mal parti (raison, montrée sur la fiche et à l'Accueil), vidé par un envoi réussi
+  salonDiscordId String?  @map("salon_discord_id") @db.VarChar(22)
+  envoiProbleme  String?  @map("envoi_probleme") @db.VarChar(500)
   echeances      Echeance[]   @relation("EcheanceFacturee") // échéances de contrat qu'elle règle (une facture peut couvrir plusieurs périodes)
   planPaiement   Echeancier?  @relation("FacturePaiement") // règlement en plusieurs fois de cette facture
 

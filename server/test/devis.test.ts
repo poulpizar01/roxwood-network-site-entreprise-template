@@ -233,8 +233,10 @@ test('envoi à un client Discord : salon demandé s’il n’y en a aucun d’ut
     assert.equal((await prisma.facture.findUniqueOrThrow({ where: { id: d.id } })).signatureJeton, null, 'rien n’est parti : aucun lien annoncé');
     await envoyerFactureManuel(d.id, '900000000000000202');
     await envoyerLienSignature(d.id, '900000000000000202');
-    await definirReglage(cle, '900000000000000101');
+    // le salon saisi est gardé avec le devis ; un autre document du même client n'en a pas : le site en recrée un
     await envoyerFactureManuel(d.id, '');
+    await definirReglage(cle, '900000000000000101');
+    await envoyerFactureManuel((await devis({ details: { discordId: AUTRE, discordPseudo: 'zz-test-autre' } })).id, '');
     assert.notEqual((await prisma.salonClient.findUniqueOrThrow({ where: { discordId: AUTRE } })).salonId, '999999999999999991');
   } finally { await definirReglage(cle, avant); }
 });

@@ -488,8 +488,8 @@ export async function confirmerLecture(factureId: number, identite: IdentiteVeri
   if (f.statutPaiement === 'ANNULEE') throw new Refus('Une facture annulée ne se confirme pas.', 409);
   const { count } = await prisma.facture.updateMany({ where: { id: f.id, signatureSigneeLe: null }, data: { signatureSigneeLe: new Date(), signatureDocumentFige: (await moduleFacture()).champsDocument(f), signatureDiscordId: identite.id, signatureDiscordPseudo: identite.pseudo.slice(0, 100) } });
   if (!count) return;   // déjà confirmée : une seule image
-  const salon = (await prisma.salonClient.findUnique({ where: { discordId: identite.id } }))?.salonId;
-  if (salon) enArrierePlan('boutique', async () => { const m = await moduleFacture(); await m.confirmerDansSalon(f.id, salon, m.messageLecture(f, identite.pseudo)); });
+  const salon = (await prisma.salonClient.findUnique({ where: { discordId: identite.id } }))?.salonId ?? null;
+  enArrierePlan('boutique', async () => { const m = await moduleFacture(); await m.confirmerDansSalon(f.id, salon, m.messageLecture(f, identite.pseudo)); });
 }
 
 // ---------- gestion ----------
@@ -635,8 +635,17 @@ export async function facturerCommande(id: number, compteId: number, emetteur: u
     return { c, facture: await tx.facture.update({ where: { id: f.id }, data: { numeroFacture: numero } }) };
   });
   // un envoi raté ne défait rien : la facture existe, « Envoyer sur Discord » reste possible depuis Facturation
-  const envoyee = !!c.discordId && await (await moduleFacture()).envoyerFactureManuel(facture.id, '').then(() => true, e => { console.error(`[boutique] facture ${facture.numeroFacture} non envoyée : ${(e as Error).message}`); return false; });
-  return { id: facture.id, numero: facture.numeroFacture, sansDiscord: !c.discordId, envoyee };
+  let raison: string | null = null;
+  if (c.discordId) {
+    const m = await moduleFacture();
+    try { await m.envoyerFactureManuel(facture.id, ''); }
+    catch (e) {
+      raison = m.raisonEnvoi(e);
+      console.error(`[boutique] facture ${facture.numeroFacture} non envoyée : ${raison}`);
+      await m.noterEnvoi(facture.id, `Rien n’est parti. ${raison}`);
+    }
+  }
+  return { id: facture.id, numero: facture.numeroFacture, sansDiscord: !c.discordId, envoyee: !!c.discordId && !raison, raison };
 }
 
 // l'équipe a rendu la somme en jeu : l'avoir « à rembourser » passe à payé (le client voit « Remboursée »)

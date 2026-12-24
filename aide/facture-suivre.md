@@ -26,7 +26,9 @@ Sur une facture encore due, [-Payer en plusieurs fois] ouvre la page Échéancie
 
 ## Envoyer sur Discord
 
-[-Envoyer sur Discord] poste l'image de la facture, la même que l'aperçu, avec une phrase qui rappelle le total et l'échéance. Elle part dans le salon de son contrat, sinon dans celui du client. S'il n'y en a aucun d'utilisable, le site demande l'identifiant du salon (des chiffres seulement), puis [Envoyer]. Il n'est pas mémorisé. Le bouton n'apparaît pas pour une facture annulée.
+[-Envoyer sur Discord] poste l'image de la facture, la même que l'aperçu, avec une phrase qui rappelle le total et l'échéance. Elle part dans le salon de son contrat, sinon dans celui du client. S'il n'y en a aucun d'utilisable, le site demande l'identifiant du salon (des chiffres seulement), puis [Envoyer]. Il est gardé avec la facture : les envois suivants et la réponse du client y arrivent. Le bouton n'apparaît pas pour une facture annulée.
+
+Quand une facture automatique, une commande facturée ou la réponse d'un client part mal, un bandeau rouge sur la fiche donne la raison, et l'Accueil le signale dans « À traiter ». Réglez le problème, puis cliquez sur [-Envoyer sur Discord], ou sur [-Ignorer].
 
 ## Demander une confirmation de lecture
 
