@@ -142,7 +142,7 @@ export async function renommerObjet(c: Compte, id: number, brut: unknown): Promi
     const v = await objetsVisibles(c, tx);
     if (!v.cases.has(id)) throw new Refus('Objet introuvable.', 404);
     if ([...v.cases.keys()].some(x => x !== id && normaliserObjet(v.parId.get(x)!.nom) === normaliserObjet(nom))) throw new Refus(`Un autre objet s’appelle déjà « ${nom} ». S’il s’agit du même, regroupez-les.`, 409);
-    await tx.objetStock.update({ where: { id }, data: { nom, aVerifier: false } });
+    await tx.objetStock.update({ where: { id }, data: { nom } });   // reste « Nouveau » : seul un inventaire le lève
   });
 }
 // « avec » rejoint « id » : leurs quantités s'additionnent, chacun garde ses mouvements, donc separerObjet défait tout
@@ -151,8 +151,7 @@ export async function regrouperObjet(c: Compte, id: number, avec: number): Promi
     await verrouStock(tx);
     const { cases } = await objetsVisibles(c, tx);
     if (id === avec || !cases.has(id) || !cases.has(avec)) throw new Refus('Objet introuvable.', 404);
-    await tx.objetStock.updateMany({ where: { OR: [{ id: avec }, { groupeId: avec }] }, data: { groupeId: id, aVerifier: false } });
-    await tx.objetStock.update({ where: { id }, data: { aVerifier: false } });
+    await tx.objetStock.updateMany({ where: { OR: [{ id: avec }, { groupeId: avec }] }, data: { groupeId: id } });
   });
 }
 export async function separerObjet(c: Compte, id: number): Promise<void> {

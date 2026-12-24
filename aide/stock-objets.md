@@ -9,7 +9,7 @@ Un objet apparaît seul à son premier dépôt ou retrait, avec le nom écrit pa
 
 ## Vérifier un nouvel objet
 
-Le bandeau **Nouvel objet** propose [Inventorier cet objet] : vérifiez son nom, saisissez sa quantité, puis enregistrez.
+Le bandeau **Nouvel objet** propose [Inventorier cet objet] : vérifiez son nom, saisissez sa quantité, puis enregistrez. Il reste tant que l'objet n'a pas été compté, même si vous changez son nom.
 
 ## Changer son nom
 

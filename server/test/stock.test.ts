@@ -191,6 +191,15 @@ test('objets : même nom écrit autrement, regroupement qui s’annule, inventai
   await separerObjet(comptes.admin, b); assert.deepEqual(await etat(id), { 'zz Bidon d’éssence': 30, 'zz jerrican': 0 });
 });
 
+test('nouvel objet : ni le renommer ni le regrouper ne suffit, seul un inventaire lève l’alerte', async () => {
+  const s = salon(), T = Date.now() - HEURE;
+  await recevoir({ salon: s, objet: 'zz inédit', n: 5, t: T }); await recevoir({ salon: s, objet: 'zz inedit bis', n: 2, t: T });
+  const id = await coffre(s), a = await objet('zz inedit'), b = await objet('zz inedit bis'), neuf = async (o: number) => !!(await etatStock(comptes.admin)).objets.find(x => x.id === o)?.neuf;
+  await renommerObjet(comptes.admin, a, 'zz inédit corrigé'); assert.equal(await neuf(a), true);
+  await regrouperObjet(comptes.admin, a, b); assert.equal(await neuf(a), true);
+  await separerObjet(comptes.admin, b); assert.deepEqual([await neuf(a), await neuf(b)], [true, true]);
+  await inventaire(id, [['zz inedit', 5]]); assert.deepEqual([await neuf(a), await neuf(b)], [false, true]);
+});
 test('accès : aucune route ne laisse voir un coffre réservé ou sans nom', async () => {
   const [ouvert, reserve, anonyme] = [salon(), salon(), salon()], T = Date.now() - 2 * HEURE;
   await recevoir({ salon: ouvert, t: T, objet: 'zz commun', n: 1 });
