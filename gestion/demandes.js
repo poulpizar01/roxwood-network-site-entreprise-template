@@ -202,7 +202,7 @@ async function supprimer(d) {
   catch (e) { gestion.message('zone-message-demandes', e.message); }
   await chargerDemandes();
 }
-const creerSalon = d => agir(() => socle.api(`/api/demandes/${d.id}/salon`, { method: 'POST', body: {} }), 'Salon créé ✓');
+const creerSalon = d => agir(() => socle.api(`/api/demandes/${d.id}/salon`, { method: 'POST', body: {} }), 'Salon relié ✓');
 
 // ---- convertir en contrat ----
 champDateFr($d('contrat-demande-debut'));

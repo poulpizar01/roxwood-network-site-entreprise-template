@@ -31,7 +31,8 @@ export function enArrierePlan(contexte: string, tache: () => Promise<unknown>): 
 
 // null si le bot ou la catégorie (réglage `cleCategorie`) manque. salonExistant : salon d'un dossier précédent de la même
 // personne, repris tel quel s'il existe encore sur Discord (une personne qui enchaîne les dossiers n'a qu'un salon).
-export async function creerSalonDossier(cleCategorie: string, nom: string, discordId: string | null, salonExistant: string | null = null): Promise<string | null> {
+// `reprendre` : cherche, parmi les salons du serveur, celui à utiliser plutôt que d'en créer un.
+export async function creerSalonDossier(cleCategorie: string, nom: string, discordId: string | null, salonExistant: string | null = null, reprendre?: (salons: SalonBrut[]) => Promise<string | null>): Promise<string | null> {
   if (!botDiscordConfigure()) return null;
   if (salonExistant && ID_DISCORD.test(salonExistant)) {
     try { await appelBot('GET', `/channels/${salonExistant}`); return salonExistant; }
@@ -42,6 +43,8 @@ export async function creerSalonDossier(cleCategorie: string, nom: string, disco
   const salons = await appelBot('GET', `/guilds/${config.discord.guildId}/channels`) as SalonBrut[] | null;
   const cat = (salons ?? []).find(c => String(c.id) === categorie);
   if (!cat) return null;   // catégorie supprimée sur Discord depuis le réglage
+  const repris = await reprendre?.(salons ?? []);
+  if (repris) return repris;
   const nomSalon = nom.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 90) || 'dossier';
   const salon = await appelBot('POST', `/guilds/${config.discord.guildId}/channels`, {
     name: nomSalon, type: 0, parent_id: categorie,
@@ -51,7 +54,8 @@ export async function creerSalonDossier(cleCategorie: string, nom: string, disco
 }
 
 // Salon d'un client (demandes et commandes) : celui que le site a créé pour son identifiant Discord, repris s'il existe
-// encore, recréé sinon (salons_clients). Jamais déduit de qui voit un salon : un employé voit tous ceux de la catégorie.
+// encore, recréé sinon (salons_clients). À défaut, celui de son groupe (entreprise, famille) : le seul salon client connu du
+// site où l'équipe l'a ajouté en personne. Un accès par un rôle ne compte pas, un employé non plus (salonDuGroupe).
 // Deux tâches de fond du même client (deux commandes, une demande) lisaient « pas de salon » en même temps et en
 // créaient deux : on les met à la file par identifiant (la file survit à un échec, jamais bloquée par un rejet).
 const filesSalon = new Map<string, Promise<unknown>>();
@@ -62,9 +66,26 @@ export function salonClient(discordId: string, pseudo: string): Promise<string |
   void fin.then(() => { if (filesSalon.get(discordId) === fin) filesSalon.delete(discordId); });
   return suite;
 }
+// un seul salon client où la personne a l'accès « voir » à son nom ; aucun ou plusieurs : null, on ne devine pas
+export function salonPartage(salons: SalonBrut[], connus: ReadonlySet<string>, discordId: string): string | null {
+  const trouves = salons.filter(c => connus.has(String(c.id)) && (c.permission_overwrites ?? []).some(o =>
+    Number(o.type) === 1 && String(o.id) === discordId && /^\d+$/.test(String(o.allow)) && (BigInt(String(o.allow)) & 1024n) !== 0n));
+  return trouves.length === 1 ? String(trouves[0].id) : null;
+}
+async function salonDuGroupe(salons: SalonBrut[], discordId: string): Promise<string | null> {
+  const [fiche, compte, clients, demandes, contrats] = await Promise.all([
+    prisma.employe.findFirst({ where: { discordId, statut: 'actif' }, select: { id: true } }),
+    prisma.compte.findFirst({ where: { discordId, statut: 'valide' }, select: { id: true } }),
+    prisma.salonClient.findMany({ select: { salonId: true } }),
+    prisma.demande.findMany({ where: { salonDiscordId: { not: null } }, select: { salonDiscordId: true } }),
+    prisma.contrat.findMany({ where: { partie: 'client', salonDiscordId: { not: null } }, select: { salonDiscordId: true } }),
+  ]);
+  if (fiche || compte) return null;   // ajouté aux salons des clients pour son travail : aucun n'est le sien
+  return salonPartage(salons, new Set([...clients.map(c => c.salonId), ...[...demandes, ...contrats].map(d => d.salonDiscordId!)]), discordId);
+}
 async function salonClientUnique(discordId: string, pseudo: string): Promise<string | null> {
   const connu = await prisma.salonClient.findUnique({ where: { discordId } });
-  const salon = await creerSalonDossier('demandes_categorie_discord', `client-${pseudo}`, discordId, connu?.salonId ?? null);
+  const salon = await creerSalonDossier('demandes_categorie_discord', `client-${pseudo}`, discordId, connu?.salonId ?? null, salons => salonDuGroupe(salons, discordId));
   if (salon && salon !== connu?.salonId) await prisma.salonClient.upsert({ where: { discordId }, create: { discordId, salonId: salon }, update: { salonId: salon } });
   return salon;
 }

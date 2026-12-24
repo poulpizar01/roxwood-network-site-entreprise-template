@@ -284,7 +284,7 @@
     envoyer(payee);
   };
   const noter = c => agir(() => socle.api(`/api/commandes/${c.id}`, { method: 'PATCH', body: { notes: $('#t-note').value } }), 'Notes enregistrées.');
-  const creerSalon = c => agir(() => socle.api(`/api/commandes/${c.id}/salon`, { method: 'POST' }), 'Salon créé.');
+  const creerSalon = c => agir(() => socle.api(`/api/commandes/${c.id}/salon`, { method: 'POST' }), 'Salon relié.');
   const definirSalon = c => agir(() => socle.api(`/api/commandes/${c.id}/salon`, { method: 'PUT', body: { salonId: $('#t-salon').value.trim() } }), 'Salon du client enregistré.');
 
   // ---- lignes d'articles, communes à « Modifier » et à « Nouvelle commande » : brouillon local, envoyé en une fois ----

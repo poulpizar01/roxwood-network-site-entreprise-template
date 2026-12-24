@@ -7,6 +7,8 @@ voir-aussi: commandes-avancer
 ---
 Chaque client a un salon Discord, ouvert à sa première commande ou à sa première demande. Le site y envoie ses factures et l'y prévient à chaque étape. C'est le même salon pour toutes ses commandes et toutes ses demandes.
 
+Plusieurs personnes d'une même entreprise ou famille peuvent partager un salon : ajoutez-les **en personne** (pas par un rôle) aux permissions du salon dans Discord. À sa première commande ou demande, une personne déjà ajoutée à un seul salon de client le garde, au lieu d'en recevoir un nouveau.
+
 ## Le salon n'a pas pu s'ouvrir
 
 Le bloc **Réception** de la fiche l'indique : le bot n'était pas relié, ou la catégorie des salons n'est pas réglée dans {chemin:Paramètres›Discord}. Deux solutions :

@@ -75,14 +75,16 @@ test('refus en ligne : le devis reste un devis, refusé, sans lien ; il ne compt
   await assert.rejects(signerFacture(j, client), /n’existe pas|déjà servi/);
 });
 
-test('un devis établi pour une demande ne reçoit de réponse que de la personne qui l’a envoyée', async () => {
+test('toute personne qui a le lien répond au devis, même établi pour une demande ou pour un client choisi', async () => {
+  const autre = { id: AUTRE, pseudo: 'zz-test-autre' };
   const d = await demande(DISCORD);
-  const { f, j } = await avecLien({ demandeId: d.id });
-  await assert.rejects(signerFacture(j, { id: AUTRE, pseudo: 'zz-test-autre' }), /autre personne/);
-  await assert.rejects(refuserDevisEnLigne(j, { id: AUTRE, pseudo: 'zz-test-autre' }), /autre personne/);
-  assert.equal((await prisma.facture.findUniqueOrThrow({ where: { id: f.id } })).nature, 'devis', 'rien n’a changé');
-  await signerFacture(j, client);
-  assert.equal((await prisma.facture.findUniqueOrThrow({ where: { id: f.id } })).nature, 'facture');
+  const accepte = await avecLien({ demandeId: d.id });
+  await signerFacture(accepte.j, autre);
+  const apres = await prisma.facture.findUniqueOrThrow({ where: { id: accepte.f.id } });
+  assert.deepEqual([apres.nature, apres.signatureDiscordId], ['facture', AUTRE], 'le site garde qui a répondu');
+  const refuse = await avecLien({ details: { articles: [], discordId: DISCORD, discordPseudo: 'zz-test-client' } });
+  await refuserDevisEnLigne(refuse.j, autre);
+  assert.equal((await prisma.facture.findUniqueOrThrow({ where: { id: refuse.f.id } })).devisRefusePar, 'zz-test-autre');
 });
 
 test('validité : passée sa date un devis est expiré, son lien ne marche plus et on n’en envoie plus', async () => {
@@ -210,10 +212,17 @@ test('accord du client avec « Créer une commande » : commande à son identit�
   assert.deepEqual([apres.nature, apres.statutPaiement, apres.signatureJeton], ['devis', 'COMMANDE', null]);
 }));
 
-test('un devis établi pour un client Discord ne reçoit de réponse que de lui ; en mode bot il devient une facture', () => enModeSite('commande', async () => {
+test('accord donné par un collègue : la commande reste au client du devis', { skip: !moduleActif('boutique') }, () => enModeSite('commande', async () => {
+  const { f, j } = await avecLien({ ...commandable, details: { articles, discordId: DISCORD, discordPseudo: 'zz-test-client' } });
+  assert.equal((await signerFacture(j, { id: AUTRE, pseudo: 'zz-test-autre' })).suivie, false);
+  const c = await prisma.commande.findFirstOrThrow({ where: { devisId: f.id } });
+  assert.deepEqual([c.discordId, c.pseudoDiscord], [DISCORD, 'zz-test-client']);
+  assert.match(JSON.stringify(c.journal), /accepté par @zz-test-autre/);
+}));
+
+test('en mode bot, un devis accepté devient une facture', () => enModeSite('commande', async () => {
   await definirReglage(CLES.mode, 'bot');
   const { f, j } = await avecLien({ ...commandable, details: { articles, discordId: DISCORD, discordPseudo: 'zz-test-client' } });
-  await assert.rejects(signerFacture(j, { id: AUTRE, pseudo: 'zz-test-autre' }), /autre personne/);
   assert.deepEqual(await signerFacture(j, client), {});
   assert.equal((await prisma.facture.findUniqueOrThrow({ where: { id: f.id } })).nature, 'facture');
 }));

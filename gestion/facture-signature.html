@@ -117,7 +117,7 @@
       gestion.message('zone-message', '');
       if (!document.getElementById('signature-case').checked) { gestion.message('zone-message', DEVIS ? 'Cochez la case pour donner votre accord au devis.' : 'Cochez la case pour confirmer que vous avez relu la facture.'); return; }
       // le serveur dit ce que le devis est devenu : une commande (réglage de l'entreprise), sinon la facture
-      if (DEVIS) await repondre(adresse, r => `C’est fait : vous avez donné votre accord pour le devis ${NUMERO}, ${r.commande ? `qui devient la commande n° ${r.commande}. Vous la suivez dans « Mes commandes » ; l’équipe vous écrit dans votre salon Discord.` : `qui devient la facture ${NUMERO}. L’équipe vous écrit dans votre salon Discord pour la suite.`}`);
+      if (DEVIS) await repondre(adresse, r => `C’est fait : vous avez donné votre accord pour le devis ${NUMERO}, ${r.commande ? `qui devient la commande n° ${r.commande}. ${r.suivie ? 'Vous la suivez' : 'La personne pour qui le devis a été établi la suit'} dans « Mes commandes » ; l’équipe vous écrit dans votre salon Discord.` : `qui devient la facture ${NUMERO}. L’équipe vous écrit dans votre salon Discord pour la suite.`}`);
       else await repondre(adresse);
     });
     // refuser : sans case à cocher (on ne « relit » pas pour refuser)
