@@ -37,7 +37,7 @@ Une facture d'une semaine verrouillée par la DOT n'est plus altérée par `orde
 La forme exacte de chaque `payload` est celle du code du bot (`src/services/*Service.ts`, appels à `dispatchWebhook`) : la vérifier avant d'écrire un traitement, et après chaque mise à jour du bot — y compris pour `order.updated` et `monitoring.invoice` ci-dessus, dont la forme documentée peut changer avec le bot.
 
 ## Mouvement de coffre (`monitoring.storage`)
-**Format fixé, pas encore envoyé par le bot** (branche `module-stock` des deux dépôts). Types de référence : `src/services/coffreMouvement.ts` du bot. Vrais logs anonymisés et traduction attendue : `server/test/donnees/logs-coffres.json`, fichier identique dans les deux dépôts.
+**Envoyé par le bot à partir de la version 1.2.0.** Types de référence : `src/services/coffreMouvement.ts` du bot. Vrais logs anonymisés et traduction attendue : `server/test/donnees/logs-coffres.json`, fichier identique dans les deux dépôts.
 
 Le bot garde les champs bruts du log (des sites les lisent déjà) et ajoute **une seule clé**, `payload.mouvement` — une clé à part, car un champ ajouté par le jeu pourrait sinon écraser les nôtres :
 ```json
@@ -61,7 +61,8 @@ Le bot garde les champs bruts du log (des sites les lisent déjà) et ajoute **u
 - `auteur.discordId` est `null` pour un coffre supplémentaire (nom du personnage seulement).
 - `date` reste la même à chaque renvoi : l'heure du log, sinon (`dateSource: "message"`) celle du message Discord. Ne pas dater avec `sentAt`.
 - `messageId` + `embedIndex` identifient le log : deux messages différents sont deux mouvements, même identiques à la seconde près. L'unicité se garde dans la table du site, sans limite de durée (`webhooks_recus` oublie après 30 jours).
-- `suite` : compteur par coffre, logs inconnus compris. Un numéro absent signale un mouvement non reçu ; l'ordre d'arrivée, lui, n'est pas garanti. `null` si le coffre n'est pas identifié.
+- `suite` : compteur par coffre, logs inconnus compris. Un numéro absent signale un mouvement non reçu. `null` si le coffre n'est pas identifié. Il suit l'ordre d'enregistrement par le bot, pas les dates : après une coupure, un log ancien peut porter un numéro plus grand qu'un log récent.
+- Envoi : un log à la fois, dans l'ordre, jusqu'à l'acceptation du site, sans limite de durée ; `sentAt` et la signature changent à chaque essai, l'empreinte du corps ne reconnaît donc pas un renvoi. Un log refusé en 400, 413 ou 422 pendant une heure est abandonné : pour un contenu inattendu, répondre 200 et le signaler, pas une erreur. Un abonnement neuf ne reçoit rien d'antérieur à sa création.
 - `parsed.stockAfter` (ancien calcul du bot) n'est pas fiable : ne pas l'utiliser.
 
 ## Écrire un traitement
