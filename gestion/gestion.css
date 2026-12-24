@@ -1388,8 +1388,15 @@ body.avec-flottant .admin-contenu:not(.admin-contenu--pleine):not(.admin-contenu
   .facture-doc-ref { text-align: left; }
   .facture-doc-infos { min-height: 0; }
   .facture-doc-infos > div:first-child { max-width: none; }
-  .facture-doc-table { font-size: var(--fs-2); }
-  .facture-doc-table th, .facture-doc-table td { padding: 8px 4px; }
+  /* quatre colonnes ne tiennent pas : nom sur une ligne, « 3 × 300 $ » et montant dessous, comme l'image étroite (facture-image.ts) */
+  .facture-doc-table, .facture-doc-table tbody { display: block; }
+  .facture-doc-table thead { display: none; }
+  .facture-doc-table tbody { border-top: 1px solid var(--border); }
+  .facture-doc-table tr { display: flex; flex-wrap: wrap; gap: 0 0.3em; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .facture-doc-table td { padding: 0; border: 0; color: var(--text-faint); }
+  .facture-doc-table td:first-child { flex: 0 0 100%; min-width: 0; overflow-wrap: anywhere; color: var(--text); }
+  .facture-doc-table td:nth-child(2)::after { content: " ×"; }
+  .facture-doc-table td:last-child { margin-left: auto; color: var(--text); }
 }
 
 /* même carte que la liste en grille (.comptes-liste), pour un <table class="table-admin"> : un bord net autour du
