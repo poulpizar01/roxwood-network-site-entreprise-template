@@ -89,7 +89,7 @@
   window.afficherIncompris = async () => {
     try {
       const { logs } = await socle.api('/api/stock/incompris');
-      $('incompris').innerHTML = logs.length ? `<section class="coffres-incompris" aria-labelledby="incompris-titre"><h2 id="incompris-titre">Messages de coffre non compris</h2><p>Le bot les a reçus sans pouvoir en lire l’objet ou la quantité : le stock n’en tient pas compte. Transmettez leur texte à la personne qui s’occupe du bot.</p><div class="liste-lignes">${logs.map(l => `<div class="ligne-liste"><span class="ligne-cellule">${dateHeure(l.date)}</span><span class="ligne-cellule">${l.origine ? e(origine(l.origine)) : 'Coffre non identifié'}</span><span class="ligne-cellule coffres-texte">${e(l.texte || 'Texte effacé')}</span></div>`).join('')}</div></section>` : '';
+      $('incompris').innerHTML = logs.length ? `<section class="coffres-incompris" aria-labelledby="incompris-titre"><h2 id="incompris-titre">Messages de coffre non compris</h2><p>Le bot les a reçus sans pouvoir en lire l’objet ou la quantité : le stock n’en tient pas compte. Transmettez leur texte à la personne qui s’occupe du bot.</p><div class="liste-lignes">${logs.map(l => `<div class="ligne-liste"><span class="ligne-cellule">${dateHeure(l.date)}</span><span class="ligne-cellule">${l.origine ? e(l.origine.nom || origine(l.origine)) : 'Coffre non identifié'}</span><span class="ligne-cellule coffres-texte">${e(l.texte || 'Texte effacé')}</span></div>`).join('')}</div></section>` : '';
     } catch { $('incompris').innerHTML = ''; }
   };
 

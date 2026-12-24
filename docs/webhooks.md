@@ -44,7 +44,7 @@ Le bot garde les champs bruts du log (des sites les lisent déjà) et ajoute **u
 {
   "version": 1,
   "etat": "reconnu",
-  "coffre": { "type": "entreprise", "numero": "13967", "position": "383.92, 7504.44, 3.58" },
+  "coffre": { "type": "entreprise", "numero": "12345", "position": "100.00, 200.00, 30.00" },
   "salonId": "…",
   "objet": { "nom": "Kit de réparation", "cle": "repairKit", "serie": null },
   "sens": "sortie",
@@ -63,6 +63,7 @@ Le bot garde les champs bruts du log (des sites les lisent déjà) et ajoute **u
 - `messageId` + `embedIndex` identifient le log : deux messages différents sont deux mouvements, même identiques à la seconde près. L'unicité se garde dans la table du site, sans limite de durée (`webhooks_recus` oublie après 30 jours).
 - `suite` : compteur par coffre, logs inconnus compris. Un numéro absent signale un mouvement non reçu. `null` si le coffre n'est pas identifié. Il suit l'ordre d'enregistrement par le bot, pas les dates : après une coupure, un log ancien peut porter un numéro plus grand qu'un log récent.
 - Envoi : un log à la fois, dans l'ordre, jusqu'à l'acceptation du site, sans limite de durée ; `sentAt` et la signature changent à chaque essai, l'empreinte du corps ne reconnaît donc pas un renvoi. Un log refusé en 400, 413 ou 422 pendant une heure est abandonné : pour un contenu inattendu, répondre 200 et le signaler, pas une erreur. Un abonnement neuf ne reçoit rien d'antérieur à sa création.
+- Côté site (module `stock`) : `server/src/entreprise/stock-reception.ts` lit et range le log, `stock.ts` calcule ; règles et pièges dans [ENTREPRISE.md](../ENTREPRISE.md).
 - `parsed.stockAfter` (ancien calcul du bot) n'est pas fiable : ne pas l'utiliser.
 
 ## Écrire un traitement

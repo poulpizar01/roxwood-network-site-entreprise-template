@@ -248,7 +248,7 @@ export async function reglerCoffre(c: Compte, id: number, b: Record<string, unkn
 export async function logsIncompris(c: Compte) {
   const l = await prisma.mouvementStock.findMany({ where: { sens: 'inconnu' }, orderBy: { date: 'desc' }, take: 100, select: { id: true, date: true, texte: true, coffre: true } });
   return l.filter(m => !m.coffre?.reserve || voitCoffre(c, m.coffre)).slice(0, 50)
-    .map(({ coffre: k, ...m }) => ({ ...m, origine: k && { numero: k.numero, position: k.position, salon: k.salonId } }));
+    .map(({ coffre: k, ...m }) => ({ ...m, origine: k && { nom: k.nom, numero: k.numero, position: k.position, salon: k.salonId } }));
 }
 
 // ---- Accueil (« À traiter ») ----
