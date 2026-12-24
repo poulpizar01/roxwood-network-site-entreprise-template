@@ -16,6 +16,7 @@ const GESTION_NAV = [
   { cle: 'agenda', href: 'agenda.html', label: 'Agenda', icone: 'calendar' },
   { groupe: 'Équipe' },
   { cle: 'quota', href: 'quota.html', label: 'Quota', icone: 'chart', permission: 'rh-voir', module: 'quota' },
+  { cle: 'stock', href: 'stock.html', label: 'Stock', icone: 'stock', permission: 'stock-voir', module: 'stock' },
   { cle: 'tombola', href: 'tombola.html', label: 'Tombola', icone: 'ticket', permission: 'tombola-voir', module: 'tombola' },
   { cle: 'beneficiaires', href: 'beneficiaires.html', label: 'Bénéficiaires', icone: 'carte', permission: 'contrats-beneficiaires', module: 'contrats' },
   { groupe: 'Ressources humaines' },
@@ -69,6 +70,7 @@ const GESTION_ICONES = {
   search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
   eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   eyeoff: '<path d="M3 3l18 18M10.5 5.2A10 10 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3.2 3.9M6.6 6.6C3.8 8.4 2 12 2 12s4 7 10 7a9.5 9.5 0 0 0 4-.9"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
+  stock: '<path d="M3 7.5l9-4.5 9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5l9 4.5 9-4.5M12 12v9"/>',
   ticket: '<path d="M3 6h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4z"/><path d="M15 7v2M15 11v2M15 15v2"/>',
   star: '<path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z"/>',
   pencil: '<path d="M5 19h4L19 9l-4-4L5 15v4z"/><path d="M13 7l4 4"/>',   // tracé de 5 à 19 : centré dans le carré de 24
@@ -135,7 +137,7 @@ const memoCoque = {
 
 // Permissions « agir » dont les commandes se masquent pour qui n'a que la lecture (data-exige, voir dessiner())
 // et les lectures qui ouvrent un onglet d'une page partagée (Facturation : factures-voir, devis-voir)
-const DROITS_ECRITURE = ['factures', 'factures-voir', 'devis', 'devis-voir', 'catalogue', 'facturation-parametrer', 'contrats', 'contrats-parametrer', 'compta', 'paie', 'commandes', 'commandes-parametrer', 'ventes', 'quota-parametrer'];
+const DROITS_ECRITURE = ['factures', 'factures-voir', 'devis', 'devis-voir', 'catalogue', 'facturation-parametrer', 'contrats', 'contrats-parametrer', 'compta', 'paie', 'commandes', 'commandes-parametrer', 'ventes', 'quota-parametrer', 'stock'];
 
 // « En service » : un indicateur (bas du menu sur écran large, barre du haut sur téléphone) qui ouvre la liste dans un
 // panneau. Pas dans le menu lui-même : une liste qui bouge seule n'a rien à faire dans la navigation (et l'Accueil a

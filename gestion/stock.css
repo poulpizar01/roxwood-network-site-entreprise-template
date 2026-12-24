@@ -1,0 +1,73 @@
+/* ENTREPRISE (personnalisable) — styles propres à gestion/stock.html, en plus de gestion.css (coque commune). */
+.liste-items { --cols: minmax(0,1fr) 160px 192px 20px; }
+.liste-detail { --cols: minmax(0,1fr) auto; }
+.liste-inv { --cols: minmax(0,1.4fr) 200px 160px 140px 44px; }
+.liste-histo { --cols: 120px 115px minmax(0,1.3fr) 120px minmax(0,1.2fr) 120px; }
+.qte { font-size: var(--fs-6); font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.a-droite { text-align: right; }
+.liste-lignes--etroite .a-droite { text-align: right; }
+.ligne-nom small,.ligne-cellule small.bloc { display: block; white-space: normal; font-size: var(--fs-2); color: var(--text-faint); font-weight: 400; }
+.qte-champ { width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--contour-champ); border-radius: var(--radius-sm); background: var(--bg2); color: var(--text); font: inherit; font-size: var(--fs-5); text-align: right; font-variant-numeric: tabular-nums; }
+.liste-lignes--etroite .qte-champ { width: 140px; }
+.pied-inv { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 16px; }
+.pied-inv p { flex: 1 1 240px; margin: 0; font-size: var(--fs-3); color: var(--text-faint); }
+.stock-bandeau { align-items: center; flex-wrap: wrap; margin-bottom: 24px; }
+.stock-bandeau p { flex: 1 1 260px; }
+.detail-total { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 14px; }
+.detail-total > span:last-child { text-align: right; }
+.detail-total .qte { font-size: var(--fs-8); }
+.detail-total .bloc { display: block; font-size: var(--fs-2); color: var(--text-faint); }
+.moins { color: var(--erreur); font-weight: 600; }
+.plus { color: var(--ok); font-weight: 600; }
+.nom-champ { text-align: left; font-weight: 600; }
+.liste-lignes--etroite .nom-champ { width: 100%; }
+.tri-colonne[data-tri=quantite],.tri-colonne[data-tri=site] { justify-self: end; margin: 0 -8px 0 0; }
+.tri-colonne { white-space: nowrap; }
+.tri-fixe { align-self: center; text-align: right; text-transform: uppercase; letter-spacing: .5px; font-weight: 500; }
+.coffres-suite { min-height: 28px; padding: 0 8px; border: 0; border-radius: 6px; background: none; color: var(--accent-dark); font: inherit; font-size: var(--fs-3); font-weight: 500; cursor: pointer; }
+.coffres-suite:hover { text-decoration: underline; }
+.stock-vue { display: grid; grid-template-columns: 250px minmax(0,1fr); gap: 28px; align-items: start; }
+.coffres h2,.contenu-tete h2 { margin: 0; font-size: var(--fs-6); font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.coffres .comptes-recherche { max-width: none; width: 100%; margin: 12px 0 10px; }
+.coffre { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 42px; padding: 6px 12px; border: 1px solid transparent; border-radius: var(--radius-sm); background: none; color: var(--text); font: inherit; font-size: var(--fs-4); text-align: left; cursor: pointer; }
+.coffre:hover { background: var(--bg3); }
+.coffre:focus-visible { outline: 2px solid var(--accent-dark); outline-offset: -2px; }
+.coffre.actif { background: var(--accent-soft); border-color: rgba({{couleur_rvb}}, 0.35); color: var(--accent-dark); font-weight: 600; }
+.coffre-nom { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; }
+.coffre-nom > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.coffre-nb { min-width: 18px; text-align: right; font-size: var(--fs-3); font-weight: 400; color: var(--text-faint); font-variant-numeric: tabular-nums; }
+.coffre-alerte { flex: none; font-size: var(--fs-2); font-weight: 500; color: var(--alerte); }
+.coffres .coffres-suite { min-height: 42px; margin: 0; padding: 0 12px; }
+.contenu-tete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.contenu-tete p { margin: 2px 0 0; font-size: var(--fs-3); color: var(--text-muted); }
+.contenu-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.choix-coffre { display: none; margin-bottom: 16px; }
+.choix-coffre .d8-select-enveloppe { width: 100%; max-width: none; }
+.stock-vue--etroite { grid-template-columns: minmax(0,1fr); }
+.stock-vue--etroite .coffres { display: none; }
+.stock-vue--etroite .choix-coffre { display: block; }
+.liste-items .ligne-nom strong { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.ligne-nom small.a-inventorier { color: var(--alerte); font-weight: 500; }
+.liste-items:not(.liste-lignes--etroite) [data-libelle="Dernier mouvement"] { padding-left: 18px; }
+.liste-items [data-tri=mouvement] { margin-left: 10px; }
+.stock-vue--etroite .contenu-tete h2 { display: none; }
+.acces-ligne .ico { width: 13px; height: 13px; margin-right: 5px; vertical-align: -2px; }
+.coffre-cadenas { flex: none; color: var(--text-faint); }
+.coffre-cadenas .ico { width: 13px; height: 13px; vertical-align: -1px; }
+.sr-seul { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.inv-champs { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(260px,100%),1fr)); gap: 0 20px; max-width: 760px; }
+.inv-champs .d8-select-enveloppe { width: 100%; max-width: none; }
+.suite { margin-top: 14px; }
+.retour-inv { margin-bottom: 10px; }
+.inv-autres { margin: 0 0 12px; font-size: var(--fs-3); color: var(--alerte); }
+.inv-autres:empty { display: none; }
+.stock-attente { height: 320px; border-radius: 0; }
+.squelette-ligne { height: 34px; margin-bottom: 8px; border-radius: var(--radius-sm); }
+.ligne-nom small.moins { color: var(--erreur); font-weight: 500; }
+.ligne-nom small.serie { font-family: var(--mono); }
+.groupes { margin-top: 22px; }
+.groupe-ligne { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.groupe-ligne span { overflow-wrap: anywhere; }
+.groupe-choix { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.groupe-choix .d8-select-enveloppe { flex: 1 1 220px; max-width: none; }
+.comptes-vide a { color: var(--accent-dark); text-decoration: underline; }

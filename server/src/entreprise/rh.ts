@@ -154,6 +154,7 @@ export async function supprimerFiche(id: number): Promise<string> {
     await tx.primeRecrutement.updateMany({ where: { recruteurId: id }, data: { recruteurId: null, sansPrime: true, motif: 'Fiche du recruteur supprimée' } });
     await tx.primeRecrutement.updateMany({ where: { employeId: id, recruteurId: null }, data: { sansPrime: true } });
     await (await import('./tombola.js')).oublierEmploye(tx, id);
+    await (await import('./stock.js')).oublierPersonneStock(tx, e.discordId, nomComplet(e));   // mouvements de coffre : gardés, sans son nom
     await (await import('./contrats-travail.js')).retirerImagesDe(tx, id);   // contrats et avenants : supprimés avec la fiche (cascade)
     // candidature déposée sur le site (nom, réponses, pièces) : elle part avec la fiche, ses pièces au nettoyage du stockage
     const candidatures = await tx.candidature.findMany({ where: { OR: [{ employeId: id }, ...(e.discordId ? [{ discordId: e.discordId }] : [])] }, include: { pieces: true } });

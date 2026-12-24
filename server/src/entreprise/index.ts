@@ -19,6 +19,8 @@ import { recevoirCandidature } from './rh.js';
 import { recevoirRun } from './run.js';
 import { anonymiserJournalVentes } from './ventes.js';
 import { planifierServices, recevoirDuty } from './services.js';
+import { oublierCompteStock, retirerGradeStock } from './stock.js';
+import { recevoirMouvement } from './stock-reception.js';
 import { planifierVerrouillageDot } from './verrouillage-dot.js';
 import { accueil } from './routes/accueil.js';
 import { agenda } from './routes/agenda.js';
@@ -44,6 +46,7 @@ const routesAvis = moduleActif('avis') ? [(await import('./routes/avis.js')).avi
 const routesDemandes = moduleActif('demandes') ? [(await import('./routes/demandes.js')).demandes] : [];
 const routesRecrutement = moduleActif('recrutement') ? [(await import('./routes/candidatures.js')).candidatures] : [];
 const routesTombola = moduleActif('tombola') ? [(await import('./routes/tombola.js')).tombola] : [];
+const routesStock = moduleActif('stock') ? [(await import('./routes/stock.js')).stock] : [];
 const routesBoutique = moduleActif('boutique') ? [(await import('./routes/boutique.js')).boutique] : [];
 
 export const entreprise: Entreprise = {
@@ -69,7 +72,7 @@ export const entreprise: Entreprise = {
   pagesPubliquesInactives,
 
   // apparence en premier : elle répond sur les adresses des images de la marque, avant le fichier livré
-  routes: [fermees, apparence, accueilPublic, agenda, rh, contratsTravail, run, compta, contrats, echeanciers, paie, services, accueil, compte, ...routesVitrine, ...routesAvis, ...routesDemandes, ...routesRecrutement, ...routesBoutique, ...routesTombola],
+  routes: [fermees, apparence, accueilPublic, agenda, rh, contratsTravail, run, compta, contrats, echeanciers, paie, services, accueil, compte, ...routesVitrine, ...routesAvis, ...routesDemandes, ...routesRecrutement, ...routesBoutique, ...routesTombola, ...routesStock],
 
   // page Paramètres (socle) : liens et réglages de ce site, déclarés dans parametres.ts
   parametres: PARAMETRES,
@@ -80,6 +83,7 @@ export const entreprise: Entreprise = {
     'recruitment.updated': { libelle: 'Candidatures', description: 'Candidature acceptée sur Discord → fiche RH', traiter: recevoirCandidature },
     'monitoring.duty': { libelle: 'Prises de service', description: 'Prise et fin de service (journaux FiveM lus par le bot) : indicateur « En service » et Accueil', traiter: recevoirDuty },
     'monitoring.sale': { libelle: 'Ventes', description: 'Vente d’objet en jeu annoncée dans le salon de monitoring', traiter: recevoirRun },
+    ...(moduleActif('stock') ? { 'monitoring.storage': { libelle: 'Coffres', description: 'Dépôts et retraits dans les coffres : Stock', traiter: recevoirMouvement } } : {}),
     // boutique du site (module « boutique ») réglée sur « Le site » : les commandes du bot sont mises de côté, jamais les deux
     // factures venues du bot : seulement avec le module « facturation »
     ...(moduleActif('facturation') ? {
@@ -110,6 +114,7 @@ export const entreprise: Entreprise = {
     await tx.candidatureVote.deleteMany({ where: { compteId } });
     await tx.participantTombola.updateMany({ where: { compteId }, data: { compteId: null, saisiPar: '' } });
     await tx.echeancier.updateMany({ where: { compteId }, data: { compteId: null } });
+    if (compte) await oublierCompteStock(tx, compte.discordId);   // ses inventaires restent (ils fixent les quantités), sans son nom
     if (compte) await tx.invitationAgenda.deleteMany({ where: { discordId: compte.discordId } });
     await tx.evenementAgenda.deleteMany({ where: { compteId, destination: 'perso' } });
     await tx.evenementAgenda.updateMany({ where: { compteId }, data: { compteId: null, auteurNom: '' } });
@@ -124,6 +129,7 @@ export const entreprise: Entreprise = {
     await tx.runsQuotaGrade.deleteMany({ where: { gradeCle } });
     await tx.facturesQuotaGrade.deleteMany({ where: { gradeCle } });
     await tx.agendaDroitsGrade.deleteMany({ where: { gradeCle } });
+    await retirerGradeStock(tx, gradeCle);   // un coffre réservé à ce seul grade reste réservé : aux administrateurs
     // le grade d'arrivée des recrutements : recréer un grade sous la même clé ne doit pas le redonner aux nouveaux arrivants
     // dans la transaction : un grade dont la suppression échoue garde son réglage. Le cache de réglages n'a pas de crochet après validation :
     // limite connue : rechargé 3 s plus tard (juste ou annulé, il relit la base), à remplacer si le socle expose un « après commit »

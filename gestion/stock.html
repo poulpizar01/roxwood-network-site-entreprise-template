@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="application-name" content="{{nom}}">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" type="image/png" href="/assets/favicon.png">
+  <link rel="preload" href="/assets/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/theme.css">
+  <link rel="stylesheet" href="/gestion/gestion.css">
+  <link rel="stylesheet" href="/gestion/stock.css">
+  <script src="/socle/socle.js"></script>
+  <script src="/gestion/gestion.js"></script>
+  <title>Stock — {{nom}}</title>
+</head>
+<body class="page-agents">
+<!-- GESTION — stock des coffres (module « stock » : permissions stock-voir, puis stock). Niveaux, Historique, écran d'inventaire.
+     Les coffres se nomment dans Bot Discord. Serveur : entreprise/stock.ts, routes/stock.ts. -->
+<main class="admin-contenu">
+ <div id="vue-listes">
+  <div class="entete-admin"><div><h1 style="margin-bottom:2px;">Stock</h1><p style="margin:0;font-size:var(--fs-3);">Ce que contiennent les coffres de l’entreprise.</p></div>
+   <div class="contrats-entete-actions"><button type="button" class="btn btn-or" id="b-inventaire" data-exige="stock"><svg class="ico" aria-hidden="true"><use href="#ico-plus"></use></svg> Nouvel inventaire</button></div></div>
+  <div class="compta-sous-onglets" role="tablist" aria-label="Rubriques du stock">
+   <button type="button" class="compta-sous-onglet actif" role="tab" aria-selected="true" id="o-stock" aria-controls="p-stock" data-onglet="stock"><svg class="ico" aria-hidden="true"><use href="#ico-stock"></use></svg> Niveaux</button>
+   <button type="button" class="compta-sous-onglet" role="tab" aria-selected="false" id="o-histo" aria-controls="p-histo" data-onglet="histo"><svg class="ico" aria-hidden="true"><use href="#ico-clock"></use></svg> Historique</button></div>
+  <div id="zone-message" role="status"></div>
+  <section id="p-stock" role="tabpanel" aria-labelledby="o-stock"><div id="nouveau"></div>
+   <div class="stock-vue" id="stock-vue">
+    <nav class="coffres" aria-labelledby="coffres-titre"><h2 id="coffres-titre">Coffres</h2>
+     <div class="comptes-recherche"><svg class="ico" aria-hidden="true"><use href="#ico-search"></use></svg><input type="search" id="r-coffres" aria-label="Rechercher un coffre" placeholder="Nom du coffre"></div>
+     <div id="l-coffres"><div class="squelette squelette-ligne"></div><div class="squelette squelette-ligne"></div><div class="squelette squelette-ligne"></div></div></nav>
+    <div class="contenu-coffre">
+     <div class="choix-coffre"><select id="f-stock" aria-label="Coffre affiché"></select></div>
+     <div class="contenu-tete"><div><h2 id="c-titre"></h2><p id="c-resume"></p><p id="c-acces" class="acces-ligne"></p></div><div class="contenu-actions" id="c-actions"></div></div>
+     <div class="comptes-outils"><div class="comptes-filtres" role="group" aria-label="Afficher" id="filtres-items"></div>
+      <div class="comptes-recherche"><svg class="ico" aria-hidden="true"><use href="#ico-search"></use></svg><input type="search" id="r-items" aria-label="Rechercher un objet" placeholder="Nom de l’objet"></div></div>
+     <div class="liste-lignes liste-items" id="l-items"><div class="squelette stock-attente"></div></div></div></div></section>
+  <section id="p-histo" role="tabpanel" aria-labelledby="o-histo" class="cache"><div class="factures-filtres"><select id="f-action" aria-label="Filtrer par action"></select><select id="f-coffre" aria-label="Filtrer par coffre"></select>
+    <div class="comptes-recherche"><svg class="ico" aria-hidden="true"><use href="#ico-search"></use></svg><input type="search" id="r-histo" aria-label="Rechercher un objet ou un employé" placeholder="Objet ou employé"></div></div>
+   <div class="liste-lignes liste-histo" id="l-histo"></div><div id="histo-suite"></div></section>
+ </div>
+ <div id="vue-inventaire" class="cache">
+  <button type="button" class="btn btn-fantome btn-petit retour-inv" id="b-retour">Retour au stock</button>
+  <div class="entete-admin"><div><h1 id="inv-titre" style="margin-bottom:2px;"></h1><p id="inv-sous" style="margin:0;font-size:var(--fs-3);"></p></div></div>
+  <div class="inv-champs inv-choix"><div class="champ"><label for="inv-coffre">Coffre à inventorier</label><select id="inv-coffre"></select></div>
+   <div class="champ" id="zone-ajout"><label for="inv-ajout">Ajouter un objet</label><select id="inv-ajout"></select></div></div>
+  <p id="inv-autres" class="inv-autres" role="status"></p>
+  <div id="message-inv" role="status"></div>
+  <div class="liste-lignes liste-inv" id="l-inv"></div>
+  <div class="pied-inv"><p id="inv-compte"></p><button type="button" class="btn btn-or" id="b-valider" disabled>Enregistrer l’inventaire</button></div>
+ </div>
+</main>
+<div class="modale-fond tiroir-fond cache" id="tiroir" data-echap><div class="tiroir" role="dialog" aria-modal="true" aria-labelledby="t-titre">
+ <div class="tiroir-entete"><div class="tiroir-identite"><h2 id="t-titre"></h2><p class="tiroir-sous-titre" id="t-sous"></p></div><button type="button" id="t-fermer" aria-label="Fermer"><svg class="ico" aria-hidden="true"><use href="#ico-fermer"></use></svg></button></div>
+ <div class="compta-sous-onglets fiche-onglets" role="tablist" aria-label="Rubriques de la fiche"><button type="button" class="compta-sous-onglet" role="tab" data-fiche="quantites"><svg class="ico" aria-hidden="true"><use href="#ico-stock"></use></svg><span id="t-premier"></span></button><button type="button" class="compta-sous-onglet" role="tab" data-fiche="histo"><svg class="ico" aria-hidden="true"><use href="#ico-clock"></use></svg>Historique</button></div>
+ <div class="tiroir-corps" id="t-corps"></div><div class="tiroir-pied" id="t-pied"></div></div></div>
+<script src="/gestion/stock.js"></script>
+</body>
+</html>

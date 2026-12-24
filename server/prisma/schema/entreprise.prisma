@@ -984,3 +984,85 @@ model DocumentContrat {
   @@index([employeId])
   @@map("documents_contrat")
 }
+
+// ---- Stock des coffres (module « stock » : stock.ts, stock-reception.ts) ----
+
+// un coffre du jeu, créé seul à son premier log. D'entreprise : numéro (position en secours) ; supplémentaire : son salon Discord
+model CoffreStock {
+  id            Int       @id @default(autoincrement())
+  numero        String?   @unique @db.VarChar(40)
+  position      String?   @unique @db.VarChar(80)
+  salonId       String?   @unique @map("salon_id") @db.VarChar(22)
+  nom           String    @default("") @db.VarChar(40) // vide : à nommer, masqué dans la page Stock
+  reserve       Boolean   @default(false) // vrai : visible des seuls grades de la liste (et des administrateurs)
+  grades        String[]  @default([])
+  derniereSuite Int?      @map("derniere_suite") // dernier numéro de suite reçu du bot
+  dernierLe     DateTime? @map("dernier_le") @db.Timestamptz(3)
+  creeLe        DateTime  @default(now()) @map("cree_le") @db.Timestamptz(3)
+
+  mouvements MouvementStock[]
+  trous      TrouStock[]
+
+  @@map("stock_coffres")
+}
+
+// un objet, reconnu par son nom dans les logs (cle_nom : sans casse ni accents) ; groupe_id : le même objet, écrit autrement
+model ObjetStock {
+  id        Int          @id @default(autoincrement())
+  cleNom    String       @unique @map("cle_nom") @db.VarChar(120)
+  nom       String       @db.VarChar(60) // nom affiché, modifiable
+  aVerifier Boolean      @default(true) @map("a_verifier") // jamais compté ni renommé : « Nouvel objet »
+  groupeId  Int?         @map("groupe_id")
+  groupe    ObjetStock?  @relation("Groupe", fields: [groupeId], references: [id], onDelete: SetNull)
+  membres   ObjetStock[] @relation("Groupe")
+  creeLe    DateTime     @default(now()) @map("cree_le") @db.Timestamptz(3)
+
+  mouvements MouvementStock[]
+
+  @@index([groupeId])
+  @@map("stock_objets")
+}
+
+// l'historique, seule source des quantités : dépôts et retraits du jeu, inventaires, logs non compris
+model MouvementStock {
+  id            Int          @id @default(autoincrement())
+  coffreId      Int?         @map("coffre_id")
+  coffre        CoffreStock? @relation(fields: [coffreId], references: [id], onDelete: Restrict)
+  objetId       Int?         @map("objet_id")
+  objet         ObjetStock?  @relation(fields: [objetId], references: [id], onDelete: Restrict)
+  sens          String       @db.VarChar(10) // entree | sortie | inventaire | inconnu
+  quantite      BigInt       @default(0)
+  date          DateTime     @db.Timestamptz(3) // heure du mouvement ou du comptage : c'est elle qui ordonne
+  recuLe        DateTime     @default(now()) @map("recu_le") @db.Timestamptz(3)
+  messageId     String?      @map("message_id") @db.VarChar(22) // identité du log, sans limite de durée
+  embedIndex    Int?         @map("embed_index")
+  serie         String?      @db.VarChar(40) // numéro de série d'une arme
+  personne      String       @default("") @db.VarChar(80)
+  discordId     String?      @map("discord_id") @db.VarChar(22)
+  texte         String       @default("") @db.VarChar(500) // log non compris seulement
+  inventaireCle String?      @map("inventaire_cle") @db.VarChar(36) // un double clic n'enregistre qu'une fois
+  interne       Boolean      @default(false) // inventaire d'un objet regroupé : compté avec le principal, absent de l'historique
+
+  @@unique([messageId, embedIndex])
+  @@unique([inventaireCle, objetId])
+  @@index([coffreId, objetId, date])
+  @@index([date])
+  @@map("stock_mouvements")
+}
+
+// numéros de suite jamais reçus (manquant) ou reçus mais non compris (incompris) : les quantités du coffre sont à vérifier
+model TrouStock {
+  id        Int         @id @default(autoincrement())
+  coffreId  Int         @map("coffre_id")
+  coffre    CoffreStock @relation(fields: [coffreId], references: [id], onDelete: Cascade)
+  cause     String      @db.VarChar(10)
+  suiteDe   Int         @map("suite_de")
+  suiteA    Int         @map("suite_a")
+  apresLe   DateTime    @map("apres_le") @db.Timestamptz(3)
+  avantLe   DateTime    @map("avant_le") @db.Timestamptz(3)
+  detecteLe DateTime    @default(now()) @map("detecte_le") @db.Timestamptz(3)
+  regleLe   DateTime?   @map("regle_le") @db.Timestamptz(3) // tous les objets du coffre ont été recomptés depuis
+
+  @@index([coffreId])
+  @@map("stock_trous")
+}
