@@ -8,7 +8,7 @@ import { prisma } from '../src/socle/db.js';
 import { appelBot, botDiscordConfigure, ErreurDiscord, type ImageJointe } from '../src/socle/discord.js';
 import { confirmerLecture } from '../src/entreprise/boutique.js';
 import { imageDocument } from '../src/entreprise/facture-image.js';
-import { envoisMalPartis, envoyerLienSignature, posterAvecDocument, signerFacture } from '../src/entreprise/facture.js';
+import { documentsNonRecus, envoyerLienSignature, posterAvecDocument, signerFacture } from '../src/entreprise/facture.js';
 
 const CLIENT = { id: '900000000000000941', pseudo: 'zz-test-client' }, SALON = '900000000000000202';   // salon du faux bot
 const sansBot = !botDiscordConfigure() && 'bot Discord non configuré';
@@ -49,13 +49,13 @@ test('envoi sans surveillance : le bot ne peut pas joindre de fichier, le messag
   await posterAvecDocument(f, async (image?: ImageJointe) => { recus.push(!!image); if (image) throw new ErreurDiscord(403, 'interdit'); });
   assert.deepEqual(recus, [true, false]);
   const probleme = async () => (await prisma.facture.findUniqueOrThrow({ where: { id: f.id } })).envoiProbleme;
-  assert.equal(await probleme(), 'Le message est parti sans l’image. interdit');
-  assert.ok((await envoisMalPartis(['facture'])).nombre >= 1, 'signalé à l’Accueil');
-  assert.equal((await envoisMalPartis([])).nombre, 0, 'rien pour qui ne gère pas les factures');
+  assert.equal(await probleme(), 'Image non reçue par le client. interdit');
+  assert.ok((await documentsNonRecus(['facture'])).nombre >= 1, 'signalé à l’Accueil');
+  assert.equal((await documentsNonRecus([])).nombre, 0, 'rien pour qui ne gère pas les factures');
   await posterAvecDocument(f, async () => {});
   assert.equal(await probleme(), null, 'un envoi réussi efface l’alerte');
   await assert.rejects(posterAvecDocument(f, async () => { throw new ErreurDiscord(404, 'salon supprimé'); }), /supprimé/);
-  assert.equal(await probleme(), 'Rien n’est parti. salon supprimé');
+  assert.equal(await probleme(), 'Message non reçu par le client. salon supprimé');
 });
 
 test('réponse du client : l’image part dans son salon, à l’accord d’un devis comme à la confirmation de lecture', { skip: sansBot }, async () => {
@@ -80,7 +80,7 @@ test('salon saisi à la main : gardé avec le devis, la réponse du client y arr
   assert.equal((await attendre(/zz-img-saisi.*bon pour accord/)).attachments.length, 1);
   const sans = await creer({ signatureJeton: 'f'.repeat(48), signatureExpireLe: new Date(Date.now() + 3600e3) });
   await signerFacture('f'.repeat(48), autre);
-  assert.match((await prisma.facture.findUniqueOrThrow({ where: { id: sans.id } })).envoiProbleme!, /aucun salon/);
+  assert.match((await prisma.facture.findUniqueOrThrow({ where: { id: sans.id } })).envoiProbleme!, /Aucun salon/);
 });
 
 test('« Mes commandes » : confirmer deux fois n’envoie qu’une image', { skip: sansBot }, async () => {

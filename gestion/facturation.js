@@ -761,8 +761,9 @@ document.getElementById("formulaire-facture").addEventListener("submit", async (
 function banniereEnvoi(f) {
   const zone = document.getElementById("facture-envoi"), peutAgir = f && peutFacturation(estDevis(f) ? "devis" : "factures");
   zone.classList.toggle("cache", !f?.envoiProbleme);
+  const [titre, ...raison] = (f?.envoiProbleme || "").split(". ");
   zone.innerHTML = f?.envoiProbleme ? `<div class="contrat-bandeau contrat-bandeau--erreur">${gestion.ico("alerte")}
-    <p><strong>Mal parti sur Discord</strong>${echapper(f.envoiProbleme)}${peutAgir ? `<br>Une fois le problème réglé : « Envoyer sur Discord ».</p>
+    <p><strong>${echapper(titre)}</strong>${echapper(raison.join(". "))}${peutAgir ? `<br>Une fois le problème réglé : « Envoyer sur Discord ».</p>
     <button type="button" class="btn btn-fantome btn-petit" id="facture-envoi-ignorer">Ignorer</button>` : "</p>"}</div>` : "";
   document.getElementById("facture-envoi-ignorer")?.addEventListener("click", async () => {
     try { await socle.api(`/api/compta/factures/${f.id}/envoi-probleme`, { method: "DELETE" }); }

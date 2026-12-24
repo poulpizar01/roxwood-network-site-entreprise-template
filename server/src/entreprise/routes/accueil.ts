@@ -14,7 +14,7 @@ import { nombreDemandesNouvelles } from '../demandes.js';
 import { modeBoutique, nombreCommandesRecues, nombreRemboursements } from '../boutique.js';
 import { moduleActif } from '../modules.js';
 import { recrutementSiteActif } from '../recrutement-mode.js';
-import { envoisMalPartis } from '../facture.js';
+import { documentsNonRecus } from '../facture.js';
 import { nombreSalonsIntrouvables } from '../salon-discord.js';
 import { aTraiterStock } from '../stock.js';
 import { debutSemaineParis } from '../texte.js';
@@ -56,8 +56,8 @@ accueil.get('/api/accueil/a-traiter', ...valide, async (req, res) => {
     peut(c, 'rh-contrats-voir') ? signaturesAVoir(c) : [],
     // stock : seulement les coffres que ce compte voit ; nommer un coffre se fait dans Bot Discord
     moduleActif('stock') ? aTraiterStock(c) : { objets: 0, manquants: 0, aNommer: 0 },
-    // factures et devis mal partis sur Discord : à qui peut les renvoyer
-    envoisMalPartis([...(peut(c, 'factures') ? ['facture'] : []), ...(peut(c, 'devis') ? ['devis'] : [])]),
+    // factures et devis que le client n’a pas reçus sur Discord : à qui peut les renvoyer
+    documentsNonRecus([...(peut(c, 'factures') ? ['facture'] : []), ...(peut(c, 'devis') ? ['devis'] : [])]),
   ]);
   for (const s of signatures) taches.push({ cle: `contrat-${s.employeId}`, nombre: 1, texte: s.texte, lien: `rh.html?fiche=${s.employeId}&onglet=contrat` });
   if (comptes) taches.push({ cle: 'comptes', nombre: comptes, texte: `${pluriel(comptes, 'demande')} d’accès à valider`, lien: 'comptes.html' });
@@ -69,7 +69,7 @@ accueil.get('/api/accueil/a-traiter', ...valide, async (req, res) => {
   if (factures) taches.push({ cle: 'factures', nombre: factures, texte: `${pluriel(factures, 'facture')} en attente de paiement cette semaine`, lien: 'facturation.html?statut=attente' });
   if (contratsAFacturer) taches.push({ cle: 'contrats', nombre: contratsAFacturer, texte: `${pluriel(contratsAFacturer, 'contrat')} à facturer`, lien: 'contrats.html?a-facturer=1' });
   if (salons) taches.push({ cle: 'salon-contrats', nombre: salons, texte: `${pluriel(salons, 'contrat')} avec un salon Discord introuvable`, lien: 'contrats.html', alerte: true });
-  if (envois.nombre) taches.push({ cle: 'envois-discord', nombre: envois.nombre, texte: `${pluriel(envois.nombre, 'document')} mal parti${envois.nombre > 1 ? 's' : ''} sur Discord`, lien: `facturation.html?facture=${envois.premier}`, alerte: true });
+  if (envois.nombre) taches.push({ cle: 'envois-discord', nombre: envois.nombre, texte: envois.texte, lien: `facturation.html?facture=${envois.premier}`, alerte: true });
   if (absences) taches.push({ cle: 'absences', nombre: absences, texte: `${pluriel(absences, 'absence')} à valider`, lien: 'agenda.html' });
   if (stock.manquants) taches.push({ cle: 'stock-manquant', nombre: stock.manquants, texte: `Mouvement manquant dans ${pluriel(stock.manquants, 'coffre')}`, lien: 'stock.html', alerte: true });
   if (stock.objets) taches.push({ cle: 'stock-objets', nombre: stock.objets, texte: `${stock.objets} ${stock.objets > 1 ? 'nouveaux objets' : 'nouvel objet'} à inventorier`, lien: 'stock.html' });

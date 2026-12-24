@@ -79,11 +79,16 @@ export async function noterEnvoi(factureId: number, probleme: string | null): Pr
     .catch(e => console.error('[facture] suivi de l’envoi', e));
 }
 export const raisonEnvoi = (e: unknown): string => e instanceof ErreurDiscord || e instanceof Refus ? e.message : 'Une erreur inattendue est survenue : réessayez.';
-const SANS_SALON = 'La réponse du client n’a pas été postée : aucun salon Discord n’est connu pour ce document.';
-// combien de documents mal partis, et le plus ancien (à ouvrir en premier)
-export async function envoisMalPartis(natures: string[]): Promise<{ nombre: number; premier: number | null }> {
-  const r = await prisma.facture.aggregate({ where: { envoiProbleme: { not: null }, nature: { in: natures }, statutPaiement: { not: 'ANNULEE' } }, _count: true, _min: { id: true } });
-  return { nombre: r._count, premier: r._min.id };
+// première phrase : ce que le client n'a pas reçu, titre du bandeau (facturation.js, banniereEnvoi) ; ensuite, la raison
+export const RIEN_RECU = 'Message non reçu par le client.';
+const SANS_IMAGE = 'Image non reçue par le client.';
+const SANS_SALON = `${RIEN_RECU} Aucun salon Discord n’est connu pour lui.`;
+// documents que le client n'a pas reçus (ou sans l'image) : combien, de quelle nature, et le plus ancien (à ouvrir en premier)
+export async function documentsNonRecus(natures: string[]): Promise<{ nombre: number; texte: string; premier: number | null }> {
+  const r = await prisma.facture.groupBy({ by: ['nature'], where: { envoiProbleme: { not: null }, nature: { in: natures }, statutPaiement: { not: 'ANNULEE' } }, _count: true, _min: { id: true } });
+  const nombre = r.reduce((n, g) => n + g._count, 0), s = nombre > 1 ? 's' : '';
+  const quoi = r.length > 1 ? 'factures et devis non reçus' : r[0]?.nature === 'devis' ? `devis non reçu${s}` : `facture${s} non reçue${s}`;
+  return { nombre, texte: `${nombre} ${quoi} par le client`, premier: nombre ? Math.min(...r.map(g => g._min.id!)) : null };
 }
 // envoi que personne ne surveille (facturation automatique, réponse du client) : l'image est un plus. Si elle ne se dessine pas, ou si
 // le bot n'a pas « Joindre des fichiers » (403), le message part seul plutôt que pas du tout.
@@ -91,13 +96,13 @@ export async function posterAvecDocument(f: Facture, poster: (image?: ImageJoint
   const image = await documentJoint(f).catch(e => { console.error(`[facture] image de ${f.numeroFacture || f.id} impossible à dessiner`, e); return undefined; });
   try {
     await poster(image);
-    await noterEnvoi(f.id, image ? null : 'Le message est parti sans l’image : elle n’a pas pu être dessinée.');
+    await noterEnvoi(f.id, image ? null : `${SANS_IMAGE} Elle n’a pas pu être créée.`);
   } catch (e) {
-    await noterEnvoi(f.id, `Rien n’est parti. ${raisonEnvoi(e)}`);
+    await noterEnvoi(f.id, `${RIEN_RECU} ${raisonEnvoi(e)}`);
     if (!image || !(e instanceof ErreurDiscord) || e.statut !== 403) throw e;
     console.error(`[facture] ${f.numeroFacture || f.id} : ${e.message} Message envoyé sans l’image.`);
     await poster();
-    await noterEnvoi(f.id, `Le message est parti sans l’image. ${e.message}`);
+    await noterEnvoi(f.id, `${SANS_IMAGE} ${e.message}`);
   }
 }
 
@@ -106,7 +111,7 @@ export async function posterAvecDocument(f: Facture, poster: (image?: ImageJoint
 export async function envoyerFactureSurDiscord(factureId: number): Promise<boolean> {
   const f = await prisma.facture.findUnique({ where: { id: factureId } });
   if (!f?.contratId) return false;
-  if (!(await salonDuContrat(f.contratId))) { await noterEnvoi(f.id, 'Rien n’est parti. Le contrat n’a plus de salon Discord : renseignez-le sur sa fiche.'); return false; }
+  if (!(await salonDuContrat(f.contratId))) { await noterEnvoi(f.id, `${RIEN_RECU} Le contrat n’a plus de salon Discord : renseignez-le sur sa fiche.`); return false; }
   await envoyerLienSignature(factureId, '', contenuMessageFacture(f));
   return true;
 }

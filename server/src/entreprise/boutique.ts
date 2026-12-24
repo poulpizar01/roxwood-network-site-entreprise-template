@@ -642,7 +642,7 @@ export async function facturerCommande(id: number, compteId: number, emetteur: u
     catch (e) {
       raison = m.raisonEnvoi(e);
       console.error(`[boutique] facture ${facture.numeroFacture} non envoyée : ${raison}`);
-      await m.noterEnvoi(facture.id, `Rien n’est parti. ${raison}`);
+      await m.noterEnvoi(facture.id, `${m.RIEN_RECU} ${raison}`);
     }
   }
   return { id: facture.id, numero: facture.numeroFacture, sansDiscord: !c.discordId, envoyee: !!c.discordId && !raison, raison };
