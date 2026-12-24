@@ -192,7 +192,8 @@ test('facturation automatique : l’annonce porte le total et un lien personnel 
   contrats.push(c.id);
   await facturerEtEnvoyerAutomatique();
   const f = await prisma.facture.findFirstOrThrow({ where: { contratId: c.id } });
-  const [m] = await appelBot('GET', `/channels/${salon}/messages?limit=1`) as { content: string }[];
+  const [m] = await appelBot('GET', `/channels/${salon}/messages?limit=1`) as { content: string; attachments: { filename: string }[] }[];
+  assert.match(m.attachments[0].filename, /^facture-.*\.png$/, 'avec l’image du document');
   assert.match(m.content.replace(/\s/g, ' '), /^Facture \*\*.+\*\* : 1 500 \$, à régler.*\. Merci de la relire .*valable 7 jours\) : http/);
   const jeton = /jeton=([0-9a-f]{48})$/.exec(m.content)![1];
   assert.equal((await infoLienSignature(jeton)).id, f.id);

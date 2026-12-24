@@ -4,7 +4,6 @@
 // retirées à la fin.
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
-import sharp from 'sharp';
 import '../src/entreprise/index.js';   // d'abord : charge les routes dans l'ordre voulu (sinon dépendance circulaire)
 import { prisma } from '../src/socle/db.js';
 import { botDiscordConfigure } from '../src/socle/discord.js';
@@ -40,7 +39,6 @@ async function devis(extra: Record<string, unknown> = {}) {
 const avecLien = (extra: Record<string, unknown> = {}) => { const j = jeton(); return devis({ signatureJeton: j, signatureExpireLe: new Date(Date.now() + unJour), ...extra }).then(f => ({ f, j })); };
 const demande = (discordId: string) => prisma.demande.create({ data: { type: 'devis', nom: 'zz-test demandeur', discordId, pseudoDiscord: 'zz-test', message: 'Bonjour' } });
 
-const PNG = await sharp({ create: { width: 20, height: 20, channels: 3, background: '#fff' } }).png().toBuffer();
 test('un devis ne compte dans aucun total : seule la facture qu’il devient compte', async () => {
   const d = await devis({ clientNom: 'zz-test totaux devis' });
   const somme = async () => (await prisma.facture.aggregate({ where: { clientNom: 'zz-test totaux devis', ...(await facturesComptees()) }, _sum: { total: true } }))._sum.total;
@@ -230,13 +228,13 @@ test('envoi à un client Discord : salon demandé s’il n’y en a aucun d’ut
     await definirReglage(cle, null);
     // salon connu mais supprimé sur Discord, et aucune catégorie pour le recréer
     await prisma.salonClient.upsert({ where: { discordId: AUTRE }, create: { discordId: AUTRE, salonId: '999999999999999991' }, update: { salonId: '999999999999999991' } });
-    await assert.rejects(envoyerFactureManuel(d.id, '', PNG), SalonRequis);
+    await assert.rejects(envoyerFactureManuel(d.id, ''), SalonRequis);
     await assert.rejects(envoyerLienSignature(d.id), SalonRequis);
     assert.equal((await prisma.facture.findUniqueOrThrow({ where: { id: d.id } })).signatureJeton, null, 'rien n’est parti : aucun lien annoncé');
-    await envoyerFactureManuel(d.id, '900000000000000202', PNG);
+    await envoyerFactureManuel(d.id, '900000000000000202');
     await envoyerLienSignature(d.id, '900000000000000202');
     await definirReglage(cle, '900000000000000101');
-    await envoyerFactureManuel(d.id, '', PNG);
+    await envoyerFactureManuel(d.id, '');
     assert.notEqual((await prisma.salonClient.findUniqueOrThrow({ where: { discordId: AUTRE } })).salonId, '999999999999999991');
   } finally { await definirReglage(cle, avant); }
 });

@@ -371,7 +371,7 @@
 
 <!-- Aperçu d'une facture, à l'écran : jamais un fichier téléchargé ni print() (gèlerait le navigateur embarqué de
      l'ordinateur en jeu, docs/design.md §10) — la personne la capture elle-même avec son outil de capture
-     d'écran habituel. Contenu rempli par rendreDocumentFacture (gestion/facturation.js). -->
+     d'écran habituel. Image dessinée par le serveur (ouvrirApercuFacture, gestion/facturation.js). -->
 <div class="modale-fond cache" id="modale-apercu-facture" data-echap>
   <div class="modale modale-apercu-facture" id="apercu-facture-boite">
     <div class="modale-entete">
@@ -387,7 +387,6 @@
 </div>
 
   <script src="/gestion/client-saisie.js"></script>
-  <script src="/gestion/facture-document.js"></script>
   <script src="/gestion/facturation-saisie.js"></script>
   <script src="/gestion/facturation.js"></script>
 </body>

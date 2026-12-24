@@ -30,7 +30,7 @@ Sur une facture encore due, [-Payer en plusieurs fois] ouvre la page Échéancie
 
 ## Demander une confirmation de lecture
 
-Pour une facture liée à un client identifié, [-Envoyer le lien de confirmation] poste dans le salon Discord un lien personnel, valable 7 jours. Le client s'y connecte avec Discord pour confirmer qu'il a relu la facture. [-Renvoyer le lien de confirmation] remplace l'ancien lien.
+Pour une facture liée à un client identifié, [-Envoyer le lien de confirmation] poste dans le salon Discord un lien personnel, valable 7 jours. Le client s'y connecte avec Discord pour confirmer qu'il a relu la facture. L'image de la facture est alors postée dans le salon. [-Renvoyer le lien de confirmation] remplace l'ancien lien.
 
 ::: info
 Cette confirmation prouve la lecture. Ce n'est pas une signature juridique.

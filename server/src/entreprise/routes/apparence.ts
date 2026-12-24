@@ -103,6 +103,13 @@ export async function imagesReglees() {
   return reglees;
 }
 
+// logo réduit, réglé sinon livré : ses octets, pour le document dessiné par le serveur (facture-image.ts)
+export async function logoReduit(): Promise<Buffer> {
+  try { const reglee = (await imagesReglees()).get('logo'); if (reglee) return await lireImage(reglee.urlMini); }
+  catch (e) { console.error(`[apparence] logo réduit illisible (${(e as Error).message}) : image d’origine utilisée`); }
+  return readFile(join(config.root, 'assets/logo-mini.png'));
+}
+
 export const apparence = Router();
 
 // chaque fichier de la marque : l'image réglée si elle existe et se lit, sinon le fichier livré. Les deux avec un cache

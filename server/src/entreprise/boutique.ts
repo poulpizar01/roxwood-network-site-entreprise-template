@@ -486,7 +486,10 @@ export async function confirmerLecture(factureId: number, identite: IdentiteVeri
   const f = await prisma.facture.findFirst({ where: { id: factureId, source: 'boutique', avoirDeId: null, OR: [{ commandeId: { in: commandes.map(c => c.id) } }, { id: { in: commandes.map(c => c.factureId).filter((id): id is number => id !== null) } }] } });
   if (!f) throw new Refus('Facture introuvable.', 404);
   if (f.statutPaiement === 'ANNULEE') throw new Refus('Une facture annulée ne se confirme pas.', 409);
-  await prisma.facture.updateMany({ where: { id: f.id, signatureSigneeLe: null }, data: { signatureSigneeLe: new Date(), signatureDocumentFige: (await moduleFacture()).champsDocument(f), signatureDiscordId: identite.id, signatureDiscordPseudo: identite.pseudo.slice(0, 100) } });
+  const { count } = await prisma.facture.updateMany({ where: { id: f.id, signatureSigneeLe: null }, data: { signatureSigneeLe: new Date(), signatureDocumentFige: (await moduleFacture()).champsDocument(f), signatureDiscordId: identite.id, signatureDiscordPseudo: identite.pseudo.slice(0, 100) } });
+  if (!count) return;   // déjà confirmée : une seule image
+  const salon = (await prisma.salonClient.findUnique({ where: { discordId: identite.id } }))?.salonId;
+  if (salon) enArrierePlan('boutique', async () => { const m = await moduleFacture(); await m.confirmerDansSalon(f.id, salon, m.messageLecture(f, identite.pseudo)); });
 }
 
 // ---------- gestion ----------
@@ -631,16 +634,9 @@ export async function facturerCommande(id: number, compteId: number, emetteur: u
     await tx.commande.update({ where: { id }, data: { factureId: f.id, payeeLe: null, journal: avecJournal(c, `Facturée (${numero}) par ${qui}`) } });
     return { c, facture: await tx.facture.update({ where: { id: f.id }, data: { numeroFacture: numero } }) };
   });
-  // l'envoi vient ensuite de la page, qui dessine le document (envoyerFactureCommande) ; s'il échoue, la facture existe et
-  // « Envoyer sur Discord » reste possible depuis Facturation
-  const doc = (await moduleFacture()).champsDocument(facture);   // liste blanche : ni ID ni pseudo Discord
-  return { id: facture.id, numero: facture.numeroFacture, sansDiscord: !c.discordId, document: { ...doc, id: facture.id, details: { ...(doc.details as object), commandeId: id } } };
-}
-// l'image de la facture, dans le salon du client
-export async function envoyerFactureCommande(id: number, png: Buffer | undefined): Promise<void> {
-  const c = await commandeOu404(id);
-  if (!c.factureId || !c.discordId) throw new Refus('Cette commande n’a pas de facture à envoyer sur Discord.', 409);
-  await (await moduleFacture()).envoyerFactureManuel(c.factureId, '', png);
+  // un envoi raté ne défait rien : la facture existe, « Envoyer sur Discord » reste possible depuis Facturation
+  const envoyee = !!c.discordId && await (await moduleFacture()).envoyerFactureManuel(facture.id, '').then(() => true, e => { console.error(`[boutique] facture ${facture.numeroFacture} non envoyée : ${(e as Error).message}`); return false; });
+  return { id: facture.id, numero: facture.numeroFacture, sansDiscord: !c.discordId, envoyee };
 }
 
 // l'équipe a rendu la somme en jeu : l'avoir « à rembourser » passe à payé (le client voit « Remboursée »)

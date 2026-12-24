@@ -36,7 +36,7 @@ Dernière section de [`.env.example`](../.env.example). *À compléter : chaque 
 | Gérer les salons | ouvrir le salon d'un client (modules `demandes`, `boutique`, `facturation`) ou d'une candidature (`recrutement`) |
 | Gérer les rôles (dans un salon : « Gérer les permissions ») | donner à ce salon les droits de sa catégorie et y ajouter la personne |
 | Envoyer des messages | factures, devis et liens (`facturation`), commandes (`boutique`), suivi des candidatures, agenda, contrats de travail |
-| Joindre des fichiers | image de la facture ou du devis (`facturation`, `boutique`) ; sans ce droit, l'envoi est refusé |
+| Joindre des fichiers | image de la facture ou du devis (`facturation`, `boutique`) ; sans ce droit, l'envoi par l'équipe est refusé, et les envois automatiques partent sans l'image |
 
 Discord ne laisse un bot accorder dans un salon que les droits qu'il a lui-même : donner aussi au bot chaque droit que les catégories ci-dessous accordent ou refusent (lire l'historique, joindre des fichiers…). Une catégorie ou un salon privé doit en plus autoriser le bot. Sans ces droits, les dossiers sont enregistrés mais aucun salon ne s'ouvre ni aucun message ne part (la cause est dans `docker logs <SITE_ID>-app`). Les messages privés (agenda, contrats de travail, sans ticket) ne demandent aucun droit, mais la personne doit les accepter.
 

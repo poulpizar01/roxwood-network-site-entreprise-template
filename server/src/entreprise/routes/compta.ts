@@ -21,6 +21,7 @@ import { ErreurDiscord } from '../../socle/discord.js';
 import { identiteVerifiee } from '../../socle/routes/discord-leger.js';
 import { limiter } from '../../socle/limites.js';
 import { enregistrerImage, recevoirImage } from '../../socle/images.js';
+import { imageDocument } from '../facture-image.js';
 import { changerImage, lireImage, retirerOuNettoyer } from './apparence.js';
 import { storage } from '../../socle/storage.js';
 import { moduleActif } from '../../socle/site.js';
@@ -384,6 +385,13 @@ compta.get('/api/compta/factures/:id', ...voirDocuments, async (req, res) => {
   res.json({ ...champsPage(avecNom), commission, avoirEmis: !!avoir, ...contexte(f), signature: resumeSignature(f) });
 });
 
+// le document en image (aperçu, copie) ; ?etroit=1 : sur la largeur d'un téléphone
+compta.get('/api/compta/factures/:id/image', ...voirDocuments, traiter(async (req, res) => {
+  const f = await prisma.facture.findUnique({ where: { id: intParam(req, 'id') } });
+  if (!f || !naturesVisibles(req).includes(f.nature)) throw new Refus('Facture introuvable.', 404);
+  res.type('png').send(await imageDocument(f, req.query.etroit === '1'));
+}));
+
 // un salon à saisir se signale à la page (salonRequis), qui ouvre sa fenêtre ; un échec de Discord garde son message
 export function echecEnvoi(res: ReponseExpress, e: unknown): void {
   if (e instanceof SalonRequis) { res.status(e.status).json({ error: e.message, salonRequis: true }); return; }
@@ -401,10 +409,10 @@ compta.post('/api/compta/factures/:id/signature', ...gererDocuments, traiter(asy
 }));
 
 // envoyer la facture sur Discord : salon du contrat, de la demande ou du client ; salonId, saisi à la main, sert quand la
-// page l'a demandé faute de salon utilisable (réponse salonRequis) ; champ « image » : le document dessiné par la page
-compta.post('/api/compta/factures/:id/discord', ...gererDocuments, ...recevoirImage, traiter(async (req, res) => {
+// page l'a demandé faute de salon utilisable (réponse salonRequis)
+compta.post('/api/compta/factures/:id/discord', ...gererDocuments, traiter(async (req, res) => {
   exigerDroitSur(req, (await documentOu404(req)).nature);
-  try { await envoyerFactureManuel(intParam(req, 'id'), String(body(req).salonId ?? ''), req.file?.buffer); }
+  try { await envoyerFactureManuel(intParam(req, 'id'), String(body(req).salonId ?? '')); }
   catch (e) { echecEnvoi(res, e); return; }
   res.json({ ok: true });
 }));

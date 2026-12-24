@@ -6,8 +6,7 @@
 // monitoringParsers.ts), docs/webhooks.md.
 import { objectifEquipe } from './ventes.js';
 import crypto from 'node:crypto';
-import sharp from 'sharp';
-import { Prisma } from '../generated/prisma/client.js';
+import { Prisma, type Facture } from '../generated/prisma/client.js';
 import type { EvenementBot } from '../socle/contrat.js';
 import { prisma } from '../socle/db.js';
 import { reglage } from '../socle/reglages.js';
@@ -17,6 +16,7 @@ import { ErreurDiscord, ID_DISCORD, posterMessage, type ImageJointe } from '../s
 import type { IdentiteVerifiee } from '../socle/routes/discord-leger.js';
 import { config } from '../socle/config.js';
 import { devisExpire } from './devis.js';
+import { imageDocument } from './facture-image.js';
 import { Refus } from './refus.js';
 import { tauxCommission } from './commission.js';
 import { nomComplet } from './rh.js';
@@ -40,14 +40,14 @@ async function salonDuContrat(contratId: number | null): Promise<string | null> 
 }
 // salon où poster pour un document : celui de son contrat ; à défaut (devis, facture issue d'une demande), celui de la demande.
 // Seul le salon d'un contrat porte le repère « salon introuvable » (contratId renvoyé null pour celui d'une demande).
-async function salonDuDocument(f: { contratId: number | null; demandeId: number | null; details?: unknown }): Promise<{ salon: string | null; contratId: number | null }> {
+async function salonDuDocument(f: { contratId: number | null; demandeId: number | null; details?: unknown }, repondant?: string): Promise<{ salon: string | null; contratId: number | null }> {
   const duContrat = await salonDuContrat(f.contratId);
   if (duContrat) return { salon: duContrat, contratId: f.contratId };
   const deDemande = f.demandeId === null ? null : (await prisma.demande.findUnique({ where: { id: f.demandeId }, select: { salonDiscordId: true } }))?.salonDiscordId ?? null;
   if (deDemande) return { salon: deDemande, contratId: null };
-  // client choisi à la saisie : son salon, s'il existe déjà
-  const client = clientDeDetails(f.details);
-  return { salon: client ? (await prisma.salonClient.findUnique({ where: { discordId: client.discordId } }))?.salonId ?? null : null, contratId: null };
+  // client choisi à la saisie : son salon, s'il existe déjà ; devis au nom seul : celui de la personne qui vient de répondre
+  const discordId = clientDeDetails(f.details)?.discordId ?? repondant;
+  return { salon: discordId ? (await prisma.salonClient.findUnique({ where: { discordId } }))?.salonId ?? null : null, contratId: null };
 }
 // marque ou efface le repère « salon introuvable » sur le contrat propriétaire du salon utilisé
 async function marquerSalon(contratId: number, introuvable: boolean): Promise<void> {
@@ -58,8 +58,7 @@ async function marquerSalon(contratId: number, introuvable: boolean): Promise<vo
 export { devisExpire };
 const jourFr = (d: Date) => d.toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris' });
 
-// message qui accompagne l'image du document : l'essentiel en une phrase, le détail est dans l'image. À l'envoi
-// automatique, un lien remplace l'image : elle se dessine dans le navigateur (gestion/facture-document.js), absent à cette heure.
+// message qui accompagne l'image du document : l'essentiel en une phrase, le détail est dans l'image
 export function contenuMessageFacture(f: { id: number; numeroFacture: string; total: number; statutPaiement: string; nature?: string; dateEcheance?: Date | null; avoirDeId?: number | null }): string {
   const devis = f.nature === 'devis', le = f.dateEcheance ? jourFr(f.dateEcheance) : '';
   const suite = devis
@@ -68,7 +67,23 @@ export function contenuMessageFacture(f: { id: number; numeroFacture: string; to
   return `${devis ? 'Devis' : f.avoirDeId ? 'Avoir' : 'Facture'} **${f.numeroFacture || `n° ${f.id}`}** : ${Math.round(f.total).toLocaleString('fr-FR')} $${suite && `, ${suite}`}.`;
 }
 
-// envoi automatique (echeanciers.ts) : la phrase et le lien personnel, où le client lit la facture complète. Pas de salon sur
+// l'image du document, prête à joindre
+async function documentJoint(f: Facture): Promise<ImageJointe> {
+  return { nom: `${f.nature === 'devis' ? 'devis' : 'facture'}-${(f.numeroFacture || String(f.id)).replace(/[^\w-]+/g, '-')}.png`, contenu: await imageDocument(f) };
+}
+// envoi que personne ne surveille (facturation automatique, réponse du client) : l'image est un plus. Si elle ne se dessine pas, ou si
+// le bot n'a pas « Joindre des fichiers » (403), le message part seul plutôt que pas du tout.
+export async function posterAvecDocument(f: Facture, poster: (image?: ImageJointe) => Promise<unknown>): Promise<void> {
+  const image = await documentJoint(f).catch(e => { console.error(`[facture] image de ${f.numeroFacture || f.id} impossible à dessiner`, e); return undefined; });
+  try { await poster(image); }
+  catch (e) {
+    if (!image || !(e instanceof ErreurDiscord) || e.statut !== 403) throw e;
+    console.error(`[facture] ${f.numeroFacture || f.id} : ${e.message} Message envoyé sans l’image.`);
+    await poster();
+  }
+}
+
+// envoi automatique (echeanciers.ts) : la phrase, l'image et le lien personnel pour confirmer la lecture. Pas de salon sur
 // le contrat = ignoré en silence (la facturation automatique a exigé un salon à l'activation, mais il a pu être retiré depuis)
 export async function envoyerFactureSurDiscord(factureId: number): Promise<boolean> {
   const f = await prisma.facture.findUnique({ where: { id: factureId } });
@@ -144,18 +159,11 @@ async function posterDocument(f: DocumentEnvoye, salonManuel: string, texteMessa
     : `Indiquez l’identifiant du salon Discord où envoyer ${quoi}.`);
 }
 
-// Envoi par une personne : l'image du document, dessinée par son navigateur, et une phrase. L'image est contrôlée (vrai PNG,
-// taille bornée) puis réécrite ; elle n'est pas enregistrée.
-export async function envoyerFactureManuel(factureId: number, salonManuel: string, png: Buffer | undefined): Promise<void> {
+// envoi par une personne : l'image du document et une phrase ; rien n'est enregistré
+export async function envoyerFactureManuel(factureId: number, salonManuel: string): Promise<void> {
   const f = await prisma.facture.findUnique({ where: { id: factureId } });
   if (!f) throw new Refus('Facture introuvable.', 404);
-  if (!png) throw new Refus('L’image du document manque : rechargez la page, puis renvoyez-le.');
-  const image = sharp(png, { limitInputPixels: 25_000_000 });
-  const contenu = (await image.metadata().catch(() => null))?.format === 'png' ? await image.png().toBuffer().catch(() => null) : null;
-  if (!contenu) throw new Refus('L’image du document est illisible : rechargez la page, puis renvoyez-le.');
-  const devis = f.nature === 'devis';
-  const nom = `${devis ? 'devis' : 'facture'}-${(f.numeroFacture || String(f.id)).replace(/[^\w-]+/g, '-')}.png`;
-  await posterDocument(f, salonManuel, contenuMessageFacture(f), devis ? 'le devis' : 'la facture', { nom, contenu });
+  await posterDocument(f, salonManuel, contenuMessageFacture(f), f.nature === 'devis' ? 'le devis' : 'la facture', await documentJoint(f));
 }
 
 // contrats (parmi ceux donnés) qui ont un salon : pour afficher « Envoyer sur Discord » sans demander de salon, sans un
@@ -180,7 +188,7 @@ export const RIB_MAX = 60;
 export const ribParDefaut = (): string => reglage(CLE_RIB) ?? '';
 export const lireRib = (v: unknown): string => String(v ?? '').trim().slice(0, RIB_MAX);
 
-// champs figés au moment de la signature : ceux de l'aperçu de la facture (facturation.js, rendreDocumentFacture) ; une
+// champs figés au moment de la signature : ceux de l'aperçu de la facture (facture-image.ts) ; une
 // correction après coup (date, statut) ne change pas rétroactivement ce que le client a lu
 // de details, seulement ce que le document affiche (liste blanche) : ni ID ni pseudo Discord du client sur la page publique
 const detailsDocument = (d: Prisma.JsonValue | null): Prisma.InputJsonValue | typeof Prisma.JsonNull => {
@@ -196,7 +204,7 @@ export const champsDocument = (f: { nature: string; numeroFacture: string; clien
 // lien envoyé dans le salon du contrat : un nouveau jeton à chaque envoi (un renvoi invalide le précédent non signé).
 // Devis : le lien vaut jusqu'à la date de validité (fin de journée, heure de Paris), à défaut 7 jours ; il s'envoie dans le salon
 // du contrat ou de la demande, sinon dans celui que la personne donne (jamais mémorisé).
-// `annonce` : phrase qui présente la facture quand elle part seule (envoi automatique).
+// `annonce` : phrase qui présente la facture quand elle part seule (envoi automatique), avec son image.
 export async function envoyerLienSignature(factureId: number, salonManuel = '', annonce = ''): Promise<void> {
   const f = await prisma.facture.findUnique({ where: { id: factureId } });
   if (!f) throw new Refus('Facture introuvable.', 404);
@@ -217,7 +225,10 @@ export async function envoyerLienSignature(factureId: number, salonManuel = '', 
   const content = devis
     ? `Devis ${numero} — merci de le relire et de donner votre accord, ou de le refuser, en ligne (connexion Discord, lien valable ${f.dateEcheance ? `jusqu’au ${jourFr(f.dateEcheance)}` : '7 jours'}) : ${lien}`
     : `${annonce ? `${annonce} Merci` : `Facture ${numero} — merci`} de la relire et de confirmer votre lecture en ligne (connexion Discord, lien valable 7 jours) : ${lien}`;
-  try { await posterDocument(f, salonManuel, content, 'le lien'); }
+  try {
+    if (annonce) await posterAvecDocument(f, image => posterDocument(f, salonManuel, content, 'le lien', image));
+    else await posterDocument(f, salonManuel, content, 'le lien');
+  }
   catch (e) {
     // envoi raté (aucun salon, salon introuvable, Discord muet) : le lien d'avant (ou aucun) reste, la fiche n'annonce pas un envoi qui n'a pas eu lieu
     await prisma.facture.updateMany({ where: { id: factureId, signatureJeton: jeton }, data: { signatureJeton: f.signatureJeton, signatureExpireLe: f.signatureExpireLe } });
@@ -269,11 +280,11 @@ export async function signerFacture(jeton: string, identite: IdentiteVerifiee): 
   });
   if (!count) throw new Refus('Ce lien a déjà servi. Demandez-en un nouveau.', 404);
   if (commande) annoncerCommande(commande);
-  const { salon, contratId } = await salonDuDocument(f);
+  const { salon, contratId } = await salonDuDocument(f, identite.id);
   if (salon) {
     const numero = f.numeroFacture || `n° ${f.id}`;
     try {
-      await posterMessage(salon, { content: devis ? `✅ Devis ${numero} : bon pour accord de ${pseudoSur(identite.pseudo)} (Discord). ${commande ? `La commande n° ${numeroCommande(commande.id)} est créée.` : `Il devient la facture ${numero}.`}` : `✅ Facture ${numero} lue et confirmée par ${pseudoSur(identite.pseudo)} (Discord).` });
+      await confirmerDansSalon(f.id, salon, devis ? `✅ Devis ${numero} : bon pour accord de ${pseudoSur(identite.pseudo)} (Discord). ${commande ? `La commande n° ${numeroCommande(commande.id)} est créée.` : `Il devient la facture ${numero}.`}` : messageLecture(f, identite.pseudo));
       if (contratId) await marquerSalon(contratId, false);
     } catch (e) {
       if (contratId && salonIntrouvable(e)) await marquerSalon(contratId, true);
@@ -283,6 +294,13 @@ export async function signerFacture(jeton: string, identite: IdentiteVerifiee): 
   }
   return commande ? { commande: numeroCommande(commande.id) } : {};
 }
+
+// réponse du client, dans son salon : la phrase et l'image du document tel qu'il est maintenant (la facture née du devis accepté)
+export async function confirmerDansSalon(factureId: number, salon: string, content: string): Promise<void> {
+  const f = await prisma.facture.findUniqueOrThrow({ where: { id: factureId } });
+  await posterAvecDocument(f, image => posterMessage(salon, { content }, [], image));
+}
+export const messageLecture = (f: { id: number; numeroFacture: string }, pseudo: string) => `✅ Facture ${f.numeroFacture || `n° ${f.id}`} lue et confirmée par ${pseudoSur(pseudo)} (Discord).`;
 
 // refus du devis par le client (même lien, même identité Discord) : le devis reste un devis, « Refusé », lien effacé
 export async function refuserDevisEnLigne(jeton: string, identite: IdentiteVerifiee): Promise<void> {

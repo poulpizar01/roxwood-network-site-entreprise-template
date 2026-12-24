@@ -2,6 +2,47 @@
    que soit leur provenance, avec le détail d'origine et un aperçu à l'écran, prêt à être capturé. Serveur :
    server/src/entreprise/routes/compta.ts (/api/compta/factures). */
 
+// montant arrondi au dollar, espace entre les milliers, sans « HT »
+function formaterArgentStats(valeur) {
+  const n = Math.round(Number(valeur) || 0);
+  return `${n < 0 ? '-' : ''}${Math.abs(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} $`;
+}
+function formaterDateAdmin(iso) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return echapper(iso || '');
+  // un jour saisi sans heure est enregistré à minuit UTC : à l'heure de Paris, il s'afficherait « 01:00 » (« 02:00 » l'été)
+  const sansHeure = d.getTime() % 86400000 === 0;
+  return d.toLocaleString('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'short', ...(sansHeure ? {} : { timeStyle: 'short' }) });
+}
+// RIB tout en chiffres : groupé par trois, comme un montant (20042 -> 20 042) ; sinon tel que saisi
+const formaterRib = rib => /^\d+$/.test(rib) ? rib.replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0") : rib;
+// devis : une facture marquée « devis » (nature), établie pour une demande ou saisie à la main ; il ne compte nulle part dans l'argent
+// tant qu'il n'est pas devenu facture (server/src/entreprise/facture.ts)
+const estDevis = f => f?.nature === "devis";
+// statut de paiement : correspondance exacte, confirmée côté bot (enum PaymentStatus, prisma/schema.prisma du bot —
+// UNPAID/PAID, fermé, toute nouvelle valeur exigerait une migration du bot) + les codes de la saisie manuelle.
+// Une valeur hors de cette liste (bot modifié sans mise à jour ici) s'affiche telle quelle plutôt que d'être mal classée.
+const STATUTS_PAIEMENT = {
+  UNPAID: ["Non payée", "puce-off"], PAID: ["Payée", "puce-ok"],
+  PAYEE: ["Payée", "puce-ok"], EN_ATTENTE: ["En attente", "puce-or"], ANNULEE: ["Annulée", "puce-off"],
+  // avoir d'une commande de la boutique annulée après paiement : la somme reste à rendre au client (page Commandes)
+  A_REMBOURSER: ["À rembourser", "puce-alerte"],
+  // devis : en attente d'accord (statut EN_ATTENTE), refusé, ou expiré (EN_ATTENTE passé sa date de validité)
+  DEVIS_EN_ATTENTE: ["En attente d’accord", "puce-or"], COMMANDE: ["Commandé", "puce-ok"], REFUSE: ["Refusé", "puce-off"], EXPIRE: ["Expiré", "puce-off"],
+};
+const codeStatut = f => estDevis(f) ? (f.expire ? "EXPIRE" : f.statutPaiement === "EN_ATTENTE" ? "DEVIS_EN_ATTENTE" : f.statutPaiement) : f.statutPaiement;
+// phrase « source » du détail : ce que le bot a réellement envoyé, propre à chaque événement (docs/webhooks.md) —
+// ne répète pas labelSourceFacture (déjà affiché en badge dans l'en-tête). Ticket et statut logistique de la
+// commande (order.updated) ne sont pas affichés : le statut de paiement l'est déjà ailleurs (badge), le ticket n'est
+// pas utile à la Direction. Métier du joueur (monitoring.invoice, jobId) non plus : c'est l'identifiant de
+// l'entreprise elle-même, pas une information propre à cette facture.
+function detailSourceFacture(f) {
+  const d = f.details || {};
+  if (f.source === "order") return d.confirmed ? "Confirmée" : "";
+  if (f.source === "boutique") return d.commandeId ? `Commande n° ${String(Number(d.commandeId)).padStart(4, "0")} de la boutique` : "Boutique";
+  if (f.source === "monitoring") return `${echapper(d.playerName) || "Joueur inconnu"}${d.description ? ` · « ${echapper(d.description)} »` : ""}`;
+  return `Saisie à la main${f.saisiePar ? ` par ${echapper(f.saisiePar)}` : ""}`;
+}
 // AAAA-MM-JJ -> jj/mm/aaaa (même correspondance que champDateFr, assets/js/champs-date.js)
 function formaterJourFr(iso) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
@@ -405,13 +446,12 @@ function demanderSalonDiscord({ titre, texte }) {
 
 // Envoi sur Discord : le serveur trouve le salon (contrat, demande, client, rouvert au besoin) ; il ne le demande que s'il
 // n'en a aucun d'utilisable (actionFactureLigne)
-let ENVOI_DISCORD = false;   // l'image prend un instant : un second clic enverrait deux messages
+let ENVOI_DISCORD = false;   // l'envoi prend un instant : un second clic enverrait deux messages
 async function envoyerFactureDiscord(id) {
   const f = FACTURES_TOUTES.find(x => x.id === id) || (FACTURE_COURANTE?.id === id ? FACTURE_COURANTE : null);
   if (!f || ENVOI_DISCORD) return;
   ENVOI_DISCORD = true;
-  try { await actionFactureLigne(id, "discord", { libelle: estDevis(f) ? "Devis envoyé sur Discord" : "Facture envoyée sur Discord", corps: await formulaireDocument(f) }); }
-  catch (e) { gestion.message("zone-message-modale-facture", "L’image du document n’a pas pu être préparée : " + e.message); }
+  try { await actionFactureLigne(id, "discord", { libelle: estDevis(f) ? "Devis envoyé sur Discord" : "Facture envoyée sur Discord" }); }
   finally { ENVOI_DISCORD = false; }
 }
 // Demander l'accord du client : un lien personnel, dans le salon de la demande ou du client
@@ -433,8 +473,7 @@ async function actionFactureLigne(id, route, { libelle, confirmation, corps }) {
     // aucun salon utilisable : son identifiant est demandé (jamais mémorisé), puis l'envoi repart
     if (e.data?.salonRequis) {
       const salonId = await demanderSalonDiscord({ titre: route === "signature" ? "Demander l’accord du client" : "Envoyer sur Discord", texte: e.message });
-      if (corps instanceof FormData) corps.set("salonId", salonId || ""); else corps = { salonId };
-      if (salonId) await actionFactureLigne(id, route, { libelle, corps });
+      if (salonId) await actionFactureLigne(id, route, { libelle, corps: { salonId } });
       return;
     }
     gestion.message("zone-message-modale-facture", "Action impossible : " + e.message);
@@ -476,10 +515,20 @@ function tableArticlesFacture(articles) {
     articles.map(a => `<tr><td>${echapper(a.name)}</td><td style="text-align:right;">${a.quantity}</td><td style="text-align:right;">${formaterArgentStats(a.unitPrice)}</td></tr>`).join("")
   }</tbody></table>`;
 }
-function ouvrirApercuFacture(f) {
+// L'image dessinée par le serveur (facture-image.ts) : exactement ce que le client reçoit. Jamais un fichier téléchargé ni l'impression du
+// navigateur : print() gèle celui de l'ordinateur en jeu (docs/design.md §10). Ouverte une fois l'image prête : rien ne saute.
+let APERCU_ID = null;
+async function ouvrirApercuFacture(f) {
   if (!f) return;
+  const image = new Image();
+  image.className = "facture-image";
+  image.alt = `${estDevis(f) ? "Devis" : "Facture"} ${numeroDocument(f)}, ${f.clientNom || "client inconnu"}. ${(f.details?.articles || []).map(a => `${a.name} : ${a.quantity} × ${formaterArgentStats(a.unitPrice)}`).join(" ; ")}. Total : ${formaterArgentStats(f.total)}.`;
+  image.src = `/api/compta/factures/${f.id}/image${innerWidth < 600 ? "?etroit=1" : ""}`;
+  try { await image.decode(); }
+  catch { gestion.message("zone-message-modale-facture", "L’aperçu n’a pas pu s’afficher : rechargez la page, puis réessayez."); return; }
+  APERCU_ID = f.id;
   document.getElementById("titre-modale-apercu-facture").textContent = `${estDevis(f) ? "Devis" : "Facture"} ${numeroDocument(f)}`;
-  document.getElementById("apercu-facture-corps").innerHTML = rendreDocumentFacture(f);
+  document.getElementById("apercu-facture-corps").replaceChildren(image);
   document.getElementById("modale-apercu-facture").classList.remove("cache");
   document.getElementById("fermer-modale-apercu-facture").focus();
 }
@@ -496,7 +545,9 @@ document.getElementById("bouton-apercu-copier").addEventListener("click", async 
   const bouton = ev.currentTarget;
   bouton.disabled = true;
   try {
-    const blob = await imageDepuisApercu(document.querySelector("#apercu-facture-corps .facture-doc"));
+    const r = await fetch(`/api/compta/factures/${APERCU_ID}/image`);
+    if (!r.ok) throw new Error("rechargez la page, puis réessayez");
+    const blob = await r.blob();
     await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
     gestion.notifier("Image copiée dans le presse-papiers ✓");
   } catch (e) {
