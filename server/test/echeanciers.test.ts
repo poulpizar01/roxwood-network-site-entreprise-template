@@ -12,7 +12,8 @@ import {
   facturerEtEnvoyerAutomatique, listerEcheanciers, prolongerEcheanciers, repartir, reprendreContratsExistants, synchroniserEcheancierContrat,
 } from '../src/entreprise/echeanciers.js';
 import { jourParis, versDate, versJour } from '../src/entreprise/texte.js';
-import { botDiscordConfigure } from '../src/socle/discord.js';
+import { appelBot, botDiscordConfigure } from '../src/socle/discord.js';
+import { infoLienSignature } from '../src/entreprise/facture.js';
 
 const contrats: number[] = [];
 const ajouter = (jours: number) => versJour(new Date(versDate(jourParis()).getTime() + jours * 864e5));
@@ -183,6 +184,18 @@ test('paiement en plusieurs fois : la facture se solde au dernier règlement, la
   await assert.rejects(supprimerEcheancier(e.id), /Annulez les règlements/);
   await marquerEcheancePayee(echeances[2].id, 'Espèces');
   assert.equal((await prisma.facture.findUniqueOrThrow({ where: { id: f.id } })).statutPaiement, 'PAYEE');
+});
+
+test('facturation automatique : l’annonce porte le total et un lien personnel qui ouvre la facture', { skip: !botDiscordConfigure() && 'bot Discord non configuré' }, async () => {
+  const salon = '900000000000000203';   // salon du faux bot
+  const c = await creerContrat({ partenaire: 'zz-test client', partie: 'client', montant: 1500, periodicite: 'mensuel', dateDebut: jourParis(), salonDiscordId: salon, facturationAutomatique: true }, 1);
+  contrats.push(c.id);
+  await facturerEtEnvoyerAutomatique();
+  const f = await prisma.facture.findFirstOrThrow({ where: { contratId: c.id } });
+  const [m] = await appelBot('GET', `/channels/${salon}/messages?limit=1`) as { content: string }[];
+  assert.match(m.content.replace(/\s/g, ' '), /^Facture \*\*.+\*\* : 1 500 \$, à régler.*\. Merci de la relire .*valable 7 jours\) : http/);
+  const jeton = /jeton=([0-9a-f]{48})$/.exec(m.content)![1];
+  assert.equal((await infoLienSignature(jeton)).id, f.id);
 });
 
 // le repère « salon introuvable » vient du bot (simulé en dev : DISCORD_BOT_TOKEN=simulation) ; sans bot, l'envoi n'a pas lieu et la suite laisserait des lignes

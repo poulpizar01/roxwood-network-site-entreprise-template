@@ -58,8 +58,8 @@ async function marquerSalon(contratId: number, introuvable: boolean): Promise<vo
 export { devisExpire };
 const jourFr = (d: Date) => d.toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris' });
 
-// message qui accompagne l'image du document : l'essentiel en une phrase, le détail est dans l'image. L'envoi automatique
-// n'a que lui : l'image se dessine dans le navigateur (gestion/facture-document.js), absent à l'heure de la tâche.
+// message qui accompagne l'image du document : l'essentiel en une phrase, le détail est dans l'image. À l'envoi
+// automatique, un lien remplace l'image : elle se dessine dans le navigateur (gestion/facture-document.js), absent à cette heure.
 export function contenuMessageFacture(f: { id: number; numeroFacture: string; total: number; statutPaiement: string; nature?: string; dateEcheance?: Date | null; avoirDeId?: number | null }): string {
   const devis = f.nature === 'devis', le = f.dateEcheance ? jourFr(f.dateEcheance) : '';
   const suite = devis
@@ -68,21 +68,13 @@ export function contenuMessageFacture(f: { id: number; numeroFacture: string; to
   return `${devis ? 'Devis' : f.avoirDeId ? 'Avoir' : 'Facture'} **${f.numeroFacture || `n° ${f.id}`}** : ${Math.round(f.total).toLocaleString('fr-FR')} $${suite && `, ${suite}`}.`;
 }
 
-// envoi automatique (echeanciers.ts) : pas de salon sur le contrat = ignoré en silence (la facturation automatique a
-// exigé un salon à l'activation, mais il a pu être retiré depuis)
+// envoi automatique (echeanciers.ts) : la phrase et le lien personnel, où le client lit la facture complète. Pas de salon sur
+// le contrat = ignoré en silence (la facturation automatique a exigé un salon à l'activation, mais il a pu être retiré depuis)
 export async function envoyerFactureSurDiscord(factureId: number): Promise<boolean> {
   const f = await prisma.facture.findUnique({ where: { id: factureId } });
-  if (!f?.contratId) return false;
-  const salon = await salonDuContrat(f.contratId);
-  if (!salon) return false;
-  try {
-    await posterMessage(salon, { content: contenuMessageFacture(f) });
-    await marquerSalon(f.contratId, false);
-    return true;
-  } catch (e) {
-    if (salonIntrouvable(e)) await marquerSalon(f.contratId, true);
-    throw e;
-  }
+  if (!f?.contratId || !(await salonDuContrat(f.contratId))) return false;
+  await envoyerLienSignature(factureId, '', contenuMessageFacture(f));
+  return true;
 }
 
 // aucun salon utilisable pour ce document : la page ouvre alors la saisie de son identifiant (réponse « salonRequis »)
@@ -204,7 +196,8 @@ export const champsDocument = (f: { nature: string; numeroFacture: string; clien
 // lien envoyé dans le salon du contrat : un nouveau jeton à chaque envoi (un renvoi invalide le précédent non signé).
 // Devis : le lien vaut jusqu'à la date de validité (fin de journée, heure de Paris), à défaut 7 jours ; il s'envoie dans le salon
 // du contrat ou de la demande, sinon dans celui que la personne donne (jamais mémorisé).
-export async function envoyerLienSignature(factureId: number, salonManuel = ''): Promise<void> {
+// `annonce` : phrase qui présente la facture quand elle part seule (envoi automatique).
+export async function envoyerLienSignature(factureId: number, salonManuel = '', annonce = ''): Promise<void> {
   const f = await prisma.facture.findUnique({ where: { id: factureId } });
   if (!f) throw new Refus('Facture introuvable.', 404);
   const devis = f.nature === 'devis';
@@ -223,7 +216,7 @@ export async function envoyerLienSignature(factureId: number, salonManuel = ''):
   const numero = f.numeroFacture || `n° ${f.id}`;
   const content = devis
     ? `Devis ${numero} — merci de le relire et de donner votre accord, ou de le refuser, en ligne (connexion Discord, lien valable ${f.dateEcheance ? `jusqu’au ${jourFr(f.dateEcheance)}` : '7 jours'}) : ${lien}`
-    : `Facture ${numero} — merci de la relire et de confirmer votre lecture en ligne (connexion Discord, lien valable 7 jours) : ${lien}`;
+    : `${annonce ? `${annonce} Merci` : `Facture ${numero} — merci`} de la relire et de confirmer votre lecture en ligne (connexion Discord, lien valable 7 jours) : ${lien}`;
   try { await posterDocument(f, salonManuel, content, 'le lien'); }
   catch (e) {
     // envoi raté (aucun salon, salon introuvable, Discord muet) : le lien d'avant (ou aucun) reste, la fiche n'annonce pas un envoi qui n'a pas eu lieu
