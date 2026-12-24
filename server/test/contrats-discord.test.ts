@@ -4,12 +4,14 @@
 // retirées à la fin.
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
+import sharp from 'sharp';
 import '../src/entreprise/index.js';   // d'abord : charge les routes dans l'ordre voulu (sinon dépendance circulaire)
 import { prisma } from '../src/socle/db.js';
-import { botDiscordConfigure } from '../src/socle/discord.js';
+import { appelBot, botDiscordConfigure } from '../src/socle/discord.js';
 import { modifierContrat } from '../src/entreprise/contrats.js';
 import { contratsAvecSalon, envoyerFactureManuel } from '../src/entreprise/facture.js';
 
+const PNG = await sharp({ create: { width: 20, height: 20, channels: 3, background: '#fff' } }).png().toBuffer();
 const contrats: number[] = [];
 const donnees = { partenaire: 'zz-test salon', partie: 'client', montant: 100, periodicite: 'hebdomadaire', dateDebut: '2026-01-05' };
 after(async () => {
@@ -23,7 +25,7 @@ test('salon introuvable : le repère se pose sur le contrat à un envoi en 404, 
   const c = await prisma.contrat.create({ data: { ...donnees, dateDebut: new Date('2026-01-05'), salonDiscordId: '999999999999999991' } });
   contrats.push(c.id);
   const f = await prisma.facture.create({ data: { source: 'manuel', numeroFacture: 'zz-test', clientNom: 'zz-test', total: 100, contratId: c.id } });
-  await assert.rejects(envoyerFactureManuel(f.id, ''), (e: unknown) => (e as { statut?: number }).statut === 404);
+  await assert.rejects(envoyerFactureManuel(f.id, '', PNG), (e: unknown) => (e as { statut?: number }).statut === 404);
   assert.ok((await prisma.contrat.findUniqueOrThrow({ where: { id: c.id } })).salonIntrouvableLe, 'repère posé');
   // changer le salon efface le repère ; garder le même ne l'efface pas
   await modifierContrat(c.id, { ...donnees, salonDiscordId: '999999999999999991' });
@@ -34,8 +36,8 @@ test('salon introuvable : le repère se pose sur le contrat à un envoi en 404, 
 
 test('envoi : sans salon du contrat, l’identifiant donné doit être valide ; un salon invalide est refusé à la saisie du contrat', async () => {
   const f = await prisma.facture.create({ data: { source: 'manuel', numeroFacture: 'zz-test', clientNom: 'zz-test', total: 100 } });
-  await assert.rejects(envoyerFactureManuel(f.id, 'pas-un-salon'), /identifiant du salon/);
-  await assert.rejects(envoyerFactureManuel(999999999, '123456789012345678'), /introuvable/);
+  await assert.rejects(envoyerFactureManuel(f.id, 'pas-un-salon', PNG), /identifiant du salon/);
+  await assert.rejects(envoyerFactureManuel(999999999, '123456789012345678', PNG), /introuvable/);
   const c = await prisma.contrat.create({ data: { ...donnees, dateDebut: new Date('2026-01-05') } });
   contrats.push(c.id);
   await assert.rejects(modifierContrat(c.id, { ...donnees, salonDiscordId: 'abc' }), /invalide/);
@@ -114,4 +116,19 @@ test('signature : un lien périmé est refusé ; la route exige une connexion Di
     assert.equal(bon.status, 200);
     assert.equal((await prisma.facture.findUniqueOrThrow({ where: { id: f.id } })).signatureDiscordPseudo, 'client.vrai');
   } finally { srv.close(); }
+});
+
+test('envoi : l’image du document part avec une phrase et la mention du client ; sans vrai PNG, rien ne part', { skip: !botDiscordConfigure() && 'bot Discord non configuré' }, async () => {
+  const client = '900000000000000321', salon = '900000000000000202';   // salon du faux bot
+  const f = await prisma.facture.create({ data: { source: 'manuel', numeroFacture: 'zz-test/7', clientNom: 'zz-test', total: 12500, statutPaiement: 'EN_ATTENTE', dateEcheance: new Date('2027-01-12T00:00:00Z'), details: { discordId: client, discordPseudo: 'zz' } } });
+  const lire = async () => await appelBot('GET', `/channels/${salon}/messages?limit=100`) as { content?: string; attachments?: { filename: string; size: number }[] }[];
+  const avant = (await lire()).length;
+  await assert.rejects(envoyerFactureManuel(f.id, salon, undefined), /manque/);
+  await assert.rejects(envoyerFactureManuel(f.id, salon, Buffer.from('<svg/>')), /illisible/);
+  assert.equal((await lire()).length, avant);
+  await envoyerFactureManuel(f.id, salon, PNG);
+  const [m] = await lire();
+  assert.equal(m.content?.replace(/\s/g, ' '), `<@${client}> Facture **zz-test/7** : 12 500 $, à régler avant le 12/01/2027.`);
+  assert.equal(m.attachments?.[0].filename, 'facture-zz-test-7.png');
+  assert.ok(m.attachments![0].size > 50);
 });

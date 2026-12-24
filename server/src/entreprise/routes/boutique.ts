@@ -7,10 +7,12 @@ import { prisma } from '../../socle/db.js';
 import { peut } from '../../socle/droits.js';
 import { body, intParam, permission } from '../../socle/http.js';
 import { limiter } from '../../socle/limites.js';
+import { recevoirImage } from '../../socle/images.js';
+import { ErreurDiscord } from '../../socle/discord.js';
 import { identiteVerifiee } from '../../socle/routes/discord-leger.js';
 import {
   annulerCommande, annulerParClient, annulerRemboursement, articlesBoutique, changerStatut, clientsConnus, commissionPourcent, confirmerLecture, creerCommande, creerCommandeEquipe, emetteursPossibles, verifierClient, creerSalonCommande, definirSalonCommande,
-  definirOuverture, definirReglagesBoutique, espaceClient, facturerCommande, listerCommandes, marquerPayee, marquerRembourse, modifierCommande, modifierNotes, reglagesBoutique,
+  definirOuverture, definirReglagesBoutique, envoyerFactureCommande, espaceClient, facturerCommande, listerCommandes, marquerPayee, marquerRembourse, modifierCommande, modifierNotes, reglagesBoutique,
 } from '../boutique.js';
 import { Refus, traiter } from '../refus.js';
 import { CACHE_COURT, lireImage } from './apparence.js';
@@ -80,6 +82,12 @@ boutique.post('/api/commandes/:id/statut', ...gerer, traiter(async (req, res) =>
 boutique.post('/api/commandes/:id/annuler', ...gerer, traiter(async (req, res) => { res.json({ ok: true, avertissement: await annulerCommande(intParam(req, 'id'), body(req).motif, req.compte.id) }); }));
 // la facture d'une commande reprend ce que la commande a figé (aucune saisie libre) : « Traiter les commandes » suffit
 boutique.post('/api/commandes/:id/facturer', ...gerer, traiter(async (req, res) => { res.status(201).json(await facturerCommande(intParam(req, 'id'), req.compte.id, body(req).emetteurId)); }));
+// l'image du document, dessinée par la page juste après « Facturer »
+boutique.post('/api/commandes/:id/facture/discord', ...gerer, ...recevoirImage, traiter(async (req, res) => {
+  try { await envoyerFactureCommande(intParam(req, 'id'), req.file?.buffer); }
+  catch (e) { throw e instanceof ErreurDiscord ? new Refus(e.message, e.statut || 502) : e; }
+  res.json({ ok: true });
+}));
 boutique.put('/api/commandes/:id/paiement', ...gerer, traiter(async (req, res) => { await marquerPayee(intParam(req, 'id'), body(req).payee === true, req.compte.id); res.json({ ok: true }); }));
 boutique.post('/api/commandes/:id/rembourser', ...gerer, traiter(async (req, res) => { res.json({ ok: true, avertissement: await marquerRembourse(intParam(req, 'id'), req.compte.id) }); }));
 boutique.delete('/api/commandes/:id/rembourser', ...gerer, traiter(async (req, res) => { await annulerRemboursement(intParam(req, 'id')); res.json({ ok: true }); }));

@@ -385,7 +385,7 @@ compta.get('/api/compta/factures/:id', ...voirDocuments, async (req, res) => {
 });
 
 // un salon à saisir se signale à la page (salonRequis), qui ouvre sa fenêtre ; un échec de Discord garde son message
-function echecEnvoi(res: ReponseExpress, e: unknown): void {
+export function echecEnvoi(res: ReponseExpress, e: unknown): void {
   if (e instanceof SalonRequis) { res.status(e.status).json({ error: e.message, salonRequis: true }); return; }
   if (e instanceof Refus) throw e;
   // statut 0 (Discord injoignable) : pas un statut HTTP
@@ -401,10 +401,10 @@ compta.post('/api/compta/factures/:id/signature', ...gererDocuments, traiter(asy
 }));
 
 // envoyer la facture sur Discord : salon du contrat, de la demande ou du client ; salonId, saisi à la main, sert quand la
-// page l'a demandé faute de salon utilisable (réponse salonRequis)
-compta.post('/api/compta/factures/:id/discord', ...gererDocuments, traiter(async (req, res) => {
+// page l'a demandé faute de salon utilisable (réponse salonRequis) ; champ « image » : le document dessiné par la page
+compta.post('/api/compta/factures/:id/discord', ...gererDocuments, ...recevoirImage, traiter(async (req, res) => {
   exigerDroitSur(req, (await documentOu404(req)).nature);
-  try { await envoyerFactureManuel(intParam(req, 'id'), String(body(req).salonId ?? '')); }
+  try { await envoyerFactureManuel(intParam(req, 'id'), String(body(req).salonId ?? ''), req.file?.buffer); }
   catch (e) { echecEnvoi(res, e); return; }
   res.json({ ok: true });
 }));

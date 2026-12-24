@@ -257,6 +257,8 @@
         const emetteurId = choix && $('#cf-emetteur').value ? Number($('#cf-emetteur').value) : null;
         try {
           const r = await socle.api(`/api/commandes/${c.id}/facturer`, { method: 'POST', body: { emetteurId } });
+          // la facture existe même si l'envoi échoue : « Envoyer sur Discord » reste possible depuis Facturation
+          if (!r.sansDiscord) r.envoyee = await formulaireDocument(r.document).then(body => socle.api(`/api/commandes/${c.id}/facture/discord`, { method: 'POST', body })).then(() => true, () => false);
           await charger();
           gestion.notifier(r.envoyee ? `Commande ${c.numero} facturée, facture envoyée sur Discord.` : r.sansDiscord ? `Commande ${c.numero} facturée.` : `Commande ${c.numero} facturée. La facture n’a pas pu partir sur Discord : envoyez-la depuis Facturation.`, r.envoyee || r.sansDiscord ? 'succes' : 'erreur');
         } catch (e) { gestion.notifier(e.message, 'erreur'); await charger(); }

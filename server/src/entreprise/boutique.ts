@@ -631,16 +631,16 @@ export async function facturerCommande(id: number, compteId: number, emetteur: u
     await tx.commande.update({ where: { id }, data: { factureId: f.id, payeeLe: null, journal: avecJournal(c, `Facturée (${numero}) par ${qui}`) } });
     return { c, facture: await tx.facture.update({ where: { id: f.id }, data: { numeroFacture: numero } }) };
   });
-  // la facture existe même si le message ne part pas : « Envoyer sur Discord » reste possible depuis Facturation
-  if (!c.discordId) return { id: facture.id, numero: facture.numeroFacture, envoyee: false, sansDiscord: true };
-  const salon = await salonClient(c.discordId, c.pseudoDiscord!).catch(() => null);
-  const { contenuMessageFacture } = await moduleFacture();
-  let envoyee = false;
-  if (salon) {
-    try { await posterMessage(salon, { content: `<@${c.discordId}> Facture de la commande n° ${numeroCommande(id)}, ${c.payeeLe ? 'déjà réglée' : 'à régler à la réception'} :\n${contenuMessageFacture(facture)}` }, [c.discordId]); envoyee = true; }
-    catch (e) { console.error('[boutique] envoi de la facture', e); }
-  }
-  return { id: facture.id, numero: facture.numeroFacture, envoyee };
+  // l'envoi vient ensuite de la page, qui dessine le document (envoyerFactureCommande) ; s'il échoue, la facture existe et
+  // « Envoyer sur Discord » reste possible depuis Facturation
+  const doc = (await moduleFacture()).champsDocument(facture);   // liste blanche : ni ID ni pseudo Discord
+  return { id: facture.id, numero: facture.numeroFacture, sansDiscord: !c.discordId, document: { ...doc, id: facture.id, details: { ...(doc.details as object), commandeId: id } } };
+}
+// l'image de la facture, dans le salon du client
+export async function envoyerFactureCommande(id: number, png: Buffer | undefined): Promise<void> {
+  const c = await commandeOu404(id);
+  if (!c.factureId || !c.discordId) throw new Refus('Cette commande n’a pas de facture à envoyer sur Discord.', 409);
+  await (await moduleFacture()).envoyerFactureManuel(c.factureId, '', png);
 }
 
 // l'équipe a rendu la somme en jeu : l'avoir « à rembourser » passe à payé (le client voit « Remboursée »)

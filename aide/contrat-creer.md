@@ -25,7 +25,7 @@ Un contrat enregistre un accord avec une autre entreprise. Les onglets **Clients
 
 Le champ « Salon Discord » (facultatif) reçoit l'identifiant du salon : clic droit sur le salon dans Discord, puis « Copier l'identifiant ». Laissé vide, l'envoi d'une facture demande le salon à chaque fois.
 
-Pour un contrat client, l'option **Facturation automatique** facture chaque échéance due toute seule, puis envoie la facture dans le salon. Elle exige un salon et ne vaut que pour un contrat en cours.
+Pour un contrat client, l'option **Facturation automatique** facture chaque échéance due toute seule, puis l'annonce dans le salon (numéro, total, échéance). L'image de la facture s'envoie ensuite depuis Facturation, avec [-Envoyer sur Discord]. L'option exige un salon et ne vaut que pour un contrat en cours.
 
 ::: attention Activer la facturation automatique
 Si le contrat a déjà des échéances dues, elles sont toutes facturées et envoyées sur Discord dans l'heure qui suit. Une fenêtre vous en indique le nombre et le montant avant de continuer.
