@@ -489,7 +489,7 @@
     }
     async function fermer() {
       if (instantaneOuverture !== null && instantaneFormulaire() !== instantaneOuverture) {
-        if (!await gestion.confirmer('Les modifications de ce grade ne sont pas enregistrées.', 'Fermer sans enregistrer ?', 'Fermer sans enregistrer')) return;
+        if (!await gestion.confirmer('Les modifications de ce grade ne sont pas enregistrées.', 'Fermer sans enregistrer ?', 'Fermer sans enregistrer', { danger: false })) return;
       }
       instantaneOuverture = null;
       $('tiroir-grade').classList.add('cache');

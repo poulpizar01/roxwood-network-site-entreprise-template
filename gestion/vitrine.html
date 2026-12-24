@@ -377,7 +377,7 @@
     $('formulaire-service').addEventListener('change', e => { if (e.target.type === 'checkbox') modifierFiche(); });
 
     async function fermerFiche() {
-      if (ficheModifiee && !await gestion.confirmer('Les modifications de ce service ne sont pas enregistrées.', 'Fermer la fiche ?', 'Fermer sans enregistrer')) return;
+      if (ficheModifiee && !await gestion.confirmer('Les modifications de ce service ne sont pas enregistrées.', 'Fermer la fiche ?', 'Fermer sans enregistrer', { danger: false })) return;
       $('modale-service').classList.add('cache');
       fiche = null;
     }

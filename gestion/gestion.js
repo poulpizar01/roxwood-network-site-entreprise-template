@@ -1460,7 +1460,7 @@ document.addEventListener('click', async ev => {
   if (!(ev.target === fond || ev.target.closest('[aria-label="Fermer"]'))) return;
   ev.stopImmediatePropagation(); ev.preventDefault();
   const cible = ev.target;
-  if (!await gestion.confirmer('Ce que vous avez saisi dans cette fiche n’est pas enregistré.', 'Fermer sans enregistrer ?', 'Fermer sans enregistrer')) return;
+  if (!await gestion.confirmer('Ce que vous avez saisi dans cette fiche n’est pas enregistré.', 'Fermer sans enregistrer ?', 'Fermer sans enregistrer', { danger: false })) return;
   fond.dataset.fermetureConfirmee = '1';
   cible.click();
   delete fond.dataset.fermetureConfirmee;

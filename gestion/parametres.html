@@ -138,7 +138,7 @@
     $('onglets').addEventListener('click', async e => {
       const b = e.target.closest('[data-onglet]');
       if (!b || b.dataset.onglet === onglet) return;
-      if (modifie && !await gestion.confirmer('Les modifications de cet onglet ne sont pas enregistrées.', 'Changer d’onglet ?', 'Abandonner les modifications')) return;
+      if (modifie && !await gestion.confirmer('Les modifications de cet onglet ne sont pas enregistrées.', 'Changer d’onglet ?', 'Abandonner les modifications', { danger: false })) return;
       const auClavier = document.activeElement === b;
       onglet = b.dataset.onglet;
       afficher();

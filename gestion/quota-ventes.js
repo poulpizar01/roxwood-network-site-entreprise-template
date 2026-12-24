@@ -165,7 +165,7 @@ function ficheVente(v, liste) {
   CLIC = async t => {
     if (t('[data-retour]')) {
       const fond = $v('tiroir-ventes');
-      if (fond.hasAttribute('data-saisie') && !await gestion.confirmer('Ce que vous avez saisi dans cette fiche n’est pas enregistré.', 'Revenir sans enregistrer ?', 'Revenir sans enregistrer')) return;
+      if (fond.hasAttribute('data-saisie') && !await gestion.confirmer('Ce que vous avez saisi dans cette fiche n’est pas enregistré.', 'Revenir sans enregistrer ?', 'Revenir sans enregistrer', { danger: false })) return;
       oublierSaisie(fond);
       fichePersonne(depuis.id, v && `[data-vente="${v.id}"]`);
     }
