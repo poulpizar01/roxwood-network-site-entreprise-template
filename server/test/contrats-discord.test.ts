@@ -6,7 +6,7 @@ import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import '../src/entreprise/index.js';   // d'abord : charge les routes dans l'ordre voulu (sinon dépendance circulaire)
 import { prisma } from '../src/socle/db.js';
-import { botDiscordConfigure } from '../src/socle/discord.js';
+import { appelBot, botDiscordConfigure } from '../src/socle/discord.js';
 import { modifierContrat } from '../src/entreprise/contrats.js';
 import { contratsAvecSalon, envoyerFactureManuel } from '../src/entreprise/facture.js';
 
@@ -114,4 +114,15 @@ test('signature : un lien périmé est refusé ; la route exige une connexion Di
     assert.equal(bon.status, 200);
     assert.equal((await prisma.facture.findUniqueOrThrow({ where: { id: f.id } })).signatureDiscordPseudo, 'client.vrai');
   } finally { srv.close(); }
+});
+
+test('envoi : l’image du document part avec une phrase et la mention du client', { skip: !botDiscordConfigure() && 'bot Discord non configuré' }, async () => {
+  const client = '900000000000000321', salon = '900000000000000202';   // salon du faux bot
+  const f = await prisma.facture.create({ data: { source: 'manuel', numeroFacture: 'zz-test/7', clientNom: 'zz-test', total: 12500, statutPaiement: 'EN_ATTENTE', dateEcheance: new Date('2027-01-12T00:00:00Z'), details: { discordId: client, discordPseudo: 'zz' } } });
+  const lire = async () => await appelBot('GET', `/channels/${salon}/messages?limit=100`) as { content?: string; attachments?: { filename: string; size: number }[] }[];
+  await envoyerFactureManuel(f.id, salon);
+  const [m] = await lire();
+  assert.equal(m.content?.replace(/\s/g, ' '), `<@${client}> Facture **zz-test/7** : 12 500 $, à régler avant le 12/01/2027.`);
+  assert.equal(m.attachments?.[0].filename, 'facture-zz-test-7.png');
+  assert.ok(m.attachments![0].size > 5000);
 });

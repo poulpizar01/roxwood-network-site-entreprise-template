@@ -16,6 +16,33 @@ function formaterDateAdmin(iso) {
 }
 // RIB tout en chiffres : groupé par trois, comme un montant (20042 -> 20 042) ; sinon tel que saisi
 const formaterRib = rib => /^\d+$/.test(rib) ? rib.replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0") : rib;
+// devis : une facture marquée « devis » (nature), établie pour une demande ou saisie à la main ; il ne compte nulle part dans l'argent
+// tant qu'il n'est pas devenu facture (server/src/entreprise/facture.ts)
+const estDevis = f => f?.nature === "devis";
+// statut de paiement : correspondance exacte, confirmée côté bot (enum PaymentStatus, prisma/schema.prisma du bot —
+// UNPAID/PAID, fermé, toute nouvelle valeur exigerait une migration du bot) + les codes de la saisie manuelle.
+// Une valeur hors de cette liste (bot modifié sans mise à jour ici) s'affiche telle quelle plutôt que d'être mal classée.
+const STATUTS_PAIEMENT = {
+  UNPAID: ["Non payée", "puce-off"], PAID: ["Payée", "puce-ok"],
+  PAYEE: ["Payée", "puce-ok"], EN_ATTENTE: ["En attente", "puce-or"], ANNULEE: ["Annulée", "puce-off"],
+  // avoir d'une commande de la boutique annulée après paiement : la somme reste à rendre au client (page Commandes)
+  A_REMBOURSER: ["À rembourser", "puce-alerte"],
+  // devis : en attente d'accord (statut EN_ATTENTE), refusé, ou expiré (EN_ATTENTE passé sa date de validité)
+  DEVIS_EN_ATTENTE: ["En attente d’accord", "puce-or"], COMMANDE: ["Commandé", "puce-ok"], REFUSE: ["Refusé", "puce-off"], EXPIRE: ["Expiré", "puce-off"],
+};
+const codeStatut = f => estDevis(f) ? (f.expire ? "EXPIRE" : f.statutPaiement === "EN_ATTENTE" ? "DEVIS_EN_ATTENTE" : f.statutPaiement) : f.statutPaiement;
+// phrase « source » du détail : ce que le bot a réellement envoyé, propre à chaque événement (docs/webhooks.md) —
+// ne répète pas labelSourceFacture (déjà affiché en badge dans l'en-tête). Ticket et statut logistique de la
+// commande (order.updated) ne sont pas affichés : le statut de paiement l'est déjà ailleurs (badge), le ticket n'est
+// pas utile à la Direction. Métier du joueur (monitoring.invoice, jobId) non plus : c'est l'identifiant de
+// l'entreprise elle-même, pas une information propre à cette facture.
+function detailSourceFacture(f) {
+  const d = f.details || {};
+  if (f.source === "order") return d.confirmed ? "Confirmée" : "";
+  if (f.source === "boutique") return d.commandeId ? `Commande n° ${String(Number(d.commandeId)).padStart(4, "0")} de la boutique` : "Boutique";
+  if (f.source === "monitoring") return `${echapper(d.playerName) || "Joueur inconnu"}${d.description ? ` · « ${echapper(d.description)} »` : ""}`;
+  return `Saisie à la main${f.saisiePar ? ` par ${echapper(f.saisiePar)}` : ""}`;
+}
 // AAAA-MM-JJ -> jj/mm/aaaa (même correspondance que champDateFr, assets/js/champs-date.js)
 function formaterJourFr(iso) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
@@ -108,41 +135,15 @@ document.addEventListener("keydown", e => {
 });
 majNavSemaineFactures();
 
-// devis : une facture marquée « devis » (nature), établie pour une demande ou saisie à la main ; il ne compte nulle part dans l'argent
-// tant qu'il n'est pas devenu facture (server/src/entreprise/facture.ts)
-const estDevis = f => f?.nature === "devis";
 const numeroDocument = f => f.numeroFacture || `n° ${f.id}`;
 const libelleProvenance = f => estDevis(f) ? (f.demandeNom ? `Demande de ${f.demandeNom}` : "Saisie manuelle") : labelSourceFacture(f.source);
 function labelSourceFacture(s) {
   return s === "order" ? "Commande Discord" : s === "monitoring" ? "Facture en jeu" : s === "manuel" ? "Saisie manuelle" : s === "boutique" ? "Boutique" : s;
 }
-// statut de paiement : correspondance exacte, confirmée côté bot (enum PaymentStatus, prisma/schema.prisma du bot —
-// UNPAID/PAID, fermé, toute nouvelle valeur exigerait une migration du bot) + les codes de la saisie manuelle.
-// Une valeur hors de cette liste (bot modifié sans mise à jour ici) s'affiche telle quelle plutôt que d'être mal classée.
-const STATUTS_PAIEMENT = {
-  UNPAID: ["Non payée", "puce-off"], PAID: ["Payée", "puce-ok"],
-  PAYEE: ["Payée", "puce-ok"], EN_ATTENTE: ["En attente", "puce-or"], ANNULEE: ["Annulée", "puce-off"],
-  // avoir d'une commande de la boutique annulée après paiement : la somme reste à rendre au client (page Commandes)
-  A_REMBOURSER: ["À rembourser", "puce-alerte"],
-  // devis : en attente d'accord (statut EN_ATTENTE), refusé, ou expiré (EN_ATTENTE passé sa date de validité)
-  DEVIS_EN_ATTENTE: ["En attente d’accord", "puce-or"], COMMANDE: ["Commandé", "puce-ok"], REFUSE: ["Refusé", "puce-off"], EXPIRE: ["Expiré", "puce-off"],
-};
-const codeStatut = f => estDevis(f) ? (f.expire ? "EXPIRE" : f.statutPaiement === "EN_ATTENTE" ? "DEVIS_EN_ATTENTE" : f.statutPaiement) : f.statutPaiement;
 function badgeStatutFacture(statut) {
   if (!statut) return "—";
   const [libelle, classe] = STATUTS_PAIEMENT[statut] || [statut, ""];
   return `<span class="puce ${classe}">${echapper(libelle)}</span>`;
-}
-// même badge, mais pour l'aperçu de facture (rendreDocumentFacture) : le point de .puce vient d'un ::before sur un
-// conteneur inline-flex, qu'html2canvas (copie en image) place au-dessus du texte au lieu de devant — repris ici en
-// éléments réels (span) dans un conteneur inline simple, sans flex, pour copier à l'identique de l'affichage.
-function badgeStatutDoc(statut) {
-  if (!statut) return "—";
-  const [libelle, classe] = STATUTS_PAIEMENT[statut] || [statut, ""];
-  // le point en caractère (•), dans le même texte que le libellé, pas un élément séparé positionné à côté : un
-  // positionnement en pixels (essayé avant) se décale selon l'échelle d'affichage (devicePixelRatio) une fois
-  // rendu par html2canvas — un seul passage de texte, par nature, suit la même échelle que lui-même.
-  return `<span class="facture-doc-statut ${classe}">• ${echapper(libelle)}</span>`;
 }
 // catégorie générique d'un statut (paye/attente/annulee), pour filtrer ensemble les valeurs du bot et celles de la
 // saisie manuelle — un statut hors de la liste n'entre dans aucune catégorie (ne répond à aucun filtre)
@@ -445,9 +446,13 @@ function demanderSalonDiscord({ titre, texte }) {
 
 // Envoi sur Discord : le serveur trouve le salon (contrat, demande, client, rouvert au besoin) ; il ne le demande que s'il
 // n'en a aucun d'utilisable (actionFactureLigne)
-function envoyerFactureDiscord(id) {
+let ENVOI_DISCORD = false;   // l'envoi prend un instant : un second clic enverrait deux messages
+async function envoyerFactureDiscord(id) {
   const f = FACTURES_TOUTES.find(x => x.id === id) || (FACTURE_COURANTE?.id === id ? FACTURE_COURANTE : null);
-  actionFactureLigne(id, "discord", { libelle: estDevis(f) ? "Devis envoyé sur Discord" : "Facture envoyée sur Discord", confirmation: null });
+  if (!f || ENVOI_DISCORD) return;
+  ENVOI_DISCORD = true;
+  try { await actionFactureLigne(id, "discord", { libelle: estDevis(f) ? "Devis envoyé sur Discord" : "Facture envoyée sur Discord" }); }
+  finally { ENVOI_DISCORD = false; }
 }
 // Demander l'accord du client : un lien personnel, dans le salon de la demande ou du client
 function demanderAccordDevis(f, { sansConfirmer = false } = {}) {
@@ -465,7 +470,7 @@ async function actionFactureLigne(id, route, { libelle, confirmation, corps }) {
     await chargerFactures();
     if (FACTURE_COURANTE?.id === id) await ouvrirFactureForm(id);
   } catch (e) {
-    // aucun salon utilisable : son identifiant est demandé (jamais mémorisé), puis l'envoi repart
+    // aucun salon utilisable : son identifiant est demandé (gardé avec le document), puis l'envoi repart
     if (e.data?.salonRequis) {
       const salonId = await demanderSalonDiscord({ titre: route === "signature" ? "Demander l’accord du client" : "Envoyer sur Discord", texte: e.message });
       if (salonId) await actionFactureLigne(id, route, { libelle, corps: { salonId } });
@@ -510,58 +515,20 @@ function tableArticlesFacture(articles) {
     articles.map(a => `<tr><td>${echapper(a.name)}</td><td style="text-align:right;">${a.quantity}</td><td style="text-align:right;">${formaterArgentStats(a.unitPrice)}</td></tr>`).join("")
   }</tbody></table>`;
 }
-// phrase « source » du détail : ce que le bot a réellement envoyé, propre à chaque événement (docs/webhooks.md) —
-// ne répète pas labelSourceFacture (déjà affiché en badge dans l'en-tête). Ticket et statut logistique de la
-// commande (order.updated) ne sont pas affichés : le statut de paiement l'est déjà ailleurs (badge), le ticket n'est
-// pas utile à la Direction. Métier du joueur (monitoring.invoice, jobId) non plus : c'est l'identifiant de
-// l'entreprise elle-même, pas une information propre à cette facture.
-function detailSourceFacture(f) {
-  const d = f.details || {};
-  if (f.source === "order") return d.confirmed ? "Confirmée" : "";
-  if (f.source === "boutique") return d.commandeId ? `Commande n° ${String(Number(d.commandeId)).padStart(4, "0")} de la boutique` : "Boutique";
-  if (f.source === "monitoring") return `${echapper(d.playerName) || "Joueur inconnu"}${d.description ? ` · « ${echapper(d.description)} »` : ""}`;
-  return `Saisie à la main${f.saisiePar ? ` par ${echapper(f.saisiePar)}` : ""}`;
-}
-// Aperçu à l'écran, jamais un fichier téléchargé ni l'impression du navigateur : print() gèle le navigateur embarqué
-// de l'ordinateur en jeu et obligerait le joueur à fermer FiveM (docs/design.md §10). La personne capture l'écran
-// elle-même (outil habituel de son système) ; « Plein écran » (gestion.js, pleinEcran) aide à cadrer la capture.
-function rendreDocumentFacture(f) {
-  const d = f.details || {};
-  const articles = Array.isArray(d.articles) ? d.articles : [];
-  // une facture en jeu (monitoring) n'a pas de sous-total/livraison/réduction détaillés, seulement un total
-  const detail = f.source !== "monitoring";
-  const note = detailSourceFacture(f);
-  return `<div class="facture-doc">
-    <header class="facture-doc-entete">
-      <div class="facture-doc-marque"><img src="/assets/logo-mini.png" alt="" class="facture-doc-logo"><strong>${echapper(socle.nomSite)}</strong></div>
-      <div class="facture-doc-ref">
-        <span class="facture-doc-ref-libelle">${estDevis(f) ? "Devis" : "Facture"}</span>
-        <strong>${echapper(f.numeroFacture) || `N° ${f.id}`}</strong>
-        <span class="facture-doc-date">${echapper(formaterDateAdmin(f.dateFacture))}${f.dateEcheance ? ` · ${estDevis(f) ? "valable jusqu’au" : "échéance"} ${echapper(formaterDateAdmin(f.dateEcheance))}` : ""}</span>
-      </div>
-    </header>
-    <div class="facture-doc-bandeau" aria-hidden="true"></div>
-    <div class="facture-doc-infos">
-      <div><span class="facture-doc-petit">Client</span><strong>${echapper(f.clientNom) || "Client inconnu"}</strong></div>
-      <div><span class="facture-doc-petit">Statut</span>${badgeStatutDoc(codeStatut(f))}</div>
-    </div>
-    ${articles.length ? `<table class="facture-doc-table"><thead><tr><th>Article</th><th>Qté</th><th>Prix unitaire</th><th>Montant</th></tr></thead><tbody>${
-      articles.map(a => `<tr><td>${echapper(a.name)}</td><td>${echapper(a.quantity)}</td><td>${formaterArgentStats(a.unitPrice)}</td><td>${formaterArgentStats(a.quantity * a.unitPrice)}</td></tr>`).join("")
-    }</tbody></table>` : ""}
-    <div class="facture-doc-totaux">
-      ${detail ? `<div><span>Sous-total</span><span>${formaterArgentStats(f.sousTotal)}</span></div>
-      <div><span>Livraison</span><span>${formaterArgentStats(f.livraison)}</span></div>
-      ${f.reduction ? `<div><span>Réduction</span><span>${formaterArgentStats(-f.reduction)}</span></div>` : ""}` : ""}
-      <div class="facture-doc-total"><span>Total</span><span>${formaterArgentStats(f.total)}</span></div>
-    </div>
-    ${f.rib && !estDevis(f) ? `<div class="facture-doc-rib"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 2 7.5V9h20V7.5zM4 10.5h3V18H4zM8.7 10.5h2.6V18H8.7zM12.7 10.5h2.6V18h-2.6zM17 10.5h3V18h-3zM2.5 19.5h19V22h-19z"/></svg><span>RIB : <strong>${echapper(formaterRib(f.rib))}</strong></span></div>` : ""}
-    ${note ? `<p class="facture-doc-note">${note}</p>` : ""}
-  </div>`;
-}
-function ouvrirApercuFacture(f) {
+// L'image dessinée par le serveur (facture-image.ts) : exactement ce que le client reçoit. Jamais un fichier téléchargé ni l'impression du
+// navigateur : print() gèle celui de l'ordinateur en jeu (docs/design.md §10). Ouverte une fois l'image prête : rien ne saute.
+let APERCU_ID = null;
+async function ouvrirApercuFacture(f) {
   if (!f) return;
+  const image = new Image();
+  image.className = "facture-image";
+  image.alt = `${estDevis(f) ? "Devis" : "Facture"} ${numeroDocument(f)}, ${f.clientNom || "client inconnu"}. ${(f.details?.articles || []).map(a => `${a.name} : ${a.quantity} × ${formaterArgentStats(a.unitPrice)}`).join(" ; ")}. Total : ${formaterArgentStats(f.total)}.`;
+  image.src = `/api/compta/factures/${f.id}/image${innerWidth < 600 ? "?etroit=1" : ""}`;
+  try { await image.decode(); }
+  catch { gestion.message("zone-message-modale-facture", "L’aperçu n’a pas pu s’afficher : rechargez la page, puis réessayez."); return; }
+  APERCU_ID = f.id;
   document.getElementById("titre-modale-apercu-facture").textContent = `${estDevis(f) ? "Devis" : "Facture"} ${numeroDocument(f)}`;
-  document.getElementById("apercu-facture-corps").innerHTML = rendreDocumentFacture(f);
+  document.getElementById("apercu-facture-corps").replaceChildren(image);
   document.getElementById("modale-apercu-facture").classList.remove("cache");
   document.getElementById("fermer-modale-apercu-facture").focus();
 }
@@ -570,106 +537,6 @@ pleinEcran(document.getElementById("bouton-apercu-plein-ecran"), document.getEle
 document.getElementById("fermer-modale-apercu-facture").addEventListener("click", fermerApercuFacture);
 document.getElementById("modale-apercu-facture").addEventListener("click", ev => { if (ev.target.id === "modale-apercu-facture") fermerApercuFacture(); });
 
-// Copie de l'aperçu en image (presse-papiers), un seul rendu déclenché par le clic — jamais généré à l'avance ni en
-// boucle. Un canvas obtenu d'un SVG <foreignObject> (sans bibliothèque) est rendu « entaché » par Chrome dès qu'il
-// contient du HTML, même de même origine sans rien d'externe (vérifié) : toBlob() le refuse toujours. html2canvas
-// (gestion/vendor/, ~45 Ko compressé) contourne ça en dessinant lui-même sur le canvas (texte, formes, images), sans
-// jamais passer par un <foreignObject> ; chargé seulement au premier clic, jamais au chargement de la page.
-let html2canvasPromise = null;
-function chargerHtml2Canvas() {
-  if (!html2canvasPromise) html2canvasPromise = new Promise((resolve, reject) => {
-    const s = document.createElement("script");
-    s.src = "/gestion/vendor/html2canvas.min.js";
-    s.onload = () => resolve(window.html2canvas);
-    s.onerror = () => reject(new Error("bibliothèque de capture introuvable"));
-    document.head.appendChild(s);
-  });
-  return html2canvasPromise;
-}
-// Badge de statut dessiné à la main sur un canvas (fond en pilule + texte), puis collé comme une image figée dans
-// le clone qu'html2canvas capture plus bas : ses propres essais (point en ::before, en élément séparé, en caractère
-// dans le texte) donnaient tous un résultat correct à l'écran mais décalé une fois rendu par html2canvas. Une image
-// déjà prête n'a plus aucune mise en page à refaire, seulement des pixels à recopier tels quels.
-function imageBadgeStatut(noeudBadge) {
-  const cs = getComputedStyle(noeudBadge);
-  const dpr = Math.min(devicePixelRatio || 1, 2) * 2;   // texte minuscule : une marge de netteté en plus
-  const w = noeudBadge.offsetWidth, h = noeudBadge.offsetHeight;
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.ceil(w * dpr); canvas.height = Math.ceil(h * dpr);
-  const ctx = canvas.getContext("2d");
-  ctx.scale(dpr, dpr);
-  ctx.fillStyle = cs.backgroundColor;
-  ctx.beginPath();
-  if (ctx.roundRect) ctx.roundRect(0, 0, w, h, h / 2);
-  else { const r = h / 2; ctx.moveTo(r, 0); ctx.arcTo(w, 0, w, h, r); ctx.arcTo(w, h, 0, h, r); ctx.arcTo(0, h, 0, 0, r); ctx.arcTo(0, 0, w, 0, r); }
-  ctx.fill();
-  ctx.fillStyle = cs.color;
-  ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
-  ctx.textBaseline = "middle";
-  ctx.textAlign = "center";
-  if ("letterSpacing" in ctx) ctx.letterSpacing = cs.letterSpacing;
-  // le canvas ne respecte pas text-transform tout seul : majuscules imposées à la main si la règle CSS les demande
-  const texte = cs.textTransform === "uppercase" ? noeudBadge.textContent.trim().toUpperCase() : noeudBadge.textContent.trim();
-  ctx.fillText(texte, w / 2, h / 2 + 1);
-  return { url: canvas.toDataURL("image/png"), w, h };
-}
-// Bloc RIB dessiné sur un canvas, comme le badge : html2canvas descend son texte par rapport au cadre et à l'icône.
-function imageBlocRib(noeud) {
-  const cs = getComputedStyle(noeud), svg = noeud.querySelector("svg"), span = noeud.querySelector("span"), fort = noeud.querySelector("strong");
-  const dpr = Math.min(devicePixelRatio || 1, 2) * 2;
-  const w = noeud.offsetWidth, h = noeud.offsetHeight;
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.ceil(w * dpr); canvas.height = Math.ceil(h * dpr);
-  const ctx = canvas.getContext("2d");
-  ctx.scale(dpr, dpr);
-  const bord = parseFloat(cs.borderTopWidth) || 0;
-  ctx.strokeStyle = cs.borderTopColor; ctx.lineWidth = bord;
-  ctx.beginPath();
-  if (ctx.roundRect) ctx.roundRect(bord / 2, bord / 2, w - bord, h - bord, parseFloat(cs.borderTopLeftRadius) || 0); else ctx.rect(bord / 2, bord / 2, w - bord, h - bord);
-  ctx.stroke();
-  const r = noeud.getBoundingClientRect(), rs = svg.getBoundingClientRect();
-  ctx.save();
-  ctx.translate(rs.left - r.left, rs.top - r.top); ctx.scale(rs.width / 24, rs.height / 24);
-  ctx.fillStyle = getComputedStyle(svg).fill;
-  ctx.fill(new Path2D(svg.querySelector("path").getAttribute("d")));
-  ctx.restore();
-  const ss = getComputedStyle(span), sf = getComputedStyle(fort), x = span.getBoundingClientRect().left - r.left;
-  const intro = "RIB : ";
-  ctx.textBaseline = "middle"; ctx.fillStyle = ss.color;
-  ctx.font = `${ss.fontWeight} ${ss.fontSize} ${ss.fontFamily}`;
-  ctx.fillText(intro, x, h / 2 + 1);
-  const largeur = ctx.measureText(intro).width;
-  ctx.font = `${sf.fontWeight} ${sf.fontSize} ${sf.fontFamily}`;
-  ctx.fillText(fort.textContent, x + largeur, h / 2 + 1);
-  return { url: canvas.toDataURL("image/png"), w, h };
-}
-async function imageDepuisApercu(noeud) {
-  const html2canvas = await chargerHtml2Canvas();
-  const dpr = Math.min(devicePixelRatio || 1, 2);   // net sans générer une image inutilement lourde
-  if (document.fonts?.ready) await document.fonts.ready;   // métriques de police correctes avant de dessiner le badge
-  const badgeNoeud = noeud.querySelector(".facture-doc-statut");
-  const badge = badgeNoeud ? imageBadgeStatut(badgeNoeud) : null;
-  const ribNoeud = noeud.querySelector(".facture-doc-rib");
-  const rib = ribNoeud ? imageBlocRib(ribNoeud) : null;
-  const canvas = await html2canvas(noeud, {
-    scale: dpr, backgroundColor: getComputedStyle(noeud).backgroundColor,
-    onclone: doc => {
-      const rb = rib && doc.querySelector(".facture-doc-rib");
-      if (rb) {
-        const note = rb.nextElementSibling;   // la règle « .facture-doc-rib + .facture-doc-note » ne voit plus l'image
-        if (note?.classList.contains("facture-doc-note")) Object.assign(note.style, { borderTop: "0", paddingTop: "0", marginTop: "22px" });
-        rb.outerHTML = `<img src="${rib.url}" alt="RIB" style="width:${rib.w}px;height:${rib.h}px;display:block;margin-top:26px;">`;
-      }
-      // l'ombre portée (plusieurs couches floutées, var(--shadow)) rend comme un bloc gris plein : html2canvas ne
-      // sait pas flouter un box-shadow. Retirée sur le clone qu'il capture, jamais sur l'aperçu affiché à l'écran.
-      const carte = doc.querySelector(".facture-doc");
-      if (carte) carte.style.boxShadow = "none";
-      const b = badge && doc.querySelector(".facture-doc-statut");
-      if (b) b.outerHTML = `<img src="${badge.url}" alt="${echapper(b.textContent.trim())}" style="width:${badge.w}px;height:${badge.h}px;display:inline-block;">`;
-    },
-  });
-  return await new Promise((resolve, reject) => canvas.toBlob(b => b ? resolve(b) : reject(new Error("export de l'image impossible")), "image/png"));
-}
 // bouton affiché seulement si le navigateur sait copier une image (pas l'ancien navigateur embarqué de l'ordinateur
 // en jeu) : « Plein écran » + capture manuelle restent la solution de repli, déjà en place.
 // Dans le cadre du jeu, la permission « clipboard-write » n'est pas donnée : le bouton reste caché (capture d'écran).
@@ -678,7 +545,9 @@ document.getElementById("bouton-apercu-copier").addEventListener("click", async 
   const bouton = ev.currentTarget;
   bouton.disabled = true;
   try {
-    const blob = await imageDepuisApercu(document.querySelector("#apercu-facture-corps .facture-doc"));
+    const r = await fetch(`/api/compta/factures/${APERCU_ID}/image`);
+    if (!r.ok) throw new Error("rechargez la page, puis réessayez");
+    const blob = await r.blob();
     await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
     gestion.notifier("Image copiée dans le presse-papiers ✓");
   } catch (e) {
@@ -799,6 +668,7 @@ async function ouvrirFactureForm(id, creation = { nature: "facture", demande: nu
   noteContratFacture(f?.contratId ? { debut: f.periodeDebut?.slice(0, 10), fin: f.periodeFin?.slice(0, 10) } : null);
   etatSignatureFacture(f);
   banniereCommande(f);
+  banniereEnvoi(f);
   document.getElementById("titre-modale-facture-form").textContent = f ? `${devis ? "Devis" : "Facture"} ${numeroDocument(f)}` : devis ? "Nouveau devis" : "Nouvelle facture";
 
   // provenance, détail de la source et statut : seulement pour une facture existante
@@ -885,6 +755,23 @@ document.getElementById("formulaire-facture").addEventListener("submit", async (
     boutons.forEach(b => { b.disabled = false; });
   }
 });
+
+// envoi que personne ne surveillait (facture automatique, réponse du client, commande facturée) mal parti : la raison, jusqu'à un
+// envoi réussi ou « Ignorer »
+function banniereEnvoi(f) {
+  const zone = document.getElementById("facture-envoi"), peutAgir = f && peutFacturation(estDevis(f) ? "devis" : "factures");
+  zone.classList.toggle("cache", !f?.envoiProbleme);
+  const [titre, ...raison] = (f?.envoiProbleme || "").split(". ");
+  zone.innerHTML = f?.envoiProbleme ? `<div class="contrat-bandeau contrat-bandeau--erreur">${gestion.ico("alerte")}
+    <p><strong>${echapper(titre)}</strong>${echapper(raison.join(". "))}${peutAgir ? `<br>Une fois le problème réglé : « Envoyer sur Discord ».</p>
+    <button type="button" class="btn btn-fantome btn-petit" id="facture-envoi-ignorer">Ignorer</button>` : "</p>"}</div>` : "";
+  document.getElementById("facture-envoi-ignorer")?.addEventListener("click", async () => {
+    try { await socle.api(`/api/compta/factures/${f.id}/envoi-probleme`, { method: "DELETE" }); }
+    catch (e) { gestion.message("zone-message-modale-facture", "Action impossible : " + e.message); return; }
+    f.envoiProbleme = null; banniereEnvoi(f);
+    document.getElementById("fermer-modale-facture-form").focus();
+  });
+}
 
 // devis devenu commande : bandeau en tête de sa fiche
 function banniereCommande(f) {

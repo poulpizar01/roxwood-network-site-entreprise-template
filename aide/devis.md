@@ -28,9 +28,9 @@ Cliquez sur [Nouveau devis] (ou **Établir un devis** depuis une demande).
 Les boutons du devis sont dans [-Actions], en bas de sa fiche.
 
 ::: etapes
-**Envoyez-le** [-Envoyer sur Discord] poste le devis dans le salon du client, rouvert au besoin. S'il n'y en a aucun d'utilisable, le site demande l'identifiant d'un salon.
+**Envoyez-le** [-Envoyer sur Discord] poste l'image du devis dans le salon du client, rouvert au besoin. S'il n'y en a aucun d'utilisable, le site demande l'identifiant d'un salon.
 **Demandez l'accord** [-Demander l'accord du client] envoie un lien personnel. Le client y relit le devis, se connecte avec Discord, puis clique sur « Donner mon accord » ou « Refuser le devis ». Sans date de validité, le lien reste valable 7 jours ; un nouveau lien remplace l'ancien.
-**La suite** Au bon pour accord, la même fiche passe en facture « En attente », datée du jour, et garde son numéro — ou devient une commande, selon le réglage (voir plus bas). Une copie du devis lu par le client est conservée.
+**La suite** Au bon pour accord, la même fiche passe en facture « En attente », datée du jour, et garde son numéro — ou devient une commande, selon le réglage (voir plus bas). Une copie du devis lu par le client est conservée. Le client reçoit l'image de la facture (ou du devis accepté) dans son salon Discord.
 :::
 
 ## Accord donné à l'oral ou en jeu

@@ -20,6 +20,16 @@ test('message posté : mentions limitées aux personnes visées', async () => {
   assert.match(appels.at(-1)!.url, /\/channels\/1200000000000000001\/messages$/);
 });
 
+test('image jointe : formulaire avec le message, ses mentions limitées et le fichier', async () => {
+  await posterMessage('1200000000000000001', { content: '@everyone' }, [], { nom: 'facture.png', contenu: Buffer.from('png') });
+  const { body, headers } = appels.at(-1)!.init;
+  assert.ok(body instanceof FormData);
+  assert.deepEqual(JSON.parse(String(body.get('payload_json'))), { content: '@everyone', allowed_mentions: { parse: [], users: [] } });
+  const fichier = body.get('files[0]') as File;
+  assert.deepEqual([fichier.name, fichier.type, await fichier.text()], ['facture.png', 'image/png', 'png']);
+  assert.ok(!('Content-Type' in (headers as object)), 'le séparateur du formulaire est posé par fetch');
+});
+
 test('identifiant invalide : refusé avant tout appel', async () => {
   const avant = appels.length;
   await assert.rejects(posterMessage('../guilds/1', { content: 'x' }));

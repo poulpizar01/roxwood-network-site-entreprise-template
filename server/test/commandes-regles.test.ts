@@ -342,7 +342,7 @@ test('facture d’une commande saisie : sans Discord, taux figé, commission due
     const fiche = await prisma.employe.create({ data: { idUnique: 'zzcm', idUniqueNormalise: 'zz-test-cm', prenom: 'Zz', nom: `${NOM} fiche`, gradeCle: GRADES.voir.cle, discordId: '990000000000000077' } });
     const { id: commandeId } = await creerCommandeEquipe(saisie(`zz-test-f-${Date.now()}`), comptes.gerer!);
     const r = await facturerCommande(commandeId, comptes.gerer!, fiche.id);
-    assert.deepEqual([r.envoyee, 'sansDiscord' in r], [false, true]);
+    assert.deepEqual([r.sansDiscord, r.envoyee], [true, false]);
     const f = await prisma.facture.findUniqueOrThrow({ where: { id: r.id } });
     assert.deepEqual([f.commissionTaux, f.emetteurId, JSON.stringify(f.details).includes('discordId')], [50, fiche.id, false]);
     const semaine = semaineDe(f.dateFacture);

@@ -29,12 +29,13 @@ export async function appelBot(methode: 'GET' | 'POST' | 'PATCH' | 'DELETE', che
   if (!config.discord.botToken) throw new ErreurDiscord(401, 'Bot Discord non configuré (DISCORD_BOT_TOKEN absent).');
   if (!chemin.startsWith('/') || chemin.includes('..')) throw new Error(`chemin Discord invalide : ${chemin}`);
   if (config.discord.simulation) return appelSimule(methode, chemin, corps);
+  const fichier = corps instanceof FormData;   // formulaire (pièce jointe) : fetch pose lui-même son Content-Type, l'envoi est plus long
   let r: Response;
   try {
     r = await fetch(API + chemin, {
-      method: methode, signal: AbortSignal.timeout(10_000),
-      headers: { Authorization: `Bot ${config.discord.botToken}`, ...(corps !== undefined && { 'Content-Type': 'application/json' }) },
-      body: corps === undefined ? undefined : JSON.stringify(corps),
+      method: methode, signal: AbortSignal.timeout(fichier ? 30_000 : 10_000),
+      headers: { Authorization: `Bot ${config.discord.botToken}`, ...(corps !== undefined && !fichier && { 'Content-Type': 'application/json' }) },
+      body: corps === undefined ? undefined : fichier ? corps : JSON.stringify(corps),
     });
   } catch { throw new ErreurDiscord(0, message(0)); }
   if (!r.ok) {
@@ -51,8 +52,20 @@ export async function appelBot(methode: 'GET' | 'POST' | 'PATCH' | 'DELETE', che
 
 // message posté par le bot : le texte vient souvent d'un utilisateur (titre, descriptif) et Discord interpréterait
 // « @everyone » ou une mention de rôle qu'il contiendrait. Seules les personnes de `mentionner` sont notifiées.
-export async function posterMessage(salonId: string, contenu: { content?: string; embeds?: unknown[] }, mentionner: string[] = []): Promise<string | null> {
+// `image` : PNG joint au message (déjà contrôlé par l'appelant) ; exige du bot « Joindre des fichiers » dans le salon.
+export type ImageJointe = { nom: string; contenu: Buffer };
+export async function posterMessage(salonId: string, contenu: { content?: string; embeds?: unknown[] }, mentionner: string[] = [], image?: ImageJointe): Promise<string | null> {
   if (!ID_DISCORD.test(salonId) || mentionner.some(id => !ID_DISCORD.test(id))) throw new Error('identifiant Discord invalide');
-  const m = await appelBot('POST', `/channels/${salonId}/messages`, { ...contenu, allowed_mentions: { parse: [], users: mentionner } }) as { id?: unknown } | null;
+  const message = { ...contenu, allowed_mentions: { parse: [], users: mentionner } };
+  let corps: unknown = message;
+  if (image) {
+    const formulaire = new FormData();
+    formulaire.append('payload_json', JSON.stringify(message));
+    formulaire.append('files[0]', new Blob([new Uint8Array(image.contenu)], { type: 'image/png' }), image.nom);
+    corps = formulaire;
+  }
+  const m = await appelBot('POST', `/channels/${salonId}/messages`, corps).catch(e => {
+    throw image && e instanceof ErreurDiscord && e.statut === 403 ? new ErreurDiscord(403, 'Le bot ne peut pas envoyer ce fichier : donnez-lui « Envoyer des messages » et « Joindre des fichiers » dans ce salon.', e.code) : e;
+  }) as { id?: unknown } | null;
   return m && ID_DISCORD.test(String(m.id)) ? String(m.id) : null;
 }

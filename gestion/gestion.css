@@ -1339,14 +1339,16 @@ body.avec-flottant .admin-contenu:not(.admin-contenu--pleine):not(.admin-contenu
 #apercu-facture-boite:fullscreen { max-width: none; max-height: none; width: 100vw; height: 100vh; border-radius: 0; }
 #apercu-facture-boite:fullscreen #apercu-facture-corps { display: flex; align-items: center; }
 
+/* aperçu d'une facture : l'image dessinée par le serveur (facture-image.ts), sur la largeur d'un téléphone sous 600 px */
+.facture-image { display: block; width: 100%; max-width: 600px; margin: 0 auto; border: 1px solid var(--border-light); border-radius: var(--radius); box-shadow: var(--shadow); }
+/* page publique d'un lien (facture-signature.html) : le même document en texte, lisible et sélectionnable */
 .facture-doc {
   max-width: 600px; margin: 0 auto; padding: clamp(24px, 5vw, 44px); background: var(--bg2);
   border: 1px solid var(--border-light); border-radius: var(--radius); box-shadow: var(--shadow);
 }
 .facture-doc-entete { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
 .facture-doc-marque { display: flex; align-items: center; gap: 12px; }
-/* cover, pas contain : le logo réglé est toujours carré (contrat IMAGES_MARQUE, apparence.ts, 512x512) — cover
-   remplit le cadre sans aucun fond à travers l'image, plus net à la capture (html2canvas) que contain + fond */
+/* cover, pas contain : le logo réglé est toujours carré (contrat IMAGES_MARQUE, apparence.ts, 512x512) */
 .facture-doc-logo { width: 44px; height: 44px; border-radius: 10px; object-fit: cover; flex-shrink: 0; }
 .facture-doc-marque strong { font-family: var(--display); font-size: var(--fs-5); letter-spacing: -0.01em; }
 .facture-doc-ref { text-align: right; display: flex; flex-direction: column; gap: 2px; }
@@ -1354,26 +1356,10 @@ body.avec-flottant .admin-contenu:not(.admin-contenu--pleine):not(.admin-contenu
 .facture-doc-ref strong { font-family: var(--display); font-size: var(--fs-8); font-weight: 700; line-height: 1.1; }
 .facture-doc-date { font-size: var(--fs-2); color: var(--text-faint); }
 .facture-doc-bandeau { height: 4px; border-radius: 999px; margin: 22px 0 24px; background: linear-gradient(90deg, var(--accent), transparent 85%); }
-/* deux colonnes (client / statut) sans flex ni grid : html2canvas (copie en image) les gère mal, y compris le
-   badge qui, flex-item, se retrouvait lui-même décalé. Deuxième colonne en position absolue (bloc classique en
-   dessous dès que la place manque, §media plus bas), première limitée en largeur pour ne jamais la chevaucher. */
-.facture-doc-infos { position: relative; min-height: 48px; margin-bottom: 24px; }
+.facture-doc-infos { min-height: 48px; margin-bottom: 24px; }
 .facture-doc-infos > div:first-child { max-width: 65%; overflow-wrap: break-word; }
-.facture-doc-infos > div:last-child { position: absolute; top: 0; right: 0; text-align: right; }
 .facture-doc-petit { display: block; margin-bottom: 8px; font-size: var(--fs-1); text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-faint); }
 .facture-doc-infos strong { font-size: var(--fs-5); }
-/* le badge (image figée, voir imageDepuisApercu) n'a pas l'espace que le texte du nom du client prend au-dessus de
-   lui (sa hauteur de ligne) : un peu plus de marge sous « Statut » donne le même écart visuel que sous « Client ». */
-.facture-doc-infos > div:last-child .facture-doc-petit { margin-bottom: 10px; }
-/* badge de statut de l'aperçu : point en caractère, dans le texte du libellé (badgeStatutDoc, facturation.js), pas un
-   ::before ni un élément séparé positionné à côté (.puce, badgeStatutFacture) — un élément annexe, même bien placé
-   à l'écran, se décale une fois rendu par html2canvas (copie en image) selon l'échelle d'affichage de la personne
-   (devicePixelRatio, souvent 125 % ou 150 % sous Windows) ; un seul passage de texte n'a pas ce défaut. Couleur de
-   fond/texte toujours tirée de puce-ok/puce-off/puce-or (gestion.css), seule la disposition change. */
-.facture-doc-statut {
-  display: inline-block; white-space: nowrap; padding: 3px 10px; border-radius: 999px;
-  font-size: var(--fs-1); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
-}
 .facture-doc-table { width: 100%; border-collapse: collapse; font-size: var(--fs-3); margin-bottom: 24px; }
 .facture-doc-table th {
   text-align: left; font-size: var(--fs-1); text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-faint);
@@ -1402,7 +1388,6 @@ body.avec-flottant .admin-contenu:not(.admin-contenu--pleine):not(.admin-contenu
   .facture-doc-ref { text-align: left; }
   .facture-doc-infos { min-height: 0; }
   .facture-doc-infos > div:first-child { max-width: none; }
-  .facture-doc-infos > div:last-child { position: static; margin-top: 14px; text-align: left; }
   .facture-doc-table { font-size: var(--fs-2); }
   .facture-doc-table th, .facture-doc-table td { padding: 8px 4px; }
 }
@@ -2563,6 +2548,8 @@ button.ligne-liste:focus-visible { background: rgba({{couleur_rvb}}, 0.07); outl
 .tiroir-section .champ-aide { margin: 10px 0 0; }
 /* bandeau d'état durable : terminé (neutre, une fin normale n'est pas une erreur) ou fin proche (ambre) */
 .contrat-bandeau { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg3); }
+#facture-envoi { margin-bottom: 16px; }
+#facture-envoi .btn { flex: none; }
 .contrat-bandeau .ico { flex: 0 0 auto; width: 20px; height: 20px; margin-top: 1px; color: var(--text-muted); }
 .contrat-bandeau p { margin: 0; font-size: var(--fs-3); color: var(--text-muted); }
 .contrat-bandeau strong { display: block; color: var(--text); }

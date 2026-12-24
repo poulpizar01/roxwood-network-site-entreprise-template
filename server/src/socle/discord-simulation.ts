@@ -55,7 +55,7 @@ async function tickets() {
   }));
 }
 
-type Message = { id: string; timestamp: string; author: { id: string; username: string; bot: true }; content?: string; embeds?: unknown[] };
+type Message = { id: string; timestamp: string; author: { id: string; username: string; bot: true }; content?: string; embeds?: unknown[]; attachments?: { filename: string; size: number }[] };
 const messages = new Map<string, Message[]>();   // par salon, du plus ancien au plus récent
 const conversationsPrivees = new Map<string, string>();   // identifiant Discord de la personne → salon privé simulé
 const AUTEUR = { id: '900000000000000999', username: 'Bot simulé', bot: true as const };
@@ -66,7 +66,7 @@ type SalonCree = { id: string; name: string; type: number; parent_id: string | n
 const salonsCrees = new Map<string, SalonCree>();
 
 // message déposé dans un salon comme s'il venait d'un bot (relu par GET /channels/:id/messages)
-export function publierMessageSimule(salonId: string, contenu: { content?: string; embeds?: unknown[] }, date = new Date()): string {
+export function publierMessageSimule(salonId: string, contenu: { content?: string; embeds?: unknown[]; attachments?: Message['attachments'] }, date = new Date()): string {
   const m: Message = { id: idSimule(date.getTime()), timestamp: date.toISOString(), author: AUTEUR, ...contenu };
   const liste = messages.get(salonId) ?? [];
   liste.push(m);
@@ -116,9 +116,10 @@ export async function appelSimule(methode: string, chemin: string, corps?: unkno
       || messages.has(salon) || (await tickets()).some(t => t.id === salon) || salonsCrees.has(salon);
     if (!connu) throw introuvable(10003);
     if (methode === 'POST') {
-      const { content, embeds } = (corps ?? {}) as { content?: string; embeds?: unknown[] };
-      const id = publierMessageSimule(salon, { content, embeds });
-      console.log(`[discord simulé] message dans le salon ${salon} : ${String(content ?? '').slice(0, 200) || '(embed)'}`);
+      const joint = corps instanceof FormData ? corps.get('files[0]') : null;
+      const { content, embeds } = (corps instanceof FormData ? JSON.parse(String(corps.get('payload_json'))) : corps ?? {}) as { content?: string; embeds?: unknown[] };
+      const id = publierMessageSimule(salon, { content, embeds, ...(joint instanceof File && { attachments: [{ filename: joint.name, size: joint.size }] }) });
+      console.log(`[discord simulé] message dans le salon ${salon} : ${String(content ?? '').slice(0, 200) || '(embed)'}${joint instanceof File ? ` [fichier ${joint.name}, ${Math.round(joint.size / 1024)} Ko]` : ''}`);
       return { id };
     }
     if (methode === 'GET') {
