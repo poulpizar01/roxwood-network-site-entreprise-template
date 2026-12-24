@@ -36,6 +36,34 @@ Une facture d'une semaine verrouillée par la DOT n'est plus altérée par `orde
 
 La forme exacte de chaque `payload` est celle du code du bot (`src/services/*Service.ts`, appels à `dispatchWebhook`) : la vérifier avant d'écrire un traitement, et après chaque mise à jour du bot — y compris pour `order.updated` et `monitoring.invoice` ci-dessus, dont la forme documentée peut changer avec le bot.
 
+## Mouvement de coffre (`monitoring.storage`)
+**Format fixé, pas encore envoyé par le bot** (branche `module-stock` des deux dépôts). Types de référence : `src/services/coffreMouvement.ts` du bot. Vrais logs anonymisés et traduction attendue : `server/test/donnees/logs-coffres.json`, fichier identique dans les deux dépôts.
+
+Le bot garde les champs bruts du log (des sites les lisent déjà) et ajoute **une seule clé**, `payload.mouvement` — une clé à part, car un champ ajouté par le jeu pourrait sinon écraser les nôtres :
+```json
+{
+  "version": 1,
+  "etat": "reconnu",
+  "coffre": { "type": "entreprise", "numero": "13967", "position": "383.92, 7504.44, 3.58" },
+  "salonId": "…",
+  "objet": { "nom": "Kit de réparation", "cle": "repairKit", "serie": null },
+  "sens": "sortie",
+  "quantite": 1,
+  "auteur": { "discordId": "…", "personnage": "…" },
+  "date": "2026-12-24T06:03:53.000Z", "dateSource": "log",
+  "messageId": "…", "embedIndex": 0,
+  "suite": 128
+}
+```
+- `etat` : `reconnu` ; `inconnu` (log d'un salon de coffre que le bot ne comprend pas : `objet`, `sens` et `quantite` sont `null`, à montrer, jamais à écarter en silence) ; `armurerie` (autre script du jeu qui passe par le même événement : `coffre` est `null`, le stock l'ignore).
+- `coffre` : d'entreprise, reconnu par `numero`, `position` en secours et en contrôle ; `{ "type": "supplementaire" }`, reconnu par `salonId`. Le nom écrit dans un log est libre : il n'identifie jamais un coffre.
+- `objet.cle` n'existe pas pour un coffre supplémentaire : le lien entre les deux familles se fait par le nom. `objet.serie` : numéro de série d'une arme, retiré du nom.
+- `auteur.discordId` est `null` pour un coffre supplémentaire (nom du personnage seulement).
+- `date` reste la même à chaque renvoi : l'heure du log, sinon (`dateSource: "message"`) celle du message Discord. Ne pas dater avec `sentAt`.
+- `messageId` + `embedIndex` identifient le log : deux messages différents sont deux mouvements, même identiques à la seconde près. L'unicité se garde dans la table du site, sans limite de durée (`webhooks_recus` oublie après 30 jours).
+- `suite` : compteur par coffre, logs inconnus compris. Un numéro absent signale un mouvement non reçu ; l'ordre d'arrivée, lui, n'est pas garanti. `null` si le coffre n'est pas identifié.
+- `parsed.stockAfter` (ancien calcul du bot) n'est pas fiable : ne pas l'utiliser.
+
 ## Écrire un traitement
 ```ts
 // server/src/entreprise/index.ts
