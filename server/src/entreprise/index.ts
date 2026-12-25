@@ -13,7 +13,8 @@ import { PARAMETRES } from './parametres.js';
 import { planifierPurge } from './purge.js';
 import { planifierFinContrats } from './contrats.js';
 import { planifierEcheanciers, planifierFacturationAutomatique } from './echeanciers.js';
-import { modeBoutique } from './boutique.js';
+import { modeBoutique, oublierAuteurCommandes } from './boutique.js';
+import { oublierAuteurTirages } from './tombola.js';
 import { recevoirFactureCommande, recevoirFactureMonitoring } from './facture.js';
 import { recevoirCandidature } from './rh.js';
 import { recevoirRun } from './run.js';
@@ -104,12 +105,14 @@ export const entreprise: Entreprise = {
     await tx.importCompta.updateMany({ where: { compteId }, data: { compteId: null } });
     await tx.ecritureDot.updateMany({ where: { compteId }, data: { compteId: null } });
     await tx.apparenceImage.updateMany({ where: { compteId }, data: { compteId: null } });
-    await tx.sanction.updateMany({ where: { compteId }, data: { compteId: null } });
+    await tx.sanction.updateMany({ where: { compteId }, data: { compteId: null, auteurNom: '' } });
     await tx.documentContrat.updateMany({ where: { envoyeParId: compteId }, data: { envoyeParId: null } });
     await tx.historiqueEmploye.updateMany({ where: { compteId }, data: { compteId: null, auteur: '' } });   // l'historique reste, son auteur redevient anonyme
     await tx.contrat.updateMany({ where: { compteId }, data: { compteId: null } });
     await tx.declarationDot.updateMany({ where: { compteId }, data: { compteId: null } });
     await tx.demande.updateMany({ where: { prisEnChargeParId: compteId }, data: { prisEnChargeParId: null } });
+    await oublierAuteurCommandes(tx, compteId);   // avant : saisieParId retrouve les saisies
+    await oublierAuteurTirages(tx, compteId);
     await tx.commande.updateMany({ where: { saisieParId: compteId }, data: { saisieParId: null } });
     await tx.candidatureVote.deleteMany({ where: { compteId } });
     await tx.participantTombola.updateMany({ where: { compteId }, data: { compteId: null, saisiPar: '' } });

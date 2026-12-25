@@ -1869,7 +1869,7 @@ small { font-size: max(var(--fs-1), 0.85em); }   /* jamais sous 12 px (le <small
 .dot-entete { margin: 24px 0 14px; }
 .dot-entete .compta-aide { min-height: 1.5em; }
 .dot-entete-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-.lien-bouton { min-height: 24px; padding: 0; border: 0; background: none; font: inherit; color: var(--accent-dark); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.lien-bouton { min-height: 24px; padding: 0; border: 0; background: none; font: inherit; font-size: var(--fs-2); color: var(--accent-dark); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 /* bandeau de verrouillage : une seule teinte neutre que la semaine soit déjà figée ou en attente de l'être — ni une
    erreur ni un avertissement, juste un état de la donnée */
 .dot-bandeau {
@@ -3045,7 +3045,7 @@ button.echeancier-ligne-ouvrir:hover, button.echeancier-ligne-ouvrir:focus-visib
 .echeancier-type--paiement { background: var(--accent-soft); color: var(--accent-dark); }
 
 /* lien d'appoint dans une phrase (ex. « Ce n'est pas vous ? ») : un bouton qui se lit comme un lien */
-.lien-discret { min-height: 24px; background: none; border: 0; padding: 0; font: inherit; color: var(--accent-dark); text-decoration: underline; cursor: pointer; }
+.lien-discret { min-height: 24px; background: none; border: 0; padding: 0; font: inherit; font-size: var(--fs-2); color: var(--accent-dark); text-decoration: underline; cursor: pointer; }
 
 /* ---- Vitrine (vitrine.html) : un service = une carte (photo, nom, extrait) ; son nom ouvre la fiche, et toute la
    carte avec lui (::after), sauf les flèches d'ordre posées au-dessus ---- */
@@ -3255,7 +3255,7 @@ p.service-apercu-titre { margin-bottom: 8px; font-size: var(--fs-6); font-weight
 .message-titre { flex: 1; min-height: 32px; text-align: left; background: none; border: 0; padding: 0; color: var(--text); font-family: inherit; font-size: var(--fs-4); font-weight: 600; cursor: pointer; }
 .message-corps textarea { width: 100%; margin-top: 10px; padding: 11px 14px; border-radius: var(--radius-sm); border: 1px solid var(--contour-champ); background: var(--bg2); color: var(--text); font: inherit; resize: vertical; }
 .message-variables { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0 0; font-size: var(--fs-2); color: var(--text-muted); }
-.message-variables .puce { border: 0; min-height: 26px; cursor: pointer; text-transform: none; letter-spacing: 0; }
+.message-variables .puce { font-size: var(--fs-2); border: 0; min-height: 26px; cursor: pointer; text-transform: none; letter-spacing: 0; }
 .message-apercu-libelle { display: block; margin-bottom: 6px; font-size: var(--fs-2); color: var(--text-muted); }
 .message-apercu p { margin: 0; }
 .message-apercu p.message-apercu-tete { margin-bottom: 4px; }

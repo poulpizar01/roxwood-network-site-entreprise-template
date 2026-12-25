@@ -217,7 +217,7 @@ async function charger(apresEnregistrement) {
       bandeau(`Ce contrat se termine le ${jourFr(a.dateFin)}`, ' Après cette date, la liste ne sera plus modifiable.', 'client-bandeau--proche');
     } else if (!a.modifiable) {
       bandeau('La liste ne se modifie pas aujourd’hui',
-        a.prochaineOuverture ? ` Prochaine ouverture : ${jourFr(a.prochaineOuverture)}.` : a.jours.length ? ` Elle se modifie le ${a.jours.join(', le ')}.` : ' Elle n’est pas modifiable pour le moment.',
+        a.prochaineOuverture ? ` Prochaine ouverture : ${jourFr(a.prochaineOuverture)}.` : a.jours.length ? ` Elle se modifie le ${a.jours.join(', le ')}.` : ` Elle n’est pas modifiable pour le moment. Pour la modifier, contactez ${socle.nomSite}.`,
         'client-bandeau--ferme');
     } else $c('client-bandeau').className = 'client-bandeau cache';
     $c('client-explication').classList.toggle('cache', a.termine);

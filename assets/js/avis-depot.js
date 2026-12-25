@@ -40,7 +40,7 @@
   lien.href = `/api/discord/connecter?next=${encodeURIComponent(`${location.pathname}?avis=1`)}`;
   const erreurDiscord = el('p', 'avis-etat', 'La connexion avec Discord a échoué. Réessayez.'); erreurDiscord.setAttribute('role', 'alert'); erreurDiscord.hidden = retour !== 'erreur';
   blocPied.append(lien); bloc.append(blocCorps, blocPied);
-  blocCorps.append(el('p', '', 'Pour déposer un avis, connectez-vous avec Discord : nous gardons votre pseudo Discord avec votre avis, pour la modération. Il n’est jamais affiché.'), el('p', 'champ-aide seulement-en-jeu', 'La connexion Discord ne fonctionne pas dans l’ordinateur du jeu : ouvrez ce site dans un navigateur pour l’envoyer.'), erreurDiscord);
+  blocCorps.append(el('p', '', 'Pour déposer un avis, connectez-vous avec Discord : nous gardons votre identifiant et votre pseudo Discord avec votre avis, pour la modération. Ils ne sont jamais affichés.'), el('p', 'champ-aide seulement-en-jeu', 'La connexion Discord ne fonctionne pas dans l’ordinateur du jeu : ouvrez ce site dans un navigateur pour l’envoyer.'), erreurDiscord);
 
   // étape 2 : formulaire
   const form = el('form', 'fenetre-depot__etape'); form.noValidate = true; form.hidden = true;

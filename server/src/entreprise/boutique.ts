@@ -165,8 +165,28 @@ export function etapesClient(journal: unknown): { etape: string; le: string }[] 
     return etape && le ? [{ etape, le }] : [];
   });
 }
-const entreeJournal = (texteEntree: string) => ({ le: new Date().toISOString(), texte: texteEntree });
-const avecJournal = (c: Commande, texteEntree: string) => [...(Array.isArray(c.journal) ? c.journal : []), entreeJournal(texteEntree)] as Prisma.InputJsonValue;
+// `compteId` : l'employé qui a fait le geste, pour retirer son nom à la suppression de son compte ; jamais envoyé à la page
+export type EntreeJournal = { le: string; texte: string; compteId?: number };
+const entreeJournal = (texteEntree: string, compteId?: number | null): EntreeJournal => ({ le: new Date().toISOString(), texte: texteEntree, ...(compteId ? { compteId } : {}) });
+const avecJournal = (c: Commande, texteEntree: string, compteId?: number) => [...(Array.isArray(c.journal) ? c.journal : []), entreeJournal(texteEntree, compteId)] as Prisma.InputJsonValue;
+
+// compte supprimé : son nom quitte le suivi d'une commande. Une ligne porte son compteId ; plus ancienne, seule la
+// première (saisie ou devis, `saisieParId`) se retrouve : les autres n'ont que le nom, qui ne désigne personne à coup sûr.
+export function sansAuteur(c: { journal: unknown; saisieParId: number | null; annuleePar: string | null }, compteId: number) {
+  const journal = (Array.isArray(c.journal) ? c.journal : []) as EntreeJournal[];
+  const sienne = (e: EntreeJournal, rang: number) => e.compteId === compteId || (e.compteId === undefined && rang === 0 && c.saisieParId === compteId);
+  const derniere = journal.map(e => e.texte.startsWith('Annulée par ')).lastIndexOf(true);
+  return {
+    journal: journal.map((e, rang) => sienne(e, rang)
+      ? { le: e.le, texte: e.texte.replace(/ (par|·) .*?(?= pour @| \(nom seul\)$| \(total [^)]*\)$|$)/, ' $1 un compte supprimé') }
+      : e),
+    annuleePar: c.annuleePar !== 'client' && journal[derniere]?.compteId === compteId ? null : c.annuleePar,
+  };
+}
+export async function oublierAuteurCommandes(tx: Prisma.TransactionClient, compteId: number): Promise<void> {
+  const commandes = await tx.commande.findMany({ where: { OR: [{ saisieParId: compteId }, { journal: { array_contains: [{ compteId }] } }] } });
+  for (const c of commandes) await tx.commande.update({ where: { id: c.id }, data: sansAuteur(c, compteId) });
+}
 const nomCompte = async (compteId: number) => {
   const c = await prisma.compte.findUnique({ where: { id: compteId }, select: { nom: true, pseudo: true } });
   return c?.nom || c?.pseudo || 'l’équipe';
@@ -339,7 +359,7 @@ export async function creerCommandeDepuisDevis(tx: Prisma.TransactionClient, dev
       origine: 'devis', devisId: devis.id, saisieParId: o.compteId, discordId: o.client?.discordId ?? null, pseudoDiscord: o.client?.pseudo ?? null,
       nom: (devis.clientNom || o.client?.pseudo || 'Client').slice(0, 80), reception: mode, precision: o.precision ?? '',
       lignes, sousTotal: devis.sousTotal, reduction: devis.reduction, livraison, total: devis.total - devis.livraison + livraison,
-      journal: [entreeJournal(o.journal)],
+      journal: [entreeJournal(o.journal, o.compteId)],
     },
   });
 }
@@ -401,7 +421,7 @@ export async function creerCommandeEquipe(b: Record<string, unknown>, compteId: 
         discordId: client?.discordId ?? null, pseudoDiscord: client?.pseudo ?? null, origine: 'saisie', saisieParId: compteId, cleSaisie,
         nom, idUnique: texte(b.idUnique, 40), reception: mode, precision: texte(b.precision, 500), notes: texte(b.notes, 2000),
         lignes, sousTotal, livraison, total,
-        journal: [entreeJournal(`Saisie par ${qui}${client ? ` pour @${client.pseudo}` : ' (nom seul)'}`)],
+        journal: [entreeJournal(`Saisie par ${qui}${client ? ` pour @${client.pseudo}` : ' (nom seul)'}`, compteId)],
       },
     });
   } catch (e) {
@@ -511,7 +531,8 @@ export async function listerCommandes() {
   return commandes.map(({ discordId, cleSaisie: _k, saisieParId, devisId, ...c }) => {
     const avoir = c.payeeLe ? undefined : avoirs.find(a => a.avoirDeId === c.factureId);
     return {
-      ...c, numero: numeroCommande(c.id), salon: (discordId && salonDe.get(discordId)) || null,
+      ...c, journal: (c.journal as EntreeJournal[]).map(({ le, texte }) => ({ le, texte })),
+      numero: numeroCommande(c.id), salon: (discordId && salonDe.get(discordId)) || null,
       emetteurPropose: (saisieParId && saisies.get(saisieParId)) || null,
       devis: devisId ? (d => ({ id: devisId, numero: d?.numeroFacture || null, sousTotal: d?.sousTotal ?? 0, reduction: d?.reduction ?? 0 }))(devis.find(d => d.id === devisId)) : null,
       facture: c.payeeLe ? null : factures.find(f => f.id === c.factureId) ?? null,
@@ -561,7 +582,7 @@ export async function changerStatut(id: number, statut: unknown, compteId: numbe
     data: {
       statut: nouveau, termineeLe: nouveau === 'terminee' ? new Date() : null,
       ...(retablie ? { annuleePar: null, annuleeLe: null, motif: null, ...(c.rembourseeLe ? { payeeLe: null, rembourseeLe: null } : {}) } : {}),
-      journal: avecJournal(c, retablie ? `Rétablie par ${qui}` : c.statut === 'recue' && nouveau === 'preparation' ? `Prise en charge par ${qui}` : `${LIBELLES_STATUT[nouveau]} · ${qui}`),
+      journal: avecJournal(c, retablie ? `Rétablie par ${qui}` : c.statut === 'recue' && nouveau === 'preparation' ? `Prise en charge par ${qui}` : `${LIBELLES_STATUT[nouveau]} · ${qui}`, compteId),
     },
   });
   if (!count) throw new Refus('Cette commande vient d’être modifiée par quelqu’un d’autre : rechargez la page.', 409);
@@ -582,7 +603,7 @@ export async function annulerCommande(id: number, motifBrut: unknown, compteId: 
     if (aFacture) await exigerSemainesOuvertes(tx, [avoir ? new Date() : f!.dateFacture], avoir
       ? 'La déclaration de cette semaine est verrouillée : l’avoir, daté d’aujourd’hui, ne peut pas y être ajouté.'
       : 'La facture de cette commande est dans une semaine déjà déclarée (verrouillée) : la commande ne peut plus être annulée.');
-    const { count } = await tx.commande.updateMany({ where: { id, statut: c.statut, factureId: c.factureId }, data: { statut: 'annulee', annuleePar: qui, annuleeLe: new Date(), motif, termineeLe: null, journal: avecJournal(c, `Annulée par ${qui}`) } });
+    const { count } = await tx.commande.updateMany({ where: { id, statut: c.statut, factureId: c.factureId }, data: { statut: 'annulee', annuleePar: qui, annuleeLe: new Date(), motif, termineeLe: null, journal: avecJournal(c, `Annulée par ${qui}`, compteId) } });
     if (!count) throw new Refus('Cette commande vient d’être modifiée par quelqu’un d’autre : rechargez la page.', 409);
     if (!f || !aFacture) return;
     if (avoir) {
@@ -631,7 +652,7 @@ export async function facturerCommande(id: number, compteId: number, emetteur: u
       },
     });
     const numero = `F-${f.dateFacture.getFullYear()}-${String(f.id).padStart(3, '0')}`;
-    await tx.commande.update({ where: { id }, data: { factureId: f.id, payeeLe: null, journal: avecJournal(c, `Facturée (${numero}) par ${qui}`) } });
+    await tx.commande.update({ where: { id }, data: { factureId: f.id, payeeLe: null, journal: avecJournal(c, `Facturée (${numero}) par ${qui}`, compteId) } });
     return { c, facture: await tx.facture.update({ where: { id: f.id }, data: { numeroFacture: numero } }) };
   });
   // un envoi raté ne défait rien : la facture existe, « Envoyer sur Discord » reste possible depuis Facturation
@@ -652,7 +673,7 @@ export async function facturerCommande(id: number, compteId: number, emetteur: u
 export async function marquerRembourse(id: number, compteId: number): Promise<string | undefined> {
   const c = await commandeOu404(id);
   if (c.payeeLe) {   // payée sur la commande, sans facture ni avoir
-    const { count } = await prisma.commande.updateMany({ where: { id, statut: 'annulee', rembourseeLe: null }, data: { rembourseeLe: new Date(), journal: avecJournal(c, `Remboursement confirmé par ${await nomCompte(compteId)}`) } });
+    const { count } = await prisma.commande.updateMany({ where: { id, statut: 'annulee', rembourseeLe: null }, data: { rembourseeLe: new Date(), journal: avecJournal(c, `Remboursement confirmé par ${await nomCompte(compteId)}`, compteId) } });
     if (!count) throw new Refus('Rien à rembourser sur cette commande : rechargez la page.', 409);
     return aviser(c, `Le remboursement de la commande n° ${numeroCommande(id)} (${c.total.toLocaleString('fr-FR')} $) est confirmé.`);
   }
@@ -662,7 +683,7 @@ export async function marquerRembourse(id: number, compteId: number): Promise<st
   await prisma.$transaction(async tx => {
     const { count } = await tx.facture.updateMany({ where: { id: avoir.id, statutPaiement: 'A_REMBOURSER' }, data: { statutPaiement: 'PAYEE' } });
     if (!count) throw new Refus('Ce remboursement vient d’être confirmé par quelqu’un d’autre.', 409);
-    await tx.commande.update({ where: { id }, data: { journal: avecJournal(c, `Remboursement confirmé par ${qui}`) } });
+    await tx.commande.update({ where: { id }, data: { journal: avecJournal(c, `Remboursement confirmé par ${qui}`, compteId) } });
   });
   return aviser(c, `Le remboursement de la commande n° ${numeroCommande(id)} (${(-avoir.total).toLocaleString('fr-FR')} $) est confirmé.`);
 }
@@ -687,7 +708,7 @@ export async function marquerPayee(id: number, payee: boolean, compteId: number)
   const c = await commandeOu404(id);
   if (c.statut === 'annulee') throw new Refus('Une commande annulée ne change plus de paiement : rétablissez-la d’abord.', 409);
   const f = c.factureId ? await prisma.facture.findUnique({ where: { id: c.factureId } }) : null;
-  const journal = avecJournal(c, `${payee ? 'Marquée payée' : 'Marquée non payée'} par ${await nomCompte(compteId)}`);
+  const journal = avecJournal(c, `${payee ? 'Marquée payée' : 'Marquée non payée'} par ${await nomCompte(compteId)}`, compteId);
   await prisma.$transaction(async tx => {
     const surFacture = !c.payeeLe && f && f.statutPaiement !== 'ANNULEE';
     const { count } = await tx.commande.updateMany({ where: { id, statut: c.statut, payeeLe: c.payeeLe }, data: { journal, ...(surFacture ? {} : { payeeLe: payee ? new Date() : null }) } });
@@ -722,7 +743,7 @@ export async function modifierCommande(id: number, b: Record<string, unknown>, c
     if (f && f.statutPaiement !== 'ANNULEE') await exigerSemainesOuvertes(tx, [f.dateFacture], 'La facture de cette commande est dans une semaine déjà déclarée (verrouillée) : la commande ne peut plus être modifiée.');
     const { count } = await tx.commande.updateMany({
       where: { id, statut: c.statut, factureId: c.factureId, payeeLe: c.payeeLe },
-      data: { lignes, reception: mode, sousTotal, reduction, livraison, total, journal: avecJournal(c, `Modifiée par ${qui} (total ${total.toLocaleString('fr-FR')} $)`) },
+      data: { lignes, reception: mode, sousTotal, reduction, livraison, total, journal: avecJournal(c, `Modifiée par ${qui} (total ${total.toLocaleString('fr-FR')} $)`, compteId) },
     });
     if (!count) throw new Refus('Cette commande vient d’être modifiée par quelqu’un d’autre : rechargez la page.', 409);
     if (f && f.statutPaiement !== 'ANNULEE') {
@@ -754,7 +775,7 @@ export async function definirSalonCommande(id: number, v: unknown, compteId: num
   if (!ID_DISCORD.test(salonId)) throw new Refus('Identifiant de salon Discord invalide : 15 à 22 chiffres (clic droit sur le salon → « Copier l’identifiant »).');
   if (!c.discordId) throw new Refus('Cette commande est au nom seul : sans compte Discord, pas de salon.', 409);
   await prisma.salonClient.upsert({ where: { discordId: c.discordId }, create: { discordId: c.discordId, salonId }, update: { salonId } });
-  await prisma.commande.update({ where: { id }, data: { journal: avecJournal(c, `Salon du client réglé par ${await nomCompte(compteId)}`) } });
+  await prisma.commande.update({ where: { id }, data: { journal: avecJournal(c, `Salon du client réglé par ${await nomCompte(compteId)}`, compteId) } });
 }
 
 // tuiles de l'Accueil

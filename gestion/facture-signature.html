@@ -17,7 +17,7 @@
   <!-- GESTION — page publique (déclarée 'public' dans entreprise/index.ts) : le client relit une facture et confirme sa
        lecture. Accès par lien à jeton (?jeton=…, envoyé dans le salon du contrat, valable 7 jours), sans compte : son
        identité est prouvée par une connexion Discord légère (socle/routes/discord-leger.ts), jamais saisie. Le site
-       garde une copie figée de la facture et le pseudo Discord de qui a confirmé : un accusé de lecture, pas une signature
+       garde une copie figée de la facture, l'identifiant et le pseudo Discord de qui a confirmé : un accusé de lecture, pas une signature
        au sens juridique. Pour un DEVIS (nature « devis »), la même page s'appelle « Bon pour accord » : le client donne son accord
        (le devis devient la facture) ou le refuse. Serveur : /api/compta/factures/signature/:jeton (routes/compta.ts, facture.ts). -->
   <div class="ecran-connexion">
@@ -29,13 +29,13 @@
         <div id="facture-apercu" style="margin-top:1rem;"></div>
         <!-- étape 1 : se connecter avec Discord ; étape 2 : cocher et confirmer -->
         <div id="bloc-connexion" class="cache" style="margin-top:1.25rem;">
-          <p class="champ-aide" id="aide-connexion">Pour confirmer, connectez-vous avec Discord : le site garde votre pseudo Discord avec cette confirmation, rien d’autre.</p>
+          <p class="champ-aide" id="aide-connexion">Pour confirmer, connectez-vous avec Discord : avec cette confirmation, le site garde votre identifiant et votre pseudo Discord, la date et une copie de la facture.</p>
           <div class="modale-boutons"><a class="btn btn-or" id="lien-connexion" href="#" data-hors-jeu>Se connecter avec Discord</a></div>
           <p class="champ-aide seulement-en-jeu">La connexion Discord ne fonctionne pas dans l’ordinateur du jeu : ouvrez ce site dans un navigateur pour la confirmer.</p>
         </div>
         <form id="formulaire-signature" class="cache" novalidate>
           <p class="champ-aide" style="margin-top:1.25rem;">Connecté en tant que <strong id="pseudo-connecte"></strong>. <button type="button" class="lien-discret" id="changer-compte">Se déconnecter</button></p>
-          <label style="margin-top:.75rem;display:flex;gap:.75rem;align-items:flex-start;cursor:pointer;text-transform:none;letter-spacing:normal;font-size:var(--fs-3);color:var(--text);">
+          <label style="margin-top:.75rem;display:flex;gap:.75rem;align-items:flex-start;min-height:1.5rem;cursor:pointer;text-transform:none;letter-spacing:normal;font-size:var(--fs-3);color:var(--text);">
             <input type="checkbox" id="signature-case" required style="margin-top:.1875rem;">
             <span id="texte-case">J’ai relu cette facture et je le confirme.</span>
           </label>
@@ -88,8 +88,8 @@
       document.getElementById('titre-page').textContent = devis ? 'Bon pour accord' : 'Confirmer la lecture de la facture';
       document.title = `${devis ? 'Bon pour accord' : 'Confirmer la lecture d’une facture'} — ${socle.nomSite}`;
       document.getElementById('aide-connexion').textContent = devis
-        ? 'Pour donner votre accord ou refuser ce devis, connectez-vous avec Discord : le site garde votre pseudo Discord avec votre réponse, rien d’autre.'
-        : 'Pour confirmer, connectez-vous avec Discord : le site garde votre pseudo Discord avec cette confirmation, rien d’autre.';
+        ? 'Pour donner votre accord ou refuser ce devis, connectez-vous avec Discord : avec votre réponse, le site garde votre pseudo Discord et la date ; si vous donnez votre accord, aussi votre identifiant Discord et une copie du devis.'
+        : 'Pour confirmer, connectez-vous avec Discord : avec cette confirmation, le site garde votre identifiant et votre pseudo Discord, la date et une copie de la facture.';
       document.getElementById('texte-case').textContent = devis ? 'J’ai lu ce devis et je donne mon accord.' : 'J’ai relu cette facture et je le confirme.';
       document.getElementById('boutons-signature').innerHTML = devis
         ? '<button type="button" class="btn btn-fantome" id="bouton-refus">Refuser le devis</button><button type="submit" class="btn btn-or">Donner mon accord</button>'
