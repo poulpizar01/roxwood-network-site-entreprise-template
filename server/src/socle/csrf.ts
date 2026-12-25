@@ -8,8 +8,8 @@ export const nouveauJetonCsrf = (): string => randomBytes(24).toString('hex');
 
 const egaux = (a: string, b: string): boolean => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
-// Requête acceptée ? methode : GET/HEAD jamais contrôlées. origineRecue : en-tête Origin (absent : curl, script — rien à
-// craindre, comme avant). jetonAutorise : seulement quand l'ordinateur en jeu est configuré (FOLKOS_HOTE).
+// Requête acceptée ? methode : GET/HEAD jamais contrôlées. origineRecue : en-tête Origin (absent : curl, script — accepté,
+// un navigateur l'envoie toujours sur une requête d'un autre site). jetonAutorise : seulement quand l'ordinateur en jeu est configuré (FOLKOS_HOTE).
 export function origineAcceptee(opts: {
   methode: string; origineRecue: string | undefined; origineSite: string;
   jetonSession: string | undefined; jetonRecu: string | undefined; jetonAutorise: boolean;

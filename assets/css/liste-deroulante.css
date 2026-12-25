@@ -1,4 +1,4 @@
-/* VITRINE — liste déroulante habillée (assets/js/liste-deroulante.js) : même aspect que celle de l'espace de gestion (.d8-select-*). */
+/* VITRINE — liste déroulante habillée (assets/js/liste-deroulante.js) : même aspect que celle de l'espace de gestion (.select-*). */
 .liste-enveloppe{position:relative;display:block;width:100%}
 /* chevron dessiné (deux bordures d'un carré tourné), pas un caractère « ⌄ » qui se pose en bas de sa ligne */
 .liste-enveloppe::after{content:"";position:absolute;right:16px;top:50%;width:7px;height:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-75%) rotate(45deg);color:var(--ink2);pointer-events:none;transition:transform .2s,color .2s}

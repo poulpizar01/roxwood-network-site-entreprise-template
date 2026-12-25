@@ -14,7 +14,7 @@
   <script src="/gestion/gestion.js"></script>
   <title>Grades — {{nom}}</title>
 </head>
-<body class="page-agents">
+<body class="page-gestion">
   <!-- GESTION — grades et permissions (permission « grades », serveur : socle/routes/grades.ts). Liste à gauche, du
        plus haut au plus bas (glisser-déposer ou clavier) ; un clic ouvre le grade dans un tiroir à droite, par
        onglets (Affichage, Permissions, Agenda, Aperçu). Fenêtre, Échap, piège au clavier : mécanique
@@ -105,11 +105,11 @@
               <h4 id="titre-agenda-tous">Événements pour toute l’équipe</h4>
               <div class="grade-agenda-choix">
                 <label class="grade-permission">
-                  <span class="d8-switch"><input type="checkbox" id="agenda-consulter-tous"><span class="d8-switch-piste"></span></span>
+                  <span class="switch"><input type="checkbox" id="agenda-consulter-tous"><span class="switch-piste"></span></span>
                   <span><strong>Consulter</strong><small>Voir les événements partagés avec toute l’équipe.</small></span>
                 </label>
                 <label class="grade-permission">
-                  <span class="d8-switch"><input type="checkbox" id="agenda-gerer-tous"><span class="d8-switch-piste"></span></span>
+                  <span class="switch"><input type="checkbox" id="agenda-gerer-tous"><span class="switch-piste"></span></span>
                   <span><strong>Créer et modifier</strong><small>Créer, modifier ou supprimer les événements partagés avec toute l’équipe.</small></span>
                 </label>
               </div>
@@ -470,7 +470,7 @@
           const requiert = (p.requiert || []).map(libelleDe).join(', ');
           const recherche = echapper(`${p.libelle} ${p.description || ''}`.toLowerCase());
           return `<label class="grade-permission${detenue ? '' : ' interdite'}" data-recherche="${recherche}"${p.cle === 'admin' ? ' data-admin' : ''}>
-            <span class="d8-switch"><input type="checkbox" value="${echapper(p.cle)}" ${detenue ? '' : 'disabled'} ${g?.permissions.includes(p.cle) ? 'checked' : ''}><span class="d8-switch-piste"></span></span>
+            <span class="switch"><input type="checkbox" value="${echapper(p.cle)}" ${detenue ? '' : 'disabled'} ${g?.permissions.includes(p.cle) ? 'checked' : ''}><span class="switch-piste"></span></span>
             <span>
               <strong>${echapper(p.libelle)}${p.sensible ? ' <span class="grade-sensible">Sensible</span>' : ''}</strong>
               <small>${echapper(p.description || '')}${detenue ? '' : ' (vous ne l’avez pas)'}</small>
@@ -609,7 +609,7 @@
       effectifs = comptes && new Map(grades.map(g => [g.cle, comptes.filter(c => c.statut === 'valide' && c.grade?.cle === g.cle).length]));
       // liste lue sur Discord : choix par le nom ; sinon, saisie de l'identifiant
       // habillé (ameliorerSelect) : c'est son enveloppe qu'on affiche ou masque
-      ($('role-liste').closest('.d8-select-enveloppe') || $('role-liste')).classList.toggle('cache', !roles.length);
+      ($('role-liste').closest('.select-enveloppe') || $('role-liste')).classList.toggle('cache', !roles.length);
       $('role').classList.toggle('cache', !!roles.length);
       afficher();
       document.querySelector('.grades-note').classList.remove('cache');

@@ -67,7 +67,7 @@ button.contrat-zone.attente { color: #6b5a38; font-family: var(--body); }
 .contrat-duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .contrat-champs .champ { min-width: 0; }
 .contrat-champs .libelle { display: block; margin-bottom: 4px; font-size: var(--fs-2); color: var(--text-faint); }
-.contrat-champs input.invalide, .contrat-champs select.invalide, .contrat-champs .invalide + .d8-select-bouton { border-color: var(--erreur); }
+.contrat-champs input.invalide, .contrat-champs select.invalide { border-color: var(--erreur); }
 .contrat-segment { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 .contrat-segment button { flex: 1 1 auto; min-height: 40px; padding: 6px 12px; font-size: var(--fs-2); font-weight: 600; border-radius: var(--radius-sm); border: 1px solid var(--accent); background: none; color: var(--accent); cursor: pointer; }
 .contrat-segment button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent, #fff); }

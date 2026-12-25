@@ -21,7 +21,6 @@ import { creerSalonDossier, enArrierePlan } from './salon-dossier.js';
 import { instantParis, jourParis, jourValide, texteBorne as texte, versDate } from './texte.js';
 
 export const STATUTS_CANDIDATURE = ['recue', 'entretien', 'acceptee', 'refusee'] as const;
-export type StatutCandidature = typeof STATUTS_CANDIDATURE[number];
 export const VALEURS_VOTE = ['pour', 'contre', 'abstention'] as const;
 export type ValeurVote = typeof VALEURS_VOTE[number];
 // pièces et candidature disparaissent ensemble, 90 jours après réception (confidentialite.html) : la fiche, si la personne est acceptée, garde la pièce marquée

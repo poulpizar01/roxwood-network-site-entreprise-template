@@ -14,7 +14,7 @@
   <script src="/gestion/gestion.js"></script>
   <title>Paie — {{nom}}</title>
 </head>
-<body class="page-agents">
+<body class="page-gestion">
   <!-- GESTION — paie (permission « paie ») : paliers de prime communs à tous (run, facture), salaire de base, taux
        horaire et quota par grade (fiche en tiroir), et un simulateur. Serveur : server/src/entreprise/routes/paie.ts. -->
   <main class="admin-contenu">
@@ -73,7 +73,7 @@
               <h2 id="titre-paie-vitrine" class="paie-paliers-titre">Sur la vitrine</h2>
               <p class="champ-aide">Ce que les candidats voient sous les postes ouverts : seulement les paliers de run qui versent une prime, jamais de salaire.</p>
             </div>
-            <label class="paie-vitrine-interrupteur"><span class="d8-switch"><input type="checkbox" id="paie-primes-vitrine"><span class="d8-switch-piste"></span></span> Afficher les primes sur la vitrine</label>
+            <label class="paie-vitrine-interrupteur"><span class="switch"><input type="checkbox" id="paie-primes-vitrine"><span class="switch-piste"></span></span> Afficher les primes sur la vitrine</label>
           </div>
           <div class="compta-chiffres" id="paie-vitrine-chiffres"></div>
           <p class="champ-aide paie-apercu-libelle">Aperçu : tel qu’il s’affiche sous les postes ouverts de la vitrine</p>
@@ -182,9 +182,9 @@
               <div>
                 <div class="paie-remuneration-entete">
                   <label class="paie-libelle" for="paie-salaire-fixe">Salaire de base</label>
-                  <label class="d8-switch">
+                  <label class="switch">
                     <input type="checkbox" id="paie-salaire-actif" aria-label="Activer le salaire de base">
-                    <span class="d8-switch-piste"></span>
+                    <span class="switch-piste"></span>
                   </label>
                 </div>
                 <p class="champ-aide" id="aide-paie-salaire">Versé chaque semaine, en plus des primes.</p>

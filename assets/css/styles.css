@@ -190,7 +190,6 @@ html.en-jeu .entete{backdrop-filter:none;background:var(--bg)}
 .avis-bloc--connexion+.fenetre-depot__pied .btn{flex:1 1 100%;min-height:52px;font-size:16px}
 /* message annoncé au lecteur d'écran (reçoit le focus par script) : pas de cadre autour du texte */
 .fenetre-depot__corps p[tabindex="-1"]{outline:0}
-.avis-boutons{display:flex;flex-wrap:wrap;gap:12px}
 .avis-note__etoiles{display:flex;gap:2px}
 .avis-note__etoiles label{position:relative;display:block;cursor:pointer}
 .avis-note__etoiles input{position:absolute;inset:0;margin:0;opacity:0;cursor:pointer}

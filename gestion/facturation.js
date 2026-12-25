@@ -208,7 +208,7 @@ function peuplerFiltres() {
   remplirSelect("factures-filtre-statut", Object.keys(o.statuts).map(v => ({ valeur: v, libelle: o.statuts[v] })), { pastille: v => o.couleurs[v] });
   document.getElementById("factures-recherche").placeholder = o.recherche;
   const filtreSource = document.getElementById("factures-filtre-source");
-  (filtreSource.closest(".d8-select-enveloppe") || filtreSource).classList.toggle("cache", !!o.sansProvenance);
+  (filtreSource.closest(".select-enveloppe") || filtreSource).classList.toggle("cache", !!o.sansProvenance);
 }
 
 // provenance, statut (deux <select>), recherche (client ou n°) et semaine affichée (FACTURES_SEMAINE, toujours

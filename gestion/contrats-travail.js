@@ -263,7 +263,7 @@ window.contratsTravail = (() => {
   function montrer(cle) {
     voirVue('');
     const bloc = fenetre().querySelector(`[data-ch="${cle}"]`);
-    const cible = bloc && !bloc.classList.contains('cache') ? bloc.querySelector('.d8-select-enveloppe button, input, select, button') || bloc : fenetre().querySelector('[data-cle="modeSig"]');
+    const cible = bloc && !bloc.classList.contains('cache') ? bloc.querySelector('.select-enveloppe button, input, select, button') || bloc : fenetre().querySelector('[data-cle="modeSig"]');
     ED.actif = cle;
     cible?.focus();
     rendre();

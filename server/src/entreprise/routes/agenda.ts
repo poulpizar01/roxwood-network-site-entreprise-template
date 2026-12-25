@@ -170,8 +170,8 @@ async function prevenir(discordId: string, nom: string, ev: Parameters<typeof te
 
 // Prévenir les invités sans faire attendre la page indéfiniment : quatre à la fois, et au bout de DELAI_REPONSE_MS la
 // réponse part avec ceux déjà prévenus ; les autres continuent en arrière-plan (leur état s'enregistre quand même).
-// Sinon, avec beaucoup d'invités ou un Discord lent, la page dépassait le délai du serveur web : erreur affichée alors
-// que l'événement était créé, et l'agent le recréait en double.
+// Sinon, avec beaucoup d'invités ou un Discord lent, la page dépasserait le délai du serveur web : une erreur s'afficherait
+// alors que l'événement est créé, et l'employé le recréerait en double.
 const EN_PARALLELE = 4, DELAI_REPONSE_MS = 20_000;
 async function parQuatre<T>(file: T[], envoyer: (x: T) => Promise<void>): Promise<void> {
   const travailleur = async () => { for (let x = file.shift(); x !== undefined; x = file.shift()) await envoyer(x); };

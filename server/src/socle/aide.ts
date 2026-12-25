@@ -296,7 +296,7 @@ function filtrerChunks(compte: Compte | null, chunks: Chunk[]): Chunk[] {
     return [{ ...c, permissions: [...new Set(droits)] }];
   });
   // un seul bandeau par passage réservé : chaque paragraphe, liste ou intertitre d'un « si » est un chunk, et un bandeau
-  // par chunk répétait « Visible parce que… » cinq fois dans une même section
+  // par chunk répéterait « Visible parce que… » tout au long de la section
   const memes = (a: Chunk, b?: Chunk) => a.permissions.join() === b?.permissions.join();
   return visibles.map((c, i) => {
     if (!c.permissions.length) return c;

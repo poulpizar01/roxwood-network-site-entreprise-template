@@ -621,9 +621,8 @@ let EVENEMENT_MODE = "evenement";
 let EVENEMENT_CREATION = true;
 const modeEvenementChoisi = () => EVENEMENT_MODE;
 
-// trois sortes à la création : remplace « Partager avec » et la bascule Absence — chaque
-// sorte ne montre que ses champs utiles. En modification, la sorte d'origine ne se change plus (comme avant), tout
-// le formulaire reste visible (voir ESTEDITION dans remplirModaleEvenement).
+// trois sortes à la création : chaque sorte ne montre que ses champs utiles. En modification, la sorte d'origine ne se
+// change plus, tout le formulaire reste visible (voir ESTEDITION dans remplirModaleEvenement).
 let SORTE_EVENEMENT = "rdv";
 let PLUS_OPTIONS_OUVERT = false;
 function majSorteEvenement() {
