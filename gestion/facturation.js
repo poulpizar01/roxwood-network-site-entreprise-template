@@ -74,7 +74,7 @@ const carteChiffre = (libelle, valeur, precision, accent) => `<div class="compta
   <span class="compta-chiffre-libelle">${libelle}</span><strong>${valeur}</strong>${precision ? `<small>${precision}</small>` : ""}</div>`;
 
 // ---------------------------------------------------------------------------
-// Factures — consultation (toutes provenances, détail de la source), saisie manuelle, téléchargement.
+// Factures — consultation (toutes provenances, détail de la source), saisie manuelle, aperçu en image.
 // Serveur : /api/compta/factures.
 // ---------------------------------------------------------------------------
 
@@ -808,7 +808,7 @@ function transformerEnCommande(f) {
   let reception = f.livraison > 0 ? "livraison" : "retrait";
   // le total annoncé est celui de la commande créée : sans frais de livraison en retrait (creerCommandeDepuisDevis)
   const choisir = () => {
-    fond.querySelectorAll("[data-reception]").forEach(b => { const actif = b.dataset.reception === reception; b.classList.toggle("actif", actif); b.setAttribute("aria-checked", String(actif)); });
+    fond.querySelectorAll("[data-reception]").forEach(b => cocherRadio(b, b.dataset.reception === reception));
     fond.querySelector("#tc-total").textContent = formaterArgentStats(reception === "retrait" ? f.total - f.livraison : f.total);
   };
   const fermer = () => { document.removeEventListener("keydown", clavier, true); fond.remove(); verrouillerDefilement(false); avant?.focus?.(); };
@@ -816,7 +816,7 @@ function transformerEnCommande(f) {
     if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); fermer(); }
     else if (e.key === "Tab") {
       e.preventDefault();
-      const items = [...fond.querySelectorAll("button, input")], i = items.indexOf(document.activeElement);
+      const items = [...fond.querySelectorAll("button, input")].filter(x => x.tabIndex >= 0), i = items.indexOf(document.activeElement);
       items[(i + (e.shiftKey ? -1 : 1) + items.length) % items.length].focus();
     }
   };
@@ -904,19 +904,21 @@ COQUE.then(async moi => {
       return;
     }
   }
-  await chargerFactures();
   const params = new URLSearchParams(location.search);
+  // « Établir un devis » / « Facturer directement » de la page Demandes : la demande se lit pendant que la liste charge
+  const nouveau = params.get("nouveau"), idDemande = Number(params.get("demande"));
+  const lectureDemande = ["devis", "facture"].includes(nouveau) && idDemande ? socle.api(`/api/demandes/${idDemande}`) : null;
+  lectureDemande?.catch(() => {});   // l'échec se dit plus bas, une fois la page chargée
+  await chargerFactures();
   // lien direct vers une facture (« Voir la facture » de la page Commandes)
   const id = Number(params.get("facture"));
   if (id) ouvrirFactureForm(id);
-  // « Établir un devis » / « Facturer directement » de la page Demandes : formulaire ouvert, client repris de la demande
-  const nouveau = params.get("nouveau"), idDemande = Number(params.get("demande"));
-  if (["devis", "facture"].includes(nouveau) && idDemande) {
+  // formulaire ouvert, client repris de la demande
+  if (lectureDemande) {
     try {
-      const demande = (await socle.api("/api/demandes")).demandes.find(d => d.id === idDemande);
-      if (!demande) throw new Error("Cette demande n’existe plus : rouvrez la page Demandes.");
+      const demande = await lectureDemande;
       choisirOnglet(nouveau === "devis" ? "devis" : "factures");
-      ouvrirFactureForm(null, { nature: nouveau, demande: { id: demande.id, nom: demande.nom, entrepriseNom: demande.entrepriseNom } });
+      ouvrirFactureForm(null, { nature: nouveau, demande });
     } catch (e) { gestion.message("zone-message-factures", "Impossible d’ouvrir le formulaire : " + e.message); }
   }
 });
@@ -973,7 +975,7 @@ function majReglages() {
   const raison = REGLAGES?.sansCommande;
   document.querySelectorAll("#fr-suite-choix [data-suite]").forEach(b => {
     const actif = b.dataset.suite === (raison ? "facture" : SUITE_CHOISIE);
-    b.classList.toggle("actif", actif); b.setAttribute("aria-checked", String(actif));
+    cocherRadio(b, actif);
     b.disabled = !!raison && b.dataset.suite === "commande";
   });
   document.getElementById("fr-suite-aide").classList.toggle("cache", !!raison);

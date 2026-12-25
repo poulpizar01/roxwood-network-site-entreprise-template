@@ -418,6 +418,19 @@ function piegerFocus(fond, premier) {
   return fermer;
 }
 
+// groupe radio : une seule tabulation (l'élément coché), les flèches changent le choix
+function cocherRadio(b, actif) { b.classList.toggle("actif", actif); b.setAttribute("aria-checked", String(actif)); b.tabIndex = actif ? 0 : -1; }
+document.addEventListener("keydown", e => {
+  const radio = e.target.closest?.('[role="radio"]'), sens = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+  if (!radio || !sens || e.altKey || e.ctrlKey || e.metaKey) return;
+  const tous = [...radio.closest('[role="radiogroup"]').querySelectorAll('[role="radio"]:not(:disabled)')];
+  const cible = tous[(tous.indexOf(radio) + sens + tous.length) % tous.length];
+  e.preventDefault();
+  cible.focus();
+  cible.click();
+  if (cible.isConnected) cible.focus();   // « Autre date » envoie au champ de date : les flèches restent dans le groupe
+});
+
 function normaliserRecherche(v) { return v.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
 
 // ---- tiroir de la page : schéma de la page avec un repère par article, articles numérotés, autres articles ----
@@ -557,11 +570,17 @@ function ouvrirPaletteAide(pagesVisibles) {
         const trouve = q ? articles.find(a => a.rubrique === l.cle && a.extrait) : null;
         return { groupe: 'Aller à', type: 'page', cle: l.cle, titre: l.label, href: l.href, icone: l.icone, detailHtml: trouve ? marquer(trouve.extrait, q) : '' };
       });
+    // à côté de la rubrique : les étapes si le titre suffit, sinon l'extrait ; rien du tout à 0 étape
+    const detail = a => {
+      const n = (a.etapes || []).length;
+      if (a.extrait && !normaliserRecherche(a.titre).includes(q2)) return ` · ${marquer(a.extrait, q)}`;
+      return n ? ` · ${n} étape${n > 1 ? 's' : ''}` : '';
+    };
     const aide = articles.map(a => ({
       groupe: 'Aide', type: a.type, slug: a.slug, rubrique: a.rubrique, titre: a.titre, extrait: a.extrait || '', etapes: a.etapes || [], reperes: a.reperes || [],
       icone: a.type === 'faq' ? 'aide' : 'doc',
       detailHtml: a.type === 'faq' ? 'Question fréquente'
-        : `${echapper(libelleRubrique(a.rubrique))} · ${normaliserRecherche(a.titre).includes(q2) || !a.extrait ? `${(a.etapes || []).length} étape${(a.etapes || []).length > 1 ? 's' : ''}` : marquer(a.extrait, q)}`,
+        : echapper(libelleRubrique(a.rubrique)) + detail(a),
     })).sort((x, y) => (x.type === 'faq') - (y.type === 'faq'));
     resultats = [...pages, ...aide];
     index = resultats.length ? Math.max(0, resultats.findIndex(r => r.type !== 'page')) : -1;

@@ -164,7 +164,7 @@ function ndPlusJours(iso, n) {
 function ndValidite() {
   const autre = ND_VALIDITE === "autre", detail = !ND_DEVIS || ND_DETAIL;
   nd("nd-validite").classList.toggle("cache", !ND_DEVIS);
-  document.querySelectorAll("[data-nd-jours]").forEach(b => { const actif = b.dataset.ndJours === ND_VALIDITE; b.classList.toggle("actif", actif); b.setAttribute("aria-checked", String(actif)); });
+  document.querySelectorAll("[data-nd-jours]").forEach(b => cocherRadio(b, b.dataset.ndJours === ND_VALIDITE));
   nd("nd-champ-date").classList.toggle("cache", !detail);
   nd("nd-champ-numero").classList.toggle("cache", !detail);
   nd("nd-champ-echeance").classList.toggle("cache", ND_DEVIS && !autre);

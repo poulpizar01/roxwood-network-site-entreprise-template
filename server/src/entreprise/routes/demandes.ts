@@ -2,6 +2,7 @@
 // Discord vérifiée exigée) et boîte de gestion. « demandes-voir » : lecture ; « demandes-gerer » : traiter (suppose
 // demandes-voir) ; convertir en contrat exige en plus « contrats » (traiter une demande ne donne pas le droit de créer un contrat).
 import { Router } from 'express';
+import { prisma } from '../../socle/db.js';
 import { body, intParam, permission } from '../../socle/http.js';
 import { limiter } from '../../socle/limites.js';
 import { identiteVerifiee } from '../../socle/routes/discord-leger.js';
@@ -9,7 +10,7 @@ import {
   changerStatutDemande, convertirEnContrat, creerDemande, creerSalonPourDemande, listerDemandes, modifierNotesDemande, modifierSalonDemande,
   reprendreSuiviDemande, supprimerDemande,
 } from '../demandes.js';
-import { traiter } from '../refus.js';
+import { Refus, traiter } from '../refus.js';
 import { permissionSi } from '../garde.js';
 
 export const demandes = Router();
@@ -26,6 +27,12 @@ demandes.post('/api/demandes', limiteDemandes, traiter(async (req, res) => {
 
 // ---- boîte « Demandes » (gestion) ----
 demandes.get('/api/demandes', ...voir, traiter(async (_req, res) => { res.json({ demandes: await listerDemandes() }); }));
+// une seule demande, pour préremplir son devis ou sa facture (Facturation) : ce que le formulaire reprend, rien d'autre
+demandes.get('/api/demandes/:id', ...voir, traiter(async (req, res) => {
+  const d = await prisma.demande.findUnique({ where: { id: intParam(req, 'id') }, select: { id: true, nom: true, entrepriseNom: true } });
+  if (!d) throw new Refus('Cette demande n’existe plus : rouvrez la page Demandes.', 404);
+  res.json(d);
+}));
 
 demandes.patch('/api/demandes/:id', ...gerer, traiter(async (req, res) => {
   const b = body(req);

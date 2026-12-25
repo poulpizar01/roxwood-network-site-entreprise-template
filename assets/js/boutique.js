@@ -128,7 +128,7 @@
       pied.innerHTML = `${envoyee.salon ? `<a class="btn btn--ligne" href="${esc(envoyee.salon)}" data-hors-jeu data-nouvel-onglet rel="noopener">Ouvrir mon salon Discord ${fleche('sortie')}</a>` : ''}<a class="btn btn--accent" href="/mes-commandes.html">Suivre ma commande</a>`;
     }
     c.scrollTop = 0;
-    (c.querySelector('input,button') || pied.querySelector('button,a'))?.focus();
+    (c.querySelector('input') || pied.querySelector('button,a'))?.focus();
   }
   async function ouvrirCommande(erreurDiscord) {
     $('#fenetre-panier').close();
@@ -149,9 +149,7 @@
     bouton.disabled = true;
     try {
       const reception = document.querySelector('[name="reception"]:checked').value;
-      const { id } = await socle.api('/api/boutique/commandes', { method: 'POST', body: { nom, idUnique, reception, precision: $('#c-note').value.trim(), lignes: [...panier].map(([idArticle, q]) => ({ id: idArticle, quantite: q })) } });
-      let salon = null;
-      try { salon = (await socle.api('/api/boutique/moi')).salon; } catch { /* le lien vers le salon est un plus */ }
+      const { id, salon } = await socle.api('/api/boutique/commandes', { method: 'POST', body: { nom, idUnique, reception, precision: $('#c-note').value.trim(), lignes: [...panier].map(([idArticle, q]) => ({ id: idArticle, quantite: q })) } });
       envoyee = { numero: String(id).padStart(4, '0'), salon };
       dernierNom = nom; dernierId = idUnique;
       panier.clear(); garder(); rendre();

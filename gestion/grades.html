@@ -588,11 +588,14 @@
 
     async function charger() {
       let r;
-      [grades, permissions, r, droitsAgenda] = await Promise.all([
+      let comptes;
+      [grades, permissions, r, droitsAgenda, comptes] = await Promise.all([
         socle.api('/api/grades'),
         socle.api('/api/permissions'),
         socle.api('/api/grades/roles-discord').catch(() => ({ roles: [] })),
         socle.api('/api/agenda/droits-grades').then(r => r.droits),
+        // pour le décompte par grade, si l'on voit les comptes (refusé : la page se passe du nombre)
+        socle.peut(moi, 'comptes') ? socle.api('/api/comptes').catch(() => null) : null,
       ]);
       roles = r.roles || [];
       // sans bot relié au site, pas de liste : on dit pourquoi, et comment saisir l’identifiant en attendant
@@ -603,13 +606,7 @@
       $('role-aide-bot').classList.toggle('cache', !!roles.length);
       document.querySelector('.role-aide-identifiant').classList.toggle('cache', !!roles.length);   // choix par le nom : plus besoin
       if (r.erreur) gestion.message('zone-message', r.erreur);
-      // nombre de comptes par grade, si l'on voit les comptes
-      if (socle.peut(moi, 'comptes')) {
-        try {
-          const comptes = await socle.api('/api/comptes');
-          effectifs = new Map(grades.map(g => [g.cle, comptes.filter(c => c.statut === 'valide' && c.grade?.cle === g.cle).length]));
-        } catch { effectifs = null; }
-      }
+      effectifs = comptes && new Map(grades.map(g => [g.cle, comptes.filter(c => c.statut === 'valide' && c.grade?.cle === g.cle).length]));
       // liste lue sur Discord : choix par le nom ; sinon, saisie de l'identifiant
       // habillé (ameliorerSelect) : c'est son enveloppe qu'on affiche ou masque
       ($('role-liste').closest('.d8-select-enveloppe') || $('role-liste')).classList.toggle('cache', !roles.length);

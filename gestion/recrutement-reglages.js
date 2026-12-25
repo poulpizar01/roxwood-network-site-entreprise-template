@@ -15,7 +15,7 @@
 
   // ---- mode : ce qui s'affiche suit le choix (le formulaire du site et le tableau du bot ne se montrent jamais ensemble) ----
   function afficherMode() {
-    document.querySelectorAll('[data-recrutement-mode]').forEach(b => { const actif = b.dataset.recrutementMode === MODE_CHOISI; b.classList.toggle('actif', actif); b.setAttribute('aria-checked', String(actif)); b.tabIndex = actif ? 0 : -1; });
+    document.querySelectorAll('[data-recrutement-mode]').forEach(b => cocherRadio(b, b.dataset.recrutementMode === MODE_CHOISI));
     $q('rh-bot-details').classList.toggle('cache', MODE_CHOISI !== 'bot');
     $q('formulaire-recrutement-reglages').classList.toggle('cache', MODE_CHOISI !== 'site');
   }
