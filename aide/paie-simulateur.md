@@ -28,9 +28,9 @@ Le simulateur calcule une paie sans rien enregistrer. Ouvrez l'onglet **Simulate
 Trois chiffres s'affichent : **Salaire de base**, **Primes** (la prime run et la prime facture additionnées) et **Total**. Le bouton [Copier] copie le résultat pour le coller dans un tableur.
 
 ::: attention Une simulation, pas la paie versée
-Le salaire fixe et les paliers appliqués sont ceux réglés aujourd'hui, pas forcément ceux en vigueur durant la semaine choisie. 
+Le salaire fixe et les paliers appliqués sont ceux réglés aujourd'hui, pas forcément ceux en vigueur durant la semaine choisie.
+:::
 
 ::: si module:dot
 Le calcul ne remplace pas la fiche de paie publiée depuis la page DOT.
-:::
 :::

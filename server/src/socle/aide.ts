@@ -16,7 +16,7 @@ import { config } from './config.js';
 import { moduleActif } from './site.js';
 import { peut, permissions as toutesLesPermissions } from './droits.js';
 
-type Chunk = { permission: string | null; html: string; texte: string; schema?: string; etapes?: string[] };
+type Chunk = { permissions: string[]; html: string; texte: string; schema?: string; etapes?: string[] };
 type Intertitre = { id: string; texte: string };
 // position d'un repère sur le schéma de la page, en % (x, y) ; a : repère d'attention (ambre)
 export type Repere = { x: number; y: number; a: boolean };
@@ -138,14 +138,14 @@ function rendreBloc(type: string, arg: string, lignes: string[]): { html: string
 }
 
 // --- corps complet → liste de chunks (texte hors « si » toujours visible, « si x » retiré sans la permission x) ---
-function rendreCorps(corps: string): { chunks: Chunk[]; intertitres: Intertitre[] } {
-  const lignes = corps.replace(/\r\n/g, '\n').split('\n');
+function rendreCorps(corps: string, slug: string): { chunks: Chunk[]; intertitres: Intertitre[] } {
+  // « :::si » sans espace est lu comme « ::: si » : sinon un passage réservé s'afficherait à tous
+  const lignes = corps.replace(/\r\n/g, '\n').replace(/^(\s*):::(?=[^\s:])/gm, '$1::: ').split('\n');
   const chunks: Chunk[] = [];
   const intertitres: Intertitre[] = [];
-  let permissionCourante: string | null = null;
   let paragraphe: string[] = [];
   let liste: string[] = [];
-  const ajouter = (html: string, texte: string, extra: { schema?: string; etapes?: string[] } = {}) => chunks.push({ permission: permissionCourante, html, texte, ...extra });
+  const ajouter = (html: string, texte: string, extra: { schema?: string; etapes?: string[] } = {}) => chunks.push({ permissions: [], html, texte, ...extra });
   const viderParagraphe = () => { if (paragraphe.length) { ajouter(`<p>${paragraphe.map(inline).join(' ')}</p>`, paragraphe.map(texteSeul).join(' ')); paragraphe = []; } };
   const viderListe = () => { if (liste.length) { ajouter(`<ul>${liste.map(l => `<li>${inline(l)}</li>`).join('')}</ul>`, liste.map(texteSeul).join(' ')); liste = []; } };
 
@@ -158,29 +158,34 @@ function rendreCorps(corps: string): { chunks: Chunk[]; intertitres: Intertitre[
       if (trim === ':::') { i++; continue; }   // fermeture d'un « si » (son contenu a déjà été rendu ligne à ligne)
       const [, type, ...reste] = /^:::\s+(\S+)\s*(.*)$/.exec(trim) ?? [, '', ''];
       const arg = reste.join(' ');
+      // un bloc peut en contenir d'autres : leur « ::: » de fermeture n'est pas le sien
+      const sousLignes: string[] = [];
+      let siImbrique = false;
+      i++;
+      for (let profondeur = 0; i < lignes.length && (lignes[i].trim() !== ':::' || profondeur); i++) {
+        const t = lignes[i].trim();
+        profondeur += t.startsWith('::: ') ? 1 : t === ':::' ? -1 : 0;
+        if (/^:::\s+si\s/.test(t)) siImbrique = true;
+        sousLignes.push(lignes[i]);
+      }
+      // un « si » dans un autre bloc est une faute de rédaction : signalée, sans empêcher le site de démarrer
+      if (siImbrique) console.warn(`aide : « ${slug} » imbrique un « ::: si » dans un bloc « ${type} ${arg} » : à sortir du bloc (voir docs/aide.md)`);
       if (type === 'si') {
-        const avant: string | null = permissionCourante;
-        permissionCourante = arg.trim();
-        i++;
-        const sousLignes: string[] = [];
-        // un « si » peut contenir des blocs (etapes, attention…) : leur « ::: » de fermeture n'est pas le sien
-        for (let profondeur = 0; i < lignes.length && (lignes[i].trim() !== ':::' || profondeur); i++) {
-          const t = lignes[i].trim();
-          profondeur += t.startsWith('::: ') ? 1 : t === ':::' ? -1 : 0;
-          sousLignes.push(lignes[i]);
-        }
-        // limite connue : un « si » imbriqué dans un « si » perdrait sa propre permission (remplacée par celle du bloc englobant) ;
-        // aucun article n'en a besoin pour l'instant — l'interdire proprement si ça arrive.
-        const { chunks: sousChunks, intertitres: sousIntertitres } = rendreCorps(sousLignes.join('\n'));
-        for (const c of sousChunks) chunks.push({ ...c, permission: permissionCourante });
+        // le passage intérieur garde sa condition ET celle du bloc englobant : les deux sont exigées
+        const { chunks: sousChunks, intertitres: sousIntertitres } = rendreCorps(sousLignes.join('\n'), slug);
+        for (const c of sousChunks) chunks.push({ ...c, permissions: [arg.trim(), ...c.permissions] });
         intertitres.push(...sousIntertitres);
-        permissionCourante = avant;
         i++; continue;
       }
-      const sousLignes: string[] = [];
-      i++;
-      while (i < lignes.length && lignes[i].trim() !== ':::') { sousLignes.push(lignes[i]); i++; }
-      const { html, texte, schema, etapes } = rendreBloc(type, arg, sousLignes);
+      // hors « si », un bloc ne sait pas filtrer une partie de son contenu : le passage conditionnel en est retiré pour tous
+      let retire = 0;
+      const gardees = !siImbrique ? sousLignes : sousLignes.filter(l => {
+        const t = l.trim();
+        if (retire) { retire += t.startsWith('::: ') ? 1 : t === ':::' ? -1 : 0; return false; }
+        if (/^:::\s+si\s/.test(t)) { retire = 1; return false; }
+        return true;
+      });
+      const { html, texte, schema, etapes } = rendreBloc(type, arg, gardees);
       ajouter(html, texte, { schema, etapes });
       i++; continue;
     }
@@ -224,7 +229,7 @@ function construireArticle(slug: string, brutSource: string): Article | null {
   const brut = brutSource.replace(/\r\n/g, '\n');
   const { entete, corps } = lireEntete(brut);
   if (!entete.titre || !entete.rubrique) { console.warn(`aide : « ${slug} » ignoré (titre et rubrique obligatoires en en-tête)`); return null; }
-  const { chunks, intertitres } = rendreCorps(corps);
+  const { chunks, intertitres } = rendreCorps(corps, slug);
   return {
     slug, titre: entete.titre, rubrique: entete.rubrique,
     motsCles: (entete['mots-cles'] || '').split(',').map(m => m.trim()).filter(Boolean),
@@ -281,16 +286,23 @@ const condition = /^(sans-)?module:([a-z-]+)$/;
 function filtrerChunks(compte: Compte | null, chunks: Chunk[]): Chunk[] {
   // un compte en attente ou refusé qui garde un grade (rôle Discord, fiche RH) ne lit pas les passages réservés à ses permissions
   const visibles = chunks.flatMap(c => {
-    const m = c.permission === null ? null : condition.exec(c.permission);
-    if (m) return moduleActif(m[2]) !== !!m[1] ? [{ ...c, permission: null }] : [];
-    return c.permission === null || (compte?.statut === 'valide' && peut(compte, c.permission)) ? [c] : [];
+    const droits: string[] = [];
+    for (const cle of c.permissions) {
+      const m = condition.exec(cle);
+      if (m) { if (moduleActif(m[2]) === !!m[1]) return []; }
+      else if (compte?.statut === 'valide' && peut(compte, cle)) droits.push(cle);
+      else return [];
+    }
+    return [{ ...c, permissions: [...new Set(droits)] }];
   });
   // un seul bandeau par passage réservé : chaque paragraphe, liste ou intertitre d'un « si » est un chunk, et un bandeau
   // par chunk répétait « Visible parce que… » cinq fois dans une même section
+  const memes = (a: Chunk, b?: Chunk) => a.permissions.join() === b?.permissions.join();
   return visibles.map((c, i) => {
-    if (c.permission === null) return c;
-    const ouvre = visibles[i - 1]?.permission !== c.permission, ferme = visibles[i + 1]?.permission !== c.permission;
-    const debut = ouvre ? `<div class="reserve"><div class="lib"><svg class="ico" aria-hidden="true"><use href="#ico-cle"></use></svg>Visible parce que vous avez « ${echapper(permissionLibelle(c.permission))} »</div>` : '';
+    if (!c.permissions.length) return c;
+    const ouvre = !memes(c, visibles[i - 1]), ferme = !memes(c, visibles[i + 1]);
+    const libelles = c.permissions.map(p => `« ${echapper(permissionLibelle(p))} »`).join(' et ');
+    const debut = ouvre ? `<div class="reserve"><div class="lib"><svg class="ico" aria-hidden="true"><use href="#ico-cle"></use></svg>Visible parce que vous avez ${libelles}</div>` : '';
     return { ...c, html: debut + c.html + (ferme ? '</div>' : '') };
   });
 }
@@ -304,12 +316,20 @@ const metaVisible = (visibles: Chunk[]) => ({
 });
 const premiereMinuscule = (v: string): string => v.charAt(0).toLowerCase() + v.slice(1);
 
+// extrait coupé aux espaces (jamais au milieu d'un mot ni du terme cherché), « … » de chaque côté coupé
+function extraire(texte: string, de: number, a: number): string {
+  const debut = de > 0 ? texte.lastIndexOf(' ', de) + 1 : 0;
+  const fin = texte.indexOf(' ', a);
+  return (debut ? '…' : '') + texte.slice(debut, fin < 0 ? texte.length : fin).trim() + (fin < 0 ? '' : '…');
+}
+// espaces ordinaires réunies ; l'insécable reste (elle tient un guillemet à son mot)
+const texteDe = (chunks: Chunk[]): string => chunks.map(c => c.texte ?? '').join(' ').replace(/[ \t\r\n]+/g, ' ').trim();
+
 export function indexAide(compte: Compte | null): ArticleResume[] {
   actualiser();
   return [...articles.values()].filter(a => accesArticle(compte, a)).map(a => {
     const visibles = filtrerChunks(compte, a.chunks);
-    const texte = visibles.map(c => c.texte ?? '').join(' ');
-    return { slug: a.slug, titre: a.titre, rubrique: a.rubrique, extrait: texte.slice(0, 160), type: a.type, suggestion: a.suggestion, reperes: a.reperes, zone: a.zone, ...metaVisible(visibles) };
+    return { slug: a.slug, titre: a.titre, rubrique: a.rubrique, extrait: extraire(texteDe(visibles), 0, 160), type: a.type, suggestion: a.suggestion, reperes: a.reperes, zone: a.zone, ...metaVisible(visibles) };
   });
 }
 
@@ -318,7 +338,7 @@ export function indexAide(compte: Compte | null): ArticleResume[] {
 function pastillesDe(compte: Compte | null, a: Article): string[] {
   if (!compte || compte.statut !== 'valide') return [];
   const niveau = a.permission ?? niveauPage[a.rubrique];
-  const cles = [...(niveau?.split('|') ?? []), ...a.chunks.map(c => c.permission)].filter((c): c is string => !!c && !['public', 'connecte', 'valide'].includes(c));
+  const cles = [...(niveau?.split('|') ?? []), ...a.chunks.flatMap(c => c.permissions)].filter((c): c is string => !!c && !condition.test(c) && !['public', 'connecte', 'valide'].includes(c));
   return [...new Set(cles)].filter(c => peut(compte, c)).map(c => `Vous pouvez ${premiereMinuscule(permissionLibelle(c))}`);
 }
 
@@ -352,7 +372,7 @@ export function chercherAide(compte: Compte | null, q: string): Resultat[] {
     let score = 0;
     let extrait = '';
     let dansTitre = false;
-    const brut = visibles.map(c => c.texte ?? '').join(' ');
+    const brut = texteDe(visibles);
     const brutSimple = normaliserSimple(brut);
     for (const mot of mots) {
       if (!mot) continue;
@@ -362,10 +382,10 @@ export function chercherAide(compte: Compte | null, q: string): Resultat[] {
       if (pos >= 0) {
         score += 1;
         const p = brutSimple.indexOf(mot);   // l'extrait se découpe dans le texte d'origine (accents, majuscules)
-        if (!extrait && p >= 0) extrait = brut.slice(Math.max(0, p - 40), p + 80).trim();
+        if (!extrait && p >= 0) extrait = extraire(brut, p - 40, p + Math.max(80, mot.length));
       }
     }
-    if (score > 0) resultats.push({ slug: a.slug, titre: a.titre, rubrique: a.rubrique, extrait: extrait || brut.slice(0, 120), type: a.type, reperes: a.reperes, zone: a.zone, dansTitre, ...metaVisible(visibles), score });
+    if (score > 0) resultats.push({ slug: a.slug, titre: a.titre, rubrique: a.rubrique, extrait: extrait || extraire(brut, 0, 120), type: a.type, reperes: a.reperes, zone: a.zone, dansTitre, ...metaVisible(visibles), score });
   }
   return resultats.sort((x, y) => y.score - x.score).slice(0, 20);
 }
