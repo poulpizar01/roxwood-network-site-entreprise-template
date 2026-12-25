@@ -39,5 +39,5 @@ Cette confirmation prouve la lecture. Ce n'est pas une signature juridique.
 :::
 
 ::: attention Supprimer une facture
-[Supprimer] n'existe que pour une facture saisie à la main. Après confirmation (« Supprimer la facture »), elle disparaît définitivement.
+[Supprimer] n'existe que pour une facture saisie à la main, sans avoir (un avoir ne se supprime pas non plus). Après confirmation (« Supprimer la facture »), elle disparaît définitivement.
 :::

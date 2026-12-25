@@ -348,7 +348,8 @@ function dessinerPiedFacture(f, editable, emetteurSeul) {
   if (f) actions.push(`<button type="button" class="btn btn-fantome" data-pied-apercu>${gestion.ico("sheet")} Aperçu</button>`, gestes.length ? gestion.actionsPied(gestes) : "");
   const devis = f ? estDevis(f) : CREATION.nature === "devis";
   const droit = devis ? "devis" : "factures";   // un devis relève de « devis »
-  if (f && f.source === "manuel" && f.statutPaiement !== "COMMANDE") fin.push(`<button type="button" class="btn btn-danger" data-exige="${droit}" data-pied-supprimer>${gestion.ico("trash")} Supprimer</button>`);
+  // ni un avoir ni la facture qu'il annule : ils se compensent (le serveur refuse)
+  if (f && f.source === "manuel" && f.statutPaiement !== "COMMANDE" && !f.avoirDeId && !f.avoirEmis) fin.push(`<button type="button" class="btn btn-danger" data-exige="${droit}" data-pied-supprimer>${gestion.ico("trash")} Supprimer</button>`);
   if (f && (editable || emetteurSeul)) fin.push(`<button type="submit" class="btn btn-or" data-exige="${droit}" id="bouton-facture-enregistrer">Enregistrer</button>`);
   let html = editable ? `<div class="nd-total"><span id="nd-total-detail"></span><b id="nd-total-montant"></b></div>` : "";
   if (!f) html += devis && accordDirect()

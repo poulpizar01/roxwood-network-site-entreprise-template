@@ -75,7 +75,14 @@ async function provenance(f: Facture): Promise<string> {
 }
 
 // `etroit` : même document sur la largeur d'un téléphone (aperçu), où celui de 600 px serait illisible une fois réduit
-export async function imageDocument(f: Facture, etroit = false): Promise<Buffer> {
+// un seul dessin à la fois : des aperçus simultanés se cumuleraient en mémoire (même principe que socle/images.ts)
+let file: Promise<unknown> = Promise.resolve();
+export function imageDocument(f: Facture, etroit = false): Promise<Buffer> {
+  const tour = file.then(() => dessiner(f, etroit));
+  file = tour.catch(() => {});
+  return tour;
+}
+async function dessiner(f: Facture, etroit: boolean): Promise<Buffer> {
   const c = couleursDuTheme(), devis = f.nature === 'devis';
   const L = etroit ? 340 : 600, marge = etroit ? 24 : 44, D = L - marge, utile = L - 2 * marge;
   const corps: string[] = [];

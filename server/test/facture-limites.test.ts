@@ -21,3 +21,10 @@ test('livraison au-dessus du plafond ou négative : refusée', () => {
   assert.throws(() => construireLigneFacture(corps({ livraison: MONTANT_MAX + 1 }), null, false), Refus);
   assert.throws(() => construireLigneFacture(corps({ livraison: -1 }), null, false), Refus);
 });
+
+test('100 lignes au plus par facture, 50 par devis', () => {
+  const lignes = (n: number) => corps({ articles: Array.from({ length: n }, () => ({ name: 'a', quantity: 1, unitPrice: 1 })) });
+  assert.equal(construireLigneFacture(lignes(100), null, false).total, 100);
+  assert.throws(() => construireLigneFacture(lignes(101), null, false), Refus);
+  assert.throws(() => construireLigneFacture(lignes(51), null, true), Refus);
+});

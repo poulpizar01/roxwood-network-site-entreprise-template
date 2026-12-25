@@ -229,3 +229,39 @@ test('facture annulée une semaine, son avoir la suivante : chaque semaine compt
     assert.deepEqual([await somme(await facturesComptees(debut, fin)), await somme(await facturesComptees())], [attendu, attendu], semaine);
   }
 });
+
+// ---------- suppression, rétablissement, modification concurrente ----------
+test('ni une facture qui a un avoir ni l’avoir ne se suppriment', async () => {
+  const f = await doc({ statutPaiement: 'ANNULEE' });
+  const a = await doc({ avoirDeId: f.id, statutPaiement: 'PAYEE', total: -1000, sousTotal: -1000 });
+  assert.equal((await appeler('gest', 'DELETE', `/api/compta/factures/${f.id}`)).status, 409, 'originale');
+  assert.equal((await appeler('gest', 'DELETE', `/api/compta/factures/${a.id}`)).status, 409, 'avoir');
+  assert.equal(await prisma.facture.count({ where: { id: { in: [f.id, a.id] } } }), 2);
+});
+
+test('une facture de contrat ne se rétablit pas si sa période a été refacturée', async () => {
+  const c = await prisma.contrat.create({ data: { partie: 'client', partenaire: CLIENT, montant: 1000, periodicite: 'hebdomadaire', dateDebut: versDate('2024-09-09') } });
+  try {
+    const periode = { contratId: c.id, periodeDebut: versDate('2024-09-09'), periodeFin: versDate('2024-09-15') };
+    const a = await doc({ ...periode, statutPaiement: 'ANNULEE' }), b = await doc(periode);
+    assert.equal((await appeler('gest', 'POST', `/api/compta/factures/${a.id}/statut`, { statut: 'EN_ATTENTE' })).status, 409);
+    await prisma.facture.update({ where: { id: b.id }, data: { statutPaiement: 'ANNULEE' } });
+    assert.equal((await appeler('gest', 'POST', `/api/compta/factures/${a.id}/statut`, { statut: 'EN_ATTENTE' })).status, 200);
+  } finally {
+    await prisma.facture.deleteMany({ where: { contratId: c.id } });
+    await prisma.contrat.delete({ where: { id: c.id } });
+  }
+});
+
+test('un devis accepté pendant sa modification n’est pas réécrit', async () => {
+  const d = await doc({ nature: 'devis' });
+  let reponse!: ReturnType<typeof appeler>;
+  // la ligne est tenue par une autre transaction : la requête lit l'ancien devis, puis attend le verrou
+  await prisma.$transaction(async tx => {
+    await tx.facture.update({ where: { id: d.id }, data: { nature: 'facture', issueDuDevis: true } });
+    reponse = appeler('devis', 'PATCH', `/api/compta/factures/${d.id}`, { dateFacture: '2024-09-10', clientNom: CLIENT, articles: [{ name: 'a', quantity: 1, unitPrice: 8000 }] });
+    await new Promise(r => setTimeout(r, 500));
+  });
+  assert.equal((await reponse).status, 409);
+  assert.equal((await prisma.facture.findUniqueOrThrow({ where: { id: d.id } })).total, 1000);
+});

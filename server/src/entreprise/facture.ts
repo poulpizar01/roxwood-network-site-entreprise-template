@@ -274,7 +274,11 @@ async function factureDuJeton(jeton: string) {
   return f;
 }
 // `id` : le numéro affiché quand le devis n'en a pas (la copie figée, elle, ne le garde pas)
-export async function infoLienSignature(jeton: string) { const f = await factureDuJeton(jeton); return { ...champsDocument(f), id: f.id }; }
+export async function infoLienSignature(jeton: string) {
+  const f = await factureDuJeton(jeton);
+  const { statutPaiement: _s, source: _o, ...document } = champsDocument(f);   // non affichés par la page : ne partent pas
+  return { ...document, id: f.id };
+}
 
 // client pour qui le devis a été établi : choisi à la saisie, sinon l'auteur de la demande ; null : nom seul. Toute personne qui a
 // le lien peut répondre (un salon se partage à plusieurs), mais la commande qui en naît reste à lui.
