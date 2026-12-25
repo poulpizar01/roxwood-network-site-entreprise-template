@@ -15,7 +15,7 @@ import { actualiserGrades } from '../socle/grades-imposes.js';
 import { gradeALaConnexion } from '../socle/grade-connexion.js';
 import { definirReglage, reglage } from '../socle/reglages.js';
 import type { EvenementBot } from '../socle/contrat.js';
-import { debutSemaineParis, finSemaineParis, jourParis, jourValide, normaliserPseudo, normaliserTexte, versDate, versJour } from './texte.js';
+import { debutSemaineParis, finSemaineParis, jourParis, jourValide, normaliserPseudo, normaliserTexte, texteBorne as texte, versDate, versJour } from './texte.js';
 
 export const DROITS_RH = ['voir', 'notes-voir', 'creer', 'modifier', 'desactiver', 'reactiver', 'supprimer', 'sensible-voir', 'sensible', 'piece-voir', 'piece', 'parametrer', 'sanctions-voir', 'sanctionner', 'contrats-voir', 'contrats'] as const;
 export type DroitRh = typeof DROITS_RH[number];
@@ -167,7 +167,7 @@ export async function supprimerFiche(id: number): Promise<string> {
     if (e.pieceIdentiteCle) await tx.imageRetiree.create({ data: { cle: e.pieceIdentiteCle, url: e.pieceIdentiteUrl ?? '', cleMini: e.pieceIdentiteCleMini ?? '', urlMini: e.pieceIdentiteUrlMini ?? '' } });
     await tx.employe.delete({ where: { id } });
     return e;
-  });
+  }, { timeout: 60_000 });
   if (nom.statut === 'actif') await actualiserGrades([nom.discordId]);   // son compte retombe sur son rôle Discord
   return nomComplet(nom);
 }
@@ -218,7 +218,6 @@ export function trierEmployes<T extends { statut: string; grade: string; nomComp
 
 // ---------- écriture ----------
 
-const texte = (v: unknown, max: number) => String(v ?? '').trim().slice(0, max);
 type Champs = Partial<Omit<Employe, 'id' | 'creeLe' | 'majLe'>>;
 
 // Champs envoyés par le formulaire → valeurs propres. `existante` : la fiche actuelle (modification), absente à la
@@ -582,6 +581,8 @@ async function traiterCandidature(e: EvenementBot, p: Record<string, unknown>, t
   if (deja && !EN_SUSPENS.includes(deja.resultat) && deja.resultat !== 'ecartee') {
     // le bot renvoie le ticket à chaque changement : une assignation tardive complète l'embauche sans recruteur
     if (deja.resultat === 'creee' && deja.employeId !== null) await completerDepuisBot(deja.employeId, recruteurDiscordId);
+    // de nouveau acceptée : l'alerte « à vérifier » (refus, retour en entretien) tombe, et un événement plus ancien ne la repose pas
+    if (deja.resultat === 'creee') await prisma.arriveeBot.update({ where: { id: deja.id }, data: { motif: '', evenementLe: quand } });
     return;
   }
   const reponses = lireReponses(p.answers);

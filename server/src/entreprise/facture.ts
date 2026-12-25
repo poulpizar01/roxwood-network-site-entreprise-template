@@ -23,10 +23,9 @@ import { nomComplet } from './rh.js';
 import { salonIntrouvable } from './salon-discord.js';
 import { annoncerCommande, clientDeDetails, creerCommandeDepuisDevis, lignesDeDevis, numeroCommande, raisonSansCommande, suiteAccord } from './boutique.js';
 import { salonClient } from './salon-dossier.js';
-import { debutSemaineParis, finSemaineParis, instantEvenement, instantLogBot, instantParis, jourDeSemaineParis, jourParis } from './texte.js';
+import { debutSemaineParis, finSemaineParis, instantEvenement, instantLogBot, instantParis, jourDeSemaineParis, jourParis, texteBorne as texte } from './texte.js';
 import { exigerSemainesOuvertes, semaineDe, verrouSemaine } from './verrou-semaine.js';
 
-const texte = (v: unknown, max: number) => String(v ?? '').trim().slice(0, max);
 const entier = (v: unknown): number => { const n = Math.round(Number(v)); return Number.isFinite(n) ? n : 0; };
 // taux de taxe d'un paiement en jeu : décimal (7,5 %), gardé à deux chiffres après la virgule
 const taux = (v: unknown): number => { const n = Math.round(Number(v) * 100) / 100; return Number.isFinite(n) ? n : 0; };
@@ -631,7 +630,8 @@ export async function recevoirFactureMonitoring(e: EvenementBot): Promise<void> 
   // identifie le log. Absent ou illisible : ignoré sans erreur (le bot ne réessaie pas) plutôt que de risquer un doublon.
   const log = typeof p.logTimestamp === 'string' ? new Date(p.logTimestamp) : null;
   if (!log || Number.isNaN(log.getTime())) { console.warn('[facture] événement monitoring.invoice ignoré : logTimestamp absent ou illisible'); return; }
-  const { idBot, anciens } = clesFacture(p, e.sentAt, log, discordId, montant);
+  // empreinte : l'ID tel qu'avant `texteBorne`, pour que les logs déjà reçus gardent leur clé à l'octet près
+  const { idBot, anciens } = clesFacture(p, e.sentAt, log, String(p.playerDiscord ?? '').trim().slice(0, 22), montant);
   for (const ancien of anciens) if (await prisma.facture.findUnique({ where: { idBot: ancien }, select: { id: true } })) return;
   const dateFacture = instantLogBot(p, e.sentAt);
   // semaine verrouillée par la DOT : paiement abandonné, ni ajouté à cette semaine ni déplacé dans une autre ; contrôle

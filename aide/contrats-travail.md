@@ -26,7 +26,7 @@ Un seul document peut être en attente à la fois.
 
 ## Le grade après signature
 
-Quand le poste signé n'est pas le grade de la fiche, la fiche propose de l'appliquer. Il faut aussi le droit de gérer les comptes.
+Quand le poste signé n'est pas le grade de la fiche, la fiche propose de l'appliquer. Il faut aussi le droit de modifier une fiche et celui de gérer les comptes.
 :::
 
 Les documents d'un employé sont effacés 90 jours après son départ.

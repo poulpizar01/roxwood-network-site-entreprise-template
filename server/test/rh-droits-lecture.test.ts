@@ -15,9 +15,10 @@ const GRADES = {
   voir: { cle: 'zz-test-lv', position: 920, permissions: ['rh-voir', 'rh-modifier'] },
   lecteur: { cle: 'zz-test-ll', position: 921, permissions: ['rh-voir', 'rh-modifier', 'rh-sensible-voir', 'rh-sanctions-voir'] },
   redacteur: { cle: 'zz-test-lr', position: 922, permissions: ['rh-voir', 'rh-modifier', 'rh-sensible-voir', 'rh-sensible'] },
+  contrats: { cle: 'zz-test-lc', position: 923, permissions: ['rh-voir', 'rh-sensible-voir', 'rh-piece-voir', 'rh-contrats-voir'] },
   employe: { cle: 'zz-test-le', position: 930, permissions: [] as string[] },
 };
-const COMPTES = { voir: '990000000000000501', lecteur: '990000000000000502', redacteur: '990000000000000503' } as const;
+const COMPTES = { voir: '990000000000000501', lecteur: '990000000000000502', redacteur: '990000000000000503', contrats: '990000000000000504' } as const;
 let srv: ReturnType<ReturnType<typeof express>['listen']>, url = '', ficheId = 0;
 const ids: Record<string, number> = {};
 
@@ -74,4 +75,11 @@ test('la page Sanctions se consulte avec rh-sanctions-voir, pas avec rh-voir seu
   const r = await appeler('lecteur', 'GET', '/api/rh/sanctions');
   assert.equal(r.status, 200);
   assert.equal((await r.json()).peutSanctionner, false, 'consulter ne donne pas sanctionner');
+});
+
+test('l’historique ne montre les contrats de travail qu’à qui peut les consulter', async () => {
+  await prisma.historiqueEmploye.create({ data: { employeId: ficheId, type: 'contrat', texte: 'Contrat de travail : signé', auteur: 'zz-test' } });
+  const vus = async (profil: string) => (await (await appeler(profil, 'GET', `/api/rh/employes/${ficheId}/historique`)).json()).historique.filter((h: { type: string }) => h.type === 'contrat').length;
+  assert.equal(await vus('lecteur'), 0);
+  assert.equal(await vus('contrats'), 1);
 });

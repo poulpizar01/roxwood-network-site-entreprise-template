@@ -38,7 +38,7 @@ Un document envoyé ou signé garde sa description (zones, polices, nom des imag
 
 ## Conservation et droits
 
-Permissions « Consulter les contrats de travail » (exige de voir téléphone, RIB et pièce d'identité) et « Créer et modifier les contrats de travail ». Les documents d'un employé parti sont effacés 90 jours après le départ, et avec sa fiche si elle est supprimée ; à annoncer dans `confidentialite.html`.
+Permissions « Consulter les contrats de travail » (exige de voir téléphone, RIB et pièce d'identité) et « Créer et modifier les contrats de travail ». Donner à la fiche le grade du poste signé exige en plus « Modifier une fiche » et « Gérer les comptes ». Les documents d'un employé parti sont effacés 90 jours après le départ, et avec sa fiche si elle est supprimée ; à annoncer dans `confidentialite.html`.
 
 ## Pièce d’identité et nginx
 

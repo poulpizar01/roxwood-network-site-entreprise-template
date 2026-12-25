@@ -304,6 +304,7 @@ export async function deciderGrade(acteur: Compte, e: Employe, documentId: numbe
   const p = gradeAProposer(e, await documentsDe(e.id));
   if (!p || p.id !== documentId) throw new Refus('Ce grade a déjà été traité.', 409);
   if (appliquer) {
+    if (!droitsRh(acteur).has('modifier')) throw new Refus('Changer le grade demande aussi la permission « Modifier une fiche ».', 403);
     if (!peut(acteur, 'comptes')) throw new Refus('Changer le grade demande aussi la permission « Gérer les comptes ».', 403);
     verifierHierarchie(acteur, e, p.grade);
     await verifierDroitsDuCompte(acteur, e.discordId, p.grade);
@@ -327,7 +328,7 @@ export async function signaturesAVoir(compte: Compte): Promise<{ employeId: numb
   return docs.flatMap(d => {
     const champ = DOCUMENTS.find(m => m.type === d.type)?.champPoste;
     const grade = champ ? (d.valeurs as Valeurs)[champ] : '';
-    const aConfirmer = !!grade && grade !== d.employe.gradeCle && !!gradeDe(grade) && peut(compte, 'comptes');
+    const aConfirmer = !!grade && grade !== d.employe.gradeCle && !!gradeDe(grade) && peut(compte, 'comptes') && droitsRh(compte).has('modifier');
     if (!aConfirmer && d.vuLe) return [];
     return [{ employeId: d.employeId, texte: `${d.type === 'contrat' ? 'contrat' : 'avenant'} signé par ${nomComplet(d.employe)}${aConfirmer ? ' : grade à confirmer' : ''}` }];
   }).slice(0, 20);

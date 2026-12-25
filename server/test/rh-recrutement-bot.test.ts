@@ -23,6 +23,15 @@ test('refus après « en attente » : consigné, puis une acceptation plus ancie
   assert.equal(a?.employeId, null);
 });
 
+test('refusée puis de nouveau acceptée après la création de la fiche : l’alerte « à vérifier » tombe', async () => {
+  await prisma.arriveeBot.deleteMany({ where: { ticketId: TICKET } });
+  await prisma.arriveeBot.create({ data: { ticketId: TICKET, discordId: '900000000000000931', resultat: 'creee', accepteLe: '', evenementLe: new Date(Date.now() - 40 * 60_000) } });
+  await recevoirCandidature(evt('REJECTED', 20));
+  await recevoirCandidature(evt('ACCEPTED', 10));
+  await recevoirCandidature(evt('REJECTED', 15));   // plus ancien, livré en retard : ne repose pas l'alerte
+  assert.equal((await prisma.arriveeBot.findUniqueOrThrow({ where: { ticketId: TICKET } })).motif, '');
+});
+
 test('deux livraisons simultanées du même ticket : une seule ligne, pas d’erreur', async () => {
   await prisma.arriveeBot.deleteMany({ where: { ticketId: TICKET } });
   await Promise.all([recevoirCandidature(evt('PENDING', 5)), recevoirCandidature(evt('PENDING', 5))]);

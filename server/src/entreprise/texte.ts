@@ -6,6 +6,10 @@ export const normaliserPseudo = (brut: unknown): string => String(brut ?? '').tr
 export const normaliserTexte = (brut: unknown): string =>
   String(brut ?? '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
+// texte reçu (bot, formulaire) coupé à `max` : sans caractère nul (refusé par PostgreSQL) ni demi-émoji laissé par la coupure
+// (refusé en JSON). Même résultat que toWellFormed(), absent des types de la cible es2023.
+export const texteBorne = (v: unknown, max: number): string => String(v ?? '').replace(/\0/g, '').trim().slice(0, max).replace(/\p{Surrogate}/gu, '\uFFFD');
+
 // jour sans heure (AAAA-MM-JJ) : stocké en DATE, échangé tel quel — jamais d'heure ni de fuseau qui le décalerait
 export const versDate = (jour: string): Date => new Date(`${jour}T00:00:00Z`);
 export const versJour = (d: Date | null | undefined): string => (d ? d.toISOString().slice(0, 10) : '');

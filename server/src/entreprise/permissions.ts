@@ -28,7 +28,7 @@ const declarees: Permission[] = [
   { cle: 'rh-parametrer', requiert: ['rh-voir'], domaine: RH, libelle: 'Paramétrer le recrutement', description: 'Régler le recrutement : origine (bot ou site), formulaire, pièces demandées, fiche créée à l’acceptation' },
   // contrats de travail : le document porte le RIB et la pièce d'identité, d'où les droits exigés
   { cle: 'rh-contrats-voir', domaine: RH, libelle: 'Consulter les contrats de travail', description: 'Voir les contrats et avenants des employés d’un grade sous le sien (et les siens)', requiert: ['rh-voir', 'rh-sensible-voir', 'rh-piece-voir'] },
-  { cle: 'rh-contrats', domaine: RH, libelle: 'Créer et modifier les contrats de travail', description: 'Préparer, envoyer pour signature et supprimer un contrat ou un avenant', requiert: ['rh-contrats-voir'] },
+  { cle: 'rh-contrats', domaine: RH, libelle: 'Créer et modifier les contrats de travail', description: 'Préparer, envoyer pour signature et supprimer un contrat ou un avenant ; donner à la fiche le grade du poste signé exige aussi « Modifier une fiche » et « Gérer les comptes »', requiert: ['rh-contrats-voir'] },
   // Facturation : factures et devis séparés (un vendeur établit des devis sans toucher aux factures) ; « Transformer en facture »
   // exige les deux. Le catalogue est à part : c'est aussi la liste des articles de la boutique, tenue par qui la gère.
   { cle: 'factures-voir', domaine: 'Facturation', libelle: 'Consulter les factures', description: 'Voir les factures, quelle que soit leur provenance, leur aperçu et les échéanciers' },

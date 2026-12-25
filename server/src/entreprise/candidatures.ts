@@ -18,7 +18,7 @@ import { enregistrerEmbauche, ficheActiveDe, primeRecrutement, verifierRecruteur
 import { CLE_GRADE_ARRIVEE, CLE_MODE, modeRecrutement, recrutementSiteActif } from './recrutement-mode.js';
 import { retirerOuNettoyer } from './routes/apparence.js';
 import { creerSalonDossier, enArrierePlan } from './salon-dossier.js';
-import { instantParis, jourParis, jourValide, versDate } from './texte.js';
+import { instantParis, jourParis, jourValide, texteBorne as texte, versDate } from './texte.js';
 
 export const STATUTS_CANDIDATURE = ['recue', 'entretien', 'acceptee', 'refusee'] as const;
 export type StatutCandidature = typeof STATUTS_CANDIDATURE[number];
@@ -33,8 +33,6 @@ export type ChampFiche = typeof CHAMPS_FICHE[number];
 export const LIBELLES_FICHE: Record<ChampFiche, string> = { telephone: 'Téléphone', rib: 'RIB', idUnique: 'ID Unique' };
 export type ModeChamp = 'aucun' | 'facultatif' | 'obligatoire';
 export const QUESTIONS_MAX = 15, PIECES_MAX = 2, PIECE_MAX_MO = 5;   // 5 Mo pour l'ensemble des pièces d'un dépôt (contrôlé dans fichiersParPiece)
-
-const texte = (v: unknown, max: number): string => String(v ?? '').trim().slice(0, max);
 
 // ---- messages au candidat : un texte modèle par décision, réglé une fois ; un complément libre s'ajoute à chaque envoi ----
 export const TYPES_MESSAGE = ['convocation', 'refus', 'acceptation'] as const;
