@@ -54,6 +54,10 @@ export function lireMouvement(payload: unknown, maintenant = Date.now()): Lu | n
 
 // toutes les écritures du stock passent une par une : créer un coffre ou un objet, suivre les numéros et compter ne se croisent pas
 export const verrouStock = (tx: Tx) => tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('stock'))`;
+// version des mouvements : stock.ts garde leur calcul en mémoire tant qu'elle ne bouge pas. Toute écriture qui ajoute, retire ou
+// déplace un mouvement appelle stockModifie() APRÈS sa transaction (validée ou non), jamais dedans.
+export let versionStock = 0;
+export const stockModifie = () => { versionStock++; };
 
 // Même règle que le bot : le numéro fait foi ; un coffre connu par sa seule position reçoit son numéro et garde ses mouvements
 async function trouverCoffre(tx: Tx, lu: CoffreLu) {
@@ -126,5 +130,5 @@ export async function recevoirMouvement(e: EvenementBot): Promise<void> {
       console.warn('[stock] log de coffre non compris, gardé dans « Événements reçus »');
       if (coffre) await tx.trouStock.create({ data: { coffreId: coffre.id, cause: 'incompris', suiteDe: 0, suiteA: 0, apresLe: date, avantLe: date } });
     }
-  }, { timeout: 15_000 });
+  }, { timeout: 15_000 }).finally(stockModifie);
 }

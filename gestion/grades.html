@@ -32,7 +32,7 @@
     </div>
     <div id="zone-message" role="status"></div>
     <ol class="grades-liste" id="liste-grades" aria-label="Grades, du plus haut au plus bas"><li class="grades-vide">Chargement…</li></ol>
-    <p class="comptes-aide grades-note">Un grade lié à un rôle Discord est donné à la connexion à qui porte ce rôle, et retiré à qui ne le porte plus ; un grade imposé par l’entreprise, s’il y en a un, l’emporte. Vous ne gérez que les grades sous le vôtre.</p>
+    <p class="comptes-aide grades-note cache">Un grade lié à un rôle Discord est donné à la connexion à qui porte ce rôle, et retiré à qui ne le porte plus ; un grade imposé par l’entreprise, s’il y en a un, l’emporte. Vous ne gérez que les grades sous le vôtre.</p>
   </main>
 
   <!-- Fiche d'un grade : tiroir à droite (plein écran sur téléphone). Bandeau et pied fixes, seul le corps défile. -->
@@ -612,12 +612,13 @@
       ($('role-liste').closest('.d8-select-enveloppe') || $('role-liste')).classList.toggle('cache', !roles.length);
       $('role').classList.toggle('cache', !!roles.length);
       afficher();
+      document.querySelector('.grades-note').classList.remove('cache');
       installerOrdre();
     }
 
     $('nouveau').addEventListener('click', () => ouvrir(null));
 
-    gestion.coque('grades').then(m => { moi = m; return charger(); }).catch(e => gestion.message('zone-message', e.message));
+    gestion.coque('grades').then(m => { moi = m; return charger(); }).catch(e => { $('liste-grades').replaceChildren(); gestion.message('zone-message', e.message); });
   </script>
 </body>
 </html>

@@ -61,8 +61,6 @@
 .retour-inv { margin-bottom: 10px; }
 .inv-autres { margin: 0 0 12px; font-size: var(--fs-3); color: var(--alerte); }
 .inv-autres:empty { display: none; }
-.stock-attente { height: 320px; border-radius: 0; }
-.squelette-ligne { height: 34px; margin-bottom: 8px; border-radius: var(--radius-sm); }
 .ligne-nom small.moins { color: var(--erreur); font-weight: 500; }
 .ligne-nom small.serie { font-family: var(--mono); }
 .groupes { margin-top: 22px; }

@@ -9,7 +9,7 @@ import { effectivesSelon, estAdmin, gradeDe, peut, tousLesGrades, CLES_PERMISSIO
 import { entier, text } from '../socle/http.js';
 import { salonsDiscord } from '../socle/salons-discord.js';
 import { Refus } from './refus.js';
-import { normaliserObjet, verrouStock } from './stock-reception.js';
+import { normaliserObjet, stockModifie, verrouStock, versionStock } from './stock-reception.js';
 import { normaliserTexte } from './texte.js';
 
 type Tx = Prisma.TransactionClient;
@@ -32,18 +32,33 @@ async function coffreVisible(c: Compte, id: number, tx: Tx = prisma) {
 
 // ---- calcul ----
 type Ligne = { coffre: number; objet: number; inv: number | null; invLe: Date | null; dep: number; ret: number; dernier: Date | null; premierSens: string | null };
-const lignes = (tx: Tx, coffres: number[]): Promise<Ligne[]> => tx.$queryRaw<Ligne[]>`
+const calculer = (tx: Tx, coffres: number[] | null): Promise<Ligne[]> => tx.$queryRaw<Ligne[]>`
   WITH inv AS (
     SELECT DISTINCT ON (coffre_id, objet_id) coffre_id, objet_id, date, quantite FROM stock_mouvements
-    WHERE sens = 'inventaire' AND coffre_id = ANY(${coffres}) ORDER BY coffre_id, objet_id, date DESC, id DESC)
+    WHERE sens = 'inventaire' AND (${coffres}::int[] IS NULL OR coffre_id = ANY(${coffres}::int[])) ORDER BY coffre_id, objet_id, date DESC, id DESC)
   SELECT m.coffre_id AS coffre, m.objet_id AS objet, i.quantite::float8 AS inv, i.date AS "invLe",
     COALESCE(SUM(m.quantite) FILTER (WHERE m.sens = 'entree' AND (i.date IS NULL OR m.date > i.date)), 0)::float8 AS dep,
     COALESCE(SUM(m.quantite) FILTER (WHERE m.sens = 'sortie' AND (i.date IS NULL OR m.date > i.date)), 0)::float8 AS ret,
     MAX(m.date) FILTER (WHERE m.sens <> 'inventaire') AS dernier,
     (ARRAY_AGG(m.sens ORDER BY m.date, m.id) FILTER (WHERE m.sens <> 'inventaire'))[1] AS "premierSens"
   FROM stock_mouvements m LEFT JOIN inv i ON i.coffre_id = m.coffre_id AND i.objet_id = m.objet_id
-  WHERE m.coffre_id = ANY(${coffres}) AND m.objet_id IS NOT NULL
+  WHERE (${coffres}::int[] IS NULL OR m.coffre_id = ANY(${coffres}::int[])) AND m.objet_id IS NOT NULL
   GROUP BY 1, 2, 3, 4 HAVING NOT BOOL_AND(m.interne)`;
+
+// Le calcul agrège tout l'historique : hors transaction, celui de TOUS les coffres est gardé en mémoire jusqu'à la prochaine
+// écriture ; le filtre par coffre visible se fait après, à chaque appel. Dans une transaction : toujours la base.
+// La durée limite rattrape une écriture faite hors du site (restauration, correction à la main).
+const CACHE_MS = 5 * 60_000;
+let cache: { version: number; le: number; l: Promise<Ligne[]> } | null = null;
+async function lignes(tx: Tx, coffres: number[]): Promise<Ligne[]> {
+  if (tx !== prisma) return calculer(tx, coffres);
+  if (cache?.version !== versionStock || Date.now() - cache.le > CACHE_MS) {
+    const c = cache = { version: versionStock, le: Date.now(), l: calculer(prisma, null) };
+    c.l.catch(() => { if (cache === c) cache = null; });
+  }
+  const voulus = new Set(coffres);
+  return (await cache.l).filter(x => voulus.has(x.coffre));
+}
 
 export type Case = { inv: number | null; dep: number; ret: number; invLe: Date | null; dernier: Date | null };
 const plusVieux = (a: Date | null, b: Date | null) => (a && b ? (a < b ? a : b) : null);
@@ -211,7 +226,7 @@ export async function enregistrerInventaire(c: Compte, b: Record<string, unknown
     if (plusAncien) await tx.trouStock.updateMany({ where: { coffreId: coffre.id, regleLe: null, avantLe: { lt: plusAncien } }, data: { regleLe: new Date() } });
     comptages.get(coffreId)?.delete(c.id);
     return { concurrents: [] };
-  }, { timeout: 15_000 });
+  }, { timeout: 15_000 }).finally(stockModifie);
 }
 
 // ---- réglage des coffres (page Bot Discord, permission « webhooks ») ----
@@ -272,7 +287,7 @@ export async function purgerStock(maintenant = Date.now()): Promise<number> {
     await tx.mouvementStock.updateMany({ where: { sens: 'inconnu', date: { lt: incompris }, texte: { not: '' } }, data: { texte: '', personne: '', discordId: null } });
     await tx.trouStock.deleteMany({ where: { regleLe: { lt: limite } } });
     return n;
-  }, { timeout: 60_000 });
+  }, { timeout: 60_000 }).finally(stockModifie);
 }
 // fiche employé supprimée : ses mouvements restent, sans son nom (un coffre supplémentaire n'écrit que le nom du personnage)
 export async function oublierPersonneStock(tx: Tx, discordId: string | null, nomComplet: string): Promise<void> {

@@ -25,17 +25,19 @@
    <button type="button" class="compta-sous-onglet actif" role="tab" aria-selected="true" id="o-stock" aria-controls="p-stock" data-onglet="stock"><svg class="ico" aria-hidden="true"><use href="#ico-stock"></use></svg> Niveaux</button>
    <button type="button" class="compta-sous-onglet" role="tab" aria-selected="false" id="o-histo" aria-controls="p-histo" data-onglet="histo"><svg class="ico" aria-hidden="true"><use href="#ico-clock"></use></svg> Historique</button></div>
   <div id="zone-message" role="status"></div>
-  <section id="p-stock" role="tabpanel" aria-labelledby="o-stock"><div id="nouveau"></div>
+  <section id="p-stock" role="tabpanel" aria-labelledby="o-stock">
+   <div class="squelette squelette-page" id="stock-attente" aria-hidden="true"></div>
+   <div class="cache" id="stock-contenu"><div id="nouveau"></div>
    <div class="stock-vue" id="stock-vue">
     <nav class="coffres" aria-labelledby="coffres-titre"><h2 id="coffres-titre">Coffres</h2>
      <div class="comptes-recherche"><svg class="ico" aria-hidden="true"><use href="#ico-search"></use></svg><input type="search" id="r-coffres" aria-label="Rechercher un coffre" placeholder="Nom du coffre"></div>
-     <div id="l-coffres"><div class="squelette squelette-ligne"></div><div class="squelette squelette-ligne"></div><div class="squelette squelette-ligne"></div></div></nav>
+     <div id="l-coffres"></div></nav>
     <div class="contenu-coffre">
      <div class="choix-coffre"><select id="f-stock" aria-label="Coffre affiché"></select></div>
      <div class="contenu-tete"><div><h2 id="c-titre"></h2><p id="c-resume"></p><p id="c-acces" class="acces-ligne"></p></div><div class="contenu-actions" id="c-actions"></div></div>
      <div class="comptes-outils"><div class="comptes-filtres" role="group" aria-label="Afficher" id="filtres-items"></div>
       <div class="comptes-recherche"><svg class="ico" aria-hidden="true"><use href="#ico-search"></use></svg><input type="search" id="r-items" aria-label="Rechercher un objet" placeholder="Nom de l’objet"></div></div>
-     <div class="liste-lignes liste-items" id="l-items"><div class="squelette stock-attente"></div></div></div></div></section>
+     <div class="liste-lignes liste-items" id="l-items"></div></div></div></div></section>
   <section id="p-histo" role="tabpanel" aria-labelledby="o-histo" class="cache"><div class="factures-filtres"><select id="f-action" aria-label="Filtrer par action"></select><select id="f-coffre" aria-label="Filtrer par coffre"></select>
     <div class="comptes-recherche"><svg class="ico" aria-hidden="true"><use href="#ico-search"></use></svg><input type="search" id="r-histo" aria-label="Rechercher un objet ou un employé" placeholder="Objet ou employé"></div></div>
    <div class="liste-lignes liste-histo" id="l-histo"></div><div id="histo-suite"></div></section>

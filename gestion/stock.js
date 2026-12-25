@@ -9,6 +9,7 @@ const PARIS = { timeZone: 'Europe/Paris' }, annee = d => d.toLocaleDateString('f
 const jour = iso => { const d = new Date(iso); return d.toLocaleDateString('fr-FR', { ...PARIS, day: '2-digit', month: '2-digit', ...(annee(d) !== annee(new Date()) && { year: 'numeric' }) }); };
 const heure = iso => new Date(iso).toLocaleTimeString('fr-FR', { ...PARIS, hour: '2-digit', minute: '2-digit' });
 const jourHeure = iso => `${jour(iso)} ${heure(iso)}`, le = iso => `${jour(iso)} à ${heure(iso)}`;
+const SEUIL_OBJETS = 520;   // sous cette largeur, la liste des objets passe en cartes
 const vide = t => `<p class="comptes-vide">${t}</p>`;
 
 // ---- données : COFFRES (id, nom, grades, inventaireLe, alerte), OBJETS (id, nom, neuf, groupes, c : coffre → case) ----
@@ -252,6 +253,11 @@ async function charger() {
   $('b-inventaire').disabled = !COFFRES.length;
   if (enInventaire()) { for (const it of objetsInv()) if ($(`s-${it.id}`)) { $(`s-${it.id}`).innerHTML = surSite(it); $(`d-${it.id}`).innerHTML = diff(it); } compter(); }
   else garderFocus(tout);
+  if ($('stock-attente')) {
+    $('stock-attente').remove(); $('stock-contenu').classList.remove('cache');
+    // mesurée masquée, la liste se croit étroite : corrigé tout de suite, l'observateur arrive une image trop tard
+    $('l-items').classList.toggle('liste-lignes--etroite', $('l-items').clientWidth < SEUIL_OBJETS);
+  }
   // fiche ouverte sans saisie en cours : elle suit ; l'objet a pu être regroupé ailleurs entre-temps
   if (ouverte()) { if (!objetDe(fiche.id)) fermer(); else if (!$('tiroir').hasAttribute('data-saisie')) { fiche.histo = null; dessinerFiche(); } }
 }
@@ -316,13 +322,13 @@ $('inv-coffre').addEventListener('change', async () => {
 $('inv-ajout').addEventListener('change', () => { const v = $('inv-ajout').value; if (v === '') return; ajouts.push(+v); afficherInv(); $('l-inv').querySelector(`[data-saisie="${v}"]`).focus(); });
 remplirSelect('f-action', Object.entries(ACTIONS).map(([valeur, libelle]) => ({ valeur, libelle })), { placeholder: 'Toutes les actions' });
 $('b-retour').insertAdjacentHTML('afterbegin', gestion.fleche('gauche'));
-for (const [i, s] of [['l-items', 520], ['l-histo', 820], ['l-inv', 640]]) gestion.listeEnCartes($(i), s);
+for (const [i, s] of [['l-items', SEUIL_OBJETS], ['l-histo', 820], ['l-inv', 640]]) gestion.listeEnCartes($(i), s);
 // sans la place pour deux colonnes, la liste des coffres devient une liste déroulante
 new ResizeObserver(([x]) => $('stock-vue').classList.toggle('stock-vue--etroite', x.contentRect.width < 780)).observe($('p-stock').parentNode);
 
 gestion.coque('stock').then(async m => {
   moi = m;
-  try { await charger(); } catch (err) { $('l-coffres').innerHTML = ''; $('l-items').innerHTML = vide('Le stock n’est pas affiché.'); gestion.message('zone-message', `Le stock ne s’est pas chargé : ${err.message}. Rechargez la page ; si le problème continue, prévenez la personne qui s’occupe du site.`); }
+  try { await charger(); } catch (err) { $('stock-attente')?.remove(); gestion.message('zone-message', `Le stock ne s’est pas chargé : ${err.message}. Rechargez la page ; si le problème continue, prévenez la personne qui s’occupe du site.`); }
   setInterval(rafraichir, 60_000);
   document.addEventListener('visibilitychange', rafraichir);
 });
