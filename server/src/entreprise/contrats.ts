@@ -121,7 +121,11 @@ export async function listerContrats() {
       factures: echeances.filter(x => x.factureId !== null).length,
       echeancierId: plan?.id ?? null,
       periodes: periodes.slice(-13),
-      aFacturer: dues.length ? { debut: dues[0].periodeDebut!, fin: dues[dues.length - 1].periodeFin!, nombre: dues.length, montant: dues.reduce((s, x) => s + x.montant, 0) } : null,
+      // `automatique` : ce que la facturation automatique prendrait (jamais une échéance déjà facturée une fois)
+      aFacturer: dues.length ? {
+        debut: dues[0].periodeDebut!, fin: dues[dues.length - 1].periodeFin!, nombre: dues.length, montant: dues.reduce((s, x) => s + x.montant, 0),
+        automatique: { nombre: dues.filter(x => !x.dejaFacturee).length, montant: dues.reduce((s, x) => s + (x.dejaFacturee ? 0 : x.montant), 0) },
+      } : null,
     };
   });
 }

@@ -31,6 +31,8 @@ Pour un contrat client, l'option **Facturation automatique** facture chaque éch
 Si le contrat a déjà des échéances dues, elles sont toutes facturées et envoyées sur Discord dans l'heure qui suit. Une fenêtre vous en indique le nombre et le montant avant de continuer.
 :::
 
+Une facture automatique annulée, supprimée ou couverte par un avoir n'est jamais refaite seule : sa période reste à facturer à la main.
+
 ::: info
 Dès qu'une facture est liée au contrat, le rythme et la date de début ne changent plus.
 :::

@@ -679,6 +679,7 @@ model Echeance {
   note          String     @default("") @db.VarChar(200)
   factureId     Int?       @map("facture_id")
   facture       Facture?   @relation("EcheanceFacturee", fields: [factureId], references: [id], onDelete: SetNull)
+  dejaFacturee  Boolean    @default(false) @map("deja_facturee") // a porté une facture : la facturation automatique ne la refait pas
   payeeLe       DateTime?  @map("payee_le") @db.Timestamptz(6)
   moyenPaiement String     @default("") @map("moyen_paiement") @db.VarChar(40)
   creeLe        DateTime   @default(now()) @map("cree_le") @db.Timestamptz(6)

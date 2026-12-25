@@ -289,6 +289,8 @@ const STATUTS_FACTURE_MANUELLE = {
   ANNULEE: { libelle: "Marquer annulée", icone: "fermer",
     confirmation: { texte: "Cette facture sera marquée annulée.", titre: "Annuler cette facture ?", bouton: "Annuler la facture", danger: true } },
 };
+// facture d'un contrat qu'on annule, supprime ou couvre d'un avoir : la facturation automatique ne la refait pas
+const noteContrat = f => f?.contratId && f.periodeDebut ? " La période du contrat restera à facturer à la main." : "";
 // Actions d'une facture : dans le pied du tiroir, pas sur la ligne (la ligne n'a qu'une action, l'ouvrir). Le changement
 // de statut propose les deux autres valeurs que la valeur actuelle (on peut revenir en arrière), sauf une fois qu'un
 // avoir a été émis pour une facture payée (son statut ne peut plus changer, routes/compta.ts) ; Créer un avoir
@@ -371,7 +373,8 @@ document.getElementById("facture-pied").addEventListener("click", ev => {
   if (bouton.dataset.piedSupprimer !== undefined) return supprimerFactureCourante();
   if (bouton.dataset.factureStatut) {
     const cible = bouton.dataset.statutCible, a = STATUTS_FACTURE_MANUELLE[cible];
-    return actionFactureLigne(Number(bouton.dataset.factureStatut), "statut", { libelle: a.libelle, confirmation: a.confirmation, corps: { statut: cible } });
+    const confirmation = cible === "ANNULEE" ? { ...a.confirmation, texte: a.confirmation.texte + noteContrat(FACTURE_COURANTE) } : a.confirmation;
+    return actionFactureLigne(Number(bouton.dataset.factureStatut), "statut", { libelle: a.libelle, confirmation, corps: { statut: cible } });
   }
   if (bouton.dataset.factureDiscord) { envoyerFactureDiscord(Number(bouton.dataset.factureDiscord)); return; }
   if (bouton.dataset.factureSignature) {
@@ -392,7 +395,7 @@ document.getElementById("facture-pied").addEventListener("click", ev => {
   if (bouton.dataset.facturePlusieursFois) { location.href = `echeanciers.html?nouveauPaiement=${bouton.dataset.facturePlusieursFois}`; return; }
   if (bouton.dataset.factureAvoir) {
     actionFactureLigne(Number(bouton.dataset.factureAvoir), "avoir",
-      { libelle: "Avoir créé", confirmation: { texte: "Une facture d'avoir sera créée (montants négatifs), liée à celle-ci. Si elle a été saisie à la main, elle passera elle-même à « annulée ».", titre: "Créer un avoir pour cette facture ?", bouton: "Créer l'avoir" } });
+      { libelle: "Avoir créé", confirmation: { texte: "Une facture d'avoir sera créée (montants négatifs), liée à celle-ci. Si elle a été saisie à la main, elle passera elle-même à « annulée »." + noteContrat(FACTURE_COURANTE), titre: "Créer un avoir pour cette facture ?", bouton: "Créer l'avoir" } });
   }
 });
 // Identifiant d'un salon Discord (snowflake) : même forme que côté serveur (ID_DISCORD, socle/discord.ts).
@@ -563,7 +566,7 @@ async function supprimerFactureCourante() {
   if (!f) return;
   const ok = estDevis(f)
     ? await gestion.confirmer("Ce devis sera définitivement supprimé.", "Supprimer ce devis ?", "Supprimer le devis")
-    : await gestion.confirmer("Cette facture saisie à la main sera définitivement supprimée.", "Supprimer cette facture ?", "Supprimer la facture");
+    : await gestion.confirmer("Cette facture saisie à la main sera définitivement supprimée." + noteContrat(f), "Supprimer cette facture ?", "Supprimer la facture");
   if (!ok) return;
   try {
     await socle.api(`/api/compta/factures/${f.id}`, { method: "DELETE" });

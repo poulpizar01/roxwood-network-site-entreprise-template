@@ -488,8 +488,10 @@ $c('formulaire-contrat').addEventListener('submit', async e => {
   if (corps.facturationAutomatique && !corps.salonDiscordId) { gestion.message('zone-message-modale-contrat', 'Indiquez le salon Discord du contrat pour activer la facturation automatique : les factures y sont envoyées.'); $c('contrat-salon').focus(); return; }
   // activation sur un contrat qui a déjà des périodes dues : elles sont facturées dans l'heure, une confirmation évite la surprise
   const existant = CONTRAT_EN_EDITION ? CACHE_CONTRATS.find(x => x.id === CONTRAT_EN_EDITION) : null;
-  if (corps.facturationAutomatique && !existant?.facturationAutomatique && existant?.aFacturer
-    && !await gestion.confirmer(`${pluriel(existant.aFacturer.nombre, 'échéance', 'échéances')} déjà due${existant.aFacturer.nombre > 1 ? 's' : ''} (${formaterMontant(existant.aFacturer.montant)}) seront facturées et envoyées sur Discord dans l’heure qui suit.`, 'Activer la facturation automatique ?', 'Activer', { danger: false })) return;
+  const dues = existant?.aFacturer?.automatique;
+  const aLaMain = (existant?.aFacturer?.nombre || 0) - (dues?.nombre || 0);
+  if (corps.facturationAutomatique && !existant?.facturationAutomatique && dues?.nombre
+    && !await gestion.confirmer(`${pluriel(dues.nombre, 'échéance', 'échéances')} déjà due${dues.nombre > 1 ? 's' : ''} (${formaterMontant(dues.montant)}) seront facturées et envoyées sur Discord dans l’heure qui suit.${aLaMain ? ` ${pluriel(aLaMain, 'échéance déjà facturée une fois reste', 'échéances déjà facturées une fois restent')} à facturer à la main.` : ''}`, 'Activer la facturation automatique ?', 'Activer', { danger: false })) return;
   if (corps.salonDiscordId && !/^\d{15,22}$/.test(corps.salonDiscordId)) { gestion.message('zone-message-modale-contrat', 'L’identifiant du salon Discord est un nombre de 15 à 22 chiffres.'); $c('contrat-salon').focus(); return; }
   if (!corps.partenaire) { gestion.message('zone-message-modale-contrat', 'Indiquez le nom de l’autre entreprise.'); $c('contrat-partenaire').focus(); return; }
   if (!(corps.montant > 0)) { gestion.message('zone-message-modale-contrat', 'Indiquez un montant supérieur à 0 $.'); $c('contrat-montant').focus(); return; }

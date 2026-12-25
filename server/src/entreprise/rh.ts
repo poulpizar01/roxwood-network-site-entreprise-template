@@ -140,7 +140,7 @@ export async function supprimerFiche(id: number): Promise<string> {
     // l'avoir d'une facture effacée part avec elle (même sort : sans clé étrangère, il resterait orphelin dans les totaux)
     const avoirs = (await tx.facture.findMany({ where: { avoirDeId: { in: f.figes } }, select: { id: true } })).map(a => a.id);
     await tx.facture.deleteMany({ where: { id: { in: [...f.figes, ...avoirs] } } }); await tx.facture.updateMany({ where: { id: { in: f.ouverts } }, data: { employeId: null } });
-    await tx.run.deleteMany({ where: { id: { in: r.figes } } }); await tx.run.updateMany({ where: { id: { in: r.ouverts } }, data: { employeId: null, vendeurNom: '', vendeurDiscordId: null, motif: '', journal: [] } });
+    await tx.run.deleteMany({ where: { id: { in: r.figes } } }); await tx.run.updateMany({ where: { id: { in: r.ouverts } }, data: { employeId: null, vendeurNom: '', vendeurDiscordId: null, description: '', motif: '', journal: [] } });
     await tx.service.deleteMany({ where: { id: { in: s.figes } } }); await tx.service.updateMany({ where: { id: { in: s.ouverts } }, data: { employeId: null, employeNom: '', discordId: null } });
     // commissions : sur une semaine ouverte, plus d'émetteur, donc rien d'affiché ni de dû ; une semaine figée reste telle quelle
     const emises = separer(await tx.facture.findMany({ where: { emetteurId: id }, select: { id: true, dateFacture: true } }), x => x.dateFacture);
@@ -148,7 +148,7 @@ export async function supprimerFiche(id: number): Promise<string> {
     // son ID Discord de recruteur sur les candidatures des autres
     if (e.discordId) await tx.arriveeBot.updateMany({ where: { recruteurDiscordId: e.discordId }, data: { recruteurDiscordId: '' } });
     // les lignes qui restent ne gardent ni nom ni ID Discord de la personne (confidentialite.html : la fiche supprimée ne laisse rien d'identifiant)
-    if (f.ouverts.length) await tx.$executeRaw`UPDATE factures SET details = details - 'playerDiscord' - 'playerName' WHERE id IN (${Prisma.join(f.ouverts)}) AND jsonb_typeof(details) = 'object'`;
+    if (f.ouverts.length) await tx.$executeRaw`UPDATE factures SET details = details - 'playerDiscord' - 'playerName' - 'description' WHERE id IN (${Prisma.join(f.ouverts)}) AND jsonb_typeof(details) = 'object'`;
     await tx.primeEmployeSemaine.deleteMany(lie);
     // recruteur supprimé : plus personne à payer. Recrue supprimée : la ligne reste, le recruteur garde sa prime (aucun nom dedans).
     await tx.primeRecrutement.updateMany({ where: { recruteurId: id }, data: { recruteurId: null, sansPrime: true, motif: 'Fiche du recruteur supprimée' } });

@@ -59,6 +59,14 @@ const estEvenement = (v: unknown): v is EvenementBot =>
   && Object.hasOwn(v, 'payload') && (v as EvenementBot).payload !== null
   && typeof (v as EvenementBot).payload === 'object' && !Array.isArray((v as EvenementBot).payload);
 
+// identité d'un log FiveM relayé (docs/webhooks.md), stable d'un envoi à l'autre alors que l'empreinte du corps change avec
+// sentAt. Absente (autre type, ancien bot) ou mal formée : null, aucun échec n'est alors soldé.
+function identiteDuLog(payload: unknown): { messageId: string; embedIndex: number } | null {
+  const { messageId, embedIndex } = payload as { messageId?: unknown; embedIndex?: unknown };
+  return typeof messageId === 'string' && /^\d{15,22}$/.test(messageId) && typeof embedIndex === 'number' && Number.isInteger(embedIndex) && embedIndex >= 0 && embedIndex <= 100
+    ? { messageId, embedIndex } : null;
+}
+
 // corps brut (la signature porte sur les octets reçus, pas sur un JSON relu) ; 1 Mo : le bot n'envoie jamais d'image
 webhooks.post('/webhooks/bot', limits.webhooks, express.raw({ type: () => true, limit: '1mb', inflate: false }), async (req, res) => {
   const corps = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
@@ -76,10 +84,11 @@ webhooks.post('/webhooks/bot', limits.webhooks, express.raw({ type: () => true, 
   if (!signatureValide(corps, String(req.get('x-signature-256') ?? ''), cles)) { res.status(401).json({ error: 'signature refusée' }); return; }
 
   const empreinte = crypto.createHash('sha256').update(corps).digest('hex');
+  const log = identiteDuLog(e.payload);
   let recu = await prisma.webhookRecu.findUnique({ where: { empreinte } });
   if (recu?.traite) { res.json({ ok: true, deja: true }); return; }
   if (!recu) {
-    try { recu = await prisma.webhookRecu.create({ data: { empreinte, type: e.eventType, contenu: { sentAt: e.sentAt } } }); }
+    try { recu = await prisma.webhookRecu.create({ data: { empreinte, type: e.eventType, contenu: { sentAt: e.sentAt, ...log } } }); }
     catch (err) {
       // la même livraison arrive deux fois au même instant : l'autre requête la traite
       // 503 et non 200 : si l'autre requête échoue, le bot doit réessayer (un 200 lui ferait croire l'événement traité)
@@ -104,6 +113,11 @@ webhooks.post('/webhooks/bot', limits.webhooks, express.raw({ type: () => true, 
     else console.warn(`Webhook ${e.eventType} : type non déclaré, ignoré`);
     // Le diagnostic se limite à des métadonnées. Le corps n'est traité qu'en mémoire.
     await prisma.webhookRecu.update({ where: { id: recu.id }, data: { traite: true, contenu: {} } });
+    // les essais précédents du même log, en échec sous une autre empreinte, n'ont plus rien à signaler
+    if (log) await prisma.webhookRecu.updateMany({
+      where: { type: e.eventType, traite: false, AND: [{ contenu: { path: ['messageId'], equals: log.messageId } }, { contenu: { path: ['embedIndex'], equals: log.embedIndex } }] },
+      data: { traite: true, contenu: {} },
+    }).catch(err => console.error(`Webhook ${e.eventType} : échecs antérieurs non soldés`, err instanceof Error ? err.name : 'erreur'));
   }
   catch (err) {
     // 500 : le bot réessaiera (erreur transitoire de son point de vue) ; l'événement reste enregistré, non traité

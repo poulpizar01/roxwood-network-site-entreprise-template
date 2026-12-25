@@ -105,6 +105,18 @@ export async function posterAvecDocument(f: Facture, poster: (image?: ImageJoint
   }
 }
 
+// limite de débit Discord (429) : rien n'a été posté, l'envoi repart après le délai demandé, deux fois au plus (comme
+// socle/synchro-discord.ts). Pour les envois de la tâche seulement : une page n'attend pas.
+export async function apresLimite<T>(envoi: () => Promise<T>, attendre = (ms: number): Promise<unknown> => new Promise(r => setTimeout(r, ms))): Promise<T> {
+  for (let essai = 0; ; essai++) {
+    try { return await envoi(); }
+    catch (e) {
+      if (!(e instanceof ErreurDiscord) || e.statut !== 429 || essai >= 2 || e.reessayerApres > 30) throw e;
+      await attendre((e.reessayerApres + 1) * 1000);
+    }
+  }
+}
+
 // envoi automatique (echeanciers.ts) : la phrase, l'image et le lien personnel pour confirmer la lecture. Pas de salon sur
 // le contrat = noté sur la facture (la facturation automatique a exigé un salon à l'activation, mais il a pu être retiré depuis)
 export async function envoyerFactureSurDiscord(factureId: number): Promise<boolean> {
@@ -256,7 +268,7 @@ export async function envoyerLienSignature(factureId: number, salonManuel = '', 
     ? `Devis ${numero} — merci de le relire et de donner votre accord, ou de le refuser, en ligne (connexion Discord, lien valable ${f.dateEcheance ? `jusqu’au ${jourFr(f.dateEcheance)}` : '7 jours'}) : ${lien}`
     : `${annonce ? `${annonce} Merci` : `Facture ${numero} — merci`} de la relire et de confirmer votre lecture en ligne (connexion Discord, lien valable 7 jours) : ${lien}`;
   try {
-    if (annonce) await posterAvecDocument(f, image => posterDocument(f, salonManuel, content, 'le lien', image));
+    if (annonce) await posterAvecDocument(f, image => apresLimite(() => posterDocument(f, salonManuel, content, 'le lien', image)));
     else await posterDocument(f, salonManuel, content, 'le lien');
   }
   catch (e) {

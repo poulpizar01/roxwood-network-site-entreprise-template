@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import '../src/entreprise/index.js';   // d'abord : charge les modules dans l'ordre voulu (sinon dépendance circulaire)
 import { prisma } from '../src/socle/db.js';
 import { chargerGrades } from '../src/socle/droits.js';
-import { definirMaFiche, lireChamps } from '../src/entreprise/rh.js';
+import { definirMaFiche, lireChamps, supprimerFiche } from '../src/entreprise/rh.js';
 import { jourParis } from '../src/entreprise/texte.js';
 
 const DISCORD = '990000000000000201';
@@ -55,4 +55,19 @@ test('definirMaFiche : un appel qui ne porte que le téléphone garde le RIB (et
   await definirMaFiche(DISCORD, { telephone: '', rib: '' });   // vider explicitement reste possible
   f = await prisma.employe.findUniqueOrThrow({ where: { discordId: DISCORD } });
   assert.deepEqual([f.telephone, f.rib], ['', '']);
+});
+
+test('supprimer une fiche vide aussi la description (texte du log, qui cite le nom) des ventes et paiements gardés', async () => {
+  const e = await prisma.employe.create({ data: { idUnique: 'zz-desc', idUniqueNormalise: 'zz-desc', prenom: 'Zoé', nom: 'Zz-Test', gradeCle: 'zz-test-fiche', statut: 'inactif', dateArrivee: new Date('2026-01-05') } });
+  const texte = 'Vente par Zoé Zz-Test';
+  const vente = await prisma.run.create({ data: { employeId: e.id, vendeurNom: 'Zoé Zz-Test', description: texte, quantite: 1 } });
+  const paiement = await prisma.facture.create({ data: { source: 'monitoring', numeroFacture: 'zz-desc', clientNom: 'zz-test', total: 1, employeId: e.id, details: { playerDiscord: '', playerName: 'Zoé', description: texte, jobId: 'j' } } });
+  try {
+    await supprimerFiche(e.id);
+    assert.equal((await prisma.run.findUniqueOrThrow({ where: { id: vente.id } })).description, '');
+    assert.deepEqual((await prisma.facture.findUniqueOrThrow({ where: { id: paiement.id } })).details, { jobId: 'j' });
+  } finally {
+    await prisma.run.delete({ where: { id: vente.id } });
+    await prisma.facture.delete({ where: { id: paiement.id } });
+  }
 });

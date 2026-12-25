@@ -2,7 +2,8 @@
 // - « facturation » : une échéance par période d'un contrat client (un seul échéancier par contrat, tenu à jour par
 //   synchroniserEcheancierContrat, appelée depuis contrats.ts), ou un plan libre (partenaire saisi à la main). Chaque
 //   échéance se facture une fois (« Facturer », avant ou après sa date) ; une facture annulée, ou annulée par un avoir,
-//   libère son échéance : son statut se dérive de la facture, rien à réécrire.
+//   libère son échéance : son statut se dérive de la facture, rien à réécrire. Seule trace gardée : `dejaFacturee`,
+//   posée à la première facture liée et jamais retirée (la facturation automatique ne refait pas cette échéance).
 // - « paiement » : règlement en plusieurs fois d'UNE facture déjà émise ; chaque échéance se marque réglée à la main
 //   (aucune information de paiement partiel ne nous parvient du bot).
 // La reprise des contrats d'avant les échéanciers (reprendreContratsExistants) ne modifie, ne crée ni ne supprime
@@ -49,7 +50,7 @@ export function datesGenerees(premiere: string, rythme: Rythme, nombre: number):
 type FactureLue = { id: number; numeroFacture: string; statutPaiement: string };
 type EcheanceLigne = {
   id: number; datePrevue: Date; periodeDebut: Date | null; periodeFin: Date | null; montant: number; note: string;
-  factureId: number | null; payeeLe: Date | null; moyenPaiement: string; facture?: FactureLue | null;
+  factureId: number | null; dejaFacturee: boolean; payeeLe: Date | null; moyenPaiement: string; facture?: FactureLue | null;
 };
 
 // une facture « libère » son échéance quand elle est annulée ou qu'un avoir l'annule
@@ -79,7 +80,7 @@ function versEcheance(type: TypeEcheancier, e: EcheanceLigne, aujourdhui: string
     periodeDebut: e.periodeDebut ? versJour(e.periodeDebut) : null, periodeFin: e.periodeFin ? versJour(e.periodeFin) : null,
     montant: e.montant, note: e.note,
     factureId: active ? e.factureId : null, facture: active && e.facture ? { id: e.facture.id, numeroFacture: e.facture.numeroFacture } : null,
-    payeeLe: e.payeeLe, moyenPaiement: e.moyenPaiement,
+    dejaFacturee: e.dejaFacturee, payeeLe: e.payeeLe, moyenPaiement: e.moyenPaiement,
     statut: statutEcheance(type, e, aujourdhui, avoirs),
   };
 }
@@ -154,9 +155,9 @@ export async function echeanciersDeContrats(contratIds: number[]) {
 }
 
 // verrou de modification (contrats.ts) : dès qu'une échéance a porté une facture, le rythme et la date de début ne
-// changent plus (les échéances émises se calent dessus), même si cette facture a été annulée depuis
+// changent plus (les échéances émises se calent dessus), même si cette facture a été annulée ou supprimée depuis
 export async function contratAEcheancesFacturees(contratId: number): Promise<boolean> {
-  return (await prisma.echeance.count({ where: { factureId: { not: null }, echeancier: { contratId } } })) > 0;
+  return (await prisma.echeance.count({ where: { dejaFacturee: true, echeancier: { contratId } } })) > 0;
 }
 
 // Accueil, « À traiter » : contrats clients actifs avec au moins une échéance due et non facturée (ou libérée)
@@ -310,7 +311,8 @@ export async function facturerEcheances(echeancierId: number, ids: number[], com
   const aujourdhui = jourParis();
   const avoirs = await facturesAvecAvoir(e.echeances.map(x => x.factureId));
   const libres = e.echeances.filter(x => !verrouillee(x, avoirs));
-  const choisies = ids.length ? libres.filter(x => ids.includes(x.id)) : libres.filter(x => versJour(x.datePrevue) <= aujourdhui);
+  // sans auteur humain (facturation automatique) : jamais une échéance déjà facturée une fois (annulée, supprimée ou couverte par un avoir)
+  const choisies = ids.length ? libres.filter(x => ids.includes(x.id)) : libres.filter(x => versJour(x.datePrevue) <= aujourdhui && (compteId !== null || !x.dejaFacturee));
   if (!choisies.length) throw new Refus(ids.length ? 'Une échéance choisie a déjà été facturée. Rechargez la page.' : 'Aucune échéance n’est due pour le moment.', ids.length ? 409 : 400);
   if (ids.length && choisies.length < new Set(ids).size) throw new Refus('Une échéance choisie a déjà été facturée ou n’existe plus. Rechargez la page.', 409);
   const facturerLot = (lot: typeof choisies) => prisma.$transaction(async tx => {
@@ -328,7 +330,7 @@ export async function facturerEcheances(echeancierId: number, ids: number[], com
       });
       // reconditionné sur l'état lu (non facturée ou libérée, même montant) : un double clic, une nouvelle tentative
       // simultanée ou un montant ajusté entre deux paquets ne facture jamais deux fois ni à l'ancien prix
-      const { count } = await tx.echeance.updateMany({ where: { id: x.id, factureId: x.factureId, montant: x.montant }, data: { factureId: f.id } });
+      const { count } = await tx.echeance.updateMany({ where: { id: x.id, factureId: x.factureId, dejaFacturee: x.dejaFacturee, montant: x.montant }, data: { factureId: f.id, dejaFacturee: true } });
       if (!count) throw new Refus('Une échéance choisie a déjà été facturée ou modifiée. Rechargez la page.', 409);
       factures.push(f.id);
     }
@@ -349,16 +351,16 @@ export async function facturerEcheances(echeancierId: number, ids: number[], com
 // périodes restantes se facturent à la main. La facture est créée même si l'envoi Discord échoue (elle reste à
 // envoyer à la main) ; un envoi en échec n'est jamais retenté seul, pour ne pas poster deux fois.
 export async function facturerEtEnvoyerAutomatique(): Promise<{ facturees: number; envoyees: number; erreurs: number }> {
+  // seuls les échéanciers qui ont du dû à facturer seul : l'historique n'est pas relu chaque heure
   const echeanciers = await prisma.echeancier.findMany({
-    where: { type: 'facturation', contrat: { facturationAutomatique: true, statut: 'actif', partie: 'client' } },
-    include: INCLURE_ECHEANCES,
+    where: {
+      type: 'facturation', contrat: { facturationAutomatique: true, statut: 'actif', partie: 'client' },
+      echeances: { some: { dejaFacturee: false, factureId: null, datePrevue: { lte: versDate(jourParis()) } } },
+    },
+    select: { id: true },
   });
-  // une seule lecture des avoirs pour tous les échéanciers ; facturerEcheances relit ceux qu'il facture
-  const avoirs = await facturesAvecAvoir(echeanciers.flatMap(e => e.echeances.map(x => x.factureId)));
-  const aujourdhui = jourParis();
   let facturees = 0, envoyees = 0, erreurs = 0;
-  for (const { id, echeances } of echeanciers) {
-    if (!echeances.some(x => !verrouillee(x, avoirs) && versJour(x.datePrevue) <= aujourdhui)) continue;
+  for (const { id } of echeanciers) {
     const crees: number[] = [];   // les paquets enregistrés avant une erreur sont envoyés quand même
     try { await facturerEcheances(id, [], null, crees); }
     catch (err) { erreurs++; console.error(`[echeanciers] facturation automatique (échéancier ${id})`, err); }
@@ -419,7 +421,7 @@ type ContratSync = { id: number; partie: string; partenaire: string; montant: nu
 type Tx = Prisma.TransactionClient;
 
 // Un contrat fournisseur n'a pas d'échéancier (on le paie, on ne le facture pas). `regenerer` : retire d'abord les
-// échéances sans facture pour les refaire au montant du contrat (changement du contrat) ; sinon (prolongation
+// échéances jamais facturées pour les refaire au montant du contrat (changement du contrat) ; sinon (prolongation
 // toutes les 6 h) ne fait qu'ajouter les périodes manquantes, sans toucher à un montant ajusté à la main.
 export async function synchroniserEcheancierContrat(contrat: ContratSync, regenerer = true, tx?: Tx): Promise<void> {
   if (contrat.partie !== 'client') return;
@@ -433,7 +435,12 @@ export async function synchroniserEcheancierContrat(contrat: ContratSync, regene
     create: { type: 'facturation', contratId: contrat.id, partenaire: contrat.partenaire },
     update: { partenaire: contrat.partenaire },
   });
-  if (regenerer) await tx.echeance.deleteMany({ where: { echeancierId: echeancier.id, factureId: null } });
+  if (regenerer) {
+    // une échéance déjà facturée dont la facture a été supprimée reste (sinon elle renaîtrait sans sa marque) et suit le
+    // nouveau montant ; hors du contrat (après sa fin), elle n'est plus due et part comme les autres
+    await tx.echeance.deleteMany({ where: { echeancierId: echeancier.id, factureId: null, OR: [{ dejaFacturee: false }, ...(contrat.dateFin ? [{ periodeDebut: { gt: contrat.dateFin } }] : [])] } });
+    await tx.echeance.updateMany({ where: { echeancierId: echeancier.id, factureId: null }, data: { montant: contrat.montant } });
+  }
   const horizon = dateFin !== null ? indexPeriode(dateDebut, periodicite, dateFin) : indexPeriode(dateDebut, periodicite, aujourdhui) + AVANCE_RECONDUCTION;
   if (horizon < 0) return;
   const existantes = new Set((await tx.echeance.findMany({ where: { echeancierId: echeancier.id }, select: { periodeDebut: true } })).map(x => versJour(x.periodeDebut)));
@@ -453,8 +460,13 @@ export async function synchroniserEcheancierContrat(contrat: ContratSync, regene
 // tâche des 6 h : prolonge les contrats reconduits tacitement (12 périodes d'avance), sans rien régénérer
 export async function prolongerEcheanciers(): Promise<number> {
   const contrats = await prisma.contrat.findMany({ where: { partie: 'client', statut: 'actif', dateFin: null } });
-  for (const c of contrats) await synchroniserEcheancierContrat(c, false);
-  return contrats.length;
+  let faits = 0;
+  for (const c of contrats) {
+    // un contrat en échec ne bloque pas les suivants ; relancé à la passe suivante
+    try { await synchroniserEcheancierContrat(c, false); faits++; }
+    catch (err) { console.error(`[echeanciers] prolongation du contrat ${c.id}`, err); }
+  }
+  return faits;
 }
 
 // au démarrage : reprise des contrats existants (idempotente), puis prolongation des reconductions toutes les 6 h.
@@ -484,16 +496,19 @@ export async function reprendreContratsExistants(): Promise<{ contrats: number; 
   });
   const parContrat = new Map<number, typeof toutes>();
   for (const f of toutes) parContrat.set(f.contratId!, [...(parContrat.get(f.contratId!) ?? []), f]);
+  // échéances déjà reliées à chaque facture : une facture reliée à toutes ses périodes n'est pas rejouée (une reliée en partie, si)
+  const reliees = new Map((await prisma.echeance.groupBy({ by: ['factureId'], where: { factureId: { in: toutes.map(f => f.id) } }, _count: { _all: true } })).map(g => [g.factureId, g._count._all]));
   for (const c of contrats) {
     // un contrat en échec (donnée ancienne inattendue) ne bloque pas la reprise des suivants ; relancée au démarrage suivant
     try {
-      const factures = parContrat.get(c.id) ?? [];
+      const dateDebut = versJour(c.dateDebut), p = c.periodicite as Periodicite;
+      const factures = (parContrat.get(c.id) ?? []).filter(f =>
+        (reliees.get(f.id) ?? 0) < Math.max(1, indexPeriode(dateDebut, p, versJour(f.periodeFin)) - indexPeriode(dateDebut, p, versJour(f.periodeDebut)) + 1));
       if (!factures.length) {
-        await prisma.$transaction(tx => synchroniserEcheancierContrat(c, false, tx));
+        await prisma.$transaction(tx => synchroniserEcheancierContrat(c, false, tx), { timeout: DELAI_REPRISE });
         continue;
       }
       const avoirs = await facturesAvecAvoir(factures.map(f => f.id));
-      const dateDebut = versJour(c.dateDebut), p = c.periodicite as Periodicite;
       // une seule transaction (aucune période visible, donc facturable, avant d'être reliée), au délai élargi
       await prisma.$transaction(async tx => {
         await synchroniserEcheancierContrat(c, false, tx);   // crée l'échéancier et ses périodes ; relié ci-dessous
@@ -512,7 +527,7 @@ export async function reprendreContratsExistants(): Promise<{ contrats: number; 
             const periodeN = periode(dateDebut, p, n);
             const { count } = await tx.echeance.updateMany({
               where: { echeancierId: echeancier.id, periodeDebut: versDate(periodeN.debut), factureId: null },
-              data: { factureId: f.id, montant: parts[n - i] },
+              data: { factureId: f.id, dejaFacturee: true, montant: parts[n - i] },
             });
             if (count) liees++;
             else if (!await tx.echeance.findFirst({ where: { echeancierId: echeancier.id, periodeDebut: versDate(periodeN.debut), factureId: f.id }, select: { id: true } })) {
@@ -538,5 +553,5 @@ export async function lierEcheancesAFacture(tx: Tx, contratId: number, debut: Da
   const avoirs = new Set((await tx.facture.findMany({ where: { avoirDeId: { in: echeances.map(x => x.factureId).filter((x): x is number => x !== null) } }, select: { avoirDeId: true } })).map(a => a.avoirDeId!));
   const libres = echeances.filter(x => !verrouillee(x, avoirs));
   const parts = repartir(total, libres.length);
-  for (const [i, x] of libres.entries()) await tx.echeance.update({ where: { id: x.id }, data: { factureId, montant: parts[i] } });
+  for (const [i, x] of libres.entries()) await tx.echeance.update({ where: { id: x.id }, data: { factureId, dejaFacturee: true, montant: parts[i] } });
 }

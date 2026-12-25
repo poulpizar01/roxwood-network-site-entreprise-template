@@ -12,8 +12,8 @@ import {
   facturerEtEnvoyerAutomatique, listerEcheanciers, prolongerEcheanciers, repartir, reprendreContratsExistants, synchroniserEcheancierContrat,
 } from '../src/entreprise/echeanciers.js';
 import { jourParis, versDate, versJour } from '../src/entreprise/texte.js';
-import { appelBot, botDiscordConfigure } from '../src/socle/discord.js';
-import { infoLienSignature } from '../src/entreprise/facture.js';
+import { appelBot, botDiscordConfigure, ErreurDiscord } from '../src/socle/discord.js';
+import { apresLimite, infoLienSignature } from '../src/entreprise/facture.js';
 
 const contrats: number[] = [];
 const ajouter = (jours: number) => versJour(new Date(versDate(jourParis()).getTime() + jours * 864e5));
@@ -117,11 +117,12 @@ test('facturer : une facture par échéance due, jamais deux fois ; une facture 
   await assert.rejects(facturerEcheances(echeancier.id, [], null), /Aucune échéance n’est due/);
   const dernier = await prisma.echeance.findFirstOrThrow({ where: { echeancierId: echeancier.id, factureId: crees[8] } });
   await assert.rejects(facturerEcheances(echeancier.id, [dernier.id], null), /déjà été facturée/);
-  // annulée : l'échéance se rouvre et se refacture
+  // annulée : l'échéance se rouvre et se refacture, à la main seulement
   await prisma.facture.update({ where: { id: crees[8] }, data: { statutPaiement: 'ANNULEE', numeroFacture: 'zz-test' } });
   const rouvert = (await echeanciersDeContrats([c.id])).get(c.id)!;
   assert.equal(rouvert.aFacturer?.nombre, 1);
-  const refaite = await facturerEcheances(echeancier.id, [], null);
+  await assert.rejects(facturerEcheances(echeancier.id, [], null), /Aucune échéance n’est due/);
+  const refaite = await facturerEcheances(echeancier.id, [], 1);
   assert.equal(refaite.length, 1);
   assert.equal((await prisma.echeance.findUniqueOrThrow({ where: { id: dernier.id } })).factureId, refaite[0]);
   await prisma.facture.updateMany({ where: { contratId: c.id }, data: { numeroFacture: 'zz-test' } });
@@ -223,4 +224,47 @@ test('facturation automatique : seulement un contrat client en cours qui l’a a
   // la reprise des contrats n'active jamais l'option
   await reprendreContratsExistants();
   assert.equal((await prisma.contrat.findUniqueOrThrow({ where: { id: manuel.id } })).facturationAutomatique, false);
+});
+
+test('facturation automatique : une échéance déjà facturée (annulée, avoir, facture supprimée) ne se refait qu’à la main', async () => {
+  const c = await creerContrat({ partenaire: 'zz-test client', partie: 'client', montant: 100, periodicite: 'hebdomadaire', dateDebut: DEBUT }, 1);
+  contrats.push(c.id);
+  const plan = (await echeanciersDeContrats([c.id])).get(c.id)!;
+  const [a, b, d] = plan.echeances;
+  const [fa, fb, fd] = await facturerEcheances(plan.id, [a.id, b.id, d.id], 1);
+  await prisma.facture.updateMany({ where: { id: { in: [fa, fb, fd] } }, data: { numeroFacture: 'zz-test' } });
+  await prisma.facture.update({ where: { id: fa }, data: { statutPaiement: 'ANNULEE' } });
+  await prisma.facture.create({ data: { source: 'manuel', numeroFacture: 'zz-test', clientNom: 'zz-test client', total: -100, statutPaiement: 'PAYEE', avoirDeId: fb } });
+  await prisma.facture.delete({ where: { id: fd } });
+  // la marque survit à un changement du contrat (qui régénère le reste) et à la reprise du démarrage
+  await modifierContrat(c.id, { partenaire: 'zz-test client', partie: 'client', montant: 200, periodicite: 'hebdomadaire', dateDebut: DEBUT });
+  await reprendreContratsExistants();
+  const marquees = (await lignes(c.id)).slice(0, 3);
+  assert.deepEqual(marquees.map(x => x.dejaFacturee), [true, true, true]);
+  assert.equal(marquees[2].montant, 200, 'facture supprimée : l’échéance suit le nouveau montant');
+  // tâche (sans auteur) : les 6 autres périodes commencées seulement
+  const auto = await facturerEcheances(plan.id, [], null);
+  await prisma.facture.updateMany({ where: { id: { in: auto } }, data: { numeroFacture: 'zz-test' } });
+  assert.equal(auto.length, 6);
+  await assert.rejects(facturerEcheances(plan.id, [], null), /Aucune échéance/);
+  // toujours « à facturer », et la main les prend
+  const dues = (await echeanciersDeContrats([c.id])).get(c.id)!.echeances.filter(x => x.statut === 'a-facturer');
+  assert.equal(dues.length, 3);
+  const main = await facturerEcheances(plan.id, [], 1);
+  await prisma.facture.updateMany({ where: { id: { in: main } }, data: { numeroFacture: 'zz-test' } });
+  assert.equal(main.length, 3);
+});
+
+test('envoi automatique : deux nouveaux essais sur un 429 seulement, 30 s d’attente au plus', async () => {
+  const limite = (s: number) => new ErreurDiscord(429, 'limite', null, s);
+  const essayer = async (erreurs: Error[]) => {
+    const attentes: number[] = [];
+    let n = 0;
+    const issue = await apresLimite(async () => { if (n < erreurs.length) throw erreurs[n++]; return 'posté'; }, async ms => { attentes.push(ms); }).catch(e => e as Error);
+    return { issue, attentes };
+  };
+  assert.deepEqual(await essayer([limite(2), limite(3)]), { issue: 'posté', attentes: [3000, 4000] });
+  assert.equal((await essayer([limite(1), limite(1), limite(1)])).attentes.length, 2);
+  assert.deepEqual((await essayer([limite(31)])).attentes, []);
+  assert.deepEqual((await essayer([new ErreurDiscord(500, 'panne')])).attentes, []);
 });
