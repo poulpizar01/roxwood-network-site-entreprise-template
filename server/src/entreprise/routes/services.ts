@@ -26,7 +26,7 @@ services.get('/api/services/etat', ...permission('parametres'), async (_req, res
     prisma.serviceEtat.findUnique({ where: { id: 1 } }),
     prisma.service.findMany({ where: { anomalie: { not: '' } }, orderBy: [{ majLe: 'desc' }, { id: 'desc' }], take: 10, select: { employeNom: true, debut: true, fin: true, causeFin: true, anomalie: true } }),
     prisma.service.count({ where: { fin: null } }),
-    // abonnement du type monitoring.duty configuré depuis la page Webhooks (gestion/webhooks.html)
+    // abonnement du type monitoring.duty configuré depuis la page Bot Discord (gestion/webhooks.html)
     prisma.abonnementWebhook.findUnique({ where: { type: 'monitoring.duty' } }),
   ]);
   res.json({

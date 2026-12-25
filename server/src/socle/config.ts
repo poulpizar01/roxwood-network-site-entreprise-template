@@ -50,10 +50,10 @@ if (!!storageUrl !== !!env.STORAGE_TOKEN) fail('STORAGE_URL et STORAGE_TOKEN von
 if (storageUrl && !/^[\w.-]+(\/[\w.-]+)*\/$/.test(storagePrefix)) fail(`STORAGE_PREFIX dans .env doit être un dossier terminé par « / » (ex. monsite/) : « ${storagePrefix} »`);
 
 // Ancien réglage des abonnements webhook (une liste de secrets dans .env) : retiré, chaque abonnement a maintenant
-// sa propre clé, enregistrée depuis la page Webhooks de la gestion (chiffrée en base, socle/webhooks-cle.ts).
+// sa propre clé, enregistrée depuis la page Bot Discord de la gestion (chiffrée en base, socle/webhooks-cle.ts).
 // Avertissement seulement (pas un blocage), pour qu'un site qui n'a pas encore reconfiguré ses abonnements démarre
 // quand même pendant la bascule.
-if ((env.BOT_WEBHOOK_SECRETS || '').trim()) console.warn('BOT_WEBHOOK_SECRETS dans .env n’est plus utilisé : reconfigurer chaque abonnement depuis la page Webhooks de la gestion, puis retirer cette variable du .env.');
+if ((env.BOT_WEBHOOK_SECRETS || '').trim()) console.warn('BOT_WEBHOOK_SECRETS dans .env n’est plus utilisé : reconfigurer chaque abonnement depuis Gestion → Bot Discord → Abonnements, puis retirer cette variable du .env.');
 
 // Super-admins : IDs Discord qui se connectent directement, avec tous les droits (compte.proprietaire), sans devoir
 // appartenir au serveur Discord de l'entreprise ; être propriétaire du serveur Discord ne donne aucun droit.

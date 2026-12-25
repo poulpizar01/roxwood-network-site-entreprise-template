@@ -103,16 +103,18 @@ grades.patch('/api/grades/:cle', ...permission('grades'), async (req, res) => {
     data.roleDiscordId = role;
   }
   const ancienneLiaison = typeof data.roleDiscordId !== 'undefined' && data.roleDiscordId !== g.roleDiscordId ? g.roleDiscordId : null;
+  // comptes à retirer du grade, lus avant la transaction : gradesImposes prend sa propre connexion du pool
+  let ids: number[] = [];
+  if (ancienneLiaison) {
+    const comptes = await prisma.compte.findMany({
+      where: { gradeCle: g.cle, rolesDiscord: { has: ancienneLiaison } },
+      select: { id: true, discordId: true },
+    });
+    const imposes = await gradesImposes(comptes.map(c => c.discordId));
+    ids = comptes.filter(c => imposes.get(c.discordId)?.grade !== g.cle).map(c => c.id);
+  }
   if (await enregistrer(res, () => prisma.$transaction(async tx => {
-    if (ancienneLiaison) {
-      const comptes = await tx.compte.findMany({
-        where: { gradeCle: g.cle, rolesDiscord: { has: ancienneLiaison } },
-        select: { id: true, discordId: true },
-      });
-      const imposes = await gradesImposes(comptes.map(c => c.discordId));
-      const ids = comptes.filter(c => imposes.get(c.discordId)?.grade !== g.cle).map(c => c.id);
-      if (ids.length) await tx.compte.updateMany({ where: { id: { in: ids }, gradeCle: g.cle }, data: { gradeCle: null } });
-    }
+    if (ids.length) await tx.compte.updateMany({ where: { id: { in: ids }, gradeCle: g.cle }, data: { gradeCle: null } });
     const { count } = await tx.grade.updateMany({
       where: { cle: g.cle, roleDiscordId: g.roleDiscordId, permissions: { equals: g.permissions } },
       data,

@@ -15,7 +15,7 @@ import { chargerReglages } from './socle/reglages.js';
 import { storage } from './socle/storage.js';
 import { limits } from './socle/limites.js';
 import { cspNonce, securityHeaders } from './socle/security.js';
-import { site, pages, renderFile, withNonce } from './socle/site.js';
+import { site, pages, renderFile, withNonce, empreinteCourante } from './socle/site.js';
 import { auth, PAGE_ACCUEIL, PAGE_ATTENTE, PAGE_CONNEXION } from './socle/routes/auth.js';
 import { comptes } from './socle/routes/comptes.js';
 import { discordLeger } from './socle/routes/discord-leger.js';
@@ -123,9 +123,12 @@ app.use('/api', (_req, res) => { res.status(404).json({ error: 'introuvable' });
 // redirect: false — un dossier du dépôt (/server, /docs) répond 404 comme le reste, sans révéler qu'il existe
 const statics: Parameters<typeof express.static>[1] = { index: false, dotfiles: 'ignore', redirect: false };
 // feuille ou script appelé avec ?v=<empreinte> (posée par site.ts dans les pages) : l'adresse change avec le contenu,
-// le navigateur le garde un an sans redemander ; sans ?v, toujours revalidé
+// le navigateur le garde un an sans redemander ; sans ?v, toujours revalidé. Une autre empreinte (page d'avant une mise à
+// jour) ou un fichier absent : revalidé aussi, sinon ce contenu serait gardé un an sous la mauvaise adresse
 app.use((req, res, next) => {
-  if (config.production && typeof req.query.v === 'string' && /\.(js|css)$/.test(req.path)) res.set('Cache-Control', 'public, max-age=31536000, immutable');
+  if (config.production && req.query.v !== undefined && /\.(js|css)$/.test(req.path)) {
+    res.set('Cache-Control', empreinteCourante(req.path, req.query.v) ? 'public, max-age=31536000, immutable' : 'no-cache');
+  }
   next();
 });
 

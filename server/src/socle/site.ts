@@ -25,8 +25,6 @@ function load(): Record<string, string> {
   // couleur d'accent : facultative, forcément une couleur hexadécimale (elle est insérée telle quelle dans les feuilles de style)
   const couleur = raw.couleur ?? '#3e7bfa';
   if (typeof couleur !== 'string' || !/^#[0-9a-f]{6}$/i.test(couleur)) { console.error('site.json : « couleur » doit être une couleur du type #3e7bfa'); process.exit(1); }
-  // lien d'invitation : inséré dans des href, donc une adresse https et rien d'autre
-  if (raw.discord !== undefined && !/^https:\/\/[^\s"'<>]+$/.test(raw.discord as string)) { console.error('site.json : « discord » doit être une adresse https:// (lien d’invitation)'); process.exit(1); }
   // modules activables de l'entreprise (« vitrine avis demandes ») : des mots en minuscules séparés par des espaces (vide : aucun module) ; leur liste connue est vérifiée par entreprise/modules.ts
   if (raw.modules !== undefined && !/^([a-z-]+( [a-z-]+)*)?$/.test(raw.modules as string)) { console.error('site.json : « modules » doit être une liste de mots en minuscules séparés par des espaces (ex. « vitrine avis demandes »)'); process.exit(1); }
   const rvb = [1, 3, 5].map(i => parseInt(couleur.slice(i, i + 2), 16));
@@ -80,6 +78,9 @@ function empreinte(url: string): string | null {
   if (config.production) empreintes.set(url, v);
   return v;
 }
+// adresse demandée avec l'empreinte du fichier actuel ? Lue en mémoire seulement (remplie au rendu des pages) : une
+// adresse quelconque ne fait ni lire le disque ni grossir la table
+export const empreinteCourante = (url: string, v: unknown): boolean => typeof v === 'string' && empreintes.get(url) === v;
 const versionner = (html: string) => html.replace(/(<(?:script|link)\b[^>]*?\s(?:src|href)=")(\/[\w\-/.]+\.(?:js|css))"/g,
   (tout, debut: string, url: string) => { const v = !url.includes('..') && empreinte(url); return v ? `${debut}${url}?v=${v}"` : tout; });
 // Navigation commune : les liens peuvent ouvrir un onglet hors jeu (data-nouvel-onglet).
