@@ -413,7 +413,8 @@ function piegerFocus(fond, premier) {
   document.addEventListener('keydown', clavier, true);
   fond.addEventListener('click', e => { if (e.target === fond) fermer(); });
   verrouillerDefilement(true);
-  (premier || fond.querySelector('button, a[href], input'))?.focus();
+  // un élément masqué ne prend pas le focus (« Revenir à la liste » du tiroir d'aide) : le premier qui se voit
+  (premier || [...fond.querySelectorAll('button, a[href], input')].find(el => !el.disabled && el.offsetParent))?.focus();
   return fermer;
 }
 
@@ -570,7 +571,7 @@ function ouvrirPaletteAide(pagesVisibles) {
   fond.addEventListener('keydown', e => {
     if (e.key === 'ArrowDown') { e.preventDefault(); index = Math.min(index + 1, resultats.length - 1); dessiner(champ.value.trim()); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); index = Math.max(index - 1, 0); dessiner(champ.value.trim()); }
-    else if (e.key === 'Enter') { e.preventDefault(); choisir(index); }
+    else if (e.key === 'Enter' && e.target === champ) { e.preventDefault(); choisir(index); }   // ailleurs : Entrée active l'élément focalisé
   });
   relire();
 }
