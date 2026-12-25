@@ -252,7 +252,7 @@ function afficherTaux(r) {
   const ligne = (terme, def, detail, classe = "") => `<div class="${classe}"><dt>${terme}${detail ? `<small>${detail}</small>` : ""}</dt><dd>${def}</dd></div>`;
   document.getElementById("dot-taux").innerHTML = [
     ligne("Sur le bénéfice", r.tauxImposition == null ? "—" : pourcent(r.tauxImposition), r.tranche ? `tranche ${tranche(r.tranche)}` : "aucune tranche atteinte"),
-    ligne("De richesse", `+ ${pourcent(r.tauxRichesse)}`, r.trancheRichesse ? `solde de ${tranche(r.trancheRichesse)}` : "solde sous 1 500 000 $"),
+    ligne("De richesse", `+ ${pourcent(r.tauxRichesse)}`, r.tauxImposition != null && !r.tranche ? "non appliqué sous la première tranche de bénéfice" : r.trancheRichesse ? `solde de ${tranche(r.trancheRichesse)}` : "solde sous 1 500 000 $"),
     ligne("Taux appliqué", r.tauxImposition == null ? "—" : pourcent(r.tauxImposition + (r.tauxRichesse || 0)), "", "dot-taux-total"),
   ].join("");
   const champ = document.getElementById("dot-solde-bancaire");

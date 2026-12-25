@@ -5,7 +5,8 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import '../src/entreprise/index.js';   // d'abord : charge les modules dans l'ordre voulu (sinon dépendance circulaire)
 import { prisma } from '../src/socle/db.js';
-import { ecrireSemaine, salariesDot, salariesDotEnCours, salariesDotPartage, semaineCourante } from '../src/entreprise/dot.js';
+import { definirReglage, reglage } from '../src/socle/reglages.js';
+import { CLE_SOLDE_BANCAIRE, ecrireSemaine, resumeDot, salariesDot, salariesDotEnCours, salariesDotPartage, semaineCourante } from '../src/entreprise/dot.js';
 import { caBrutReleve, montantReleve } from '../src/entreprise/stats/releve.js';
 import { servicesEnSuspensSemaine } from '../src/entreprise/services.js';
 
@@ -79,4 +80,17 @@ test('salariesDotEnCours : un calcul en cours est repris, jamais après sa fin n
 test('CA brut : somme des lignes arrondies, comme le CA total réalisé de chaque salarié', () => {
   const lignes = [['A', '10,50'], ['B', '10,50'], ['C', '10,50']];
   assert.equal(caBrutReleve(['Nom', 'Total entreprise'], lignes), lignes.reduce((s, l) => s + Math.round(montantReleve(l[1])), 0));   // 33, pas 32
+});
+
+test('sous la première tranche : 0 $ d’impôt, sans taxe de richesse', async () => {
+  const semaine = '2020-03-02', avant = reglage(CLE_SOLDE_BANCAIRE) ?? '';
+  const ecriture = await prisma.ecritureDot.create({ data: { semaine: jour(semaine), type: 'recette', dateEcriture: '02/03/2020', justificatif: 'zz-test', montant: 99 } });
+  try {
+    await definirReglage(CLE_SOLDE_BANCAIRE, '5000000');
+    const r = await resumeDot(semaine, { agents: [], tabletteTrouvee: false });
+    assert.deepEqual([r.beneficeImposable, r.tauxImposition, r.tauxRichesse, r.montantImpots], [99, 0, 0, 0]);
+  } finally {
+    await prisma.ecritureDot.delete({ where: { id: ecriture.id } });
+    await definirReglage(CLE_SOLDE_BANCAIRE, avant);
+  }
 });

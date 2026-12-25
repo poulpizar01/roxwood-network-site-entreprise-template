@@ -11,6 +11,8 @@ import { Refus } from '../src/entreprise/refus.js';
 const S_PUBLIEE = '2020-02-03', S_NON_PUBLIEE = '2020-02-10', S_OUVERTE = '2020-02-17';
 let moi = 0, autre = 0;
 const jour = (s: string) => new Date(`${s}T00:00:00Z`);
+// 20 semaines publiées plus récentes où « moi » ne figure pas
+const SANS_MOI = Array.from({ length: 20 }, (_, i) => new Date(jour('2020-03-02').getTime() + i * 7 * 86_400_000));
 
 before(async () => {
   const fiche = (idUnique: string) => prisma.employe.create({ data: { idUnique, idUniqueNormalise: idUnique, prenom: 'Test', nom: idUnique, gradeCle: 'zz-test' } });
@@ -22,7 +24,7 @@ before(async () => {
   for (const s of [S_PUBLIEE, S_NON_PUBLIEE]) await prisma.declarationDot.create({ data: { semaine: jour(s), statut: 'validee', resume: {}, salaries: agents(s === S_PUBLIEE ? 0 : 1) as object, ecritures: [] } });
 });
 after(async () => {
-  const semaines = [S_PUBLIEE, S_NON_PUBLIEE, S_OUVERTE].map(jour);
+  const semaines = [S_PUBLIEE, S_NON_PUBLIEE, S_OUVERTE].map(jour).concat(SANS_MOI);
   await prisma.paiementFicheDot.deleteMany({ where: { semaine: { in: semaines } } });
   await prisma.declarationDot.deleteMany({ where: { semaine: { in: semaines } } });
   await prisma.employe.deleteMany({ where: { idUnique: { startsWith: 'zz-test-paie' } } });
@@ -54,4 +56,9 @@ test('payé se coche et se décoche à part, seulement sur une semaine verrouill
   assert.equal((await fichesPaiePubliees(moi)).find(f => f.semaine === S_PUBLIEE)?.paye, false);
   await assert.rejects(() => marquerFichePaiePayee(S_OUVERTE, moi, true), (e: unknown) => e instanceof Refus && e.status === 409);
   await assert.rejects(() => marquerFichePaiePayee(S_PUBLIEE, 987654321, true), (e: unknown) => e instanceof Refus && e.status === 404);   // pas un salarié de cette déclaration
+});
+
+test('réintégré après 20 semaines publiées sans lui : ses anciennes fiches restent visibles', async () => {
+  await prisma.declarationDot.createMany({ data: SANS_MOI.map(semaine => ({ semaine, statut: 'validee', resume: {}, salaries: { agents: [{ employeId: autre }] }, ecritures: [], publieeLe: new Date() })) });
+  assert.ok((await fichesPaiePubliees(moi)).some(f => f.semaine === S_PUBLIEE));
 });

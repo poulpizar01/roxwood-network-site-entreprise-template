@@ -11,6 +11,10 @@ export interface PointGraphique {
   ca: number; charges: number; impot: number; sorties: number; net: number;   // sorties = primes + retraits
 }
 
+// les n lundis (AAAA-MM-JJ) jusqu'à semaineFin : dates calendaires, sans heure ni fuseau (le changement d'heure ne les décale pas)
+export const semainesGraphique = (semaineFin: string, n = 12): string[] =>
+  Array.from({ length: n }, (_, i) => new Date(Date.parse(`${semaineFin}T00:00:00Z`) - (n - 1 - i) * 7 * 86_400_000).toISOString().slice(0, 10));
+
 export function pointGraphique(semaine: string, r: ResumeSemaine, provisoire: boolean): PointGraphique {
   if (r.caBrut === null) return { semaine, vide: true, provisoire, ca: 0, charges: 0, impot: 0, sorties: 0, net: 0 };
   return { semaine, vide: false, provisoire, ca: r.caBrut, charges: r.depenseDeductible, impot: r.montantImpots ?? 0, sorties: r.montantPrimes + r.retraits, net: r.beneficeNet ?? 0 };
