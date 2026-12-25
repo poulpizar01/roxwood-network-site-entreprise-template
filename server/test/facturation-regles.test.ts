@@ -240,6 +240,13 @@ test('ni une facture qui a un avoir ni l’avoir ne se suppriment', async () => 
   assert.equal(await prisma.facture.count({ where: { id: { in: [f.id, a.id] } } }), 2);
 });
 
+test('liste des factures : une facture annulée est marquée hors du total, sauf si un avoir la compense', async () => {
+  const due = await doc({}), annulee = await doc({ statutPaiement: 'ANNULEE' }), remboursee = await doc({ statutPaiement: 'ANNULEE' });
+  const avoir = await doc({ total: -1000, avoirDeId: remboursee.id });
+  const { factures } = await (await appeler('gest', 'GET', '/api/compta/factures?semaine=2024-09-09')).json() as { factures: { id: number; comptee: boolean }[] };
+  assert.deepEqual([due, annulee, remboursee, avoir].map(f => factures.find(x => x.id === f.id)?.comptee), [true, false, true, true]);
+});
+
 test('une facture de contrat ne se rétablit pas si sa période a été refacturée', async () => {
   const c = await prisma.contrat.create({ data: { partie: 'client', partenaire: CLIENT, montant: 1000, periodicite: 'hebdomadaire', dateDebut: versDate('2024-09-09') } });
   try {

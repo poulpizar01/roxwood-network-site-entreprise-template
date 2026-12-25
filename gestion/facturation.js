@@ -249,13 +249,13 @@ function afficherFactures() {
   // réinitialiser : visible seulement si un filtre (hors semaine, qui n'en est pas un) est actif
   document.getElementById("factures-filtres-reinitialiser").classList.toggle("cache",
     !FACTURES_SOURCE && !FACTURES_STATUT && !document.getElementById("factures-recherche").value.trim());
-  const lignes = facturesFiltrees();
+  const lignes = facturesFiltrees(), comptees = lignes.filter(f => f.comptee), horsTotal = lignes.length - comptees.length;
   const vide = document.getElementById("factures-vide"), resultat = document.getElementById("factures-resultat");
   // chiffres clés de la vue actuelle (provenance + statut + recherche) : le montant total facturé pèse plus que le
   // nombre de lignes, mis en avant (carteChiffre(..., accent=true))
   document.getElementById("factures-chiffres").innerHTML = (FACTURES_ONGLET === "devis" ? chiffresDevis(lignes) : [
-    carteChiffre("Total facturé", formaterArgentStats(lignes.reduce((s, f) => s + f.total, 0)), FACTURES_SOURCE ? labelSourceFacture(FACTURES_SOURCE) : "Toutes provenances", true),
-    carteChiffre("Factures", String(lignes.length), ""),
+    carteChiffre("Total facturé", formaterArgentStats(comptees.reduce((s, f) => s + f.total, 0)), FACTURES_SOURCE ? labelSourceFacture(FACTURES_SOURCE) : "Toutes provenances", true),
+    carteChiffre("Factures", String(lignes.length), horsTotal ? `dont ${horsTotal} ${horsTotal > 1 ? "annulées" : "annulée"}, hors total` : ""),
   ]).join("");
   if (!lignes.length) {
     document.getElementById("factures-vide-texte").textContent = !toutes.length && FACTURES_ONGLET === "devis" ? "Aucun devis pour le moment. « Nouveau devis » en crée un, ou « Établir un devis » depuis une demande." : o.vide;

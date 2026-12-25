@@ -9,7 +9,7 @@ voir-aussi: facture-suivre
 
 ## Changer de semaine
 
-Les flèches changent de semaine ; [-Cette semaine] ou la touche {T} reviennent à la semaine en cours. Les chiffres en tête (« Total facturé », nombre de factures) suivent la semaine et les filtres.
+Les flèches changent de semaine ; [-Cette semaine] ou la touche {T} reviennent à la semaine en cours. Les chiffres en tête (« Total facturé », nombre de factures) suivent la semaine et les filtres. Une facture annulée reste dans la liste, sans compter dans le total.
 
 ## Filtrer
 

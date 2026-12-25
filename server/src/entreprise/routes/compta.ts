@@ -26,7 +26,7 @@ import { changerImage, lireImage, retirerOuNettoyer } from './apparence.js';
 import { storage } from '../../socle/storage.js';
 import { moduleActif } from '../../socle/site.js';
 import { paliersCommuns } from '../paie.js';
-import { ajouterArticleCatalogue, ajouterCategorieCatalogue, listeCategoriesCatalogue, renommerCategorieCatalogue, supprimerCategorieCatalogue, ordonnerCatalogue, classementFactures, contratsAvecSalon, CLE_RIB, devisExpire, lireRib, RIB_MAX, ribParDefaut, commanderDevis, envoyerFactureManuel, envoyerLienSignature, noterEnvoi, SalonRequis, factureSignable, infoLienSignature, listerCatalogue, refuserDevis, refuserDevisEnLigne, remettreDevisEnAttente, resumeSignature, signerFacture, transformerDevis, modifierArticleCatalogue, supprimerArticleCatalogue } from '../facture.js';
+import { ajouterArticleCatalogue, ajouterCategorieCatalogue, listeCategoriesCatalogue, renommerCategorieCatalogue, supprimerCategorieCatalogue, ordonnerCatalogue, classementFactures, contratsAvecSalon, facturesComptees, CLE_RIB, devisExpire, lireRib, RIB_MAX, ribParDefaut, commanderDevis, envoyerFactureManuel, envoyerLienSignature, noterEnvoi, SalonRequis, factureSignable, infoLienSignature, listerCatalogue, refuserDevis, refuserDevisEnLigne, remettreDevisEnAttente, resumeSignature, signerFacture, transformerDevis, modifierArticleCatalogue, supprimerArticleCatalogue } from '../facture.js';
 import { Refus, traiter } from '../refus.js';
 import { absente, permissionSi } from '../garde.js';
 import { permissionsInactives } from '../modules.js';
@@ -312,15 +312,18 @@ compta.get('/api/compta/factures', ...voirDocuments, async (req, res) => {
   // date de facture n'est pas reprise de l'originale), donc pas déductible des seules lignes déjà chargées
   const ids = factures.map(f => f.id);
   // planPaiementId : règlement en plusieurs fois (page Échéanciers) ; son statut suit alors les échéances
-  const [avoirs, plans, contexte, avecNoms] = await Promise.all([
+  // comptee : entre dans « Total facturé », selon la même règle que l'Accueil, les quotas et la DOT
+  const [avoirs, plans, contexte, avecNoms, comptees] = await Promise.all([
     ids.length ? prisma.facture.findMany({ where: { avoirDeId: { in: ids } }, select: { avoirDeId: true } }) : [],
     ids.length ? prisma.echeancier.findMany({ where: { factureId: { in: ids } }, select: { id: true, factureId: true } }) : [],
     contexteFactures(factures),
     avecAuteurs(factures),
+    facturesComptees().then(regle => prisma.facture.findMany({ where: { AND: [{ id: { in: ids } }, regle] }, select: { id: true } })),
   ]);
   const avoirsDe = new Set(avoirs.map(a => a.avoirDeId));
+  const compteesIds = new Set(comptees.map(f => f.id));
   const planDe = new Map(plans.map(p => [p.factureId, p.id]));
-  res.json({ ribParDefaut: ribParDefaut(), commission: tauxCommission() / 10, sansCommande: raisonSansCommande(), tronque: factures.length >= TAILLE, factures: avecNoms.map(f => ({ ...champsPage(f), avoirEmis: avoirsDe.has(f.id), planPaiementId: planDe.get(f.id) ?? null, ...contexte(f), signature: resumeSignature(f) })) });
+  res.json({ ribParDefaut: ribParDefaut(), commission: tauxCommission() / 10, sansCommande: raisonSansCommande(), tronque: factures.length >= TAILLE, factures: avecNoms.map(f => ({ ...champsPage(f), avoirEmis: avoirsDe.has(f.id), comptee: compteesIds.has(f.id), planPaiementId: planDe.get(f.id) ?? null, ...contexte(f), signature: resumeSignature(f) })) });
 });
 
 // onglet Réglages de la Facturation : le RIB proposé sur chaque nouvelle facture (aucune facture existante n'est modifiée)
