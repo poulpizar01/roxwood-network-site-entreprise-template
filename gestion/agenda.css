@@ -2,7 +2,6 @@
    sur téléphone, bandeau de la semaine et liste du jour. */
 
 .panneau-agenda {
-  --vis-perso: #d4b26a; --vis-patrons: var(--erreur); --vis-direction: #a99cf5; --vis-tous: var(--ok);
   --agenda-filet: rgba({{couleur_rvb}}, 0.09);
 }
 /* fonds teintés calculés d’avance (pas de color-mix : le navigateur de l’ordinateur en jeu est ancien) */

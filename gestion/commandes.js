@@ -148,7 +148,7 @@
       ? `<div class="cm-encadre"><p><b>${nFac(c)} · ${f.toLowerCase()}</b>${sansDiscord(c) ? 'Le client n’a pas de Discord : remettez-la-lui en jeu.' : c.salon ? 'Envoyée dans le salon du client.' : 'Le client n’a pas de salon : elle ne lui a pas été envoyée.'}</p>${voir(c.facture.id, 'Voir la facture')}</div>`
       : `<div class="cm-encadre"><p><b>Pas encore facturée</b>${c.origine === 'devis'
           ? `La facture reprend les articles${c.reduction ? ' et la réduction' : ''} du devis. ${sansDiscord(c) ? 'Le client n’a pas de Discord : remettez-la-lui en jeu.' : 'Elle part dans le salon du client.'}`
-          : sansDiscord(c) ? 'La facture reprend les articles. Le client n’a pas de Discord : remettez-la-lui en jeu (vue imprimable dans Facturation).' : 'La facture reprend les articles et part dans le salon du client.'}</p>${c.statut === 'annulee' || !facturer ? '' : '<button type="button" class="btn btn-or" data-facturer>Facturer</button>'}</div>`;
+          : sansDiscord(c) ? 'La facture reprend les articles. Le client n’a pas de Discord : ouvrez-la dans Facturation (« Aperçu »), puis montrez-la-lui en jeu en plein écran ou copiez l’image.' : 'La facture reprend les articles et part dans le salon du client.'}</p>${c.statut === 'annulee' || !facturer ? '' : '<button type="button" class="btn btn-or" data-facturer>Facturer</button>'}</div>`;
     const salon = c.salon ? echapper(salonNom(c)) : 'Aucun salon';
     const sansSalon = c.salon || sansDiscord(c) ? '' : `<div class="cm-encadre cm-sans-salon"><p>Le salon n’a pas pu s’ouvrir : le bot n’était pas relié, ou la catégorie n’est pas réglée (Paramètres → Discord).${agir ? ' Créez-le, ou indiquez ci-dessous celui à utiliser.' : ''}</p>${agir ? '<button type="button" class="btn btn-fantome" data-salon>Créer le salon</button>' : ''}</div>`;
     // le salon est celui du client (partagé avec ses demandes) : le changer ici vaut pour toutes ses commandes
@@ -351,7 +351,7 @@
       ${ajoutsHtml()}
       <div class="cm-edition-livraison" style="margin-top:16px">
         <div class="champ cm-edition-reception"><span class="label-champ" id="ed-reception-titre">Réception</span>
-          <div class="segment-mode" role="radiogroup" aria-labelledby="ed-reception-titre">${[['retrait', 'Retrait sur place'], ['livraison', 'Livraison']].map(([v, t]) => `<button type="button" class="segment-mode-bouton${b.reception === v ? ' actif' : ''}" role="radio" aria-checked="${b.reception === v}" data-reception="${v}">${t}</button>`).join('')}</div></div>
+          <div class="segment-mode" role="radiogroup" aria-labelledby="ed-reception-titre">${[['retrait', 'Retrait sur place'], ['livraison', 'Livraison']].map(([v, t]) => `<button type="button" class="segment-mode-bouton${b.reception === v ? ' actif' : ''}" role="radio" aria-checked="${b.reception === v}" tabindex="${b.reception === v ? 0 : -1}" data-reception="${v}">${t}</button>`).join('')}</div></div>
         ${b.reception === 'livraison' ? `<div class="champ"><label for="ed-frais">Frais de livraison</label><div class="champ-dollar"><input id="ed-frais" type="number" min="0" step="1" inputmode="numeric" value="${echapper(String(b.frais))}"></div></div>` : ''}
       </div>
       <p class="cm-edition-total"><span>Nouveau total</span><b id="ed-total">${dollars(totalBrouillon())}</b></p>
@@ -460,7 +460,7 @@
         <p class="champ-aide" style="margin:8px 0 0">Tout le catalogue, au prix et au poids du catalogue ; une ligne libre pour le reste (nom, prix et poids saisis). De 1 à 9 999 unités par ligne.</p>
       </section>
       <section class="cm-bloc"><h3>Réception</h3>
-        <div class="segment-mode" role="radiogroup" aria-label="Réception" style="margin:0 0 14px">${[['retrait', 'Retrait sur place'], ['livraison', 'Livraison']].map(([v, t]) => `<button type="button" class="segment-mode-bouton${neuf.reception === v ? ' actif' : ''}" role="radio" aria-checked="${neuf.reception === v}" data-reception="${v}">${t}</button>`).join('')}</div>
+        <div class="segment-mode" role="radiogroup" aria-label="Réception" style="margin:0 0 14px">${[['retrait', 'Retrait sur place'], ['livraison', 'Livraison']].map(([v, t]) => `<button type="button" class="segment-mode-bouton${neuf.reception === v ? ' actif' : ''}" role="radio" aria-checked="${neuf.reception === v}" tabindex="${neuf.reception === v ? 0 : -1}" data-reception="${v}">${t}</button>`).join('')}</div>
         <div class="champ" style="margin:0"><label for="nc-precision">Précision <small>facultatif</small></label><input id="nc-precision" maxlength="500" data-neuf="precision" placeholder="Ex. adresse de livraison, heure de passage" value="${echapper(neuf.precision)}">
           <p class="champ-aide">${livraison ? (R.fraisLivraison ? `Frais réglés dans Commandes → Réglages : ${dollars(R.fraisLivraison)}${R.livraisonOfferteDes !== null ? `, offerte dès ${dollars(R.livraisonOfferteDes)} d’articles` : ''}.` : 'Livraison offerte (Commandes → Réglages).') : 'Retrait sur place : toujours gratuit.'}</p></div>
       </section>
@@ -555,7 +555,7 @@
 
   // ---- réglages : R.mode enregistré, MODE_CHOISI à l'écran tant qu'on n'a pas enregistré ----
   function afficherMode() {
-    document.querySelectorAll('[data-mode]').forEach(b => { const actif = b.dataset.mode === MODE_CHOISI; b.classList.toggle('actif', actif); b.setAttribute('aria-checked', String(actif)); b.tabIndex = actif ? 0 : -1; });
+    document.querySelectorAll('[data-mode]').forEach(b => cocherRadio(b, b.dataset.mode === MODE_CHOISI));
     $('#cm-reglages-bot').classList.toggle('cache', MODE_CHOISI !== 'bot');
     $('#cm-reglages-site').classList.toggle('cache', MODE_CHOISI !== 'site');
     $('#cm-reglages-etat').textContent = MODE_CHOISI === R.mode ? `Enregistré : ${R.mode === 'bot' ? 'le bot Discord' : 'le site'}.` : 'Changement pas encore enregistré.';
@@ -590,12 +590,6 @@
         : '<p style="margin:0">La boutique du site rouvre aux clients, et les commandes reçues du bot ne créent plus de facture. Celles déjà reçues restent dans Facturation.</p>',
       versBot ? 'Passer sur le bot' : 'Passer sur le site', false, envoyer);
   }
-  // groupe radio : une seule tabulation, les flèches changent le choix
-  $('[role="radiogroup"]').addEventListener('keydown', e => {
-    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
-    e.preventDefault(); MODE_CHOISI = MODE_CHOISI === 'bot' ? 'site' : 'bot'; afficherMode(); $(`[data-mode="${MODE_CHOISI}"]`).focus();
-  });
-
   document.addEventListener('click', e => {
     const t = e.target.closest('[data-mode],[data-enregistrer-reglages],#t-corps [data-statut],[data-ouvrir],[data-fermer],[data-facturer],[data-annuler],[data-onglet],[data-rouvrir],[data-rembourser],[data-paiement],[data-salon],[data-modifier],[data-retirer],[data-reception],[data-ed-enregistrer],[data-ed-abandon],#t-note-ok,#t-salon-ok,#nouvelle-commande,[data-creer],[data-libre]');
     if (!t) { if (e.target.id === 'tiroir') fermer(); return; }

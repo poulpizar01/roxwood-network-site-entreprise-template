@@ -3,6 +3,7 @@
 // Commandes. « commandes-voir » : lecture ; « commandes » : traiter (suppose commandes-voir), facturer comprise ;
 // « commandes-parametrer » : onglet Réglages de Commandes (bot ou site, frais de livraison).
 import { Router, type Response } from 'express';
+import { config } from '../../socle/config.js';
 import { prisma } from '../../socle/db.js';
 import { peut } from '../../socle/droits.js';
 import { body, intParam, permission } from '../../socle/http.js';
@@ -52,7 +53,10 @@ for (const mini of [true, false]) {
 const limiteCommandes = limiter(60, 10, 'Trop de commandes envoyées, réessayez plus tard.');
 boutique.post('/api/boutique/commandes', limiteCommandes, traiter(async (req, res) => {
   const c = await creerCommande(body(req), identiteVerifiee(req));
-  res.status(201).json({ id: c.id });
+  // le lien « Ouvrir mon salon Discord » de l'écran de réussite : celui de la personne qui vient de commander (creerCommande
+  // a exigé son identité), même adresse que « Mes commandes » ; sans lui, la commande est quand même passée
+  const salon = (await prisma.salonClient.findUnique({ where: { discordId: c.discordId! } }).catch(() => null))?.salonId;
+  res.status(201).json({ id: c.id, salon: salon ? `https://discord.com/channels/${config.discord.guildId}/${salon}` : null });
 }));
 boutique.get('/api/boutique/moi', traiter(async (req, res) => { res.json(await espaceClient(identite(req))); }));
 boutique.post('/api/boutique/moi/commandes/:id/annuler', traiter(async (req, res) => { await annulerParClient(intParam(req, 'id'), identite(req)); res.json({ ok: true }); }));

@@ -31,9 +31,9 @@
   --accent-soft:rgba({{couleur_rvb}},.12);
   --on-accent:#fff;
   /* états (formulaires, badges, messages) */
-  --ok:#17703c;   /* thème sombre : ajouter --ok-texte, un vert éclairci pour le texte des pastilles (gestion.css) */
+  --ok:#166b39;   /* thème sombre : ajouter --ok-texte, un vert éclairci pour le texte des pastilles (gestion.css) */
   --alerte:#8a5200;
-  --erreur:#c62828;
+  --erreur:#b92525;
   --ok-soft:rgba(23,112,60,.12);
   --alerte-soft:rgba(138,82,0,.12);
   --erreur-soft:rgba(198,40,40,.1);

@@ -58,7 +58,7 @@ export type Entreprise = {
   // hors /api, seulement une route publique qui ne lit pas la session (accueil, sitemap.xml, images)
   routes: Router[];
   // Abonnements du bot, par type (`absence.updated`, `order.updated`, `monitoring.sale`, `custom`…) : chacun a sa
-  // propre clé secrète, enregistrée depuis la page Webhooks de la gestion (chiffrée en base, socle/webhooks-cle.ts) —
+  // propre clé secrète, enregistrée depuis la page Bot Discord de la gestion (chiffrée en base, socle/webhooks-cle.ts) —
   // la clé d'un type n'accepte jamais l'événement d'un autre type. libelle/description affichés dans l'onglet
   // Abonnements de cette page. Une erreur levée par traiter() → réponse 500, le bot réessaie plus tard ; un type reçu
   // sans abonnement configuré (ou avec une clé qui ne correspond pas) est refusé avant d'atteindre traiter().

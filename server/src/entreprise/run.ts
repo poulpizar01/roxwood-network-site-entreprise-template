@@ -11,11 +11,10 @@ import { prisma } from '../socle/db.js';
 import { gradeDe, tousLesGrades } from '../socle/droits.js';
 import { nomComplet } from './rh.js';
 import { normaliser } from './services-duty.js';
-import { debutSemaineParis, finSemaineParis, instantLogBot, jourDeSemaineParis } from './texte.js';
+import { debutSemaineParis, finSemaineParis, instantLogBot, jourDeSemaineParis, texteBorne as texte } from './texte.js';
 import { objectifEquipe, produitDeLItem, produitsRun, resumeVentes, runsComptes, verrouProduits } from './ventes.js';
 import { semaineDe, verrouSemaine } from './verrou-semaine.js';
 
-const texte = (v: unknown, max: number) => String(v ?? '').trim().slice(0, max);
 const entier = (v: unknown): number => { const n = Math.round(Number(v)); return Number.isFinite(n) ? n : 0; };
 
 // « Prénom Nom » d'une seule fiche active (accents et casse ignorés) ; deux homonymes ne créditent personne
@@ -70,7 +69,8 @@ export async function recevoirRun(e: EvenementBot): Promise<void> {
   // rejeu : ignorée et journalisée, sans erreur (le bot ne doit pas réessayer).
   const log = typeof p.logTimestamp === 'string' ? new Date(p.logTimestamp) : null;
   if (!log || Number.isNaN(log.getTime())) { console.warn('[run] événement monitoring.sale ignoré : logTimestamp absent ou illisible'); return; }
-  const { idBot, anciens } = clesRun(p, e.sentAt, log, discordId);
+  // empreinte : l'ID tel qu'avant `texteBorne`, pour que les logs déjà reçus gardent leur clé à l'octet près
+  const { idBot, anciens } = clesRun(p, e.sentAt, log, String(p.playerDiscord ?? '').trim().slice(0, 22));
   for (const ancien of anciens) if (await prisma.run.findUnique({ where: { idBot: ancien }, select: { id: true } })) return;
   const creeLe = instantLogBot(p, e.sentAt);
   // semaine verrouillée par la DOT : la vente est abandonnée, ni ajoutée à cette semaine ni déplacée dans une autre

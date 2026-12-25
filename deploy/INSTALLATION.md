@@ -64,7 +64,7 @@ Discord ne laisse un bot accorder dans un salon que les droits qu'il a lui-même
 
 Ordre commun (super-admin, grades, employés) : [`server/README.md`](../server/README.md), « Première connexion ». Puis, propre à ce site :
 1. *À compléter : réglages de Gestion → Paramètres, onglet par onglet.*
-2. *À compléter : abonnements aux webhooks du bot, s'il y en a (Gestion → Webhooks → Abonnements).*
+2. *À compléter : abonnements aux webhooks du bot, s'il y en a (Gestion → Bot Discord → Abonnements).*
 3. **Stock des coffres** (module `stock`, bot 1.2.0 ou plus récent), dans cet ordre :
    1. dans le panneau « Monitoring » du bot, régler le salon commun des coffres de l'entreprise, puis ajouter un salon par coffre supplémentaire (jamais deux coffres dans le même) ;
    2. Gestion → Bot Discord → **Coffres** → **Configurer** : créer l'abonnement `monitoring.storage` et coller sa clé. Rien d'antérieur à l'abonnement n'est envoyé ;
@@ -99,7 +99,7 @@ Ordre commun (super-admin, grades, employés) : [`server/README.md`](../server/R
 ## 7. Liste de contrôle
 
 - [ ] Liste commune de [`server/README.md`](../server/README.md) cochée
-- [ ] Adresses de retour Discord déclarées (section 3)
+- [ ] Adresse de retour Discord déclarée (section 3)
 - [ ] Bot invité avec les droits de la section 3, et autorisé sur les catégories et salons utilisés
 - [ ] Ordinateur en jeu : `BASE_URL` sous `*.fbfa.fr`, scope `discord`, `/auth/folkos` déclaré (si utilisé)
 - [ ] Réglages et abonnements de la section 5 faits

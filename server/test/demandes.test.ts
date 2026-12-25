@@ -3,11 +3,14 @@
 // droits copiés de la catégorie pour le salon. Base réelle, lignes « zz-test » retirées à la fin.
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
+import type { AddressInfo } from 'node:net';
+import express from 'express';
 import '../src/entreprise/index.js';   // d'abord : charge les routes dans l'ordre voulu (sinon dépendance circulaire)
 import { prisma } from '../src/socle/db.js';
 import {
   changerStatutDemande, convertirEnContrat, creerDemande, lireChampsDemande, listerDemandes, modifierSalonDemande, statutDemandeValide, supprimerDemande,
 } from '../src/entreprise/demandes.js';
+import { demandes as routes } from '../src/entreprise/routes/demandes.js';
 import { construireOverwritesSalon } from '../src/entreprise/salon-dossier.js';
 
 const DISCORD = '900000000000000902';
@@ -97,4 +100,22 @@ test('suppression : définitive, introuvable ensuite ; le contrat né de la dema
   await supprimerDemande(d.id);
   assert.equal(await prisma.demande.findUnique({ where: { id: d.id } }), null);
   await assert.rejects(supprimerDemande(d.id), (e: { status?: number }) => e.status === 404);
+});
+
+test('GET /api/demandes/:id : garde « demandes-voir », champs du formulaire seulement', async () => {
+  const d = await prisma.demande.create({ data: { type: 'devis', nom: 'zz-test Carole', entrepriseNom: 'zz-test SARL', discordId: DISCORD, pseudoDiscord: 'p', message: 'm' } });
+  const compte = await prisma.compte.create({ data: { discordId: '900000000000000922', pseudo: 'zz-test-lecteur', statut: 'valide', proprietaire: true } });
+  const app = express();
+  app.use((req, _res, next) => { (req as unknown as { session: unknown }).session = { compteId: req.get('x-connecte') ? compte.id : undefined }; next(); });
+  app.use(routes);
+  const srv = app.listen(0);
+  const lire = (chemin: string, connecte = true) => fetch(`http://127.0.0.1:${(srv.address() as AddressInfo).port}${chemin}`, { headers: connecte ? { 'x-connecte': '1' } : {} });
+  try {
+    assert.equal((await lire(`/api/demandes/${d.id}`, false)).status, 401);
+    assert.deepEqual(await (await lire(`/api/demandes/${d.id}`)).json(), { id: d.id, nom: 'zz-test Carole', entrepriseNom: 'zz-test SARL' });
+    assert.equal((await lire('/api/demandes/2000000000')).status, 404);
+  } finally {
+    srv.close();
+    await prisma.compte.delete({ where: { id: compte.id } });
+  }
 });

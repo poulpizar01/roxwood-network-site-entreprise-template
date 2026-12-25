@@ -413,9 +413,23 @@ function piegerFocus(fond, premier) {
   document.addEventListener('keydown', clavier, true);
   fond.addEventListener('click', e => { if (e.target === fond) fermer(); });
   verrouillerDefilement(true);
-  (premier || fond.querySelector('button, a[href], input'))?.focus();
+  // un élément masqué ne prend pas le focus (« Revenir à la liste » du tiroir d'aide) : le premier qui se voit
+  (premier || [...fond.querySelectorAll('button, a[href], input')].find(el => !el.disabled && el.offsetParent))?.focus();
   return fermer;
 }
+
+// groupe radio : une seule tabulation (l'élément coché), les flèches changent le choix
+function cocherRadio(b, actif) { b.classList.toggle("actif", actif); b.setAttribute("aria-checked", String(actif)); b.tabIndex = actif ? 0 : -1; }
+document.addEventListener("keydown", e => {
+  const radio = e.target.closest?.('[role="radio"]'), sens = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+  if (!radio || !sens || e.altKey || e.ctrlKey || e.metaKey) return;
+  const tous = [...radio.closest('[role="radiogroup"]').querySelectorAll('[role="radio"]:not(:disabled)')];
+  const cible = tous[(tous.indexOf(radio) + sens + tous.length) % tous.length];
+  e.preventDefault();
+  cible.focus();
+  cible.click();
+  if (cible.isConnected) cible.focus();   // « Autre date » envoie au champ de date : les flèches restent dans le groupe
+});
 
 function normaliserRecherche(v) { return v.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
 
@@ -556,11 +570,17 @@ function ouvrirPaletteAide(pagesVisibles) {
         const trouve = q ? articles.find(a => a.rubrique === l.cle && a.extrait) : null;
         return { groupe: 'Aller à', type: 'page', cle: l.cle, titre: l.label, href: l.href, icone: l.icone, detailHtml: trouve ? marquer(trouve.extrait, q) : '' };
       });
+    // à côté de la rubrique : les étapes si le titre suffit, sinon l'extrait ; rien du tout à 0 étape
+    const detail = a => {
+      const n = (a.etapes || []).length;
+      if (a.extrait && !normaliserRecherche(a.titre).includes(q2)) return ` · ${marquer(a.extrait, q)}`;
+      return n ? ` · ${n} étape${n > 1 ? 's' : ''}` : '';
+    };
     const aide = articles.map(a => ({
       groupe: 'Aide', type: a.type, slug: a.slug, rubrique: a.rubrique, titre: a.titre, extrait: a.extrait || '', etapes: a.etapes || [], reperes: a.reperes || [],
       icone: a.type === 'faq' ? 'aide' : 'doc',
       detailHtml: a.type === 'faq' ? 'Question fréquente'
-        : `${echapper(libelleRubrique(a.rubrique))} · ${normaliserRecherche(a.titre).includes(q2) || !a.extrait ? `${(a.etapes || []).length} étape${(a.etapes || []).length > 1 ? 's' : ''}` : marquer(a.extrait, q)}`,
+        : echapper(libelleRubrique(a.rubrique)) + detail(a),
     })).sort((x, y) => (x.type === 'faq') - (y.type === 'faq'));
     resultats = [...pages, ...aide];
     index = resultats.length ? Math.max(0, resultats.findIndex(r => r.type !== 'page')) : -1;
@@ -570,7 +590,7 @@ function ouvrirPaletteAide(pagesVisibles) {
   fond.addEventListener('keydown', e => {
     if (e.key === 'ArrowDown') { e.preventDefault(); index = Math.min(index + 1, resultats.length - 1); dessiner(champ.value.trim()); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); index = Math.max(index - 1, 0); dessiner(champ.value.trim()); }
-    else if (e.key === 'Enter') { e.preventDefault(); choisir(index); }
+    else if (e.key === 'Enter' && e.target === champ) { e.preventDefault(); choisir(index); }   // ailleurs : Entrée active l'élément focalisé
   });
   relire();
 }
@@ -694,9 +714,9 @@ window.gestion = {
 
   // Tri de colonne pour un tableau ou une liste en grille, réinitialisable sans recharger la page : un premier clic
   // sur une colonne trie en croissant, un second en décroissant, un troisième revient à l'ordre d'origine (aucun
-  // tri). defaut (facultatif) ne sert qu'au premier affichage, avant tout clic ; il n'intervient plus ensuite — y
-  // revenir au 3e clic semblait pratique, mais bloquait le cycle en boucle sur sa propre colonne quand defaut
-  // trie en décroissant (l'état « déjà au point de départ » se confondait avec l'état « à réinitialiser »).
+  // tri). defaut (facultatif) ne sert qu'au premier affichage, avant tout clic ; il n'intervient plus ensuite :
+  // y revenir au 3e clic bloquerait le cycle sur sa propre colonne quand defaut trie en décroissant
+  // (« déjà au point de départ » se confondrait avec « à réinitialiser »).
   // comparateurs : { cle: (a, b) => nombre }.
   creerTri(comparateurs, defaut = null) {
     let etat = defaut ? { ...defaut } : null;
@@ -871,7 +891,7 @@ window.gestion = {
     evitement.href = `#${main.id}`;
     evitement.textContent = 'Aller au contenu';
     document.body.prepend(evitement);
-    document.body.classList.add('page-agents', 'admin-connecte');
+    document.body.classList.add('page-gestion', 'admin-connecte');
     // la mise en page (hauteur, flex) du menu dépend de .admin-connecte : centrer avant cette classe donnerait un
     // menu à hauteur nulle (rien à faire), d'où ce centrage juste après
     if (memo) centrerActif(barre.querySelector('.admin-nav'));
@@ -1234,8 +1254,8 @@ function fermerSelectOuvert() {
     SELECT_OUVERT = null;
   }
   // aucune liste flottante ne reste affichée sans être « le menu ouvert » (sinon elle reste plantée dans la page)
-  document.querySelectorAll('.d8-select-flottant:not(.cache)').forEach(el => el.classList.add('cache'));
-  document.querySelectorAll('.d8-select-enveloppe.ouvert').forEach(el => el.classList.remove('ouvert'));
+  document.querySelectorAll('.select-flottant:not(.cache)').forEach(el => el.classList.add('cache'));
+  document.querySelectorAll('.select-enveloppe.ouvert').forEach(el => el.classList.remove('ouvert'));
 }
 document.addEventListener('mousedown', ev => {
   if (SELECT_OUVERT && !SELECT_OUVERT.flottant.contains(ev.target) && ev.target !== SELECT_OUVERT.select) fermerSelectOuvert();
@@ -1257,18 +1277,18 @@ addEventListener('scroll', ev => { if (SELECT_OUVERT && SELECT_OUVERT.flottant.c
 function ameliorerSelect(select, pastille, portee, rechercher) {
   if (!select || select.dataset.ameliore) return;
   select.dataset.ameliore = '1';
-  // un <select> réhabillé (remplirSelect) garde son élément : les écouteurs d'avant partent, sinon l'ancien ouvre et le nouveau referme
-  select.d8Ecouteurs?.abort();
-  const { signal } = select.d8Ecouteurs = new AbortController();
+  // un <select> réhabillé (remplirSelect) garde son élément : les écouteurs de l'habillage précédent partent, sinon l'un ouvre et l'autre referme
+  select.ecouteursHabillage?.abort();
+  const { signal } = select.ecouteursHabillage = new AbortController();
   const enveloppe = document.createElement('span');
-  enveloppe.className = 'd8-select-enveloppe';
+  enveloppe.className = 'select-enveloppe';
   select.parentNode.insertBefore(enveloppe, select);
   enveloppe.appendChild(select);
   let pastilleCourante = null;
   if (pastille) {
     enveloppe.classList.add('avec-pastille');
     pastilleCourante = document.createElement('span');
-    pastilleCourante.className = 'd8-select-pastille-courante';
+    pastilleCourante.className = 'select-pastille-courante';
     pastilleCourante.setAttribute('aria-hidden', 'true');
     enveloppe.appendChild(pastilleCourante);
     const majPastille = () => { pastilleCourante.style.background = pastille(select.value); };
@@ -1276,23 +1296,23 @@ function ameliorerSelect(select, pastille, portee, rechercher) {
     select.addEventListener('change', majPastille, { signal });
   }
   const flottant = document.createElement('div');
-  flottant.className = 'd8-select-flottant cache';
+  flottant.className = 'select-flottant cache';
   if (portee) flottant.dataset.portee = portee;
   document.body.appendChild(flottant);
 
   // zone des options (chemin commun recherche/pas recherche) : seule elle se redessine à la frappe, pour que le champ
   // de recherche garde le focus et le curseur (un flottant.innerHTML entier l'aurait redétruit à chaque lettre)
   const zoneOptions = document.createElement('div');
-  zoneOptions.className = 'd8-select-options';
+  zoneOptions.className = 'select-options';
   let champRecherche = null;
   if (rechercher) {
     champRecherche = document.createElement('input');
     champRecherche.type = 'text';
-    champRecherche.className = 'd8-select-recherche-champ';
+    champRecherche.className = 'select-recherche-champ';
     champRecherche.placeholder = 'Rechercher…';
     champRecherche.setAttribute('aria-label', 'Rechercher dans la liste');
     const enveloppeRecherche = document.createElement('div');
-    enveloppeRecherche.className = 'd8-select-recherche';
+    enveloppeRecherche.className = 'select-recherche';
     enveloppeRecherche.appendChild(champRecherche);
     flottant.append(enveloppeRecherche, zoneOptions);
   } else {
@@ -1305,10 +1325,10 @@ function ameliorerSelect(select, pastille, portee, rechercher) {
     const f = simple(filtre.trim());
     const options = Array.from(select.options).filter(o => !f || simple(o.textContent).includes(f));
     zoneOptions.innerHTML = options.length ? options.map(o => `
-      <div class="d8-select-option ${o.value === select.value ? 'selectionnee' : ''}${o.disabled ? ' desactivee' : ''}" data-valeur="${echapper(o.value)}"${o.disabled ? ' aria-disabled="true"' : ''}>
-        ${pastille ? `<span class="d8-select-pastille" style="background:${pastille(o.value)};"></span>` : ''}
+      <div class="select-option ${o.value === select.value ? 'selectionnee' : ''}${o.disabled ? ' desactivee' : ''}" data-valeur="${echapper(o.value)}"${o.disabled ? ' aria-disabled="true"' : ''}>
+        ${pastille ? `<span class="select-pastille" style="background:${pastille(o.value)};"></span>` : ''}
         <span>${echapper(o.textContent)}</span>
-      </div>`).join('') : '<p class="d8-select-vide">Aucun résultat.</p>';
+      </div>`).join('') : '<p class="select-vide">Aucun résultat.</p>';
     zoneOptions.querySelectorAll('[data-valeur]').forEach(el => {
       el.addEventListener('mousedown', ev => {
         ev.preventDefault();
@@ -1375,7 +1395,7 @@ function ameliorerSelect(select, pastille, portee, rechercher) {
 // à appeler avant de recréer des <select> habillés : retire les listes flottantes de l'affichage précédent
 function nettoyerSelectsPortee(portee) {
   if (SELECT_OUVERT?.flottant.dataset.portee === portee) fermerSelectOuvert();   // sinon une liste retirée resterait « ouverte »
-  document.querySelectorAll(`.d8-select-flottant[data-portee="${portee}"]`).forEach(el => el.remove());
+  document.querySelectorAll(`.select-flottant[data-portee="${portee}"]`).forEach(el => el.remove());
 }
 
 // ---- remplir et habiller un <select> ----
@@ -1391,7 +1411,7 @@ function remplirSelect(select, options, { placeholder, pastille, rechercher } = 
   nettoyerSelectsPortee(select.id);
   // un appel précédent a enveloppé le <select> (ameliorerSelect) : le ressortir avant de l'habiller à nouveau,
   // sinon chaque repeuplage imbrique une enveloppe de plus dans la précédente, jamais retirée
-  const enveloppe = select.closest('.d8-select-enveloppe');
+  const enveloppe = select.closest('.select-enveloppe');
   if (enveloppe) enveloppe.replaceWith(select);
   delete select.dataset.ameliore;
   select.innerHTML = (placeholder !== undefined ? `<option value="">${echapper(placeholder)}</option>` : '')

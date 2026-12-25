@@ -16,10 +16,10 @@
   <script src="/gestion/gestion.js"></script>
   <title>Facturation — {{nom}}</title>
 </head>
-<body class="page-agents">
-  <!-- GESTION — factures (permission « factures ») : toutes les factures (reçues du bot ou saisies à la main), quel
-       que soit leur provenance, avec le détail d'origine et le téléchargement d'une facture. Serveur :
-       entreprise/routes/compta.ts (/api/compta/factures). -->
+<body class="page-gestion">
+  <!-- GESTION — factures, devis et catalogue (l'une des permissions « factures-voir », « devis-voir », « catalogue ») : toutes les
+       factures (reçues du bot ou saisies à la main), quelle que soit leur provenance, avec le détail d'origine et l'aperçu en
+       image d'une facture. Serveur : entreprise/routes/compta.ts (/api/compta/factures). -->
   <main class="admin-contenu">
     <div class="entete-admin">
       <div>
@@ -218,9 +218,9 @@
             </div>
           </section>
           <section class="service-fiche-bloc catalogue-options" data-boutique>
-            <label class="grade-permission"><span class="d8-switch"><input type="checkbox" id="prestation-boutique"><span class="d8-switch-piste"></span></span>
+            <label class="grade-permission"><span class="switch"><input type="checkbox" id="prestation-boutique"><span class="switch-piste"></span></span>
               <span><strong>Vendu sur la boutique</strong><small>Affiché sur la boutique du site, dans l’ordre du catalogue. Éteint : la prestation ne sert qu’aux factures.</small></span></label>
-            <label class="grade-permission" id="prestation-ligne-dispo"><span class="d8-switch"><input type="checkbox" id="prestation-disponible"><span class="d8-switch-piste"></span></span>
+            <label class="grade-permission" id="prestation-ligne-dispo"><span class="switch"><input type="checkbox" id="prestation-disponible"><span class="switch-piste"></span></span>
               <span><strong>Disponible</strong><small>Éteint : l’article reste affiché, grisé, sans bouton « Ajouter ».</small></span></label>
           </section>
         </div>

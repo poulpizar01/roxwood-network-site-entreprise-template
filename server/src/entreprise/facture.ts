@@ -23,10 +23,9 @@ import { nomComplet } from './rh.js';
 import { salonIntrouvable } from './salon-discord.js';
 import { annoncerCommande, clientDeDetails, creerCommandeDepuisDevis, lignesDeDevis, numeroCommande, raisonSansCommande, suiteAccord } from './boutique.js';
 import { salonClient } from './salon-dossier.js';
-import { debutSemaineParis, finSemaineParis, instantEvenement, instantLogBot, instantParis, jourDeSemaineParis, jourParis } from './texte.js';
+import { debutSemaineParis, finSemaineParis, instantEvenement, instantLogBot, instantParis, jourDeSemaineParis, jourParis, texteBorne as texte } from './texte.js';
 import { exigerSemainesOuvertes, semaineDe, verrouSemaine } from './verrou-semaine.js';
 
-const texte = (v: unknown, max: number) => String(v ?? '').trim().slice(0, max);
 const entier = (v: unknown): number => { const n = Math.round(Number(v)); return Number.isFinite(n) ? n : 0; };
 // taux de taxe d'un paiement en jeu : décimal (7,5 %), gardé à deux chiffres après la virgule
 const taux = (v: unknown): number => { const n = Math.round(Number(v) * 100) / 100; return Number.isFinite(n) ? n : 0; };
@@ -103,6 +102,18 @@ export async function posterAvecDocument(f: Facture, poster: (image?: ImageJoint
     console.error(`[facture] ${f.numeroFacture || f.id} : ${e.message} Message envoyé sans l’image.`);
     await poster();
     await noterEnvoi(f.id, `${SANS_IMAGE} ${e.message}`);
+  }
+}
+
+// limite de débit Discord (429) : rien n'a été posté, l'envoi repart après le délai demandé, deux fois au plus (comme
+// socle/synchro-discord.ts). Pour les envois de la tâche seulement : une page n'attend pas.
+export async function apresLimite<T>(envoi: () => Promise<T>, attendre = (ms: number): Promise<unknown> => new Promise(r => setTimeout(r, ms))): Promise<T> {
+  for (let essai = 0; ; essai++) {
+    try { return await envoi(); }
+    catch (e) {
+      if (!(e instanceof ErreurDiscord) || e.statut !== 429 || essai >= 2 || e.reessayerApres > 30) throw e;
+      await attendre((e.reessayerApres + 1) * 1000);
+    }
   }
 }
 
@@ -257,7 +268,7 @@ export async function envoyerLienSignature(factureId: number, salonManuel = '', 
     ? `Devis ${numero} — merci de le relire et de donner votre accord, ou de le refuser, en ligne (connexion Discord, lien valable ${f.dateEcheance ? `jusqu’au ${jourFr(f.dateEcheance)}` : '7 jours'}) : ${lien}`
     : `${annonce ? `${annonce} Merci` : `Facture ${numero} — merci`} de la relire et de confirmer votre lecture en ligne (connexion Discord, lien valable 7 jours) : ${lien}`;
   try {
-    if (annonce) await posterAvecDocument(f, image => posterDocument(f, salonManuel, content, 'le lien', image));
+    if (annonce) await posterAvecDocument(f, image => apresLimite(() => posterDocument(f, salonManuel, content, 'le lien', image)));
     else await posterDocument(f, salonManuel, content, 'le lien');
   }
   catch (e) {
@@ -274,7 +285,11 @@ async function factureDuJeton(jeton: string) {
   return f;
 }
 // `id` : le numéro affiché quand le devis n'en a pas (la copie figée, elle, ne le garde pas)
-export async function infoLienSignature(jeton: string) { const f = await factureDuJeton(jeton); return { ...champsDocument(f), id: f.id }; }
+export async function infoLienSignature(jeton: string) {
+  const f = await factureDuJeton(jeton);
+  const { statutPaiement: _s, source: _o, ...document } = champsDocument(f);   // non affichés par la page : ne partent pas
+  return { ...document, id: f.id };
+}
 
 // client pour qui le devis a été établi : choisi à la saisie, sinon l'auteur de la demande ; null : nom seul. Toute personne qui a
 // le lien peut répondre (un salon se partage à plusieurs), mais la commande qui en naît reste à lui.
@@ -627,7 +642,8 @@ export async function recevoirFactureMonitoring(e: EvenementBot): Promise<void> 
   // identifie le log. Absent ou illisible : ignoré sans erreur (le bot ne réessaie pas) plutôt que de risquer un doublon.
   const log = typeof p.logTimestamp === 'string' ? new Date(p.logTimestamp) : null;
   if (!log || Number.isNaN(log.getTime())) { console.warn('[facture] événement monitoring.invoice ignoré : logTimestamp absent ou illisible'); return; }
-  const { idBot, anciens } = clesFacture(p, e.sentAt, log, discordId, montant);
+  // empreinte : l'ID tel qu'avant `texteBorne`, pour que les logs déjà reçus gardent leur clé à l'octet près
+  const { idBot, anciens } = clesFacture(p, e.sentAt, log, String(p.playerDiscord ?? '').trim().slice(0, 22), montant);
   for (const ancien of anciens) if (await prisma.facture.findUnique({ where: { idBot: ancien }, select: { id: true } })) return;
   const dateFacture = instantLogBot(p, e.sentAt);
   // semaine verrouillée par la DOT : paiement abandonné, ni ajouté à cette semaine ni déplacé dans une autre ; contrôle

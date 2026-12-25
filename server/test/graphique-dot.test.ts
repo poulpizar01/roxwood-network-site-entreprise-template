@@ -2,7 +2,7 @@
 // provisoire ne tire pas les moyennes. De l'argent du jeu affiché : une erreur ici ne se voit pas à l'écran.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pointGraphique, reperesGraphique, type ResumeSemaine } from '../src/entreprise/stats/graphique-dot.js';
+import { pointGraphique, reperesGraphique, semainesGraphique, type ResumeSemaine } from '../src/entreprise/stats/graphique-dot.js';
 
 const resume = (o: Partial<ResumeSemaine> = {}): ResumeSemaine => ({ caBrut: 100000, depenseDeductible: 40000, montantImpots: 10000, montantPrimes: 5000, retraits: 15000, beneficeNet: 30000, ...o });
 
@@ -39,4 +39,11 @@ test('repères : aucune semaine déclarée, rien d’inventé', () => {
   const r = reperesGraphique([pointGraphique('2026-11-16', resume(), true)]);
   assert.equal(r.semainesDeclarees, 0);
   assert.deepEqual([r.caMoyen, r.impotTotal, r.tauxEffectif, r.netMoyen], [null, null, null, null]);
+});
+
+test('les 12 semaines restent des lundis de part et d’autre du changement d’heure', () => {
+  const s = semainesGraphique('2026-04-20');
+  assert.equal(s.length, 12);
+  assert.deepEqual([s[0], s[11]], ['2026-02-02', '2026-04-20']);
+  assert.ok(s.every(j => new Date(`${j}T00:00:00Z`).getUTCDay() === 1), s.join());
 });

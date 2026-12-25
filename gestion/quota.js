@@ -10,17 +10,10 @@ const $run = id => document.getElementById(id);
 const formaterMontant = n => `${Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} $`;
 let EMPLOYES_RUN = [], EMPLOYES_FACTURE = [], MOI_ID_RUN = null, RUN = null;
 let AVEC_FACTURES = true;   // module « facturation » (site.json) : sans lui, le run seul
-// tickets des tombolas d'employés (module « tombola ») : la place prise la dernière fois est réservée, la page ne saute pas
-const HAUTEUR_TOMBOLAS = 'quota.tombolas';
-$run('quota-tombolas').style.minHeight = sessionStorage.getItem(HAUTEUR_TOMBOLAS) || '';
-
+// tickets des tombolas d'employés (module « tombola »)
 async function chargerTombolas(actif) {
-  const zone = $run('quota-tombolas');
   // un échec ici ne doit pas masquer le quota : la zone reste vide
-  const html = actif ? await socle.api('/api/tombolas/quota').then(r => r.html).catch(() => '') : '';
-  zone.innerHTML = html;
-  zone.style.minHeight = '';
-  sessionStorage.setItem(HAUTEUR_TOMBOLAS, html ? `${zone.offsetHeight}px` : '');
+  $run('quota-tombolas').innerHTML = actif ? await socle.api('/api/tombolas/quota').then(r => r.html).catch(() => '') : '';
 }
 
 // ---- tri des deux tableaux (Personne, Grade, Progression = part du quota déjà atteinte) ----
@@ -334,6 +327,9 @@ if (new URLSearchParams(location.search).get('onglet') === 'facture') document.q
 majNavSemaine();
 gestion.coque('quota').then(moi => {
   AVEC_FACTURES = !moi.modules || moi.modules.includes('facturation');
-  chargerTombolas(!moi.modules || moi.modules.includes('tombola'));
-  chargerRun();
+  // les deux attrapent leurs erreurs : la page s'affiche même si l'une échoue
+  Promise.all([chargerTombolas(!moi.modules || moi.modules.includes('tombola')), chargerRun()]).finally(() => {
+    $run('quota-attente').remove();
+    $run('quota-contenu').classList.remove('cache');
+  });
 });

@@ -3,6 +3,12 @@
 // pas à l'écran.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import type { AddressInfo } from 'node:net';
+import express from 'express';
+import '../src/entreprise/index.js';   // d'abord : charge les routes dans l'ordre voulu (sinon dépendance circulaire)
+import { prisma } from '../src/socle/db.js';
+import { valeurCookieIdentite } from '../src/socle/routes/discord-leger.js';
+import { boutique as routes } from '../src/entreprise/routes/boutique.js';
 import { creerCommandeDepuisDevis, detailsClient, calculerCommande, etapesClient, fraisLivraison, lignesModifiees, memeSaisie, messageCommande, pseudoClient, reductionProportionnelle } from '../src/entreprise/boutique.js';
 
 const CATALOGUE = [
@@ -142,4 +148,31 @@ test('devis → commande : aucun frais de livraison en retrait, ceux du devis si
   assert.deepEqual(await creer('retrait'), ['retrait', 0, 900]);
   assert.deepEqual(await creer('livraison'), ['livraison', 200, 1100]);
   assert.deepEqual(await creer(), ['livraison', 200, 1100]);   // accord en ligne : la réception suit le devis
+});
+
+test('commander : 401 sans identité Discord ; avec, la réponse porte le salon de la personne', async () => {
+  const id = '900000000000000932';
+  const article = await prisma.catalogueFacture.create({ data: { nom: 'zz-test salon', prix: 10, enBoutique: true } });
+  await prisma.salonClient.create({ data: { discordId: id, salonId: '999999999999999932' } });
+  const app = express();
+  app.use(express.json());
+  app.use(routes);
+  const srv = app.listen(0);
+  const commander = (cookie = '') => fetch(`http://127.0.0.1:${(srv.address() as AddressInfo).port}/api/boutique/commandes`, {
+    method: 'POST', headers: { 'content-type': 'application/json', cookie },
+    body: JSON.stringify({ nom: 'zz-test', idUnique: 'zz-test', reception: 'retrait', lignes: [{ id: article.id, quantite: 1 }] }),
+  });
+  try {
+    assert.equal((await commander()).status, 401);
+    const r = await commander(`discord_leger=${encodeURIComponent(valeurCookieIdentite(id, 'zz-test'))}`);
+    assert.equal(r.status, 201);
+    // l'identifiant du salon peut être remplacé par la tâche de fond (salon disparu) : seule l'adresse est vérifiée
+    assert.match((await r.json() as { salon: string }).salon, /^https:\/\/discord\.com\/channels\/\d*\/\d+$/);
+  } finally {
+    srv.close();
+    await prisma.commande.deleteMany({ where: { discordId: id } });
+    await prisma.salonClient.deleteMany({ where: { discordId: id } });
+    await prisma.catalogueFacture.delete({ where: { id: article.id } });
+    await prisma.$disconnect();
+  }
 });

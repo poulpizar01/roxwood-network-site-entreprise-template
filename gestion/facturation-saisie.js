@@ -164,7 +164,7 @@ function ndPlusJours(iso, n) {
 function ndValidite() {
   const autre = ND_VALIDITE === "autre", detail = !ND_DEVIS || ND_DETAIL;
   nd("nd-validite").classList.toggle("cache", !ND_DEVIS);
-  document.querySelectorAll("[data-nd-jours]").forEach(b => { const actif = b.dataset.ndJours === ND_VALIDITE; b.classList.toggle("actif", actif); b.setAttribute("aria-checked", String(actif)); });
+  document.querySelectorAll("[data-nd-jours]").forEach(b => cocherRadio(b, b.dataset.ndJours === ND_VALIDITE));
   nd("nd-champ-date").classList.toggle("cache", !detail);
   nd("nd-champ-numero").classList.toggle("cache", !detail);
   nd("nd-champ-echeance").classList.toggle("cache", ND_DEVIS && !autre);
@@ -252,6 +252,8 @@ function corpsSaisie() {
   if (!client) return refuser("Indiquez le client : choisissez-le dans la liste ou tapez son nom.", nd("nd-client-recherche"));
   const articles = ndArticles().filter(a => a.quantity > 0);
   if (articles.some(a => Number.isNaN(a.weightGrams))) return refuser("Indiquez les poids en kg, au gramme près (par exemple 0,75), ou laissez la case vide.");
+  const maxLignes = ND_DEVIS ? 50 : 100;   // mêmes plafonds que le serveur (routes/compta.ts)
+  if (articles.length > maxLignes) return refuser(`${maxLignes} lignes au plus par ${ND_DEVIS ? "devis" : "facture"} : regroupez des articles.`, nd("nd-article"));
   if (!articles.length && !(Number(nd("facture-livraison").value) > 0)) return refuser("Ajoutez au moins un article avec le champ de recherche.", nd("nd-article"));
   if (ND_DEVIS && ND_VALIDITE === "autre" && !nd("facture-echeance").value) return refuser("Choisissez la date de fin de validité, au format jj/mm/aaaa.", nd("facture-echeance"));
   const echeance = !ND_DEVIS || ND_VALIDITE === "autre" ? nd("facture-echeance").value : ND_VALIDITE === "0" ? "" : ndPlusJours(date, Number(ND_VALIDITE));

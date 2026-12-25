@@ -42,7 +42,7 @@
 .contenu-tete p { margin: 2px 0 0; font-size: var(--fs-3); color: var(--text-muted); }
 .contenu-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .choix-coffre { display: none; margin-bottom: 16px; }
-.choix-coffre .d8-select-enveloppe { width: 100%; max-width: none; }
+.choix-coffre .select-enveloppe { width: 100%; max-width: none; }
 .stock-vue--etroite { grid-template-columns: minmax(0,1fr); }
 .stock-vue--etroite .coffres { display: none; }
 .stock-vue--etroite .choix-coffre { display: block; }
@@ -56,18 +56,16 @@
 .coffre-cadenas .ico { width: 13px; height: 13px; vertical-align: -1px; }
 .sr-seul { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .inv-champs { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(260px,100%),1fr)); gap: 0 20px; max-width: 760px; }
-.inv-champs .d8-select-enveloppe { width: 100%; max-width: none; }
+.inv-champs .select-enveloppe { width: 100%; max-width: none; }
 .suite { margin-top: 14px; }
 .retour-inv { margin-bottom: 10px; }
 .inv-autres { margin: 0 0 12px; font-size: var(--fs-3); color: var(--alerte); }
 .inv-autres:empty { display: none; }
-.stock-attente { height: 320px; border-radius: 0; }
-.squelette-ligne { height: 34px; margin-bottom: 8px; border-radius: var(--radius-sm); }
 .ligne-nom small.moins { color: var(--erreur); font-weight: 500; }
 .ligne-nom small.serie { font-family: var(--mono); }
 .groupes { margin-top: 22px; }
 .groupe-ligne { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--border); }
 .groupe-ligne span { overflow-wrap: anywhere; }
 .groupe-choix { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.groupe-choix .d8-select-enveloppe { flex: 1 1 220px; max-width: none; }
+.groupe-choix .select-enveloppe { flex: 1 1 220px; max-width: none; }
 .comptes-vide a { color: var(--accent-dark); text-decoration: underline; }

@@ -92,5 +92,7 @@ test('comptes : attribuer un grade qui porte des permissions qu’on n’a pas �
 
   const ok = await attribuer(GRADES[2]);
   assert.equal(ok.status, 200);
+  const renvoye = await ok.json() as Record<string, unknown>;
+  assert.ok(!('discordId' in renvoye) && !('valideLe' in renvoye), 'le compte renvoyé à la gestion ne porte pas l’identifiant Discord');
   assert.equal((await prisma.compte.findUnique({ where: { id: cibleId } }))!.gradeCle, GRADES[2]);
 });

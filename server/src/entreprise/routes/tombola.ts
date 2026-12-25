@@ -41,6 +41,6 @@ tombola.post('/api/tombolas/:id/tirage', ...permission('tombola'), traiter(async
 }));
 // droit à part : défaire un tirage n'est pas organiser (motif obligatoire, ancien tirage gardé dans la fiche)
 tombola.post('/api/tombolas/:id/tirage/annulation', ...permission('tombola-annuler'), traiter(async (req, res) => {
-  await annulerTirage(intParam(req, 'id'), body(req), req.compte.nom || req.compte.pseudo);
+  await annulerTirage(intParam(req, 'id'), body(req), req.compte.nom || req.compte.pseudo, req.compte.id);
   res.json({ ok: true });
 }));

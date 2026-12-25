@@ -266,3 +266,16 @@ test('purge et données personnelles : aucune quantité ne change, les noms part
   assert.equal(await prisma.mouvementStock.count({ where: { coffreId: id, OR: [{ personne: { not: '' } }, { discordId: { not: null } }] } }), 0);
   assert.equal((await etat(id))['zz compte'], 1);
 });
+
+test('calcul gardé en mémoire : chaque écriture se relit aussitôt, et le filtre des coffres reste appliqué après lui', async () => {
+  const s = salon(), t = Date.now() - HEURE;
+  await recevoir({ salon: s, objet: 'zz memoire', n: 3, t });
+  const id = await coffre(s, 'zz memoire reservee', ['zz-stock-chef']);
+  assert.equal((await etat(id))['zz memoire'], '? +3 -0');
+  await recevoir({ salon: s, objet: 'zz memoire', n: 2, t: t + MIN });
+  assert.equal((await etat(id))['zz memoire'], '? +5 -0');
+  await inventaire(id, [['zz memoire', 40]]);
+  assert.equal((await etat(id))['zz memoire'], 40);   // lecture d'administrateur : le calcul de tous les coffres est en mémoire
+  const vu = await etatStock(comptes.employe);
+  assert.ok(!vu.coffres.some(k => k.id === id) && !vu.objets.some(o => o.nom === 'zz memoire' || o.coffres.some(k => k.id === id)));
+});

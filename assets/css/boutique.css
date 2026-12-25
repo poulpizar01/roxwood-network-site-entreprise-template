@@ -58,7 +58,6 @@
 .panier__ligne .quantite{min-width:112px;height:36px}
 .panier__ligne .quantite button{width:36px;height:34px;font-size:19px}
 .panier__unite{color:var(--ink2);font-size:14px;align-self:center;text-align:right}
-.panier__retirer{grid-column:1;justify-self:start;padding:0;border:0;background:none;color:var(--ink2);font:14px var(--body);text-decoration:underline;cursor:pointer}
 .panier__pied{padding:16px 20px 20px;border-top:1px solid var(--line)}
 .panier__total{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;font-weight:700;font-size:18px}
 .panier__total .prix{font-size:22px}

@@ -18,8 +18,8 @@ const grade = (cle: string | null) => {
 // compte tel qu'exposé à la gestion (jamais de session, jamais de donnée de l'entreprise)
 // gradeImpose : raison (« Fiche RH ») quand l'entreprise fixe le grade (grades-imposes.ts) — il ne se change pas ici
 const comptePublic = (c: Compte, impose?: GradeImpose) => ({
-  id: c.id, discordId: c.discordId, pseudo: c.pseudo, nom: c.nom, avatar: avatar(c), statut: c.statut,
-  proprietaire: c.proprietaire, grade: grade(c.gradeCle), creeLe: c.creeLe, connecteLe: c.connecteLe, valideLe: c.valideLe,
+  id: c.id, pseudo: c.pseudo, nom: c.nom, avatar: avatar(c), statut: c.statut,
+  proprietaire: c.proprietaire, grade: grade(c.gradeCle), creeLe: c.creeLe, connecteLe: c.connecteLe,
   quitteLe: c.quitteLe,   // parti du serveur Discord (vu par le bot, synchro-discord.ts)
   gradeImpose: impose?.raison ?? null,
 });
@@ -34,7 +34,7 @@ const supprimerCompte = (id: number) => prisma.$transaction(async tx => {
 comptes.get('/api/moi', ...connecte, async (req, res) => {
   const c = await prisma.compte.findUnique({ where: { id: req.session.compteId } });
   if (!c) { req.session.destroy(() => res.status(401).json({ error: 'non-connecte' })); return; }
-  res.json({ ...comptePublic(c), permissions: c.statut === 'valide' ? [...permissionsDe(c)] : [], modules: [...modulesActifs] });
+  res.json({ ...comptePublic(c), discordId: c.discordId, permissions: c.statut === 'valide' ? [...permissionsDe(c)] : [], modules: [...modulesActifs] });
 });
 
 comptes.patch('/api/moi', ...valide, async (req, res) => {

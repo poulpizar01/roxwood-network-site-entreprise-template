@@ -98,7 +98,9 @@ rh.get('/api/rh/employes/:id/historique', ...voir, traiter(async (req, res) => {
   if (!e) throw new Refus('Employé introuvable.', 404);
   // « pièce » et « contact » (téléphone, RIB) ne se lisent qu'avec le droit de voir ces données elles-mêmes
   const droits = droitsRh(req.compte), notes = peutLireNotes(req.compte, e);
-  res.json({ historique: (await historiqueDe(id)).filter(h => (h.type !== 'recrutement' || droits.has('creer')) && (h.type !== 'piece' || peutVoirPiece(req.compte, e)) && (h.type !== 'contact' || droits.has('sensible-voir')) && (h.type !== 'notes' || notes)) });
+  res.json({ historique: (await historiqueDe(id)).filter(h => (h.type !== 'recrutement' || droits.has('creer')) && (h.type !== 'piece' || peutVoirPiece(req.compte, e)) && (h.type !== 'contact' || droits.has('sensible-voir')) && (h.type !== 'notes' || notes)
+    // mêmes droits que l'onglet Contrat (routes/contrats-travail.ts)
+    && (h.type !== 'contrat' || (droits.has('contrats-voir') && droits.has('sensible-voir') && peutVoirPiece(req.compte, e)))) });
 }));
 
 // prime de recrutement de la fiche (montant et recruteur) : qui peut ajouter un employé

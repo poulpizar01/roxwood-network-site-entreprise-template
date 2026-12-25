@@ -94,7 +94,8 @@ function calculerRangs() {
 }
 $s('recherche-sanctions').addEventListener('input', afficherSanctions);
 // cartes plutôt que colonnes quand la place réellement disponible manque (menu, barre de défilement)
-gestion.listeEnCartes($s('rh-sanctions-liste'), 780);
+const SEUIL_CARTES = 780;
+gestion.listeEnCartes($s('rh-sanctions-liste'), SEUIL_CARTES);
 
 // ---- menu « ⋯ » par ligne (même recette que Contrats/RH/Comptes) ----
 let MENU_SANCTION_OUVERT = null;
@@ -154,7 +155,11 @@ async function chargerSanctions() {
     $s('bouton-nouvelle-sanction').classList.toggle('cache', !PEUT_SANCTIONNER);
     dessinerLegendeSanction();
     afficherSanctions();
+    $s('sanctions-contenu').classList.remove('cache');
+    // mesurée masquée, la liste se croit étroite : corrigé tout de suite, l'observateur arrive une image trop tard
+    $s('rh-sanctions-liste').classList.toggle('liste-lignes--etroite', $s('rh-sanctions-liste').clientWidth < SEUIL_CARTES);
   } catch (e) { gestion.message('zone-message-sanctions', `Impossible de charger les sanctions : ${String(e.message).replace(/[.]+$/, '')}. Rechargez la page ; si le problème continue, prévenez la personne qui s’occupe du site.`); }
+  $s('sanctions-attente')?.remove();
 }
 
 // ---- ajout d'une sanction (modale, employé choisi dans une liste) ----

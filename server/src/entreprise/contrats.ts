@@ -92,7 +92,7 @@ async function lireChamps(b: Record<string, unknown>, existant?: LigneContrat & 
   };
 }
 
-// jeton jamais renvoyé en liste (secret d'accès) : seulement accesActif, pour afficher l'état du bouton. Chaque
+// champs renvoyés un à un (rien d'interne ; le jeton, secret d'accès, ne donne que accesActif). Chaque
 // contrat porte ses bénéficiaires, son état effectif et, pour un client, son échéancier de facturation.
 export async function listerContrats() {
   const lignes = await prisma.contrat.findMany({
@@ -102,7 +102,8 @@ export async function listerContrats() {
   });
   const aujourdhui = jourParis();
   const echeanciers = await echeanciersDeContrats(lignes.filter(c => c.partie === 'client').map(c => c.id));
-  return lignes.map(({ jeton, ...c }) => {
+  return lignes.map(c => {
+    const { id, partenaire, partie, montant, notes, type, salonDiscordId, salonIntrouvableLe, facturationAutomatique, beneficiaires, beneficiairesMajLe } = c;
     const cal = calendrier(c);
     const termine = contratTermine({ statut: c.statut, dateFin: cal.dateFin }, aujourdhui);
     const plan = echeanciers.get(c.id);
@@ -112,14 +113,19 @@ export async function listerContrats() {
       .map(x => ({ debut: x.periodeDebut!, fin: x.periodeFin!, etat: x.statut === 'a-facturer' || x.statut === 'a-venir' ? x.statut : x.statut as 'payee' | 'facturee', factureId: x.factureId, echeanceId: x.id, montant: x.montant }));
     const dues = echeances.filter(x => x.statut === 'a-facturer');
     return {
-      ...c, ...cal, statut: termine ? 'termine' : 'actif', accesActif: !!jeton,
+      id, partenaire, partie, montant, notes, type, salonDiscordId, salonIntrouvableLe, facturationAutomatique, beneficiaires, beneficiairesMajLe,
+      ...cal, statut: termine ? 'termine' : 'actif', accesActif: !!c.jeton,
       finProche: !termine && finProche(cal.dateFin, aujourdhui),
       prochaineEcheance: termine ? null : prochaineEcheance(cal, aujourdhui),
       finPeriodeEnCours: finPeriodeEnCours(cal.dateDebut, cal.periodicite, aujourdhui),
       factures: echeances.filter(x => x.factureId !== null).length,
       echeancierId: plan?.id ?? null,
       periodes: periodes.slice(-13),
-      aFacturer: dues.length ? { debut: dues[0].periodeDebut!, fin: dues[dues.length - 1].periodeFin!, nombre: dues.length, montant: dues.reduce((s, x) => s + x.montant, 0) } : null,
+      // `automatique` : ce que la facturation automatique prendrait (jamais une échéance déjà facturée une fois)
+      aFacturer: dues.length ? {
+        debut: dues[0].periodeDebut!, fin: dues[dues.length - 1].periodeFin!, nombre: dues.length, montant: dues.reduce((s, x) => s + x.montant, 0),
+        automatique: { nombre: dues.filter(x => !x.dejaFacturee).length, montant: dues.reduce((s, x) => s + (x.dejaFacturee ? 0 : x.montant), 0) },
+      } : null,
     };
   });
 }

@@ -40,15 +40,16 @@ Texte ordinaire, avec :
 | Type | Contenu | Rendu |
 |---|---|---|
 | `si <permission>` | texte ou autres blocs | retiré côté serveur pour qui n'a pas la permission (jamais envoyé, pas seulement masqué) ; un bandeau « Visible parce que vous avez « … » » l'entoure pour qui le voit |
-| `si module:<nom>`, `si sans-module:<nom>` | idem | suit les modules de `site.json`, pas les droits du lecteur ; pas de bandeau. Un « si » ne s’imbrique pas dans un autre |
+| `si module:<nom>`, `si sans-module:<nom>` | idem | suit les modules de `site.json`, pas les droits du lecteur ; pas de bandeau |
 | `etapes` | lignes `**Titre** description` | liste numérotée reliée aux repères d'un schéma |
 | `cycle` | une ligne `État A > État B > État C` | les états d'un statut, dans l'ordre |
 | `attention <titre>` | texte | encadré d'avertissement (ce qui ne se rattrape pas) |
 | `info` | texte | encadré d'information neutre |
 | `schema <nom>` | lignes `N [cle] Libellé : description` | réserve la figure et pose la légende numérotée ; le dessin lui-même vient du registre de schémas de la coque (`gestion.js`), jamais inventé par un article |
 
-Un « si » ne s'imbrique pas dans un autre « si » (perdrait sa propre permission) : si le besoin se présente,
-corriger `rendreCorps` plutôt que de le contourner.
+Un « si » ne s'imbrique dans aucun autre bloc : fermez le premier avant d'ouvrir le second. Sinon le serveur le
+signale dans ses journaux et montre le moins possible (dans un autre « si », les deux conditions sont exigées ; dans
+un bloc d'une autre sorte, le passage conditionnel est retiré pour tout le monde). Le test `socle-aide` échoue sur un article ainsi écrit.
 
 Un article dont il ne reste rien pour un lecteur (module éteint, tous ses passages réservés) n’apparaît ni dans la liste, ni dans la recherche, ni dans « Voir aussi ».
 

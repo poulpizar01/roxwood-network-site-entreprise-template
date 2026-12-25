@@ -14,7 +14,7 @@
   <script src="/gestion/gestion.js"></script>
   <title>Sanctions — {{nom}}</title>
 </head>
-<body class="page-agents">
+<body class="page-gestion">
   <!-- GESTION — ressources humaines : sanctions, selon la hiérarchie (permission rh-voir ; ajout et retrait
        réservés à rh-sanctionner). Serveur : /api/rh/sanctions, entreprise/sanctions.ts. -->
   <main class="admin-contenu">
@@ -29,6 +29,8 @@
         </div>
       </div>
       <div id="zone-message-sanctions" role="status"></div>
+      <div class="squelette squelette-page" id="sanctions-attente" aria-hidden="true"></div>
+      <div class="cache" id="sanctions-contenu">
       <div class="agenda-legende cache" id="sanctions-legende"></div>
       <div class="comptes-outils">
         <div class="comptes-recherche">
@@ -37,6 +39,7 @@
         </div>
       </div>
       <div class="liste-lignes liste-sanctions liste-lignes--menu" id="rh-sanctions-liste"></div>
+      </div>
     </section>
   </main>
 

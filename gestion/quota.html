@@ -17,7 +17,7 @@
   <script src="/assets/js/champs-date.js"></script>
   <title>Quota — {{nom}}</title>
 </head>
-<body class="page-agents">
+<body class="page-gestion">
   <!-- GESTION — Quota : suivi de run (unités vendues, webhook monitoring.sale) et de facturation (montant facturé,
        crédité à l'employé qui a enregistré le paiement en jeu — webhook monitoring.invoice uniquement ; une commande
        boutique ou une facture saisie depuis le site n'a pas d'employé à créditer), cumulés depuis lundi (heure de
@@ -39,6 +39,9 @@
         </div>
       </div>
       <div id="zone-message-run" role="status"></div>
+      <div class="squelette squelette-page" id="quota-attente" aria-hidden="true"></div>
+      <!-- tout d’un seul coup : les tombolas, au-dessus des chiffres, ne les repoussent pas -->
+      <div class="cache" id="quota-contenu">
 
       <!-- tombolas d'employés (module « tombola ») : les mêmes tickets que sur l'accueil -->
       <div class="quota-tombolas" id="quota-tombolas"></div>
@@ -140,6 +143,7 @@
           <p class="champ-erreur" id="rg-erreur" role="alert" hidden></p>
           <div class="rh-reglages-pied"><p class="comptes-aide" id="rg-etat"></p><button class="btn btn-or">Enregistrer</button></div>
         </form>
+      </div>
       </div>
     </section>
   </main>

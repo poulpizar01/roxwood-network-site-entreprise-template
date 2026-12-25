@@ -2,6 +2,9 @@
 // atteindre un compte qui ne l'a pas — c'est un contrôle de sécurité, pas un simple affichage.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { config } from '../src/socle/config.js';
 import { _chargerArticlesDepuis, articleAide, chercherAide, declarerNiveauPage, indexAide } from '../src/socle/aide.js';
 import type { Compte } from '../src/generated/prisma/client.js';
 
@@ -203,4 +206,44 @@ test('article dont il ne reste rien (module éteint, tout réservé) : absent de
   assert.deepEqual(indexAide(VALIDE).map(a => a.slug), ['plein']);
   assert.deepEqual(chercherAide(VALIDE, 'fantome'), []);
   assert.deepEqual(articleAide(VALIDE, 'plein')!.voirAussi, []);
+});
+
+test('« si » imbriqué : signalé, et le passage intérieur exige aussi sa propre condition', t => {
+  const avertir = t.mock.method(console, 'warn', () => {});
+  _chargerArticlesDepuis({
+    n: ['---', 'titre: Imbriqué', 'rubrique: accueil', '---',
+      '::: si module:zz-absent', '::: si sans-module:zz-absent', 'Sous module éteint.', ':::', ':::',
+      '::: si sans-module:zz-absent', 'Ouvert à tous.', '', '::: si parametres', 'Secret imbriqué.', ':::', '', 'Encore ouvert.', ':::',
+      '::: attention Gare', 'Dans le cadre.', ':::si parametres', 'Secret en encadré.', ':::', ':::', '', 'Fin.'].join('\n'),
+  });
+  assert.equal(avertir.mock.callCount(), 3);
+  const html = articleAide(VALIDE, 'n')!.html;
+  assert.doesNotMatch(html, /Secret|Sous module éteint|:::/);
+  assert.match(html, /Gare.*Dans le cadre/);
+  assert.match(html, /Ouvert à tous.*Encore ouvert.*Fin/s);
+  assert.equal(chercherAide(VALIDE, 'secret').length, 0);
+  assert.match(articleAide(PROPRIETAIRE, 'n')!.html, /Secret imbriqué/);
+  assert.doesNotMatch(articleAide(PROPRIETAIRE, 'n')!.html, /Secret en encadré/);
+  assert.equal(articleAide(PROPRIETAIRE, 'n')!.pastilles.length, 1);   // « module: » n'est pas un droit
+});
+
+test('les articles du dépôt n’imbriquent aucun « si »', t => {
+  const avertir = t.mock.method(console, 'warn', () => {});
+  const sources = ['aide-socle', 'aide'].map(d => join(config.root, d)).filter(d => existsSync(d))
+    .flatMap(d => readdirSync(d).filter(f => f.endsWith('.md')).map(f => [`${d}/${f}`, readFileSync(join(d, f), 'utf8')]));
+  assert.ok(sources.length);
+  _chargerArticlesDepuis(Object.fromEntries(sources));
+  assert.deepEqual(avertir.mock.calls.map(c => String(c.arguments[0])).filter(m => m.includes('imbrique')), []);
+});
+
+test('extrait de recherche : coupé aux espaces, « … » de chaque côté coupé, terme cherché entier', () => {
+  const mots = Array.from({ length: 60 }, (_, i) => `mot${i}`);
+  const texte = [...mots.slice(0, 30), 'Échéancier', ...mots.slice(30)].join(' ');
+  _chargerArticlesDepuis({ x: `---\ntitre: X\nrubrique: accueil\n---\n${texte}`, court: '---\ntitre: Court\nrubrique: accueil\n---\nBref échéancier.' });
+  const extrait = (slug: string) => chercherAide(VALIDE, 'echeancier').find(r => r.slug === slug)!.extrait;
+  assert.equal(extrait('court'), 'Bref échéancier.');
+  const long = extrait('x');
+  assert.match(long, /^…mot\d+ .*Échéancier.* mot\d+…$/);
+  assert.ok(` ${texte} `.includes(` ${long.slice(1, -1)} `));   // que des mots entiers
+  assert.match(indexAide(VALIDE).find(a => a.slug === 'x')!.extrait, /^mot0 .* mot\d+…$/);
 });

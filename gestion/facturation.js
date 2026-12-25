@@ -74,7 +74,7 @@ const carteChiffre = (libelle, valeur, precision, accent) => `<div class="compta
   <span class="compta-chiffre-libelle">${libelle}</span><strong>${valeur}</strong>${precision ? `<small>${precision}</small>` : ""}</div>`;
 
 // ---------------------------------------------------------------------------
-// Factures — consultation (toutes provenances, détail de la source), saisie manuelle, téléchargement.
+// Factures — consultation (toutes provenances, détail de la source), saisie manuelle, aperçu en image.
 // Serveur : /api/compta/factures.
 // ---------------------------------------------------------------------------
 
@@ -208,7 +208,7 @@ function peuplerFiltres() {
   remplirSelect("factures-filtre-statut", Object.keys(o.statuts).map(v => ({ valeur: v, libelle: o.statuts[v] })), { pastille: v => o.couleurs[v] });
   document.getElementById("factures-recherche").placeholder = o.recherche;
   const filtreSource = document.getElementById("factures-filtre-source");
-  (filtreSource.closest(".d8-select-enveloppe") || filtreSource).classList.toggle("cache", !!o.sansProvenance);
+  (filtreSource.closest(".select-enveloppe") || filtreSource).classList.toggle("cache", !!o.sansProvenance);
 }
 
 // provenance, statut (deux <select>), recherche (client ou n°) et semaine affichée (FACTURES_SEMAINE, toujours
@@ -249,13 +249,13 @@ function afficherFactures() {
   // réinitialiser : visible seulement si un filtre (hors semaine, qui n'en est pas un) est actif
   document.getElementById("factures-filtres-reinitialiser").classList.toggle("cache",
     !FACTURES_SOURCE && !FACTURES_STATUT && !document.getElementById("factures-recherche").value.trim());
-  const lignes = facturesFiltrees();
+  const lignes = facturesFiltrees(), comptees = lignes.filter(f => f.comptee), horsTotal = lignes.length - comptees.length;
   const vide = document.getElementById("factures-vide"), resultat = document.getElementById("factures-resultat");
   // chiffres clés de la vue actuelle (provenance + statut + recherche) : le montant total facturé pèse plus que le
   // nombre de lignes, mis en avant (carteChiffre(..., accent=true))
   document.getElementById("factures-chiffres").innerHTML = (FACTURES_ONGLET === "devis" ? chiffresDevis(lignes) : [
-    carteChiffre("Total facturé", formaterArgentStats(lignes.reduce((s, f) => s + f.total, 0)), FACTURES_SOURCE ? labelSourceFacture(FACTURES_SOURCE) : "Toutes provenances", true),
-    carteChiffre("Factures", String(lignes.length), ""),
+    carteChiffre("Total facturé", formaterArgentStats(comptees.reduce((s, f) => s + f.total, 0)), FACTURES_SOURCE ? labelSourceFacture(FACTURES_SOURCE) : "Toutes provenances", true),
+    carteChiffre("Factures", String(lignes.length), horsTotal ? `dont ${horsTotal} ${horsTotal > 1 ? "annulées" : "annulée"}, hors total` : ""),
   ]).join("");
   if (!lignes.length) {
     document.getElementById("factures-vide-texte").textContent = !toutes.length && FACTURES_ONGLET === "devis" ? "Aucun devis pour le moment. « Nouveau devis » en crée un, ou « Établir un devis » depuis une demande." : o.vide;
@@ -289,6 +289,8 @@ const STATUTS_FACTURE_MANUELLE = {
   ANNULEE: { libelle: "Marquer annulée", icone: "fermer",
     confirmation: { texte: "Cette facture sera marquée annulée.", titre: "Annuler cette facture ?", bouton: "Annuler la facture", danger: true } },
 };
+// facture d'un contrat qu'on annule, supprime ou couvre d'un avoir : la facturation automatique ne la refait pas
+const noteContrat = f => f?.contratId && f.periodeDebut ? " La période du contrat restera à facturer à la main." : "";
 // Actions d'une facture : dans le pied du tiroir, pas sur la ligne (la ligne n'a qu'une action, l'ouvrir). Le changement
 // de statut propose les deux autres valeurs que la valeur actuelle (on peut revenir en arrière), sauf une fois qu'un
 // avoir a été émis pour une facture payée (son statut ne peut plus changer, routes/compta.ts) ; Créer un avoir
@@ -348,7 +350,8 @@ function dessinerPiedFacture(f, editable, emetteurSeul) {
   if (f) actions.push(`<button type="button" class="btn btn-fantome" data-pied-apercu>${gestion.ico("sheet")} Aperçu</button>`, gestes.length ? gestion.actionsPied(gestes) : "");
   const devis = f ? estDevis(f) : CREATION.nature === "devis";
   const droit = devis ? "devis" : "factures";   // un devis relève de « devis »
-  if (f && f.source === "manuel" && f.statutPaiement !== "COMMANDE") fin.push(`<button type="button" class="btn btn-danger" data-exige="${droit}" data-pied-supprimer>${gestion.ico("trash")} Supprimer</button>`);
+  // ni un avoir ni la facture qu'il annule : ils se compensent (le serveur refuse)
+  if (f && f.source === "manuel" && f.statutPaiement !== "COMMANDE" && !f.avoirDeId && !f.avoirEmis) fin.push(`<button type="button" class="btn btn-danger" data-exige="${droit}" data-pied-supprimer>${gestion.ico("trash")} Supprimer</button>`);
   if (f && (editable || emetteurSeul)) fin.push(`<button type="submit" class="btn btn-or" data-exige="${droit}" id="bouton-facture-enregistrer">Enregistrer</button>`);
   let html = editable ? `<div class="nd-total"><span id="nd-total-detail"></span><b id="nd-total-montant"></b></div>` : "";
   if (!f) html += devis && accordDirect()
@@ -370,7 +373,8 @@ document.getElementById("facture-pied").addEventListener("click", ev => {
   if (bouton.dataset.piedSupprimer !== undefined) return supprimerFactureCourante();
   if (bouton.dataset.factureStatut) {
     const cible = bouton.dataset.statutCible, a = STATUTS_FACTURE_MANUELLE[cible];
-    return actionFactureLigne(Number(bouton.dataset.factureStatut), "statut", { libelle: a.libelle, confirmation: a.confirmation, corps: { statut: cible } });
+    const confirmation = cible === "ANNULEE" ? { ...a.confirmation, texte: a.confirmation.texte + noteContrat(FACTURE_COURANTE) } : a.confirmation;
+    return actionFactureLigne(Number(bouton.dataset.factureStatut), "statut", { libelle: a.libelle, confirmation, corps: { statut: cible } });
   }
   if (bouton.dataset.factureDiscord) { envoyerFactureDiscord(Number(bouton.dataset.factureDiscord)); return; }
   if (bouton.dataset.factureSignature) {
@@ -391,7 +395,7 @@ document.getElementById("facture-pied").addEventListener("click", ev => {
   if (bouton.dataset.facturePlusieursFois) { location.href = `echeanciers.html?nouveauPaiement=${bouton.dataset.facturePlusieursFois}`; return; }
   if (bouton.dataset.factureAvoir) {
     actionFactureLigne(Number(bouton.dataset.factureAvoir), "avoir",
-      { libelle: "Avoir créé", confirmation: { texte: "Une facture d'avoir sera créée (montants négatifs), liée à celle-ci. Si elle a été saisie à la main, elle passera elle-même à « annulée ».", titre: "Créer un avoir pour cette facture ?", bouton: "Créer l'avoir" } });
+      { libelle: "Avoir créé", confirmation: { texte: "Une facture d'avoir sera créée (montants négatifs), liée à celle-ci. Si elle a été saisie à la main, elle passera elle-même à « annulée »." + noteContrat(FACTURE_COURANTE), titre: "Créer un avoir pour cette facture ?", bouton: "Créer l'avoir" } });
   }
 });
 // Identifiant d'un salon Discord (snowflake) : même forme que côté serveur (ID_DISCORD, socle/discord.ts).
@@ -562,7 +566,7 @@ async function supprimerFactureCourante() {
   if (!f) return;
   const ok = estDevis(f)
     ? await gestion.confirmer("Ce devis sera définitivement supprimé.", "Supprimer ce devis ?", "Supprimer le devis")
-    : await gestion.confirmer("Cette facture saisie à la main sera définitivement supprimée.", "Supprimer cette facture ?", "Supprimer la facture");
+    : await gestion.confirmer("Cette facture saisie à la main sera définitivement supprimée." + noteContrat(f), "Supprimer cette facture ?", "Supprimer la facture");
   if (!ok) return;
   try {
     await socle.api(`/api/compta/factures/${f.id}`, { method: "DELETE" });
@@ -807,7 +811,7 @@ function transformerEnCommande(f) {
   let reception = f.livraison > 0 ? "livraison" : "retrait";
   // le total annoncé est celui de la commande créée : sans frais de livraison en retrait (creerCommandeDepuisDevis)
   const choisir = () => {
-    fond.querySelectorAll("[data-reception]").forEach(b => { const actif = b.dataset.reception === reception; b.classList.toggle("actif", actif); b.setAttribute("aria-checked", String(actif)); });
+    fond.querySelectorAll("[data-reception]").forEach(b => cocherRadio(b, b.dataset.reception === reception));
     fond.querySelector("#tc-total").textContent = formaterArgentStats(reception === "retrait" ? f.total - f.livraison : f.total);
   };
   const fermer = () => { document.removeEventListener("keydown", clavier, true); fond.remove(); verrouillerDefilement(false); avant?.focus?.(); };
@@ -815,7 +819,7 @@ function transformerEnCommande(f) {
     if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); fermer(); }
     else if (e.key === "Tab") {
       e.preventDefault();
-      const items = [...fond.querySelectorAll("button, input")], i = items.indexOf(document.activeElement);
+      const items = [...fond.querySelectorAll("button, input")].filter(x => x.tabIndex >= 0), i = items.indexOf(document.activeElement);
       items[(i + (e.shiftKey ? -1 : 1) + items.length) % items.length].focus();
     }
   };
@@ -903,19 +907,21 @@ COQUE.then(async moi => {
       return;
     }
   }
-  await chargerFactures();
   const params = new URLSearchParams(location.search);
+  // « Établir un devis » / « Facturer directement » de la page Demandes : la demande se lit pendant que la liste charge
+  const nouveau = params.get("nouveau"), idDemande = Number(params.get("demande"));
+  const lectureDemande = ["devis", "facture"].includes(nouveau) && idDemande ? socle.api(`/api/demandes/${idDemande}`) : null;
+  lectureDemande?.catch(() => {});   // l'échec se dit plus bas, une fois la page chargée
+  await chargerFactures();
   // lien direct vers une facture (« Voir la facture » de la page Commandes)
   const id = Number(params.get("facture"));
   if (id) ouvrirFactureForm(id);
-  // « Établir un devis » / « Facturer directement » de la page Demandes : formulaire ouvert, client repris de la demande
-  const nouveau = params.get("nouveau"), idDemande = Number(params.get("demande"));
-  if (["devis", "facture"].includes(nouveau) && idDemande) {
+  // formulaire ouvert, client repris de la demande
+  if (lectureDemande) {
     try {
-      const demande = (await socle.api("/api/demandes")).demandes.find(d => d.id === idDemande);
-      if (!demande) throw new Error("Cette demande n’existe plus : rouvrez la page Demandes.");
+      const demande = await lectureDemande;
       choisirOnglet(nouveau === "devis" ? "devis" : "factures");
-      ouvrirFactureForm(null, { nature: nouveau, demande: { id: demande.id, nom: demande.nom, entrepriseNom: demande.entrepriseNom } });
+      ouvrirFactureForm(null, { nature: nouveau, demande });
     } catch (e) { gestion.message("zone-message-factures", "Impossible d’ouvrir le formulaire : " + e.message); }
   }
 });
@@ -972,7 +978,7 @@ function majReglages() {
   const raison = REGLAGES?.sansCommande;
   document.querySelectorAll("#fr-suite-choix [data-suite]").forEach(b => {
     const actif = b.dataset.suite === (raison ? "facture" : SUITE_CHOISIE);
-    b.classList.toggle("actif", actif); b.setAttribute("aria-checked", String(actif));
+    cocherRadio(b, actif);
     b.disabled = !!raison && b.dataset.suite === "commande";
   });
   document.getElementById("fr-suite-aide").classList.toggle("cache", !!raison);

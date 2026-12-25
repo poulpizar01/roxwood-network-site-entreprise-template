@@ -13,6 +13,7 @@ import { prisma } from '../src/socle/db.js';
 import { chargerGrades } from '../src/socle/droits.js';
 import { declarerParametres } from '../src/socle/parametres.js';
 import { entreprise } from '../src/entreprise/index.js';
+import { creerEcheancierPaiement, facturerEcheances } from '../src/entreprise/echeanciers.js';
 import { facturesComptees, recevoirFactureCommande, transformerDevis } from '../src/entreprise/facture.js';
 import { debutSemaineParis, finSemaineParis, jourDeSemaineParis, versDate } from '../src/entreprise/texte.js';
 import { compta } from '../src/entreprise/routes/compta.js';
@@ -228,4 +229,85 @@ test('facture annulée une semaine, son avoir la suivante : chaque semaine compt
     const somme = async (c: object) => (await prisma.facture.aggregate({ where: { clientNom: `${CLIENT} bornes`, dateFacture: { gte: debut, lt: fin }, ...c }, _sum: { total: true } }))._sum.total;
     assert.deepEqual([await somme(await facturesComptees(debut, fin)), await somme(await facturesComptees())], [attendu, attendu], semaine);
   }
+});
+
+// ---------- suppression, rétablissement, modification concurrente ----------
+test('ni une facture qui a un avoir ni l’avoir ne se suppriment', async () => {
+  const f = await doc({ statutPaiement: 'ANNULEE' });
+  const a = await doc({ avoirDeId: f.id, statutPaiement: 'PAYEE', total: -1000, sousTotal: -1000 });
+  assert.equal((await appeler('gest', 'DELETE', `/api/compta/factures/${f.id}`)).status, 409, 'originale');
+  assert.equal((await appeler('gest', 'DELETE', `/api/compta/factures/${a.id}`)).status, 409, 'avoir');
+  assert.equal(await prisma.facture.count({ where: { id: { in: [f.id, a.id] } } }), 2);
+});
+
+test('liste des factures : une facture annulée est marquée hors du total, sauf si un avoir la compense', async () => {
+  const due = await doc({}), annulee = await doc({ statutPaiement: 'ANNULEE' }), remboursee = await doc({ statutPaiement: 'ANNULEE' });
+  const avoir = await doc({ total: -1000, avoirDeId: remboursee.id });
+  const { factures } = await (await appeler('gest', 'GET', '/api/compta/factures?semaine=2024-09-09')).json() as { factures: { id: number; comptee: boolean }[] };
+  assert.deepEqual([due, annulee, remboursee, avoir].map(f => factures.find(x => x.id === f.id)?.comptee), [true, false, true, true]);
+});
+
+test('une facture de contrat ne se rétablit pas si sa période a été refacturée', async () => {
+  const c = await prisma.contrat.create({ data: { partie: 'client', partenaire: CLIENT, montant: 1000, periodicite: 'hebdomadaire', dateDebut: versDate('2024-09-09') } });
+  try {
+    const periode = { contratId: c.id, periodeDebut: versDate('2024-09-09'), periodeFin: versDate('2024-09-15') };
+    const a = await doc({ ...periode, statutPaiement: 'ANNULEE' }), b = await doc(periode);
+    assert.equal((await appeler('gest', 'POST', `/api/compta/factures/${a.id}/statut`, { statut: 'EN_ATTENTE' })).status, 409);
+    await prisma.facture.update({ where: { id: b.id }, data: { statutPaiement: 'ANNULEE' } });
+    assert.equal((await appeler('gest', 'POST', `/api/compta/factures/${a.id}/statut`, { statut: 'EN_ATTENTE' })).status, 200);
+  } finally {
+    await prisma.facture.deleteMany({ where: { contratId: c.id } });
+    await prisma.contrat.delete({ where: { id: c.id } });
+  }
+});
+
+test('une facture de plan libre ne se rétablit pas si son échéance a été refacturée', async () => {
+  const p = await prisma.echeancier.create({ data: { type: 'facturation', partenaire: CLIENT, echeances: { create: { datePrevue: versDate('2024-09-09'), montant: 1000 } } }, include: { echeances: true } });
+  const id = p.echeances[0].id, crees: number[] = [];
+  const statut = (f: number, s: string) => appeler('gest', 'POST', `/api/compta/factures/${f}/statut`, { statut: s }).then(r => r.status);
+  try {
+    const [a] = await facturerEcheances(p.id, [id], 1, crees);
+    assert.equal(await statut(a, 'ANNULEE'), 200);
+    const [b] = await facturerEcheances(p.id, [id], 1);
+    crees.push(b);
+    assert.equal(await statut(a, 'EN_ATTENTE'), 409);
+    assert.equal(await statut(b, 'ANNULEE'), 200);
+    const [d] = await facturerEcheances(p.id, [id], 1);   // refacturée une seconde fois : la première reste bloquée
+    crees.push(d);
+    assert.equal(await statut(a, 'EN_ATTENTE'), 409);
+    assert.equal(await statut(d, 'ANNULEE'), 200);
+    assert.equal(await statut(a, 'EN_ATTENTE'), 200);
+    assert.equal((await prisma.echeance.findUniqueOrThrow({ where: { id } })).factureId, a);   // elle reprend son échéance
+    assert.equal(await statut(d, 'EN_ATTENTE'), 409);
+    await assert.rejects(facturerEcheances(p.id, [id], 1), /déjà été facturée/);
+  } finally {
+    await prisma.echeancier.delete({ where: { id: p.id } });
+    await prisma.facture.deleteMany({ where: { id: { in: crees } } });
+  }
+});
+
+test('plan de règlement créé pendant la modification de la facture : au nouveau total', async () => {
+  const f = await doc({});
+  let plan!: ReturnType<typeof creerEcheancierPaiement>;
+  await prisma.$transaction(async tx => {
+    await tx.facture.update({ where: { id: f.id }, data: { total: 1500, sousTotal: 1500 } });
+    plan = creerEcheancierPaiement(f.id, { premiere: '2024-09-10', nombre: 3, rythme: 'mensuel' }, 1);
+    await new Promise(r => setTimeout(r, 500));
+  });
+  const { id } = await plan;
+  assert.equal((await prisma.echeance.aggregate({ where: { echeancierId: id }, _sum: { montant: true } }))._sum.montant, 1500);
+  await prisma.echeancier.delete({ where: { id } });
+});
+
+test('un devis accepté pendant sa modification n’est pas réécrit', async () => {
+  const d = await doc({ nature: 'devis' });
+  let reponse!: ReturnType<typeof appeler>;
+  // la ligne est tenue par une autre transaction : la requête lit l'ancien devis, puis attend le verrou
+  await prisma.$transaction(async tx => {
+    await tx.facture.update({ where: { id: d.id }, data: { nature: 'facture', issueDuDevis: true } });
+    reponse = appeler('devis', 'PATCH', `/api/compta/factures/${d.id}`, { dateFacture: '2024-09-10', clientNom: CLIENT, articles: [{ name: 'a', quantity: 1, unitPrice: 8000 }] });
+    await new Promise(r => setTimeout(r, 500));
+  });
+  assert.equal((await reponse).status, 409);
+  assert.equal((await prisma.facture.findUniqueOrThrow({ where: { id: d.id } })).total, 1000);
 });

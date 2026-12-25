@@ -4,7 +4,7 @@ import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import '../src/entreprise/index.js';   // d'abord : charge les routes dans l'ordre voulu (sinon dépendance circulaire)
 import { prisma } from '../src/socle/db.js';
-import { instantEvenement, instantLogBot } from '../src/entreprise/texte.js';
+import { instantEvenement, instantLogBot, texteBorne } from '../src/entreprise/texte.js';
 import { recevoirRun } from '../src/entreprise/run.js';
 import { recevoirFactureCommande, recevoirFactureMonitoring } from '../src/entreprise/facture.js';
 
@@ -122,4 +122,13 @@ test('deux ventes identiques à la même seconde (bot récent) : deux lignes ; l
   const mk = (i: number) => vente({ description: 'zz-test v2', messageId: '123456789012345999', embedIndex: i });
   await recevoirRun(mk(0)); await recevoirRun(mk(1)); await recevoirRun(mk(1));
   assert.equal(await prisma.run.count({ where: { jobId: 'zz-test', description: 'zz-test v2' } }), 2);
+});
+
+test('texte reçu : sans caractère nul ni demi-émoji, et la vente s’enregistre quand même', async () => {
+  assert.equal(texteBorne(' a\0b ', 10), 'ab');
+  assert.equal(texteBorne('ab😀', 3), 'ab\uFFFD');
+  assert.equal(texteBorne('ab😀', 4), 'ab😀');
+  await prisma.run.deleteMany({ where: { jobId: 'zz-test' } });
+  await recevoirRun(vente({ description: 'zz-test\0 coupé', playerName: 'zz\0test' }, { itemLabel: 'z\0z' }));
+  assert.equal(await prisma.run.count({ where: { jobId: 'zz-test' } }), 1);
 });

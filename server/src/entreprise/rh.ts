@@ -15,7 +15,7 @@ import { actualiserGrades } from '../socle/grades-imposes.js';
 import { gradeALaConnexion } from '../socle/grade-connexion.js';
 import { definirReglage, reglage } from '../socle/reglages.js';
 import type { EvenementBot } from '../socle/contrat.js';
-import { debutSemaineParis, finSemaineParis, jourParis, jourValide, normaliserPseudo, normaliserTexte, versDate, versJour } from './texte.js';
+import { debutSemaineParis, finSemaineParis, jourParis, jourValide, normaliserPseudo, normaliserTexte, texteBorne as texte, versDate, versJour } from './texte.js';
 
 export const DROITS_RH = ['voir', 'notes-voir', 'creer', 'modifier', 'desactiver', 'reactiver', 'supprimer', 'sensible-voir', 'sensible', 'piece-voir', 'piece', 'parametrer', 'sanctions-voir', 'sanctionner', 'contrats-voir', 'contrats'] as const;
 export type DroitRh = typeof DROITS_RH[number];
@@ -140,7 +140,7 @@ export async function supprimerFiche(id: number): Promise<string> {
     // l'avoir d'une facture effacée part avec elle (même sort : sans clé étrangère, il resterait orphelin dans les totaux)
     const avoirs = (await tx.facture.findMany({ where: { avoirDeId: { in: f.figes } }, select: { id: true } })).map(a => a.id);
     await tx.facture.deleteMany({ where: { id: { in: [...f.figes, ...avoirs] } } }); await tx.facture.updateMany({ where: { id: { in: f.ouverts } }, data: { employeId: null } });
-    await tx.run.deleteMany({ where: { id: { in: r.figes } } }); await tx.run.updateMany({ where: { id: { in: r.ouverts } }, data: { employeId: null, vendeurNom: '', vendeurDiscordId: null, motif: '', journal: [] } });
+    await tx.run.deleteMany({ where: { id: { in: r.figes } } }); await tx.run.updateMany({ where: { id: { in: r.ouverts } }, data: { employeId: null, vendeurNom: '', vendeurDiscordId: null, description: '', motif: '', journal: [] } });
     await tx.service.deleteMany({ where: { id: { in: s.figes } } }); await tx.service.updateMany({ where: { id: { in: s.ouverts } }, data: { employeId: null, employeNom: '', discordId: null } });
     // commissions : sur une semaine ouverte, plus d'émetteur, donc rien d'affiché ni de dû ; une semaine figée reste telle quelle
     const emises = separer(await tx.facture.findMany({ where: { emetteurId: id }, select: { id: true, dateFacture: true } }), x => x.dateFacture);
@@ -148,7 +148,7 @@ export async function supprimerFiche(id: number): Promise<string> {
     // son ID Discord de recruteur sur les candidatures des autres
     if (e.discordId) await tx.arriveeBot.updateMany({ where: { recruteurDiscordId: e.discordId }, data: { recruteurDiscordId: '' } });
     // les lignes qui restent ne gardent ni nom ni ID Discord de la personne (confidentialite.html : la fiche supprimée ne laisse rien d'identifiant)
-    if (f.ouverts.length) await tx.$executeRaw`UPDATE factures SET details = details - 'playerDiscord' - 'playerName' WHERE id IN (${Prisma.join(f.ouverts)}) AND jsonb_typeof(details) = 'object'`;
+    if (f.ouverts.length) await tx.$executeRaw`UPDATE factures SET details = details - 'playerDiscord' - 'playerName' - 'description' WHERE id IN (${Prisma.join(f.ouverts)}) AND jsonb_typeof(details) = 'object'`;
     await tx.primeEmployeSemaine.deleteMany(lie);
     // recruteur supprimé : plus personne à payer. Recrue supprimée : la ligne reste, le recruteur garde sa prime (aucun nom dedans).
     await tx.primeRecrutement.updateMany({ where: { recruteurId: id }, data: { recruteurId: null, sansPrime: true, motif: 'Fiche du recruteur supprimée' } });
@@ -167,7 +167,7 @@ export async function supprimerFiche(id: number): Promise<string> {
     if (e.pieceIdentiteCle) await tx.imageRetiree.create({ data: { cle: e.pieceIdentiteCle, url: e.pieceIdentiteUrl ?? '', cleMini: e.pieceIdentiteCleMini ?? '', urlMini: e.pieceIdentiteUrlMini ?? '' } });
     await tx.employe.delete({ where: { id } });
     return e;
-  });
+  }, { timeout: 60_000 });
   if (nom.statut === 'actif') await actualiserGrades([nom.discordId]);   // son compte retombe sur son rôle Discord
   return nomComplet(nom);
 }
@@ -218,7 +218,6 @@ export function trierEmployes<T extends { statut: string; grade: string; nomComp
 
 // ---------- écriture ----------
 
-const texte = (v: unknown, max: number) => String(v ?? '').trim().slice(0, max);
 type Champs = Partial<Omit<Employe, 'id' | 'creeLe' | 'majLe'>>;
 
 // Champs envoyés par le formulaire → valeurs propres. `existante` : la fiche actuelle (modification), absente à la
@@ -582,6 +581,8 @@ async function traiterCandidature(e: EvenementBot, p: Record<string, unknown>, t
   if (deja && !EN_SUSPENS.includes(deja.resultat) && deja.resultat !== 'ecartee') {
     // le bot renvoie le ticket à chaque changement : une assignation tardive complète l'embauche sans recruteur
     if (deja.resultat === 'creee' && deja.employeId !== null) await completerDepuisBot(deja.employeId, recruteurDiscordId);
+    // de nouveau acceptée : l'alerte « à vérifier » (refus, retour en entretien) tombe, et un événement plus ancien ne la repose pas
+    if (deja.resultat === 'creee') await prisma.arriveeBot.update({ where: { id: deja.id }, data: { motif: '', evenementLe: quand } });
     return;
   }
   const reponses = lireReponses(p.answers);

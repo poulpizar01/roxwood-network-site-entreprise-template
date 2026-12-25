@@ -16,7 +16,7 @@ import { CLE_SUITE_ACCORD, clientDeDetails, clientDesigne, clientsConnus, numero
 import { CLE_COMMISSION, detailCommission, lireTaux, regularisationsSemaine, tauxCommission, tracerEmetteur, verifierEmetteur } from '../commission.js';
 import { regularisationsRecrutement, sansRecruteurSemaine } from '../prime-recrutement.js';
 import { verifierFacturationContrat } from '../contrats.js';
-import { lierEcheancesAFacture, planPaiementDeFacture } from '../echeanciers.js';
+import { echeanceDeDetails, lierEcheancesAFacture, planPaiementDeFacture, retablirEcheance } from '../echeanciers.js';
 import { ErreurDiscord } from '../../socle/discord.js';
 import { identiteVerifiee } from '../../socle/routes/discord-leger.js';
 import { limiter } from '../../socle/limites.js';
@@ -26,7 +26,7 @@ import { changerImage, lireImage, retirerOuNettoyer } from './apparence.js';
 import { storage } from '../../socle/storage.js';
 import { moduleActif } from '../../socle/site.js';
 import { paliersCommuns } from '../paie.js';
-import { ajouterArticleCatalogue, ajouterCategorieCatalogue, listeCategoriesCatalogue, renommerCategorieCatalogue, supprimerCategorieCatalogue, ordonnerCatalogue, classementFactures, contratsAvecSalon, CLE_RIB, devisExpire, lireRib, RIB_MAX, ribParDefaut, commanderDevis, envoyerFactureManuel, envoyerLienSignature, noterEnvoi, SalonRequis, factureSignable, infoLienSignature, listerCatalogue, refuserDevis, refuserDevisEnLigne, remettreDevisEnAttente, resumeSignature, signerFacture, transformerDevis, modifierArticleCatalogue, supprimerArticleCatalogue } from '../facture.js';
+import { ajouterArticleCatalogue, ajouterCategorieCatalogue, listeCategoriesCatalogue, renommerCategorieCatalogue, supprimerCategorieCatalogue, ordonnerCatalogue, classementFactures, contratsAvecSalon, facturesComptees, CLE_RIB, devisExpire, lireRib, RIB_MAX, ribParDefaut, commanderDevis, envoyerFactureManuel, envoyerLienSignature, noterEnvoi, SalonRequis, factureSignable, infoLienSignature, listerCatalogue, refuserDevis, refuserDevisEnLigne, remettreDevisEnAttente, resumeSignature, signerFacture, transformerDevis, modifierArticleCatalogue, supprimerArticleCatalogue } from '../facture.js';
 import { Refus, traiter } from '../refus.js';
 import { absente, permissionSi } from '../garde.js';
 import { permissionsInactives } from '../modules.js';
@@ -105,7 +105,9 @@ compta.post('/api/compta/tablettes', ...gerer, traiter(async (req, res) => {
   // un membre deux fois (tableau collé en double) compterait deux fois son montant dans le CA brut
   // même colonne (retrouvée par son titre) et même normalisation que le calcul des ventes (dot.ts) : « Rossi-Delacroix » et « Rossi Delacroix » sont le même membre
   const iNom = indexColonne(minuscules(colonnes), ALIAS_NOM_SALARIES);
-  const noms = iNom === -1 ? [] : lignes.filter(l => !estLigneTotal(l)).map(l => normaliserNom(l[iNom])).filter(Boolean);
+  // sans colonne de nom, ni doublon détecté ni vente créditée : un tableau collé deux fois doublerait le CA brut
+  if (iNom === -1) throw new Refus(`Aucune colonne de nom reconnue : intitulez la colonne des membres ${ALIAS_NOM_SALARIES.map(t => `« ${t[0].toUpperCase()}${t.slice(1)} »`).join(', ')}, puis recollez le tableau.`);
+  const noms = lignes.filter(l => !estLigneTotal(l)).map(l => normaliserNom(l[iNom])).filter(Boolean);
   const doublonNom = noms.find((n, i) => noms.indexOf(n) !== i);
   if (doublonNom) throw new Refus(`« ${doublonNom} » apparaît deux fois : le tableau a peut-être été collé deux fois.`);
   // semaine du relevé : la semaine en cours par défaut ; une semaine verrouillée est figée, rien n'y change plus
@@ -200,7 +202,7 @@ const STATUTS_PAYES = ['PAID', 'PAYEE'];   // valeurs de statutPaiement valant �
 // jeton de signature, copie figée, identifiants internes), et de details, pas ceux du bot ni les ID Discord
 const CHAMPS_PAGE = ['id', 'source', 'nature', 'numeroFacture', 'clientNom', 'sousTotal', 'livraison', 'reduction', 'total', 'statutPaiement', 'rib', 'dateFacture', 'dateEcheance',
   'contratId', 'periodeDebut', 'periodeFin', 'demandeId', 'commandeId', 'avoirDeId', 'issueDuDevis', 'devisRefuseLe', 'devisRefusePar', 'saisiePar', 'envoiProbleme', 'details'];
-const DETAILS_INTERNES = ['ticketId', 'channelId', 'playerDiscord', 'discordId', 'discordPseudo', 'jobId', 'sentAt'];
+const DETAILS_INTERNES = ['ticketId', 'channelId', 'playerDiscord', 'discordId', 'discordPseudo', 'jobId', 'sentAt', 'echeanceId'];
 function champsPage(f: Record<string, unknown>) {
   const d = f.details;
   return Object.fromEntries(CHAMPS_PAGE.map(c => [c, c === 'details' && d && typeof d === 'object' && !Array.isArray(d) ? Object.fromEntries(Object.entries(d).filter(([k]) => !DETAILS_INTERNES.includes(k))) : f[c]]));
@@ -310,15 +312,18 @@ compta.get('/api/compta/factures', ...voirDocuments, async (req, res) => {
   // date de facture n'est pas reprise de l'originale), donc pas déductible des seules lignes déjà chargées
   const ids = factures.map(f => f.id);
   // planPaiementId : règlement en plusieurs fois (page Échéanciers) ; son statut suit alors les échéances
-  const [avoirs, plans, contexte, avecNoms] = await Promise.all([
+  // comptee : entre dans « Total facturé », selon la même règle que l'Accueil, les quotas et la DOT
+  const [avoirs, plans, contexte, avecNoms, comptees] = await Promise.all([
     ids.length ? prisma.facture.findMany({ where: { avoirDeId: { in: ids } }, select: { avoirDeId: true } }) : [],
     ids.length ? prisma.echeancier.findMany({ where: { factureId: { in: ids } }, select: { id: true, factureId: true } }) : [],
     contexteFactures(factures),
     avecAuteurs(factures),
+    facturesComptees().then(regle => prisma.facture.findMany({ where: { AND: [{ id: { in: ids } }, regle] }, select: { id: true } })),
   ]);
   const avoirsDe = new Set(avoirs.map(a => a.avoirDeId));
+  const compteesIds = new Set(comptees.map(f => f.id));
   const planDe = new Map(plans.map(p => [p.factureId, p.id]));
-  res.json({ ribParDefaut: ribParDefaut(), commission: tauxCommission() / 10, sansCommande: raisonSansCommande(), tronque: factures.length >= TAILLE, factures: avecNoms.map(f => ({ ...champsPage(f), avoirEmis: avoirsDe.has(f.id), planPaiementId: planDe.get(f.id) ?? null, ...contexte(f), signature: resumeSignature(f) })) });
+  res.json({ ribParDefaut: ribParDefaut(), commission: tauxCommission() / 10, sansCommande: raisonSansCommande(), tronque: factures.length >= TAILLE, factures: avecNoms.map(f => ({ ...champsPage(f), avoirEmis: avoirsDe.has(f.id), comptee: compteesIds.has(f.id), planPaiementId: planDe.get(f.id) ?? null, ...contexte(f), signature: resumeSignature(f) })) });
 });
 
 // onglet Réglages de la Facturation : le RIB proposé sur chaque nouvelle facture (aucune facture existante n'est modifiée)
@@ -452,8 +457,9 @@ export function construireLigneFacture(b: Record<string, unknown>, client: Clien
         ? { name, quantity, unitPrice, ...(devis && poids > 0 && poids <= 1_000_000_000 ? { weightGrams: poids } : {}), ...(Number.isInteger(article) && article > 0 ? { articleId: article } : {}) } : null;
     })
     .filter((a: unknown): a is { name: string; quantity: number; unitPrice: number } => a !== null);
-  // un devis se transforme en commande : mêmes 50 lignes au plus
-  if (devis && articles.length > 50) throw new Refus('50 lignes au plus par devis.');
+  // un devis se transforme en commande : 50 lignes au plus ; une facture, 100 (son image doit rester dessinable)
+  const maxLignes = devis ? 50 : 100;
+  if (articles.length > maxLignes) throw new Refus(`${maxLignes} lignes au plus par ${devis ? 'devis' : 'facture'} : regroupez des articles.`);
   const sousTotal = articles.reduce((s: number, a: { quantity: number; unitPrice: number }) => s + a.quantity * a.unitPrice, 0);
   const livraison = montant(b.livraison ?? 0);
   if (livraison === null) throw new Refus('La livraison doit être un montant de 0 à 99 999 999 $.');
@@ -572,7 +578,7 @@ compta.patch('/api/compta/factures/:id', ...gererDocuments, traiter(async (req, 
   // un plan de règlement ou une échéance de contrat repose sur les montants actuels : les changer le contredirait, mais les dates restent corrigibles
   // (la fenêtre envoie toujours les montants avec les dates : seule la date change alors, sans erreur)
   const montantsFiges = f.source === 'manuel' && !f.avoirDeId && !aUnAvoir
-    && (!!(await planPaiementDeFacture(f.id)) || (await prisma.echeance.count({ where: { factureId: f.id } })) > 0);
+    && (echeanceDeDetails(f.details) !== null || !!(await planPaiementDeFacture(f.id)) || (await prisma.echeance.count({ where: { factureId: f.id } })) > 0);
   if (f.statutPaiement === 'COMMANDE') throw new Refus('Ce devis est devenu une commande : il est figé.', 409);
   const garde = clientDeDetails(f.details), ancienClient = garde && { discordId: garde.discordId, pseudo: garde.pseudoDiscord };
   // un devis modifié n'est plus celui que le client a reçu : le lien d'accord envoyé ne sert plus (à renvoyer)
@@ -597,6 +603,12 @@ compta.patch('/api/compta/factures/:id', ...gererDocuments, traiter(async (req, 
     }
     // un avoir émis entre-temps reprend les anciens montants : plus rien d'autre que les dates ne s'écrit
     await verrouillerFacture(tx, f.id);
+    // tout ce qui précède a été lu avant le verrou : devis accepté, paiement ou plan de règlement arrivés entre-temps
+    const o = await tx.facture.findUnique({ where: { id: f.id } });
+    if (!o || o.nature !== f.nature || o.statutPaiement !== f.statutPaiement || o.signatureSigneeLe?.getTime() !== f.signatureSigneeLe?.getTime()
+      || (data !== dates && (await tx.echeancier.count({ where: { factureId: f.id } }) || await tx.echeance.count({ where: { factureId: f.id } })))) {
+      throw new Refus('Ce document vient de changer (réponse du client, paiement ou plan de règlement) : rechargez la page.', 409);
+    }
     if (f.source === 'manuel' && (data !== dates || change) && await tx.facture.findFirst({ where: { avoirDeId: f.id }, select: { id: true } })) {
       throw new Refus('Un avoir vient d’être émis pour cette facture : rechargez la page.', 409);
     }
@@ -614,6 +626,12 @@ compta.delete('/api/compta/factures/:id', ...gererDocuments, traiter(async (req,
   if (await planPaiementDeFacture(f.id)) throw new Refus('Cette facture est réglée en plusieurs fois : supprimez d’abord son plan de règlement (page Échéanciers).', 409);
   await prisma.$transaction(async tx => {
     if (f.nature === 'facture') await exigerSemainesOuvertes(tx, [f.dateFacture], 'La déclaration de cette semaine est verrouillée : cette facture ne peut plus être supprimée.');
+    // l'originale et son avoir se compensent : en retirer un seul fausserait le facturé (avoir_de_id n'a pas de clé étrangère)
+    await verrouillerFacture(tx, f.id);
+    const o = await tx.facture.findUnique({ where: { id: f.id } });
+    if (!o || o.nature !== f.nature || o.statutPaiement === 'COMMANDE') throw new Refus('Ce document vient de changer : rechargez la page.', 409);
+    if (o.avoirDeId) throw new Refus('Un avoir ne se supprime pas : il annule une facture déjà comptée.', 409);
+    if (await tx.facture.findFirst({ where: { avoirDeId: f.id }, select: { id: true } })) throw new Refus('Un avoir a été émis pour cette facture : elle ne peut plus être supprimée.', 409);
     await tx.facture.delete({ where: { id: f.id } });
   });
   res.json({ ok: true });
@@ -638,10 +656,22 @@ compta.post('/api/compta/factures/:id/statut', ...gererFactures, traiter(async (
   if (statut !== 'ANNULEE' && await planPaiementDeFacture(f.id)) throw new Refus('Cette facture est réglée en plusieurs fois : son statut suit ses échéances (page Échéanciers).', 409);
   if (await prisma.facture.findFirst({ where: { avoirDeId: f.id }, select: { id: true } })) throw new Refus('Un avoir a été émis pour cette facture : son statut ne peut plus changer.', 409);
   await prisma.$transaction(async tx => {
+    // rétablir une facture de contrat : ses périodes ont pu être refacturées depuis son annulation. Contrat verrouillé avant la
+    // semaine (même ordre qu'à la création)
+    if (f.statutPaiement === 'ANNULEE' && f.contratId !== null && f.periodeDebut && f.periodeFin) {
+      await tx.$queryRaw`SELECT id FROM contrats WHERE id = ${f.contratId} FOR UPDATE`;
+      const bornes = { periodeDebut: { lte: f.periodeFin }, periodeFin: { gte: f.periodeDebut } };
+      const autre = await tx.facture.findFirst({ where: { id: { not: f.id }, statutPaiement: { not: 'ANNULEE' }, avoirDeId: null, OR: [
+        { contratId: f.contratId, ...bornes }, { echeances: { some: { echeancier: { contratId: f.contratId }, ...bornes } } },
+      ] }, select: { id: true, numeroFacture: true } });
+      if (autre) throw new Refus(`Cette période a été refacturée (facture ${autre.numeroFacture || `n° ${autre.id}`}) : annulez d’abord cette autre facture.`, 409);
+      await lierEcheancesAFacture(tx, f.contratId, f.periodeDebut, f.periodeFin, f.id, f.total);   // échéances reprises à une refacturation annulée
+    }
     // un avoir émis entre-temps (route avoir, annulation de commande) l'emporte : on le revérifie dans la transaction
     if (await tx.facture.findFirst({ where: { avoirDeId: f.id }, select: { id: true } })) throw new Refus('Un avoir a été émis pour cette facture : son statut ne peut plus changer.', 409);
     // annuler ou rétablir fait sortir ou rentrer la facture des totaux de sa semaine ; « en attente » / « payée » ne change aucun total
     if (statut === 'ANNULEE' || f.statutPaiement === 'ANNULEE') await exigerSemainesOuvertes(tx, [f.dateFacture], 'La déclaration de cette semaine est verrouillée : cette facture ne peut plus être annulée ni rétablie.');
+    if (f.statutPaiement === 'ANNULEE') await retablirEcheance(tx, f.id);
     const { count } = await tx.facture.updateMany({ where: { id: f.id, statutPaiement: f.statutPaiement }, data: { statutPaiement: statut } });
     if (!count) throw new Refus('Cette facture vient d’être modifiée par quelqu’un d’autre : rechargez la page.', 409);
   });

@@ -8,6 +8,7 @@ const ndSansAccents = t => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").to
 // liste proposée sous un champ de recherche : flèches, Entrée, Échap ; `options(texte)` -> [{ html, classe?, choisir }]
 function ndListe(input, ul, options) {
   let entrees = [], actif = 0;
+  ul.tabIndex = -1;   // une liste qui défile prendrait sinon Tab : le champ perd le focus, elle se ferme, le focus tombe sur la page
   const ouvrir = oui => { ul.classList.toggle("cache", !oui); input.setAttribute("aria-expanded", String(oui)); if (!oui) input.removeAttribute("aria-activedescendant"); };
   const marquer = () => ul.querySelectorAll("li").forEach((li, i) => {
     li.classList.toggle("actif", i === actif); li.setAttribute("aria-selected", String(i === actif));

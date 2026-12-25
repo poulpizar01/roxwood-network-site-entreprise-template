@@ -4,10 +4,11 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Compte } from '../src/generated/prisma/client.js';
 import { entreprise } from '../src/entreprise/index.js';   // d'abord : charge les routes dans l'ordre voulu (sinon dépendance circulaire)
-import { DOCUMENTS, enregistrer, envoyerLien, lireValeurs, modeleDuDocument, prochainDocument, signaturesAVoir, signer, supprimer } from '../src/entreprise/contrats-travail.js';
+import { DOCUMENTS, deciderGrade, enregistrer, envoyerLien, lireValeurs, modeleDuDocument, prochainDocument, signaturesAVoir, signer, supprimer } from '../src/entreprise/contrats-travail.js';
 import type { ModeleDocument } from '../src/entreprise/contrats-travail-documents.js';
 import { config } from '../src/socle/config.js';
 import { prisma } from '../src/socle/db.js';
+import { chargerGrades } from '../src/socle/droits.js';
 import { appelBot } from '../src/socle/discord.js';
 import { declarerParametres } from '../src/socle/parametres.js';
 import { definirReglage, reglage } from '../src/socle/reglages.js';
@@ -97,5 +98,25 @@ test('lien : ticket partagé seulement après confirmation de ce qui a été mon
   } finally {
     await definirReglage(cle, avant ?? null);
     await prisma.compte.deleteMany({ where: { discordId: autre } });
+  }
+});
+
+test('le grade signé ne s’applique pas sans « Modifier une fiche »', async () => {
+  const grades = [
+    { cle: 'zz-test-ct-chef', libelle: 'zz-test-ct-chef', position: 940, permissions: ['rh-voir', 'comptes'] },
+    { cle: 'zz-test-ct', libelle: 'zz-test-ct', position: 941, permissions: [] },
+    { cle: 'zz-test-ct-neuf', libelle: 'zz-test-ct-neuf', position: 942, permissions: [] },
+  ];
+  await prisma.grade.createMany({ data: grades });
+  await chargerGrades();
+  DOCUMENTS[0] = modele('contrat');
+  try {
+    await prisma.documentContrat.deleteMany({ where: { employeId } });
+    const d = await prisma.documentContrat.create({ data: { employeId, type: 'contrat', numero: 0, valeurs: { poste: 'zz-test-ct-neuf' }, grades: {}, statut: 'signe', signeLe: new Date() } });
+    await assert.rejects(deciderGrade({ ...acteur, gradeCle: 'zz-test-ct-chef' }, await fiche(), d.id, true, 'Testeur'), /Modifier une fiche/);
+    assert.equal((await fiche()).gradeCle, 'zz-test-ct');
+  } finally {
+    await prisma.grade.deleteMany({ where: { cle: { in: grades.map(g => g.cle) } } });
+    await chargerGrades();
   }
 });

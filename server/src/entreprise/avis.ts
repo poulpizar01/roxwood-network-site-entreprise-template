@@ -6,7 +6,6 @@ import type { IdentiteVerifiee } from '../socle/routes/discord-leger.js';
 import { Refus } from './refus.js';
 
 export const STATUTS_AVIS = ['attente', 'publie', 'refuse'] as const;
-export type StatutAvis = typeof STATUTS_AVIS[number];
 
 const texte = (v: unknown, max: number): string => String(v ?? '').trim().slice(0, max);
 

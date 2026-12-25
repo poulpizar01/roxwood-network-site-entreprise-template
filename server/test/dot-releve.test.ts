@@ -65,6 +65,8 @@ test('retirer une ligne ou réinitialiser ne touche que la semaine demandée', a
 test('un tableau ambigu est refusé : titre vide au milieu, titre en double, membre en double', async () => {
   assert.equal((await appeler('POST', '/api/compta/tablettes', releve({ colonnes: ['Nom', '', 'Ventes'], lignes: [['zz-test A', '1', '2']] }))).status, 400);
   assert.equal((await appeler('POST', '/api/compta/tablettes', releve({ colonnes: ['Nom', 'nom'], lignes: [['zz-test A', '1']] }))).status, 400);
+  // sans colonne de nom reconnue, un double collage passerait inaperçu
+  assert.equal((await appeler('POST', '/api/compta/tablettes', releve({ colonnes: ['Membre', 'Ventes'], lignes: [['zz-test A', '1']] }))).status, 400);
   assert.equal((await appeler('POST', '/api/compta/tablettes', releve({ lignes: [['zz-test A', '1'], ['zz-test a', '2']] }))).status, 400);
   // un titre vide en fin de ligne est écarté sans erreur (colonne parasite d'un collage)
   assert.equal((await appeler('POST', '/api/compta/tablettes', releve({ colonnes: ['Nom', 'Ventes', ''], lignes: [['zz-test A', '1', '']] }))).status, 200);

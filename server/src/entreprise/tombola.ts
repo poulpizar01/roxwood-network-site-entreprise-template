@@ -19,7 +19,7 @@ export const LOTS_MAX = 10, LOT_MAX = 60, NOM_MAX = 60, PARTICIPANT_MAX = 80;
 
 export type Participant = { nom: string; tickets: number; employeId?: number };
 export type Resultat = { participants: Participant[]; gagnants: ({ nom: string; employeId?: number } | null)[] };
-export type TirageAnnule = { tireeLe: string; resultat: Resultat; annuleLe: string; par: string; motif: string };
+export type TirageAnnule = { tireeLe: string; resultat: Resultat; annuleLe: string; par: string; motif: string; compteId?: number };
 export const MOTIF_MAX = 300;
 
 // ---------- calculs purs ----------
@@ -355,7 +355,7 @@ export async function tirerTombola(id: number): Promise<void> {
 
 // la tombola redevient « en cours » (participants saisis gardés, tickets d'employés recomptés au prochain tirage) ;
 // l'ancien tirage rejoint `tiragesAnnules`, lu seulement dans la gestion : le public ne voit aucune annulation
-export async function annulerTirage(id: number, b: Record<string, unknown>, auteur: string): Promise<void> {
+export async function annulerTirage(id: number, b: Record<string, unknown>, auteur: string, compteId?: number): Promise<void> {
   const motif = String(b.motif ?? '').trim().replace(/\s+/g, ' ');
   if (motif.length < 3 || motif.length > MOTIF_MAX) throw new Refus(`Indiquez pourquoi le tirage est annulé (${MOTIF_MAX} caractères au plus).`);
   await prisma.$transaction(async tx => {
@@ -365,7 +365,7 @@ export async function annulerTirage(id: number, b: Record<string, unknown>, aute
     if (!t.tireeLe || !t.resultat) throw new Refus('Cette tombola n’est pas tirée : il n’y a pas de tirage à annuler.', 409);
     // `instantTirage` envoyé par la page : un second clic, ou un tirage refait entre-temps, n'annule pas le nouveau
     if (b.instantTirage !== undefined && b.instantTirage !== t.tireeLe.toISOString()) throw new Refus('Le tirage a changé depuis l’ouverture de la page : rechargez-la.', 409);
-    const annule: TirageAnnule = { tireeLe: t.tireeLe.toISOString(), resultat: t.resultat as Resultat, annuleLe: new Date().toISOString(), par: auteur, motif };
+    const annule: TirageAnnule = { tireeLe: t.tireeLe.toISOString(), resultat: t.resultat as Resultat, annuleLe: new Date().toISOString(), par: auteur, motif, ...(compteId ? { compteId } : {}) };
     await tx.tombola.update({ where: { id }, data: { tireeLe: null, resultat: Prisma.DbNull, tiragesAnnules: [...(t.tiragesAnnules as TirageAnnule[]), annule] as unknown as Prisma.InputJsonValue } });
   });
   viderCacheAccueil();
@@ -383,6 +383,14 @@ export async function oublierEmploye(tx: Prisma.TransactionClient, employeId: nu
       ...(vise(r) ? { resultat: oublier(r!) } : {}),
       tiragesAnnules: annules.map(a => (vise(a.resultat) ? { ...a, resultat: oublier(a.resultat) } : a)) as unknown as Prisma.InputJsonValue,
     } });
+  }
+}
+
+// compte supprimé : son nom quitte les tirages qu'il a annulés
+export async function oublierAuteurTirages(tx: Prisma.TransactionClient, compteId: number): Promise<void> {
+  for (const t of await tx.tombola.findMany({ where: { tiragesAnnules: { array_contains: [{ compteId }] } }, select: { id: true, tiragesAnnules: true } })) {
+    const tiragesAnnules = (t.tiragesAnnules as TirageAnnule[]).map(a => (a.compteId === compteId ? { ...a, par: 'un compte supprimé', compteId: undefined } : a));
+    await tx.tombola.update({ where: { id: t.id }, data: { tiragesAnnules: tiragesAnnules as unknown as Prisma.InputJsonValue } });
   }
 }
 

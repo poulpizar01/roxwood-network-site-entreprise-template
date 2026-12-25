@@ -15,7 +15,7 @@
   <script src="/gestion/contrat-document.js"></script>
   <title>Signer un document — {{nom}}</title>
 </head>
-<body class="page-agents">
+<body class="page-gestion">
   <!-- GESTION — page publique (déclarée 'public' dans entreprise/index.ts) : l'employé relit son contrat ou son avenant
        et le signe. Lien à jeton envoyé sur Discord (ticket ou message privé), valable 7 jours, usage unique. Rien n'est
        montré avant la connexion Discord, et seulement à la personne de la fiche (le document porte son RIB et sa pièce
@@ -26,7 +26,7 @@
       <h1 class="connexion-titre" id="titre-page">Signer un document</h1>
       <div id="zone-message" role="status"></div>
       <div id="bloc-connexion" class="cache">
-        <p class="champ-aide">Pour ouvrir ce document, connectez-vous avec Discord : le site vérifie que c’est bien le vôtre et garde votre pseudo Discord avec votre signature.</p>
+        <p class="champ-aide">Pour ouvrir ce document, connectez-vous avec Discord : le site vérifie que c’est bien le vôtre et garde votre identifiant et votre pseudo Discord avec votre signature et sa date.</p>
         <div class="modale-boutons"><a class="btn btn-or" id="lien-connexion" href="#" data-hors-jeu>Se connecter avec Discord</a></div>
         <p class="champ-aide seulement-en-jeu">La connexion Discord ne fonctionne pas dans l’ordinateur du jeu : ouvrez ce site dans un navigateur pour signer.</p>
       </div>

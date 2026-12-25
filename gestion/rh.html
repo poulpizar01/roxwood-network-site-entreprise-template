@@ -17,7 +17,7 @@
   <script src="/gestion/gestion.js"></script>
   <title>Employés — {{nom}}</title>
 </head>
-<body class="page-agents">
+<body class="page-gestion">
   <!-- GESTION — ressources humaines : employés (permission rh-voir ; chaque action a sa permission rh-*). Sanctions
        et Services sont des pages à part (sanctions.html, services.html), même catégorie du menu. Serveur :
        entreprise/routes/rh.ts et entreprise/rh.ts. -->
@@ -391,7 +391,7 @@
       <div class="champ"><label for="question-libelle">Question</label><input type="text" id="question-libelle" maxlength="120" required></div>
       <div class="champ"><label for="question-type">Réponse</label>
           <select id="question-type"><option value="court">Courte (une ligne)</option><option value="long">Longue (un paragraphe)</option></select></div>
-      <label class="grade-permission"><span class="d8-switch"><input type="checkbox" id="question-obligatoire" checked><span class="d8-switch-piste"></span></span>
+      <label class="grade-permission"><span class="switch"><input type="checkbox" id="question-obligatoire" checked><span class="switch-piste"></span></span>
         <span><strong>Obligatoire</strong><small>Le candidat doit répondre pour envoyer sa candidature.</small></span></label>
       <div class="modale-boutons">
         <button type="submit" class="btn btn-or" id="question-enregistrer">Ajouter</button>

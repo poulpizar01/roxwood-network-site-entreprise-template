@@ -38,7 +38,7 @@
   lien.setAttribute('data-hors-jeu', '');
   const erreurDiscord = el('p', 'avis-etat', 'La connexion avec Discord a échoué. Réessayez.'); erreurDiscord.setAttribute('role', 'alert'); erreurDiscord.hidden = retour !== 'erreur';
   blocPied.append(lien); bloc.append(blocCorps, blocPied);
-  blocCorps.append(el('p', '', 'Pour postuler, connectez-vous avec Discord : nous gardons votre pseudo Discord avec votre candidature, et l’équipe vous répond dans un salon dédié. Il n’est jamais affiché publiquement.'), el('p', 'champ-aide seulement-en-jeu', 'La connexion Discord ne fonctionne pas dans l’ordinateur du jeu : ouvrez ce site dans un navigateur pour l’envoyer.'), erreurDiscord);
+  blocCorps.append(el('p', '', 'Pour postuler, connectez-vous avec Discord : nous gardons votre identifiant et votre pseudo Discord avec votre candidature, et l’équipe vous répond dans un salon dédié. Ils ne sont jamais affichés publiquement.'), el('p', 'champ-aide seulement-en-jeu', 'La connexion Discord ne fonctionne pas dans l’ordinateur du jeu : ouvrez ce site dans un navigateur pour l’envoyer.'), erreurDiscord);
 
   // étape 2 : formulaire (corps reconstruit à chaque ouverture, d'après la configuration)
   const form = el('form', 'fenetre-depot__etape'); form.noValidate = true; form.hidden = true;

@@ -13,7 +13,7 @@ import { Refus } from './refus.js';
 import { nomComplet } from './rh.js';
 import { recrutementsSemaine, type Ligne } from './prime-recrutement.js';
 import { heuresServiceSemaine } from './services.js';
-import { pointGraphique, reperesGraphique, type ResumeSemaine } from './stats/graphique-dot.js';
+import { pointGraphique, reperesGraphique, semainesGraphique, type ResumeSemaine } from './stats/graphique-dot.js';
 import { caBrutReleve, estLigneTotal as estTotal, impotDot, indexColonne, minuscules, montantReleve, normaliserNom } from './stats/releve.js';
 import { debutSemaineParis, finSemaineParis, jourDeSemaineParis, jourValide, versDate } from './texte.js';
 import { runsComptes } from './ventes.js';
@@ -219,10 +219,10 @@ export async function resumeDot(iso: string, salariesPrecalcules?: Awaited<Retur
   // solde bancaire saisi à la main : sa tranche donne un taux qui s'ajoute à celui du bénéfice (pas un second impôt)
   const soldeBancaire = Math.round(Number(reglage(CLE_SOLDE_BANCAIRE) ?? 0)) || 0;
   const trancheRichesse = impotDot(soldeBancaire, baremeRichesse).tranche;
-  const tauxRichesse = trancheRichesse?.taux ?? 0;
-  // sous la première tranche ou en perte : 0 $ d'impôt, jamais le taux de la dernière tranche (stats/releve.ts)
+  // sous la première tranche ou en perte : 0 $ d'impôt, richesse comprise, jamais le taux de la dernière tranche (stats/releve.ts)
   const tranche = imposable === null ? null : impotDot(imposable, bareme).tranche;
   const tauxImposition = tranche ? tranche.taux : imposable === null ? null : 0;
+  const tauxRichesse = imposable !== null && !tranche ? 0 : trancheRichesse?.taux ?? 0;
   const montantImpots = imposable === null || tauxImposition === null ? null : Math.round(Math.max(0, imposable) * (tauxImposition + tauxRichesse));
   const apresImpots = imposable === null || montantImpots === null ? null : imposable - montantImpots;
   const montantPrimes = salaries.agents.reduce((s, a) => s + a.prime, 0);
@@ -328,7 +328,8 @@ export async function marquerFichePaiePayee(iso: string, employeId: number, paye
 // figure dans le tableau des salariés figé. Seulement ce qui le concerne : jamais le CA ni les quotas de la ligne.
 export async function fichesPaiePubliees(employeId: number) {
   const declarations = await prisma.declarationDot.findMany({
-    where: { publieeLe: { not: null } }, orderBy: { semaine: 'desc' }, take: 20,
+    // filtré par la base avant la limite : un retour après une longue absence retrouve ses anciennes fiches
+    where: { publieeLe: { not: null }, salaries: { path: ['agents'], array_contains: [{ employeId }] } }, orderBy: { semaine: 'desc' }, take: 20,
     select: { semaine: true, salaries: true },
   });
   const paiements = declarations.length ? await prisma.paiementFicheDot.findMany({ where: { employeId, semaine: { in: declarations.map(d => d.semaine) } }, select: { semaine: true } }) : [];
@@ -347,9 +348,7 @@ export async function fichesPaiePubliees(employeId: number) {
 // si le barème ou le relevé ont changé depuis) ; une semaine pas encore verrouillée est calculée en direct et marquée
 // provisoire. Une semaine sans relevé Tablettes ni recette est un trou (vide), jamais un zéro (stats/graphique-dot.ts).
 export async function graphiqueDot(iso: string) {
-  const semaineFin = semaineDemandee(iso);
-  const semaines: string[] = [];
-  for (let i = 11, d = debutSemaineParis(semaineFin); i >= 0; i--, d.setUTCDate(d.getUTCDate() - 7)) semaines.unshift(jourDeSemaineParis(d));
+  const semaines = semainesGraphique(semaineDemandee(iso));
   const figees = await prisma.declarationDot.findMany({ where: { semaine: { in: semaines.map(semaineDate) } }, select: { semaine: true, resume: true } });
   const resumeFige = new Map(figees.map(f => [jourDeSemaineParis(f.semaine), f.resume as unknown as ResumeSemaine]));
   // par lots de 3 : chaque semaine non verrouillée relance un calcul complet (employés, ventes, factures, services), douze

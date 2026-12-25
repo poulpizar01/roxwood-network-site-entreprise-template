@@ -1,7 +1,7 @@
 /* GESTION (personnalisable) — styles de l'espace de gestion. Couleurs, polices et formes viennent de theme.css ; le
    pont ci-dessous ne garde que les noms propres à la gestion (fonds de carte, textes, échelle typographique). Changer
-   l'apparence : d'abord theme.css, puis ce pont, puis les règles. Les anciens alias hérités (--d8-*, --accent*, --or-*,
-   --ok*, --erreur*) ont disparu : écrire directement le jeton du thème (--accent, --accent-dark, --ok, --erreur…). */
+   l'apparence : d'abord theme.css, puis ce pont, puis les règles. Une couleur du thème s'écrit
+   directement (--accent, --accent-dark, --ok, --erreur…), sans alias ici. */
 :root {
   /* fonds et filets */
   --bg-elevated: var(--bg2); --bg-card: var(--bg2); --bg-card-hover: var(--bg3);
@@ -12,11 +12,10 @@
   /* textes */
   --text: var(--ink); --text-muted: var(--ink); --text-faint: var(--ink2);
   /* formes, ombres, mouvement */
-  --radius-sm: max(2px, calc(var(--radius) - 4px)); --max-width: var(--wrap); --rayon-xs: 2px; --rayon-pilule: 999px;
-  --ombre-survol: var(--shadow), 0 0 0 1px rgba({{couleur_rvb}}, 0.45);
+  --radius-sm: max(2px, calc(var(--radius) - 4px)); --rayon-pilule: 999px;
   --ombre-bouton: 0 1px 2px rgba(0, 0, 0, 0.12);
   --ease: cubic-bezier(0.2, 0.7, 0.3, 1); --transition: 280ms var(--ease);
-  /* échelle typographique : neuf tailles et pas d'autre (il y en avait 37). Jamais sous 12 px : lisibilité en jeu. */
+  /* échelle typographique : neuf tailles et pas d'autre. Jamais sous 12 px : lisibilité en jeu. */
   --fs-1: 0.75rem; --fs-2: 0.8125rem; --fs-3: 0.875rem; --fs-4: 0.9375rem; --fs-5: 1rem;
   --fs-6: 1.125rem; --fs-7: 1.3rem; --fs-8: 1.5rem; --fs-9: 2.2rem;
 }
@@ -73,7 +72,6 @@ html { scrollbar-gutter: stable; }
 svg.fleche { width: 1.1em; height: 1.1em; flex-shrink: 0; vertical-align: -0.2em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .btn > svg.fleche:first-child { margin-right: 0.55em; }
 .btn > svg.fleche:last-child { margin-left: 0.55em; }
-.coeur-fleche svg.fleche, .fiche-visuel-fleche svg.fleche, .visionneuse-fleche svg.fleche, .pagination-fleche svg.fleche { width: 20px; height: 20px; }
 
 /* Titres : serif italique fine — jamais de gras, le luxe est dans la finesse. */
 h1, h2, h3, h4 {
@@ -99,14 +97,7 @@ img { max-width: 100%; display: block; }
 ul { padding: 0; margin: 0; list-style: none; }
 button { font-family: inherit; cursor: pointer; }
 
-/* Sur-titre ("eyebrow") : capitale très espacée, signature du thème — remplace les
-   anciennes pastilles arrondies au-dessus des titres de hero. */
-.eyebrow {
-  display: inline-flex; align-items: center; gap: 10px;
-  font-family: var(--body); font-weight: 500; font-size: var(--fs-1);
-  text-transform: uppercase; letter-spacing: 0.28em; color: var(--accent);
-}
-label, .eyebrow-label {
+label {
   font-family: var(--body); font-weight: 400; font-size: var(--fs-1);
   text-transform: uppercase; letter-spacing: 0.2em; color: var(--text-faint);
 }
@@ -134,10 +125,6 @@ label, .eyebrow-label {
 
 .btn:active { transform: translateY(1px); }
 .btn:focus-visible { outline: 2px solid var(--accent-dark); outline-offset: 3px; }
-
-.btn-large { height: 52px; padding: 0 34px; font-size: var(--fs-2); }
-/* petit écran : un long libellé passe à la ligne plutôt que de déborder de la page */
-@media (max-width: 480px) { .btn-large { height: auto; min-height: 52px; padding: 12px 22px; white-space: normal; text-align: center; max-width: 100%; } }
 /* gestion.confirmer : chaque bouton garde la largeur de son libellé ; un libellé long passe à la ligne, jamais coupé */
 .confirmer-boutons { display: flex; flex-wrap: wrap; gap: 12px; }
 .confirmer-boutons .btn { flex: 1 1 auto; height: auto; min-height: 40px; padding-block: 8px; white-space: normal; }
@@ -216,8 +203,6 @@ label, .eyebrow-label {
   outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba({{couleur_rvb}}, 0.15);
 }
 .champ textarea { resize: vertical; min-height: 90px; max-height: 320px; overflow-y: auto; }   /* ne s'étire pas sans fin */
-.champ-checkbox { display: flex; align-items: center; gap: 10px; }
-.champ-checkbox input { width: auto; min-height: 0; }
 .champ-deux { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .champ-aide { font-size: var(--fs-1); color: var(--text-faint); margin-top: 5px; }
 
@@ -276,18 +261,10 @@ label, .eyebrow-label {
 .table-admin th, .table-admin td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--border); font-size: var(--fs-3); }
 .table-admin th { color: var(--text-faint); text-transform: uppercase; font-size: var(--fs-1); letter-spacing: 0.5px; font-weight: 500; }
 .table-admin tr:hover td { background: var(--bg-card-hover); }
-.actions-ligne { display: flex; gap: 8px; }
 
 .entete-admin { display: flex; justify-content: space-between; align-items: center; margin-bottom: 28px; flex-wrap: wrap; gap: 12px; }
 
 /* ======== cartes de chiffres, outils de liste, comptabilité, fenêtres, badges, messages ======== */
-/* ---------- admin : tableau de bord (stats, recherche, vues, pagination) ---------- */
-
-.stat-valeur { font-family: var(--body); font-size: var(--fs-7); font-weight: 500; color: var(--text); line-height: 1.2; }
-.stat-libelle { font-size: var(--fs-1); text-transform: uppercase; letter-spacing: 0.16em; color: var(--accent-dark); font-weight: 500; margin-top: 2px; }
-.stat-sous-libelle { font-size: var(--fs-1); color: var(--text-faint); }
-
-.table-admin td.cellule-vignette { width: 60px; }
 /* Colonne Actions, identique sur tous les tableaux (une icône seule pour une action destructive unique, ou le menu
    « ⋯ » pour plusieurs actions) : en-tête toujours vide (aria-label porte l'intitulé), largeur fixe, alignée à droite. */
 .table-admin th.col-actions, .table-admin td.col-actions { width: 44px; text-align: right; padding-right: 8px !important; }
@@ -313,30 +290,13 @@ label, .eyebrow-label {
 }
 .actions-icone:hover { background: rgba({{couleur_rvb}}, 0.22); }
 
-.pagination-boutons { display: flex; align-items: center; gap: 6px; }
-.pagination-fleche, .pagination-page {
-  width: 32px; height: 32px; border-radius: var(--radius-sm); border: 1px solid var(--border);
-  background: var(--bg2); color: var(--text-muted); font-size: var(--fs-2); display: inline-flex; align-items: center; justify-content: center;
-}
-.pagination-fleche:disabled { opacity: 0.4; cursor: not-allowed; }
-.pagination-page.actif { background: rgba({{couleur_rvb}}, 0.22); border-color: var(--accent); color: var(--accent-dark); }
-
 .admin-bas { margin-top: auto; padding-top: 20px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 14px; }
-.admin-aide { background: rgba({{couleur_rvb}}, 0.08); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px 14px; }
-.admin-aide-titre { font-size: var(--fs-2); margin: 0 0 4px; color: var(--text); }
-.admin-aide a { font-size: var(--fs-1); color: var(--accent-dark); }
-.admin-aide a:hover { color: var(--accent-dark); }
-.admin-compte-profil { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
 .admin-avatar {
   width: 38px; height: 38px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center;
   background: var(--accent); color: var(--on-accent); font-family: var(--body); font-size: var(--fs-1); font-weight: 600;
 }
-.admin-avatar-img { width: 38px; height: 38px; border-radius: 50%; flex-shrink: 0; object-fit: cover; background: var(--bg-card-hover); display: block; }
-.table-admin .admin-avatar, .table-admin .admin-avatar-img { width: 32px; height: 32px; }
-.admin-compte-profil > div { min-width: 0; }
-.admin-compte-profil strong { display: block; font-size: var(--fs-3); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.table-admin .admin-avatar { width: 32px; height: 32px; }
 .admin-compte-grade { font-size: var(--fs-1); color: var(--text-faint); }
-
 
 .modale-fond {
   /* voile opaque, sans backdrop-filter : le flou plein écran saccade sur grand écran (3 fois plus de dessin mesuré) et
@@ -411,56 +371,45 @@ label, .eyebrow-label {
 .message-erreur { background: var(--erreur-soft); color: var(--erreur); border: 1px solid var(--erreur); }
 .message-succes { background: var(--ok-soft); color: var(--ok); border: 1px solid var(--ok); }
 
-/* ---------- formulaire "nouveau bien" : champs obligatoires, erreurs, compteur ---------- */
-
-.champ-obligatoire { color: var(--erreur); }
+/* ---------- formulaires : erreur sous un champ ---------- */
 .champ-erreur { font-size: var(--fs-1); color: var(--erreur); margin-top: 5px; }
-.champ-compteur { float: right; font-weight: 400; color: var(--text-faint); text-transform: none; letter-spacing: 0; }
 
 /* ======== profil, comptes, menus déroulants, interrupteurs ======== */
-/* Onglet admin « Mon profil » */
-.profil-mise-en-page { display: flex; gap: 34px; flex-wrap: wrap; align-items: flex-start; }
-#formulaire-profil { flex: 1; min-width: 280px; }
 
 /* Écran de connexion : bouton "Se connecter avec Discord" */
 .bouton-discord { display: flex; align-items: center; justify-content: center; gap: 10px; }
 .bouton-discord svg { flex-shrink: 0; }
 
-/* Onglet admin « Comptes & accès » */
-.comptes-sous-titre { margin: 26px 0 4px; font-size: var(--fs-5); }
-.comptes-sous-titre:first-of-type { margin-top: 0; }
-
-.table-input, .table-select {
+.table-input {
   min-height: 38px; padding: 7px 10px; border-radius: var(--radius-sm);
   border: 1px solid var(--contour-champ); background: var(--bg2);
   color: var(--text); font-size: var(--fs-3); font-family: inherit;
 }
-.table-input:focus, .table-select:focus {
+.table-input:focus {
   outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba({{couleur_rvb}}, 0.15);
 }
 .table-input { width: 100%; min-width: 140px; }
-.table-select { width: 100%; min-width: 170px; border-width: 2px; }
 
 /* ---------- menu déroulant personnalisé (habille les <select>, voir gestion.js, ameliorerSelect) ---------- */
 
-.d8-select-enveloppe { position: relative; display: block; width: 100%; }
+.select-enveloppe { position: relative; display: block; width: 100%; }
 /* chevron dessiné (deux bordures d'un carré tourné) : un caractère « ⌄ » se pose en bas de sa ligne et paraît
    décentré ; décalé de 25 % vers le haut fermé, vers le bas ouvert, pour que la pointe reste au milieu */
-.d8-select-enveloppe::after {
+.select-enveloppe::after {
   content: ""; position: absolute; right: 16px; top: 50%; width: 7px; height: 7px;
   border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
   transform: translateY(-75%) rotate(45deg);
   color: var(--text-faint); pointer-events: none; transition: transform var(--transition), color var(--transition);
 }
-.d8-select-enveloppe.ouvert::after { transform: translateY(-25%) rotate(225deg); color: var(--accent-dark); }
+.select-enveloppe.ouvert::after { transform: translateY(-25%) rotate(225deg); color: var(--accent-dark); }
 /* pastille de la valeur choisie, visible même fermé (sinon la couleur ne vit que le temps d'ouvrir la liste et la
    sélection a l'air de « perdre » son code couleur une fois le menu refermé) */
-.d8-select-pastille-courante {
+.select-pastille-courante {
   position: absolute; left: 15px; top: 50%; transform: translateY(-50%); width: 9px; height: 9px;
   border-radius: 50%; pointer-events: none;
 }
-.d8-select-enveloppe.avec-pastille select { padding-left: 32px; }
-.d8-select-enveloppe select {
+.select-enveloppe.avec-pastille select { padding-left: 32px; }
+.select-enveloppe select {
   appearance: none; -webkit-appearance: none; -moz-appearance: none;
   padding-right: 34px; cursor: pointer;
   /* Même habillage que .champ input/textarea (composant commun à tous les champs du projet) : un select amélioré par
@@ -472,54 +421,54 @@ label, .eyebrow-label {
   font-size: var(--fs-4); font-family: inherit;
   transition: border-color var(--transition), box-shadow var(--transition);
 }
-.d8-select-enveloppe select:focus {
+.select-enveloppe select:focus {
   outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba({{couleur_rvb}}, 0.15);
 }
 
-.d8-select-flottant {
+.select-flottant {
   position: fixed; z-index: 100100; /* au-dessus des modales (100000) — sinon la liste s'ouvre derrière */ max-height: 260px;
   display: flex; flex-direction: column; overflow: hidden;
   background: var(--bg-card); border: 1px solid var(--accent); border-radius: var(--radius-sm); box-shadow: var(--shadow);
 }
-/* champ de recherche (facultatif, ameliorerSelect(..., true)) : fixe en tête, seule .d8-select-options défile dessous */
-.d8-select-recherche { flex: 0 0 auto; padding: 6px 6px 0; }
-.d8-select-recherche-champ {
+/* champ de recherche (facultatif, ameliorerSelect(..., true)) : fixe en tête, seule .select-options défile dessous */
+.select-recherche { flex: 0 0 auto; padding: 6px 6px 0; }
+.select-recherche-champ {
   width: 100%; min-height: 38px; padding: 8px 12px; border-radius: var(--radius-sm);
   border: 1px solid var(--contour-champ); background: var(--bg2); color: var(--text); font: inherit; font-size: var(--fs-3);
 }
-.d8-select-recherche-champ:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba({{couleur_rvb}}, 0.15); }
-.d8-select-options { flex: 1 1 auto; overflow-y: auto; overflow-x: hidden; padding: 6px; }
-.d8-select-option {
+.select-recherche-champ:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba({{couleur_rvb}}, 0.15); }
+.select-options { flex: 1 1 auto; overflow-y: auto; overflow-x: hidden; padding: 6px; }
+.select-option {
   padding: 6px 12px; border-radius: 6px; font-size: var(--fs-3); cursor: pointer; color: var(--text);
   display: flex; align-items: center; gap: 9px; white-space: normal; transition: background var(--transition);
 }
-.d8-select-option:hover { background: rgba({{couleur_rvb}}, 0.16); }
-.d8-select-option.selectionnee { color: var(--accent-dark); font-weight: 600; background: rgba({{couleur_rvb}}, 0.1); }
-.d8-select-pastille { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
-.d8-select-vide { margin: 0; padding: 10px 12px; font-size: var(--fs-2); color: var(--text-faint); }
+.select-option:hover { background: rgba({{couleur_rvb}}, 0.16); }
+.select-option.selectionnee { color: var(--accent-dark); font-weight: 600; background: rgba({{couleur_rvb}}, 0.1); }
+.select-pastille { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+.select-vide { margin: 0; padding: 10px 12px; font-size: var(--fs-2); color: var(--text-faint); }
 
 /* ---------- interrupteur on/off (Comptabilité -> Paramètres, §Rémunération) ---------- */
-.d8-switch { position: relative; display: inline-block; width: 40px; height: 22px; flex-shrink: 0; vertical-align: middle; }
+.switch { position: relative; display: inline-block; width: 40px; height: 22px; flex-shrink: 0; vertical-align: middle; }
 /* cible de 24 px sans changer le dessin (label seul, sans texte autour) */
-label.d8-switch::before { content: ""; position: absolute; inset: -1px 0; }
-.d8-switch input {
+label.switch::before { content: ""; position: absolute; inset: -1px 0; }
+.switch input {
   position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer;
 }
-.d8-switch-piste {
+.switch-piste {
   position: absolute; inset: 0; background: var(--bg3); border: 1px solid rgba({{couleur_rvb}}, 0.28);
   border-radius: 999px; transition: background var(--transition), border-color var(--transition); pointer-events: none;
 }
-.d8-switch-piste::after {
+.switch-piste::after {
   content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
   background: var(--text-faint); transition: transform var(--transition), background var(--transition);
 }
-.d8-switch input:checked + .d8-switch-piste { background: rgba({{couleur_rvb}}, 0.28); border-color: var(--accent); }
-.d8-switch input:checked + .d8-switch-piste::after { transform: translateX(18px); background: var(--accent-dark); }
-.d8-switch input:focus-visible + .d8-switch-piste { outline: 2px solid var(--accent); outline-offset: 2px; }
+.switch input:checked + .switch-piste { background: rgba({{couleur_rvb}}, 0.28); border-color: var(--accent); }
+.switch input:checked + .switch-piste::after { transform: translateX(18px); background: var(--accent-dark); }
+.switch input:focus-visible + .switch-piste { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* ======== espace de gestion : icônes, barre latérale, en-têtes, indicateurs, tableaux encadrés, badges ======== */
 /* ==========================================================================
-   Espace agents — refonte « Marbre & Or + cartes Vitrine » (sept. 2026)
+   Espace de gestion — menu, contenu, cartes et tableaux
    Placé en fin de fichier pour l'emporter sur les anciennes règles admin
    sans les réécrire : barre latérale groupée avec icônes SVG, filet or sous
    les en-têtes, 4 indicateurs, tableau encadré, vue grille en cartes photo.
@@ -561,12 +510,7 @@ label.d8-switch::before { content: ""; position: absolute; inset: -1px 0; }
 }
 .admin-barre-laterale button.lien-onglet.actif .ico { color: var(--accent-dark); }
 .admin-bas { border-top: none; padding-top: 12px; gap: 12px; }
-.admin-aide { display: flex; flex-direction: column; gap: 4px; background: none; }
-.admin-aide-titre { display: flex; align-items: center; gap: 8px; color: var(--accent-dark); }
-.admin-barre-laterale .admin-aide a { display: inline; width: auto; padding: 0; font-size: var(--fs-2); color: var(--accent-dark); }
-.admin-aide-titre .ico { width: 16px; height: 16px; }
-.admin-compte-grade { text-transform: uppercase; letter-spacing: 0.16em; font-size: var(--fs-1); color: var(--accent); }
-#bouton-deconnexion .ico { width: 14px; height: 14px; }
+.admin-compte-grade { text-transform: uppercase; letter-spacing: 0.16em; font-size: var(--fs-1); color: var(--accent-dark); }
 
 /* La zone de contenu ne doit jamais déborder du viewport : les tableaux larges
    défilent dans leur propre conteneur (.carte-table est en overflow-x:auto). */
@@ -595,8 +539,6 @@ label.d8-switch::before { content: ""; position: absolute; inset: -1px 0; }
 .actions-icone { width: 44px; height: 44px; background: var(--bg3); border-color: var(--border); color: var(--text-muted); cursor: pointer; }
 .actions-icone .ico { width: 16px; height: 16px; }
 .actions-icone:hover { background: rgba({{couleur_rvb}}, 0.18); color: var(--text); }
-.actions-icone--rond { border-radius: 999px; width: 30px; height: 30px; }
-.actions-icone--rond .ico { width: 15px; height: 15px; }
 /* une action qui détruit (supprimer une ligne) : neutre au repos comme toute autre icône, bascule au rouge au survol
    et au focus seulement — jamais rouge en permanence, qui alourdirait une liste entière. Même principe que les
    boutons « retirer » des paliers de prime (.facture-article-retirer). */
@@ -609,11 +551,6 @@ label.d8-switch::before { content: ""; position: absolute; inset: -1px 0; }
 .puce-masquee { background: var(--bg3); color: var(--text-faint); }
 .puce-alerte { color: var(--alerte); background: var(--alerte-soft); }
 
-/* ---- mobile / tablette (la barre latérale y devient un tiroir : gestion/gestion.css) ---- */
-@media (max-width: 520px) {
-  .stat-sous-libelle { display: none; }
-}
-
 /* ======== masquer ======== */
 .cache { display: none !important; }
 
@@ -621,9 +558,6 @@ label.d8-switch::before { content: ""; position: absolute; inset: -1px 0; }
    le détail de la source (articles d'une commande, ou infos du monitoring) vit dans le corps de la modale ; ces
    deux blocs rendent le total au format reçu. Le téléchargement produit un fichier à part (pas d'impression du
    navigateur : print() gèle le navigateur embarqué de l'ordinateur en jeu, docs/design.md §10). */
-.facture-lignes { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: var(--fs-3); }
-.facture-lignes th, .facture-lignes td { border-bottom: 1px solid var(--border); padding: 6px 4px; text-align: left; }
-.facture-lignes th:last-child, .facture-lignes td:last-child, .facture-lignes th:nth-last-child(2), .facture-lignes td:nth-last-child(2) { text-align: right; }
 .facture-totaux { font-size: var(--fs-4); margin: 12px 0; }
 .facture-totaux div { display: flex; justify-content: space-between; padding: 3px 0; color: var(--text-muted); }
 .facture-totaux .total { border-top: 1px solid var(--border); margin-top: 4px; padding-top: 8px; font-weight: 700; font-size: var(--fs-5); color: var(--text); }
@@ -635,9 +569,6 @@ label.d8-switch::before { content: ""; position: absolute; inset: -1px 0; }
 /* valeur en lecture seule (client/n° d'une facture reçue du bot) : un champ qui n'est pas modifiable n'a pas l'air
    d'un champ (docs/design.md §5) — texte simple à la place d'un input désactivé */
 .champ-valeur { min-height: 48px; display: flex; align-items: center; font-size: var(--fs-4); color: var(--text); }
-/* pied de fenêtre à plusieurs actions (statut, avoir, téléchargement, suppression) : sur une ligne tant que la place
-   le permet (docs/design.md §5) ; centrage de l'action principale et Supprimer à gauche : .pied-centre */
-.facture-detail-actions-statut { display: flex; gap: 10px; flex-wrap: wrap; }
 
 /* Factures : nom du client dans le tableau, bouton qui ouvre le détail (plutôt qu'une icône de plus) */
 .table-lien { display: block; width: 100%; padding: 6px 0; margin: -6px 0; border: 0; background: none; color: var(--accent-dark); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
@@ -727,7 +658,7 @@ label.d8-switch::before { content: ""; position: absolute; inset: -1px 0; }
 .palier-lignes--quota { grid-template-columns: minmax(96px, 1fr) minmax(112px, 1fr) minmax(0, 1.2fr) 42px; }
 @media (min-width: 1000px) { .paie-paliers-grille { grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); } }
 .palier-utilise { min-width: 0; font-size: var(--fs-2); color: var(--text-faint); }
-.palier-utilise .grades-tag { white-space: normal; }
+.palier-utilise .grades-tag { display: inline-block; max-width: 100%; border-radius: var(--radius); white-space: normal; }
 .palier-vide { padding: 14px 16px; margin-bottom: 12px; border: 1px dashed var(--border-light); border-radius: var(--radius); }
 .palier-vide p { margin: 0; font-size: var(--fs-3); }
 /* « Sur la vitrine » : interrupteur à droite du titre, trois chiffres, aperçu */
@@ -735,7 +666,6 @@ label.d8-switch::before { content: ""; position: absolute; inset: -1px 0; }
 .paie-vitrine-tete { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 24px; margin-bottom: 16px; }
 .paie-vitrine-tete .champ-aide { margin: 0; max-width: 56ch; }
 .paie-vitrine-interrupteur { display: inline-flex; align-items: center; gap: 12px; min-height: 44px; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--text); cursor: pointer; }
-.palier-apercu-chip small { color: var(--text-faint); }
 .run-progression-prime { display: block; margin-top: 2px; }
 .paie-actions { display: flex; justify-content: flex-end; margin-top: 18px; }
 /* Paie → fiche d'un grade : le montant et sa période occupent la même colonne. */
@@ -756,24 +686,21 @@ label.d8-switch::before { content: ""; position: absolute; inset: -1px 0; }
 .paie-montant { display: grid; grid-template-columns: minmax(0, 1fr) 64px; align-items: center; gap: 8px; }
 .paie-montant input { padding-right: 36px; text-align: right; font-variant-numeric: tabular-nums; }
 .tiroir-paie input:disabled, .tiroir-paie select:disabled { opacity: .6; cursor: not-allowed; }
-.tiroir-paie input:disabled + .d8-switch-piste { opacity: .6; }
+.tiroir-paie input:disabled + .switch-piste { opacity: .6; }
 @media (max-width: 480px) {
   .paie-remuneration { grid-template-columns: minmax(0, 1fr); }
   .paie-montant { width: 100%; max-width: 240px; }
 }
-@media (max-width: 560px) {
+/* sous 1280 px, le panneau est trop étroit pour le repère à côté des champs : il passe dessous */
+@media (max-width: 1279px) {
   .palier-lignes--quota { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 42px; }
   .palier-lignes--quota .palier-utilise { grid-column: 1 / -1; grid-row: 2; }
-  .palier-lignes--quota .palier-utilise.palier-utilise--vide { display: none; }
+  .palier-lignes--quota .palier-utilise.palier-utilise--vide, .palier-lignes-entete.palier-lignes--quota span:nth-child(3) { display: none; }
+}
+@media (max-width: 560px) {
   .palier-lignes-entete.palier-lignes--quota { display: none; }
 }
 
-/* aperçu vivant des paliers saisis, triés par seuil (évite de se fier à l'ordre des lignes, qu'on ne réordonne pas) */
-.palier-apercu { margin-top: 12px; }
-.palier-apercu-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.palier-apercu-chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; background: rgba({{couleur_rvb}}, 0.1); border: 1px solid rgba({{couleur_rvb}}, 0.3); color: var(--text); font-size: var(--fs-2); white-space: nowrap; }
-.palier-apercu-chip svg.fleche { width: 12px; height: 12px; color: var(--text-faint); }
-.palier-apercu-chip strong { color: var(--accent-dark); }
 .palier-apercu-vide { color: var(--text-faint); font-size: var(--fs-2); margin: 0; }
 
 /* Paie → simulateur : le choix du mode (données fictives / réelles) est un interrupteur à deux positions seul en tête
@@ -819,7 +746,7 @@ label.d8-switch::before { content: ""; position: absolute; inset: -1px 0; }
 /* ======== comptabilité, notifications ======== */
 
 /* menus habillés : le texte s'arrête avant le chevron (à 16 px du bord) au lieu de passer dessous */
-.d8-select-enveloppe select { padding-right: 44px !important; text-overflow: ellipsis; }
+.select-enveloppe select { padding-right: 44px !important; text-overflow: ellipsis; }
 
 /* notifications (notifier, gestion.js) : en bas au centre, au-dessus de tout, au-dessus de la bulle de messagerie */
 .notifications { position: fixed; left: 50%; bottom: 24px; z-index: 100200; display: flex; flex-direction: column; align-items: center; gap: 8px; transform: translateX(-50%); width: max-content; max-width: min(92vw, 560px); pointer-events: none; }
@@ -869,8 +796,8 @@ img.admin-avatar { object-fit: cover; padding: 0; }
   mask-image: linear-gradient(transparent, #000 32px, #000 calc(100% - 48px), transparent);
 }
 .admin-barre-laterale a.lien-onglet { padding: 7px 12px; line-height: 1.35; }
-.page-agents .admin-nav-groupe { padding: 9px 12px 3px; }
-.page-agents .admin-nav > details:first-of-type > .admin-nav-groupe { padding-top: 4px; }
+.page-gestion .admin-nav-groupe { padding: 9px 12px 3px; }
+.page-gestion .admin-nav > details:first-of-type > .admin-nav-groupe { padding-top: 4px; }
 .admin-barre-laterale .admin-bas { margin-top: 0; padding-top: 8px; gap: 8px; border-top: 1px solid var(--border); }
 
 /* pied du menu : indicateur « En service » (ouvre le panneau), puis le compte avec l'aide et la déconnexion */
@@ -966,17 +893,6 @@ main.admin-contenu:focus { outline: none; }
    dernière ligne ne peut pas passer dessous (« Mon profil »). */
 body.avec-flottant .admin-contenu:not(.admin-contenu--pleine):not(.admin-contenu--sans-reserve) { padding-bottom: var(--reserve-flottant, 88px); }
 
-/* pages seules (connexion, attente, accès refusé) : carte centrée sur le fond de l'espace agents */
-.page-seule { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px 16px; }
-.page-seule .boite-connexion { width: 100%; max-width: 440px; }
-.page-seule .logo-connexion { display: block; width: 200px; max-width: 70%; margin: 0 auto 22px; }
-
-/* tableaux de la Direction (comptes, grades) */
-.cellule-compte { display: flex; align-items: center; gap: 12px; }
-.cellule-compte .admin-avatar { flex-shrink: 0; }
-.case-permission { display: flex; align-items: center; gap: 8px; margin: 4px 0; font-size: var(--fs-3); }
-.case-permission input { width: auto; }
-.liste-permissions { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px 16px; }
 .pastille-grade { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; vertical-align: 0; }
 
 /* lien d'image sous la photo de profil : le groupe est prévu pour une ligne (flex: 1 1 260px), ici dans une colonne */
@@ -1027,7 +943,7 @@ body.avec-flottant .admin-contenu:not(.admin-contenu--pleine):not(.admin-contenu
 .admin-en-service-nombre.vide { background: var(--bg3); color: var(--text-faint); }   /* personne en service : pas une pastille verte */
 .pastille-service { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); flex-shrink: 0; }
 
-/* titre de la page : un <h1> par page (lecteurs d'écran), à la taille des anciens titres de section */
+/* titre de la page : un <h1> par page (lecteurs d'écran) */
 /* titre d'outil, pas de vitrine : 2 rem au plus, pour que le contenu commence dans le premier écran */
 .admin-contenu h1 { font-size: clamp(1.6rem, 2.2vw, 2rem); line-height: 1.15; }
 
@@ -1043,11 +959,11 @@ body.avec-flottant .admin-contenu:not(.admin-contenu--pleine):not(.admin-contenu
   background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius);
 }
 .table-admin.en-cartes td { padding: 0; border: none; min-width: 0; text-align: left !important; white-space: normal !important; }
-.table-admin.en-cartes td:not([data-libelle]):not(.col-actions), .table-admin.en-cartes td[colspan], .table-admin.en-cartes .table-cartes-large { grid-column: 1 / -1; }
+.table-admin.en-cartes td:not([data-libelle]):not(.col-actions), .table-admin.en-cartes td[colspan] { grid-column: 1 / -1; }
 .table-admin.en-cartes .cellule-titre { font-size: var(--fs-5); order: -1; }
 /* la colonne Actions rejoint le titre en haut de la carte, à sa droite — pas en bas sous un filet : c'est l'action
    qu'on cherche en premier en ouvrant la carte (même emplacement que le menu « ⋯ » de RH/Comptes). */
-/* posée en absolu : en grille, le titre (pleine largeur) la renvoyait sur une ligne vide à elle seule */
+/* posée en absolu : en grille, le titre (pleine largeur) la renverrait sur une ligne vide à elle seule */
 .table-admin.en-cartes tr { position: relative; }
 .table-admin.en-cartes .cellule-titre { padding-right: 44px !important; }
 .table-admin.en-cartes td.col-actions { position: absolute; top: 10px; right: 10px; width: auto; padding: 0 !important; }
@@ -1057,26 +973,20 @@ body.avec-flottant .admin-contenu:not(.admin-contenu--pleine):not(.admin-contenu
 }
 .table-admin.en-cartes td select { width: 100%; min-width: 0; }
 .table-admin.en-cartes td:empty { display: none; }
-.table-admin.en-cartes .actions-ligne { flex-wrap: wrap; }
 /* dernière case (hors colonne Actions, remontée en haut à droite ci-dessus) : séparée du contenu par un filet */
 .table-admin.en-cartes td:last-child:not([data-libelle]):not(.cellule-titre):not(.col-actions) { padding-top: 12px; border-top: 1px solid var(--border); }
 .rh-id-discord { font-size: var(--fs-1); font-variant-numeric: tabular-nums; }
 
-/* Lisibilité dans l'espace agents (aussi affiché dans l'ordinateur en jeu) : rien sous 12 px ; boutons, badges et
+/* Lisibilité dans l'espace de gestion (aussi affiché dans l'ordinateur en jeu) : rien sous 12 px ; boutons, badges et
    libellés de champ en casse normale (« Ajouter un membre » se lit, « AJOUTER UN MEMBRE » s'épelle et crie sur chaque
    page). La vitrine garde ses tailles (assets/css/styles.css). */
-.page-agents .btn { text-transform: none; letter-spacing: 0.01em; font-size: var(--fs-3); font-weight: 600; }
-.page-agents .btn-petit { font-size: var(--fs-2); }
-.page-agents .btn-fantome, .page-agents .btn-danger { font-weight: 500; }
-.page-agents .stat-libelle { font-size: var(--fs-1); letter-spacing: 0.1em; }
-.page-agents .admin-nav-groupe { font-size: var(--fs-1); letter-spacing: 0.1em; gap: 8px; white-space: nowrap; }   /* un titre de groupe tient sur une ligne, chevron compris */
-.page-agents .admin-compte-grade { font-size: var(--fs-1); text-transform: none; letter-spacing: 0; }
-.page-agents .puce { font-size: var(--fs-1); text-transform: none; letter-spacing: 0; }
-.page-agents .champ label { font-size: var(--fs-2); font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--text-muted); }
-
-/* Ventes & statistiques : « Toute l'agence » et « Semaine … » côte à côte quand la place le permet */
-.stats-groupes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 8px 24px; margin-bottom: 8px; }
-.stats-groupe-titre { margin: 0 0 8px; font-size: var(--fs-2); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-faint); }
+.page-gestion .btn { text-transform: none; letter-spacing: 0.01em; font-size: var(--fs-3); font-weight: 600; }
+.page-gestion .btn-petit { font-size: var(--fs-2); }
+.page-gestion .btn-fantome, .page-gestion .btn-danger { font-weight: 500; }
+.page-gestion .admin-nav-groupe { font-size: var(--fs-1); letter-spacing: 0.1em; gap: 8px; white-space: nowrap; }   /* un titre de groupe tient sur une ligne, chevron compris */
+.page-gestion .admin-compte-grade { font-size: var(--fs-1); text-transform: none; letter-spacing: 0; }
+.page-gestion .puce { font-size: var(--fs-1); text-transform: none; letter-spacing: 0; }
+.page-gestion .champ label { font-size: var(--fs-2); font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--text-muted); }
 
 /* accueil : rendez-vous du jour et membres en service, côte à côte quand la place le permet */
 .accueil-panneaux { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; margin: 6px 0 22px; }
@@ -1095,8 +1005,8 @@ body.avec-flottant .admin-contenu:not(.admin-contenu--pleine):not(.admin-contenu
 /* Squelettes : la place d'un contenu qui arrive, à sa taille, pour que rien ne saute à son arrivée. */
 @keyframes squelette { 50% { opacity: 0.55; } }
 .squelette { animation: squelette 1.4s ease-in-out infinite; }
-.squelette .stat-valeur, .squelette .stat-libelle, .squelette .stat-sous-libelle { width: 60%; border-radius: 4px; background: var(--bg3); color: transparent; }
-.squelette .stat-libelle { width: 80%; margin-top: 4px; }
+/* bloc affiché d’un seul coup, quand toutes ses données sont là : ce qui tient sa place en attendant */
+.squelette-page { height: 320px; border-radius: var(--radius); background: var(--bg3); }
 .accueil-attente .accueil-panneau { min-height: 220px; }
 .accueil-corps[aria-busy="true"] { display: none; }
 @media (prefers-reduced-motion: reduce) { .squelette { animation: none; } }
@@ -1129,8 +1039,9 @@ body.avec-flottant .admin-contenu:not(.admin-contenu--pleine):not(.admin-contenu
 .accueil-colonnes > .accueil-pile { display: grid; gap: 16px; min-width: 0; }
 @media (min-width: 1024px) { .accueil-colonnes { grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); } }
 /* état de service, à côté du titre */
-.accueil-service { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; border-radius: var(--radius); background: var(--ok-soft); border: 1px solid rgba(31, 138, 76, 0.35); font-size: var(--fs-2); }
+.accueil-service { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; border-radius: var(--radius); background: var(--ok-soft); border: 1px solid rgba(31, 138, 76, 0.35); font-size: var(--fs-2); }
 .accueil-service-point { flex-shrink: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 4px rgba(31, 138, 76, 0.18); }
+.accueil-service .btn { flex-shrink: 0; }
 .accueil-service strong { display: block; font-weight: 600; }
 .accueil-service small { display: block; color: var(--text-faint); font-size: var(--fs-1); }
 /* Mon compte : identité en tête (avatar, nom, étiquettes en lecture seule), état de service à droite */
@@ -1156,8 +1067,8 @@ body.avec-flottant .admin-contenu:not(.admin-contenu--pleine):not(.admin-contenu
 .compte-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 /* DOT, relevé Tablettes : le choix de la semaine à côté des actions ; sur téléphone, chaque contrôle sur sa ligne */
 .dot-actions-releve { display: flex; flex: 1 1 100%; gap: 10px; flex-wrap: wrap; align-items: center; }   /* sur sa propre ligne sous l'introduction : jamais un bouton seul à la ligne */
-.dot-actions-releve .d8-select-enveloppe, .dot-actions-releve > select { flex: 0 1 280px; min-width: 200px; }   /* le <select> brut a déjà la taille du composant : « Importer » ne bouge pas quand il est remplacé */
-@media (max-width: 640px) { .dot-actions-releve { width: 100%; justify-content: stretch; } .dot-actions-releve .d8-select-enveloppe, .dot-actions-releve > select, .dot-actions-releve .btn { flex: 1 1 100%; } }
+.dot-actions-releve .select-enveloppe, .dot-actions-releve > select { flex: 0 1 280px; min-width: 200px; }   /* le <select> brut a déjà la taille du composant : « Importer » ne bouge pas quand il est remplacé */
+@media (max-width: 640px) { .dot-actions-releve { width: 100%; justify-content: stretch; } .dot-actions-releve .select-enveloppe, .dot-actions-releve > select, .dot-actions-releve .btn { flex: 1 1 100%; } }
 .compte-actions .btn { flex: 1 1 120px; }
 /* champ à valeur masquée (RIB) : l'œil sur le bord du champ, un seul cadre autour des deux */
 .champ-masque { display: flex; align-items: stretch; border: 1px solid var(--contour-champ); border-radius: var(--radius-sm); background: var(--bg2); overflow: hidden; }
@@ -1180,73 +1091,14 @@ body.avec-flottant .admin-contenu:not(.admin-contenu--pleine):not(.admin-contenu
 
 /* un montant ou une quantité (colonne alignée à droite) ne se coupe jamais : « 1 240 / 000 » se lit mal ; si la
    colonne n'a plus la place, le tableau passe en cartes */
-.page-agents .table-admin td[style*="text-align:right"], .page-agents .table-admin th[style*="text-align:right"] { white-space: nowrap; }
+.page-gestion .table-admin td[style*="text-align:right"], .page-gestion .table-admin th[style*="text-align:right"] { white-space: nowrap; }
 .table-admin.en-cartes tr.ligne-total { border-color: var(--accent); background: rgba({{couleur_rvb}}, 0.1); }
 .table-admin.en-cartes tr.ligne-total td { border: none !important; }
-
-.page-agents .stat-valeur, .page-agents .stat-libelle { overflow-wrap: anywhere; }
 
 /* titre lu par les lecteurs d'écran, invisible à l'écran */
 .visuellement-cache { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
-/* ---------- Mon profil (compte.html) : la prime de la semaine, la fiche et son aperçu, le compte ---------- */
-.page-agents .admin-contenu h2.profil-titre, .profil-semaine h2, .profil-fiche h2 {
-  margin: 0; font-family: var(--display); font-weight: 400; font-size: var(--fs-7); color: var(--text);
-}
-
-/* la semaine : le total en grand, puis d'où il vient */
-.profil-semaine {
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 18px 32px; align-items: center;
-  margin-bottom: 28px; padding: 22px 26px; border: 1px solid var(--border); border-radius: var(--radius);
-  background: linear-gradient(135deg, rgba({{couleur_rvb}}, 0.1), var(--bg2) 55%);
-}
-.profil-semaine-montant { margin: 6px 0 2px; font-family: var(--display); font-size: clamp(2rem, 4vw, 2.6rem); line-height: 1.1; color: var(--accent-dark); font-variant-numeric: tabular-nums; }
-.profil-semaine-maj { margin: 0; font-size: var(--fs-2); color: var(--text-faint); }
-.profil-semaine-detail { margin: 0; display: flex; flex-direction: column; }
-.profil-semaine-detail > div { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--border); }
-.profil-semaine-detail > div:last-child { border-bottom: 0; }
-.profil-semaine-detail dt { color: var(--text-muted); }
-.profil-semaine-detail dd { margin: 0; display: flex; align-items: baseline; gap: 18px; }
-.profil-semaine-detail dd span { font-size: var(--fs-3); color: var(--text-faint); }
-.profil-semaine-detail dd strong { min-width: 96px; text-align: right; font-weight: 500; color: var(--text); font-variant-numeric: tabular-nums; }
-.profil-semaine-alerte { grid-column: 1 / -1; margin: 0; padding: 10px 14px; border-radius: var(--radius-sm); background: rgba({{couleur_rvb}}, 0.1); color: var(--accent-dark); font-size: var(--fs-3); }
-
-/* la fiche à gauche, son aperçu à droite (collant) */
-.profil-fiche { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 28px; align-items: start; margin-bottom: 28px; }
-.profil-fiche-formulaire { padding: 22px 26px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg2); }
-.profil-fiche-formulaire h2 { margin-bottom: 18px; }
-.profil-fiche-apercu { position: sticky; top: 24px; }
-.profil-fiche-apercu h2 { margin-bottom: 12px; font-size: var(--fs-5); color: var(--text-muted); }
-.profil-fiche-apercu .carte-membre { pointer-events: none; }
-.profil-fiche-apercu .carte-membre.profil-apercu-absent { opacity: 0.45; }
-.profil-apercu-note { margin: 10px 0 0; font-size: var(--fs-2); color: var(--text-faint); }
-
-/* éditeur (aussi dans la fenêtre de Comptes) : intitulés en casse normale */
-.profil-libelle-ligne { display: flex; align-items: baseline; justify-content: space-between; }
-.profil-compteur { font-size: var(--fs-1); color: var(--text-faint); font-variant-numeric: tabular-nums; }
-.profil-pied { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 4px; }
-.profil-pied [data-zone-message] { flex: 1; min-width: 0; }
-.profil-pied [data-zone-message] .message { margin: 0; padding: 8px 12px; font-size: var(--fs-3); }
-
-/* le compte : une ligne discrète, la suppression dessous, à gauche (à droite, la bulle de messagerie la recouvrait) */
-.profil-compte { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 16px 0 0; border-top: 1px solid var(--border); }
-.profil-compte p { margin: 0; font-size: var(--fs-3); color: var(--text-faint); }
-.profil-compte strong { color: var(--text-muted); font-weight: 500; }
-.profil-supprimer { color: var(--erreur); border-color: var(--erreur); }
-
-@media (max-width: 960px) {
-  .profil-fiche { grid-template-columns: minmax(0, 1fr); }
-  .profil-fiche-apercu { position: static; max-width: 300px; }
-}
-@media (max-width: 640px) {
-  .profil-semaine { grid-template-columns: minmax(0, 1fr); padding: 18px; }
-  .profil-fiche-formulaire { padding: 18px; }
-  .profil-fiche-apercu { max-width: 220px; }   /* la photo en portrait prendrait tout l écran */
-  .profil-pied { flex-wrap: wrap; }
-  .profil-pied .btn-or { flex-basis: 100%; min-height: 44px; }
-}
-
-/* tableau en cartes : les cases gardaient le fond des cellules du tableau, comme un surlignage ; la carte seule a un fond */
+/* tableau en cartes : la carte seule a un fond, sinon ses cases gardent celui des cellules, comme un surlignage */
 .table-admin.en-cartes td { background: transparent !important; box-shadow: none !important; }
 
 /* ---------- Comptes & accès (comptes.html) : demandes à valider, puis membres ---------- */
@@ -1288,13 +1140,13 @@ body.avec-flottant .admin-contenu:not(.admin-contenu--pleine):not(.admin-contenu
 .comptes-filtre.actif { background: var(--accent); color: var(--on-accent); font-weight: 600; }
 .comptes-filtre.actif span { color: inherit; opacity: 0.75; }
 /* plusieurs <select> de filtre côte à côte dans .comptes-outils (ex. webhooks.html) : sans largeur bornée, chacun
-   vaut 100% (d8-select-enveloppe) et occupe sa propre ligne — même recette que .factures-filtres. */
-.filtres-select .d8-select-enveloppe { flex: 1 1 190px; max-width: 260px; }
+   vaut 100% (select-enveloppe) et occupe sa propre ligne — même recette que .factures-filtres. */
+.filtres-select .select-enveloppe { flex: 1 1 190px; max-width: 260px; }
 .comptes-filtre:focus-visible { outline: 2px solid var(--accent-dark); outline-offset: 1px; }
 .comptes-recherche { position: relative; flex: 0 1 280px; }
 .comptes-recherche .ico { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: var(--text-faint); }
 .comptes-recherche input {
-  width: 100%; min-height: 40px; padding: 8px 12px 8px 36px; border: 1px solid rgba({{couleur_rvb}}, 0.25); border-radius: 999px;
+  width: 100%; min-height: 40px; padding: 8px 12px 8px 36px; border: 1px solid var(--contour-champ); border-radius: 999px;
   background: var(--bg2); color: var(--text); font: inherit; font-size: var(--fs-3);
 }
 .comptes-recherche input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba({{couleur_rvb}}, 0.15); }
@@ -1305,7 +1157,7 @@ body.avec-flottant .admin-contenu:not(.admin-contenu--pleine):not(.admin-contenu
    justify-content partagé entre des groupes qui n'ont rien à voir (design-critique du 2026-10-21). ---------- */
 .factures-semaine-ligne { margin: 14px 0; }
 .factures-filtres { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 14px; }
-.factures-filtres .d8-select-enveloppe { flex: 1 1 190px; max-width: 260px; }
+.factures-filtres .select-enveloppe { flex: 1 1 190px; max-width: 260px; }
 .factures-filtres .comptes-recherche { flex: 1 1 220px; max-width: none; }
 .filtres-reinitialiser {
   border: 0; background: none; padding: 6px 2px; color: var(--text-faint); font: inherit; font-size: var(--fs-2);
@@ -1315,7 +1167,7 @@ body.avec-flottant .admin-contenu:not(.admin-contenu--pleine):not(.admin-contenu
 @media (max-width: 760px) {
   /* select de provenance et de statut côte à côte (deux filtres de même nature), recherche sur sa propre ligne —
      comme comptes-recherche déjà plus haut, même règle reprise ici pour rester cohérent */
-  .factures-filtres .d8-select-enveloppe { flex: 1 1 140px; max-width: none; }
+  .factures-filtres .select-enveloppe { flex: 1 1 140px; max-width: none; }
   .factures-filtres .comptes-recherche { flex-basis: 100%; }
 }
 
@@ -1381,8 +1233,6 @@ body.avec-flottant .admin-contenu:not(.admin-contenu--pleine):not(.admin-contenu
   border: 2px solid var(--accent); border-radius: 10px; font-size: var(--fs-6); color: var(--text);
 }
 .facture-doc-rib svg { width: 26px; height: 26px; fill: var(--accent); flex: none; }
-.facture-doc-rib + .facture-doc-note { border-top: 0; padding-top: 0; margin-top: 22px; }
-.facture-doc-note { margin: 28px 0 0; padding-top: 16px; border-top: 1px dashed var(--border); font-size: var(--fs-2); color: var(--text-faint); }
 @media (max-width: 480px) {
   .facture-doc-entete { flex-direction: column; }
   .facture-doc-ref { text-align: left; }
@@ -1406,7 +1256,7 @@ body.avec-flottant .admin-contenu:not(.admin-contenu--pleine):not(.admin-contenu
 .comptes-entete { padding-top: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--border); font-size: var(--fs-2); color: var(--text-faint); }
 .comptes-ligne { border-bottom: 1px solid var(--border); }
 .comptes-ligne:last-child { border-bottom: 0; }
-.comptes-ligne.refuse .comptes-identite { opacity: 0.7; }
+.comptes-ligne.refuse .admin-avatar { filter: grayscale(1); }   /* pas d'opacité : le texte passait sous 4,5:1, la puce « Refusé » le dit déjà */
 .comptes-grade select { width: 100%; min-height: 40px; }
 .comptes-grade-fixe { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; max-width: 100%; min-width: 0; color: var(--text-muted); }
 .comptes-grade-nom { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
@@ -1487,9 +1337,8 @@ small { font-size: max(var(--fs-1), 0.85em); }   /* jamais sous 12 px (le <small
 
 .rh-section { margin-bottom: 36px; scroll-margin-top: 80px; }
 .rh-titre { margin: 0 0 4px; font-family: var(--display); font-weight: 400; font-size: var(--fs-7); color: var(--text); }
-.rh-sous-titre { margin: 18px 0 2px; font-size: var(--fs-5); font-weight: 500; color: var(--text); font-family: var(--body); }
 .rh-outils-droite { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; flex: 0 1 520px; justify-content: flex-end; }
-.rh-outils-droite .d8-select-enveloppe { width: 200px; }
+.rh-outils-droite .select-enveloppe { width: 200px; }
 .rh-outils-droite select { min-height: 40px; }
 .rh-outils-droite .comptes-recherche { flex: 1 1 220px; }
 
@@ -1535,13 +1384,6 @@ small { font-size: max(var(--fs-1), 0.85em); }   /* jamais sous 12 px (le <small
    padding des <th> non triables. */
 .table-admin th .tri-colonne { display: flex; width: calc(100% + 28px); margin: -12px -14px; padding: 12px 14px; border-radius: 0; justify-content: flex-start; }
 .table-admin th[style*="text-align:right"] .tri-colonne { justify-content: flex-end; }
-.rh-employe, .ligne-bouton {
-  display: flex; align-items: center; gap: 12px; min-width: 0; padding: 4px 6px; margin: -4px -6px; border: 0; border-radius: var(--radius-sm);
-  background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
-}
-.rh-employe:hover strong, .ligne-bouton:hover strong { color: var(--accent-dark); text-decoration: underline; text-underline-offset: 3px; }
-.rh-employe:focus-visible, .ligne-bouton:focus-visible { outline: 2px solid var(--accent-dark); outline-offset: 1px; }
-.rh-employe-texte { display: flex; flex-direction: column; min-width: 0; }
 .rh-cellule { min-width: 0; font-size: var(--fs-3); color: var(--text-muted); overflow-wrap: anywhere; }
 .rh-id-discord { display: block; font-size: var(--fs-1); color: var(--text-faint); font-variant-numeric: tabular-nums; }
 
@@ -1729,14 +1571,8 @@ small { font-size: max(var(--fs-1), 0.85em); }   /* jamais sous 12 px (le <small
 .rh-candidature-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 .rh-vide-bot { border: 1px dashed var(--border); border-radius: var(--radius); margin-bottom: 16px; }
 
-/* réglages repliés : deux étapes numérotées (c'est bien un ordre : le grade, puis les questions) */
-.rh-reglages { border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg3); }
-.rh-reglages summary { padding: 14px 18px; cursor: pointer; color: var(--text); font-weight: 500; }
-.rh-reglages summary:focus-visible { outline: 2px solid var(--accent-dark); outline-offset: -2px; border-radius: var(--radius); }
-.rh-reglages form { padding: 0 18px 18px; }
-.rh-reglages label, .tiroir-fiche-rh label { font-size: inherit; text-transform: none; letter-spacing: 0; }
-.rh-reglages .champ label, .tiroir-fiche-rh .champ label { display: block; margin-bottom: 6px; font-size: var(--fs-3); font-weight: 500; color: var(--text-muted); }
-.rh-reglages .champ label small { font-weight: 400; color: var(--text-faint); }
+.tiroir-fiche-rh label { font-size: inherit; text-transform: none; letter-spacing: 0; }
+.tiroir-fiche-rh .champ label { display: block; margin-bottom: 6px; font-size: var(--fs-3); font-weight: 500; color: var(--text-muted); }
 .rh-reglages-pied { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 6px; }
 .rh-reglages-pied .comptes-aide { margin: 0; flex: 1 1 280px; }
 
@@ -1746,8 +1582,6 @@ small { font-size: max(var(--fs-1), 0.85em); }   /* jamais sous 12 px (le <small
 .rh-historique span { flex: 1 1 180px; color: var(--text-faint); }
 .rh-historique strong { font-weight: 500; color: var(--text); }
 .rh-historique small { flex-basis: 100%; color: var(--text-faint); }
-.rh-historique-retirer { background: none; border: none; color: var(--erreur); font-size: var(--fs-3); cursor: pointer; padding: 6px 4px; }
-.rh-historique-retirer:hover, .rh-historique-retirer:focus-visible { text-decoration: underline; }
 
 /* fiche employé : tiroir à deux rubriques (Profil, Activité) ; la charpente est celle des autres tiroirs (.tiroir-form) */
 .tiroir-fiche-rh { width: min(640px, 100%); }
@@ -1762,19 +1596,6 @@ small { font-size: max(var(--fs-1), 0.85em); }   /* jamais sous 12 px (le <small
 .piece-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
 .modale.modale-piece { max-width: min(900px, 94vw); }
 .modale-piece img { display: block; max-width: 100%; max-height: 74vh; margin: 0 auto; border-radius: var(--radius-sm); }
-.modale.modale-profil {
-  display: flex; flex-direction: column; height: min(88vh, 760px); max-height: calc(100vh - 40px); max-height: calc(100dvh - 40px); overflow: hidden; padding: 0;
-}
-.modale-profil > .modale-entete { flex: 0 0 auto; margin: 0; padding: 20px 28px 14px; border-bottom: 1px solid var(--border); }
-.modale-profil > #editeur-profil { flex: 1 1 auto; min-height: 0; overflow: hidden; }
-#editeur-profil .profil-corps {
-  flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 18px 28px 12px; overscroll-behavior: contain;
-  scrollbar-width: thin; scrollbar-color: rgba({{couleur_rvb}}, 0.36) transparent;
-}
-#editeur-profil .profil-corps::-webkit-scrollbar { width: 7px; }
-#editeur-profil .profil-corps::-webkit-scrollbar-thumb { border-radius: 999px; background: rgba({{couleur_rvb}}, 0.36); }
-#editeur-profil .profil-pied { flex: 0 0 auto; padding: 12px 28px 20px; border-top: 1px solid var(--border); background: var(--bg-card); }
-#editeur-profil .profil-pied .btn { min-height: 44px; }
 .modale.modale-import-tablette {
   display: flex; flex-direction: column; height: min(90vh, 860px); max-height: calc(100vh - 40px); max-height: calc(100dvh - 40px); overflow: hidden; padding: 0;
 }
@@ -1802,12 +1623,12 @@ small { font-size: max(var(--fs-1), 0.85em); }   /* jamais sous 12 px (le <small
   .services-liste .comptes-ligne > .rh-cellule:nth-of-type(3) { grid-area: cause; }
   .services-liste .comptes-ligne > .comptes-menu { grid-area: menu; }
   .rh-outils-droite { flex-basis: 100%; justify-content: stretch; }
-  .rh-outils-droite .d8-select-enveloppe { width: 100%; }
-  .modale-fond#modale-import-tablette, .modale-fond#modale-profil { padding: 0; }
-  .modale.modale-import-tablette, .modale.modale-profil { height: 100vh; height: 100dvh; max-height: none; max-width: none; border: 0; border-radius: 0; }
-  .modale-import-tablette > .modale-entete, .modale-profil > .modale-entete { padding: 16px 18px 12px; }
-  .import-tablette-corps, #editeur-profil .profil-corps { padding: 14px 18px 10px; }
-  .import-tablette-pied, #editeur-profil .profil-pied { padding: 10px 18px 14px; }
+  .rh-outils-droite .select-enveloppe { width: 100%; }
+  .modale-fond#modale-import-tablette { padding: 0; }
+  .modale.modale-import-tablette { height: 100vh; height: 100dvh; max-height: none; max-width: none; border: 0; border-radius: 0; }
+  .modale-import-tablette > .modale-entete { padding: 16px 18px 12px; }
+  .import-tablette-corps { padding: 14px 18px 10px; }
+  .import-tablette-pied { padding: 10px 18px 14px; }
   .import-tablette-pied { gap: 8px; }
   .import-tablette-pied .btn { min-height: 44px; }
 }
@@ -1837,11 +1658,10 @@ small { font-size: max(var(--fs-1), 0.85em); }   /* jamais sous 12 px (le <small
 
 /* notifications (notifier, gestion.js) : écran large, centrées sur le contenu, pas sur la
    fenêtre (la barre latérale fait 240 px) */
-@media (min-width: 901px) { .page-agents .notifications { left: calc(50% + 120px); max-width: min(calc(100vw - 300px), 560px); } }
+@media (min-width: 901px) { .page-gestion .notifications { left: calc(50% + 120px); max-width: min(calc(100vw - 300px), 560px); } }
 
 /* ---------- DOT (dot.html) : chiffres clés, calcul de la DOT, titres lisibles ---------- */
 .compta-titre, .entete-admin .compta-titre { margin: 0 0 4px; font-family: var(--display); font-weight: 400; font-size: var(--fs-7); color: var(--text); }
-.compta-sous-titre { margin: 26px 0 6px; font-family: var(--body); font-size: var(--fs-5); font-weight: 500; color: var(--text); }
 .compta-aide { margin: 0; font-size: var(--fs-3); color: var(--text-faint); max-width: 80ch; }
 #compta-panneau-tablettes > .entete-admin, #compta-panneau-dot > .entete-admin { margin-top: 24px !important; }
 
@@ -1865,7 +1685,7 @@ small { font-size: max(var(--fs-1), 0.85em); }   /* jamais sous 12 px (le <small
 .dot-entete { margin: 24px 0 14px; }
 .dot-entete .compta-aide { min-height: 1.5em; }
 .dot-entete-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-.lien-bouton { min-height: 24px; padding: 0; border: 0; background: none; font: inherit; color: var(--accent-dark); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.lien-bouton { min-height: 24px; padding: 0; border: 0; background: none; font: inherit; font-size: var(--fs-2); color: var(--accent-dark); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 /* bandeau de verrouillage : une seule teinte neutre que la semaine soit déjà figée ou en attente de l'être — ni une
    erreur ni un avertissement, juste un état de la donnée */
 .dot-bandeau {
@@ -2025,8 +1845,8 @@ body.en-glisse .ligne-triable:hover { border-color: var(--border); }
    (candidatures, demandes à modérer…), glisser-déposer compris, pour que les écrans restent identiques. Les colonnes
    se replient en pile sur la place réellement mesurée (repeat(auto-fit)), jamais un défilement latéral. Chaque
    colonne a un fond et toute sa hauteur (align-items: stretch + flex: 1) : c'est sa surface entière qui reçoit une
-   carte — ce que l'œil prend pour la colonne est ce que la souris survole (avant, seule la pile de cartes comptait :
-   51 px pour une colonne vide). Les états du glissé sont précisés ici avec deux classes : une seule (.liste-fantome,
+   carte — ce que l'œil prend pour la colonne est ce que la souris survole (la pile de cartes seule ne fait
+   que 51 px dans une colonne vide). Les états du glissé sont précisés ici avec deux classes : une seule (.liste-fantome,
    ci-dessus) perdait contre le `border` de la carte, déclaré plus bas. Le contenu d'une carte est propre à l'écran ;
    la carte elle-même porte .carte-statut. ---------- */
 .colonnes-statut { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; align-items: stretch; }
@@ -2064,7 +1884,7 @@ button.grades-poignee:focus-visible { outline: 2px solid var(--accent-dark); out
 .grades-principal:disabled { cursor: default; }
 .grades-principal:focus-visible { outline: 2px solid var(--accent-dark); outline-offset: -2px; border-radius: var(--radius); }
 .grades-principal .pastille-grade { width: 12px; height: 12px; flex-shrink: 0; margin: 0; }
-/* dot + nom + étiquettes + effectif dans un seul bloc (flex-wrap) : sur une ligne large, tout coexiste comme avant ;
+/* dot + nom + étiquettes + effectif dans un seul bloc (flex-wrap) : sur une ligne large, tout coexiste ;
    à l'étroit, les étiquettes refluent sous le nom. La flèche reste hors de ce bloc, simple frère dans .grades-principal
    (align-items:center) — elle se centre donc sur toute la hauteur du bloc, qu'il fasse une ligne ou plusieurs, à
    n'importe quelle largeur (pas de grille ni de point de rupture propre à la flèche). */
@@ -2092,12 +1912,6 @@ button.grades-poignee:focus-visible { outline: 2px solid var(--accent-dark); out
 .grade-corps::-webkit-scrollbar-thumb { border-radius: 999px; background: rgba({{couleur_rvb}}, 0.36); }
 .grade-identite { display: grid; grid-template-columns: minmax(0, 1fr) 90px; gap: 14px; }
 .grade-couleur input { width: 100%; height: 48px; padding: 4px; }
-.grade-permissions { margin: 4px 0 14px; padding: 0; border: 0; }
-/* float + width 100% : désactive le rendu natif qui pose la légende à cheval sur la bordure (fieldset), pour que
-   le trait de séparation reste plein comme devant Run et Factures, légende dessous au lieu de dessus */
-.grade-permissions legend { float: left; width: 100%; margin-bottom: 4px; font-size: var(--fs-5); font-weight: 500; color: var(--text); }
-/* séparation entre les catégories de la fiche grade (Droits, Run, Factures…) : un même trait pour toutes */
-.grade-separee { padding-top: 10px; border-top: 1px solid var(--border); }
 .grade-domaine { margin-top: 16px; }
 /* Administrateur coché : les autres droits sont tous acquis, leurs cases sans effet */
 #cases.admin-actif .grade-permission:not([data-admin]) { opacity: 0.5; }
@@ -2108,11 +1922,6 @@ button.grades-poignee:focus-visible { outline: 2px solid var(--accent-dark); out
 .grade-permission strong { display: block; font-weight: 500; color: var(--text); font-size: var(--fs-4); }
 .grade-permission small { display: block; font-size: var(--fs-2); color: var(--text-faint); }
 .grade-permission.interdite { opacity: 0.5; cursor: not-allowed; }
-.champ-run-quota-saisie { display: flex; align-items: center; gap: 8px; max-width: 200px; }
-.champ-run-quota-saisie input { flex: 1 1 auto; min-width: 0; }
-.champ-run-quota-saisie span { color: var(--text-faint); font-size: var(--fs-3); }
-
-.grade-agenda-reglages { margin: 8px 10px 4px; padding: 10px 0 0; border-top: 1px solid var(--border); }
 .grade-agenda-intro { margin: 0 0 8px; }
 .grade-agenda-partage { margin: 10px 0 12px; }
 .grade-agenda-partage h4 { margin: 0 0 4px; font-family: var(--body); font-size: var(--fs-2); font-weight: 600; color: var(--accent-dark); }
@@ -2133,11 +1942,9 @@ button.grades-poignee:focus-visible { outline: 2px solid var(--accent-dark); out
 .grade-agenda-ligne:last-child { border-bottom: 0; }
 .grade-agenda-ligne > strong { font-weight: 500; }
 .grade-agenda-ligne label.is-disabled { opacity: 0.45; cursor: not-allowed; }
-.grade-pied { padding-top: 14px; border-top: 1px solid var(--border); }
 /* action destructive d'un pied de fiche ou de tiroir : ghost rouge, épinglée à gauche (.pied-centre) */
 .grade-supprimer { color: var(--erreur); border-color: var(--erreur); }
 @media (max-width: 760px) {
-  .modale-fond#modale-grade, .modale-fond#modale-paie-grade { padding: 0; }
   .grade-corps { padding: 14px 18px 10px; }
   .grade-agenda-entete label, .grade-agenda-ligne label { flex-direction: column; gap: 2px; padding: 4px 2px; font-size: var(--fs-1); }
   .grade-agenda-entete strong { font-size: var(--fs-1); }
@@ -2148,14 +1955,6 @@ button.grades-poignee:focus-visible { outline: 2px solid var(--accent-dark); out
      s'écrasant à quelques px de large, chaque étiquette renvoyant alors son texte à la ligne mot par mot — d'où le
      chevauchement avec l'effectif et la flèche. flex-basis:100% leur réserve toujours leur propre ligne complète. */
   .grades-tags, .grades-effectif { flex-basis: 100%; }
-}
-
-#panneau-statistiques .dot-semaine .d8-select-enveloppe { width: 210px; }
-@media (max-width: 760px) {
-  /* chiffres clés : deux par rangée, les primes sur toute la largeur */
-  #stats-chiffres { grid-template-columns: 1fr 1fr; }
-  #stats-chiffres .compta-chiffre.accent { grid-column: 1 / -1; }
-  #stats-chiffres .compta-chiffre strong { font-size: var(--fs-7); }
 }
 
 /* ---------- Paramètres (parametres.html) : onglets, états, choix Discord par nom, agenda en tableau ---------- */
@@ -2179,7 +1978,7 @@ button.grades-poignee:focus-visible { outline: 2px solid var(--accent-dark); out
 .choix-etiquette button .ico { width: 12px; height: 12px; }
 .choix-etiquette button:hover { background: var(--bg3); }
 .choix-etiquette button:focus-visible { background: var(--bg3); outline: 2px solid var(--accent-dark); outline-offset: 1px; }
-.choix-discord .d8-select-enveloppe { flex: 1 1 200px; min-width: 0; }
+.choix-discord .select-enveloppe { flex: 1 1 200px; min-width: 0; }
 .choix-discord select { min-height: 40px; }
 @media (max-width: 760px) {
   /* élément flottant ajouté par le site (body.avec-flottant) : on lui laisse le coin droit ; mention raccourcie */
@@ -2263,13 +2062,13 @@ html.en-jeu .squelette, html.en-jeu .quota-service-point { animation: none; }
 .modale-pleine > .modale-entete { flex: 0 0 auto; margin: 0; padding: 20px 26px 14px; border-bottom: 1px solid var(--border); }
 .modale-pleine > .modale-entete + div { flex: 0 0 auto; margin: 12px 26px 0; }
 .modale-pleine > .modale-entete + div:empty { display: none; }
-.modale-pleine > form, .modale-pleine > .modale-corps { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 18px 26px 24px; }
+.modale-pleine > form { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 18px 26px 24px; }
 @media (max-width: 760px) {
   .modale-fond.modale-pleine { padding: 0; }
   .modale.modale-pleine { height: 100vh; height: 100dvh; max-height: none; max-width: none; border: 0; border-radius: 0; }
   .modale-pleine > .modale-entete { padding: 16px 18px 12px; }
   .modale-pleine > .modale-entete + div { margin: 12px 18px 0; }
-  .modale-pleine > form, .modale-pleine > .modale-corps { padding: 14px 18px 20px; }
+  .modale-pleine > form { padding: 14px 18px 20px; }
 }
 
 /* Classement par types (nom, couleur) : légende et fenêtre de gestion. Partagé par l'agenda (types d'événements) et
@@ -2472,7 +2271,9 @@ html.en-jeu .squelette, html.en-jeu .quota-service-point { animation: none; }
 /* ligne entièrement cliquable (un bouton) */
 button.ligne-liste { width: 100%; border-top: 0; border-left: 0; border-right: 0; background: none; cursor: pointer; }
 button.ligne-liste:focus-visible { background: rgba({{couleur_rvb}}, 0.07); outline: none; box-shadow: inset 3px 0 0 var(--accent); }
-.ligne-liste--terminee .ligne-identite, .ligne-liste--terminee .contrat-montant { opacity: 0.6; }
+/* pas d'opacité : le texte passerait sous 4,5:1 */
+.ligne-liste--terminee .ligne-nom strong, .ligne-liste--terminee .contrat-montant { color: var(--text-faint); font-weight: 400; }
+.ligne-liste--terminee .admin-avatar { filter: grayscale(1); }
 .ligne-identite { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .ligne-nom { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
 .ligne-nom strong { font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
@@ -2892,9 +2693,9 @@ a.aide-pas:hover b, a.aide-pas:focus-visible b { text-decoration: underline; }
 .aide-article h3 { scroll-margin-top: 16px; }
 
 /* ======== Page Grades (gestion/grades.html) : fiche d'un grade en tiroir à onglets, interrupteurs, aperçu ======== */
-/* interrupteur (.d8-switch) plutôt qu'une case : une permission est un bouton on/off, pas un choix dans une liste —
+/* interrupteur (.switch) plutôt qu'une case : une permission est un bouton on/off, pas un choix dans une liste —
    Aligné sur la première ligne du libellé (docs/design.md §5), comme la case qu'il remplace. */
-.grade-permission .d8-switch { margin-top: 1px; }
+.grade-permission .switch { margin-top: 1px; }
 /* overflow-x: auto plutôt que hidden : si la grille ne tient vraiment pas (nom de grade très long, fenêtre étroite
    entre deux largeurs), elle défile plutôt que de couper une colonne (souvent celle des actions) sans rien dire.
    overflow-y: hidden explicite (sinon overflow-x: auto seul force aussi overflow-y à « auto », cf. .grade-onglets). */
@@ -3041,7 +2842,7 @@ button.echeancier-ligne-ouvrir:hover, button.echeancier-ligne-ouvrir:focus-visib
 .echeancier-type--paiement { background: var(--accent-soft); color: var(--accent-dark); }
 
 /* lien d'appoint dans une phrase (ex. « Ce n'est pas vous ? ») : un bouton qui se lit comme un lien */
-.lien-discret { min-height: 24px; background: none; border: 0; padding: 0; font: inherit; color: var(--accent-dark); text-decoration: underline; cursor: pointer; }
+.lien-discret { min-height: 24px; background: none; border: 0; padding: 0; font: inherit; font-size: var(--fs-2); color: var(--accent-dark); text-decoration: underline; cursor: pointer; }
 
 /* ---- Vitrine (vitrine.html) : un service = une carte (photo, nom, extrait) ; son nom ouvre la fiche, et toute la
    carte avec lui (::after), sauf les flèches d'ordre posées au-dessus ---- */
@@ -3251,7 +3052,7 @@ p.service-apercu-titre { margin-bottom: 8px; font-size: var(--fs-6); font-weight
 .message-titre { flex: 1; min-height: 32px; text-align: left; background: none; border: 0; padding: 0; color: var(--text); font-family: inherit; font-size: var(--fs-4); font-weight: 600; cursor: pointer; }
 .message-corps textarea { width: 100%; margin-top: 10px; padding: 11px 14px; border-radius: var(--radius-sm); border: 1px solid var(--contour-champ); background: var(--bg2); color: var(--text); font: inherit; resize: vertical; }
 .message-variables { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0 0; font-size: var(--fs-2); color: var(--text-muted); }
-.message-variables .puce { border: 0; min-height: 26px; cursor: pointer; text-transform: none; letter-spacing: 0; }
+.message-variables .puce { font-size: var(--fs-2); border: 0; min-height: 26px; cursor: pointer; text-transform: none; letter-spacing: 0; }
 .message-apercu-libelle { display: block; margin-bottom: 6px; font-size: var(--fs-2); color: var(--text-muted); }
 .message-apercu p { margin: 0; }
 .message-apercu p.message-apercu-tete { margin-bottom: 4px; }
@@ -3290,7 +3091,7 @@ p.service-apercu-titre { margin-bottom: 8px; font-size: var(--fs-6); font-weight
 
 /* ---------- Commandes (module « boutique », commandes.html) : colonnes du même composant que les Candidatures
    (.colonnes-statut, glisserColonnes) ; la carte est un bouton qui ouvre la fiche ---------- */
-.interrupteur, .page-agents .interrupteur { display: inline-flex; align-items: center; gap: 10px; margin: 0; font-family: inherit; font-size: var(--fs-4); font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--text); cursor: pointer; white-space: nowrap; }
+.interrupteur, .page-gestion .interrupteur { display: inline-flex; align-items: center; gap: 10px; margin: 0; font-family: inherit; font-size: var(--fs-4); font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--text); cursor: pointer; white-space: nowrap; }
 .reserve-cachee { visibility: hidden; }
 .interrupteur input { appearance: none; flex: none; position: relative; width: 40px; height: 24px; margin: 0; border-radius: 999px; background: var(--ink2); cursor: pointer; transition: background .2s; }
 .interrupteur input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .2s; }

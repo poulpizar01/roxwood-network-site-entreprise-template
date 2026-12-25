@@ -108,7 +108,7 @@ contratsTravail.get('/api/rh/employes/:id/contrats', ...lire, traiter(async (req
     piece: !!e.pieceIdentiteUrl, gererPiece: ecriture && droitsRh(req.compte).has('piece'),
     documents: docs.map(documentPublic),
     nouveau: ecriture ? await prochainDocument(req.compte, e, docs) : null,
-    gradeAProposer: ecriture && peut(req.compte, 'comptes') ? gradeAProposer(e, docs) : null,
+    gradeAProposer: ecriture && peut(req.compte, 'comptes') && droitsRh(req.compte).has('modifier') ? gradeAProposer(e, docs) : null,
   });
 }));
 

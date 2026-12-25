@@ -14,7 +14,7 @@
   <script src="/gestion/gestion.js"></script>
   <title>Grades — {{nom}}</title>
 </head>
-<body class="page-agents">
+<body class="page-gestion">
   <!-- GESTION — grades et permissions (permission « grades », serveur : socle/routes/grades.ts). Liste à gauche, du
        plus haut au plus bas (glisser-déposer ou clavier) ; un clic ouvre le grade dans un tiroir à droite, par
        onglets (Affichage, Permissions, Agenda, Aperçu). Fenêtre, Échap, piège au clavier : mécanique
@@ -32,7 +32,7 @@
     </div>
     <div id="zone-message" role="status"></div>
     <ol class="grades-liste" id="liste-grades" aria-label="Grades, du plus haut au plus bas"><li class="grades-vide">Chargement…</li></ol>
-    <p class="comptes-aide grades-note">Un grade lié à un rôle Discord est donné à la connexion à qui porte ce rôle, et retiré à qui ne le porte plus ; un grade imposé par l’entreprise, s’il y en a un, l’emporte. Vous ne gérez que les grades sous le vôtre.</p>
+    <p class="comptes-aide grades-note cache">Un grade lié à un rôle Discord est donné à la connexion à qui porte ce rôle, et retiré à qui ne le porte plus ; un grade imposé par l’entreprise, s’il y en a un, l’emporte. Vous ne gérez que les grades sous le vôtre.</p>
   </main>
 
   <!-- Fiche d'un grade : tiroir à droite (plein écran sur téléphone). Bandeau et pied fixes, seul le corps défile. -->
@@ -105,11 +105,11 @@
               <h4 id="titre-agenda-tous">Événements pour toute l’équipe</h4>
               <div class="grade-agenda-choix">
                 <label class="grade-permission">
-                  <span class="d8-switch"><input type="checkbox" id="agenda-consulter-tous"><span class="d8-switch-piste"></span></span>
+                  <span class="switch"><input type="checkbox" id="agenda-consulter-tous"><span class="switch-piste"></span></span>
                   <span><strong>Consulter</strong><small>Voir les événements partagés avec toute l’équipe.</small></span>
                 </label>
                 <label class="grade-permission">
-                  <span class="d8-switch"><input type="checkbox" id="agenda-gerer-tous"><span class="d8-switch-piste"></span></span>
+                  <span class="switch"><input type="checkbox" id="agenda-gerer-tous"><span class="switch-piste"></span></span>
                   <span><strong>Créer et modifier</strong><small>Créer, modifier ou supprimer les événements partagés avec toute l’équipe.</small></span>
                 </label>
               </div>
@@ -470,7 +470,7 @@
           const requiert = (p.requiert || []).map(libelleDe).join(', ');
           const recherche = echapper(`${p.libelle} ${p.description || ''}`.toLowerCase());
           return `<label class="grade-permission${detenue ? '' : ' interdite'}" data-recherche="${recherche}"${p.cle === 'admin' ? ' data-admin' : ''}>
-            <span class="d8-switch"><input type="checkbox" value="${echapper(p.cle)}" ${detenue ? '' : 'disabled'} ${g?.permissions.includes(p.cle) ? 'checked' : ''}><span class="d8-switch-piste"></span></span>
+            <span class="switch"><input type="checkbox" value="${echapper(p.cle)}" ${detenue ? '' : 'disabled'} ${g?.permissions.includes(p.cle) ? 'checked' : ''}><span class="switch-piste"></span></span>
             <span>
               <strong>${echapper(p.libelle)}${p.sensible ? ' <span class="grade-sensible">Sensible</span>' : ''}</strong>
               <small>${echapper(p.description || '')}${detenue ? '' : ' (vous ne l’avez pas)'}</small>
@@ -588,11 +588,14 @@
 
     async function charger() {
       let r;
-      [grades, permissions, r, droitsAgenda] = await Promise.all([
+      let comptes;
+      [grades, permissions, r, droitsAgenda, comptes] = await Promise.all([
         socle.api('/api/grades'),
         socle.api('/api/permissions'),
         socle.api('/api/grades/roles-discord').catch(() => ({ roles: [] })),
         socle.api('/api/agenda/droits-grades').then(r => r.droits),
+        // pour le décompte par grade, si l'on voit les comptes (refusé : la page se passe du nombre)
+        socle.peut(moi, 'comptes') ? socle.api('/api/comptes').catch(() => null) : null,
       ]);
       roles = r.roles || [];
       // sans bot relié au site, pas de liste : on dit pourquoi, et comment saisir l’identifiant en attendant
@@ -603,24 +606,19 @@
       $('role-aide-bot').classList.toggle('cache', !!roles.length);
       document.querySelector('.role-aide-identifiant').classList.toggle('cache', !!roles.length);   // choix par le nom : plus besoin
       if (r.erreur) gestion.message('zone-message', r.erreur);
-      // nombre de comptes par grade, si l'on voit les comptes
-      if (socle.peut(moi, 'comptes')) {
-        try {
-          const comptes = await socle.api('/api/comptes');
-          effectifs = new Map(grades.map(g => [g.cle, comptes.filter(c => c.statut === 'valide' && c.grade?.cle === g.cle).length]));
-        } catch { effectifs = null; }
-      }
+      effectifs = comptes && new Map(grades.map(g => [g.cle, comptes.filter(c => c.statut === 'valide' && c.grade?.cle === g.cle).length]));
       // liste lue sur Discord : choix par le nom ; sinon, saisie de l'identifiant
       // habillé (ameliorerSelect) : c'est son enveloppe qu'on affiche ou masque
-      ($('role-liste').closest('.d8-select-enveloppe') || $('role-liste')).classList.toggle('cache', !roles.length);
+      ($('role-liste').closest('.select-enveloppe') || $('role-liste')).classList.toggle('cache', !roles.length);
       $('role').classList.toggle('cache', !!roles.length);
       afficher();
+      document.querySelector('.grades-note').classList.remove('cache');
       installerOrdre();
     }
 
     $('nouveau').addEventListener('click', () => ouvrir(null));
 
-    gestion.coque('grades').then(m => { moi = m; return charger(); }).catch(e => gestion.message('zone-message', e.message));
+    gestion.coque('grades').then(m => { moi = m; return charger(); }).catch(e => { $('liste-grades').replaceChildren(); gestion.message('zone-message', e.message); });
   </script>
 </body>
 </html>
