@@ -16,7 +16,7 @@ import { CLE_SUITE_ACCORD, clientDeDetails, clientDesigne, clientsConnus, numero
 import { CLE_COMMISSION, detailCommission, lireTaux, regularisationsSemaine, tauxCommission, tracerEmetteur, verifierEmetteur } from '../commission.js';
 import { regularisationsRecrutement, sansRecruteurSemaine } from '../prime-recrutement.js';
 import { verifierFacturationContrat } from '../contrats.js';
-import { lierEcheancesAFacture, planPaiementDeFacture } from '../echeanciers.js';
+import { echeanceDeDetails, lierEcheancesAFacture, planPaiementDeFacture, retablirEcheance } from '../echeanciers.js';
 import { ErreurDiscord } from '../../socle/discord.js';
 import { identiteVerifiee } from '../../socle/routes/discord-leger.js';
 import { limiter } from '../../socle/limites.js';
@@ -202,7 +202,7 @@ const STATUTS_PAYES = ['PAID', 'PAYEE'];   // valeurs de statutPaiement valant �
 // jeton de signature, copie figée, identifiants internes), et de details, pas ceux du bot ni les ID Discord
 const CHAMPS_PAGE = ['id', 'source', 'nature', 'numeroFacture', 'clientNom', 'sousTotal', 'livraison', 'reduction', 'total', 'statutPaiement', 'rib', 'dateFacture', 'dateEcheance',
   'contratId', 'periodeDebut', 'periodeFin', 'demandeId', 'commandeId', 'avoirDeId', 'issueDuDevis', 'devisRefuseLe', 'devisRefusePar', 'saisiePar', 'envoiProbleme', 'details'];
-const DETAILS_INTERNES = ['ticketId', 'channelId', 'playerDiscord', 'discordId', 'discordPseudo', 'jobId', 'sentAt'];
+const DETAILS_INTERNES = ['ticketId', 'channelId', 'playerDiscord', 'discordId', 'discordPseudo', 'jobId', 'sentAt', 'echeanceId'];
 function champsPage(f: Record<string, unknown>) {
   const d = f.details;
   return Object.fromEntries(CHAMPS_PAGE.map(c => [c, c === 'details' && d && typeof d === 'object' && !Array.isArray(d) ? Object.fromEntries(Object.entries(d).filter(([k]) => !DETAILS_INTERNES.includes(k))) : f[c]]));
@@ -575,7 +575,7 @@ compta.patch('/api/compta/factures/:id', ...gererDocuments, traiter(async (req, 
   // un plan de règlement ou une échéance de contrat repose sur les montants actuels : les changer le contredirait, mais les dates restent corrigibles
   // (la fenêtre envoie toujours les montants avec les dates : seule la date change alors, sans erreur)
   const montantsFiges = f.source === 'manuel' && !f.avoirDeId && !aUnAvoir
-    && (!!(await planPaiementDeFacture(f.id)) || (await prisma.echeance.count({ where: { factureId: f.id } })) > 0);
+    && (echeanceDeDetails(f.details) !== null || !!(await planPaiementDeFacture(f.id)) || (await prisma.echeance.count({ where: { factureId: f.id } })) > 0);
   if (f.statutPaiement === 'COMMANDE') throw new Refus('Ce devis est devenu une commande : il est figé.', 409);
   const garde = clientDeDetails(f.details), ancienClient = garde && { discordId: garde.discordId, pseudo: garde.pseudoDiscord };
   // un devis modifié n'est plus celui que le client a reçu : le lien d'accord envoyé ne sert plus (à renvoyer)
@@ -668,6 +668,7 @@ compta.post('/api/compta/factures/:id/statut', ...gererFactures, traiter(async (
     if (await tx.facture.findFirst({ where: { avoirDeId: f.id }, select: { id: true } })) throw new Refus('Un avoir a été émis pour cette facture : son statut ne peut plus changer.', 409);
     // annuler ou rétablir fait sortir ou rentrer la facture des totaux de sa semaine ; « en attente » / « payée » ne change aucun total
     if (statut === 'ANNULEE' || f.statutPaiement === 'ANNULEE') await exigerSemainesOuvertes(tx, [f.dateFacture], 'La déclaration de cette semaine est verrouillée : cette facture ne peut plus être annulée ni rétablie.');
+    if (f.statutPaiement === 'ANNULEE') await retablirEcheance(tx, f.id);
     const { count } = await tx.facture.updateMany({ where: { id: f.id, statutPaiement: f.statutPaiement }, data: { statutPaiement: statut } });
     if (!count) throw new Refus('Cette facture vient d’être modifiée par quelqu’un d’autre : rechargez la page.', 409);
   });

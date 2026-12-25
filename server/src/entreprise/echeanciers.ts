@@ -201,23 +201,26 @@ export async function creerEcheancierLibre(b: Record<string, unknown>, compteId:
 // Paiement en plusieurs fois d'une facture déjà émise : la facture reste le document de référence (jamais recréée ni
 // supprimée), l'échéancier n'est que son plan de règlement.
 export async function creerEcheancierPaiement(factureId: number, b: Record<string, unknown>, compteId: number) {
-  const facture = await prisma.facture.findUnique({ where: { id: factureId } });
-  if (!facture) throw new Refus('Facture introuvable.', 404);
-  if (facture.nature === 'devis') throw new Refus('Un devis ne se paie pas en plusieurs fois : transformez-le d’abord en facture.', 409);
-  if (facture.avoirDeId !== null || facture.statutPaiement === 'ANNULEE') throw new Refus('Un avoir, ou une facture annulée, ne se paie pas en plusieurs fois.');
-  if (STATUTS_PAYES.includes(facture.statutPaiement)) throw new Refus('Cette facture est déjà payée.', 409);
-  if (await prisma.facture.findFirst({ where: { avoirDeId: factureId }, select: { id: true } })) throw new Refus('Cette facture est annulée par un avoir : elle ne se paie plus.', 409);
-  if (await planPaiementDeFacture(factureId)) throw new Refus('Un plan de règlement existe déjà pour cette facture.', 409);
-  const genere = lireGenerateur({ ...b, montantTotal: facture.total });
-  if (!genere) throw new Refus('Indiquez la première date, le nombre d’échéances et le rythme.');
-  try {
-    return await prisma.echeancier.create({
+  // facture verrouillée jusqu'à la création : son total ne change pas entre sa lecture et le plan
+  const creer = async (tx: Prisma.TransactionClient) => {
+    await tx.$queryRaw`SELECT id FROM factures WHERE id = ${factureId} FOR UPDATE`;
+    const facture = await tx.facture.findUnique({ where: { id: factureId } });
+    if (!facture) throw new Refus('Facture introuvable.', 404);
+    if (facture.nature === 'devis') throw new Refus('Un devis ne se paie pas en plusieurs fois : transformez-le d’abord en facture.', 409);
+    if (facture.avoirDeId !== null || facture.statutPaiement === 'ANNULEE') throw new Refus('Un avoir, ou une facture annulée, ne se paie pas en plusieurs fois.');
+    if (STATUTS_PAYES.includes(facture.statutPaiement)) throw new Refus('Cette facture est déjà payée.', 409);
+    if (await tx.facture.findFirst({ where: { avoirDeId: factureId }, select: { id: true } })) throw new Refus('Cette facture est annulée par un avoir : elle ne se paie plus.', 409);
+    if (await tx.echeancier.count({ where: { factureId } })) throw new Refus('Un plan de règlement existe déjà pour cette facture.', 409);
+    const genere = lireGenerateur({ ...b, montantTotal: facture.total });
+    if (!genere) throw new Refus('Indiquez la première date, le nombre d’échéances et le rythme.');
+    return tx.echeancier.create({
       data: {
         type: 'paiement', partenaire: facture.clientNom, notes: texte(b.notes, 500), compteId, factureId,
         echeances: { create: genere.dates.map((datePrevue, i) => ({ datePrevue: versDate(datePrevue), montant: genere.montants[i] })) },
       },
     });
-  } catch (e) {
+  };
+  try { return await prisma.$transaction(creer); } catch (e) {
     // factureId unique en base : une seconde requête presque simultanée (double clic) échoue proprement ici
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') throw new Refus('Un plan de règlement existe déjà pour cette facture.', 409);
     throw e;
@@ -328,6 +331,11 @@ export async function facturerEcheances(echeancierId: number, ids: number[], com
           contratId: e.contratId, periodeDebut: x.periodeDebut, periodeFin: x.periodeFin,
         },
       });
+      // plan libre refacturé : la facture libérée garde son échéance, pour ne pas se rétablir à côté de la nouvelle (retablirEcheance).
+      // Rétablie entre-temps, elle ne libère plus rien : on arrête. Facture verrouillée avant l'échéance, comme au rétablissement
+      if (e.contratId === null && x.factureId !== null) {
+        if (!await garderEcheance(tx, x.factureId, x.id)) throw new Refus('Une facture annulée vient d’être rétablie. Rechargez la page.', 409);
+      }
       // reconditionné sur l'état lu (non facturée ou libérée, même montant) : un double clic, une nouvelle tentative
       // simultanée ou un montant ajusté entre deux paquets ne facture jamais deux fois ni à l'ancien prix
       const { count } = await tx.echeance.updateMany({ where: { id: x.id, factureId: x.factureId, dejaFacturee: x.dejaFacturee, montant: x.montant }, data: { factureId: f.id, dejaFacturee: true } });
@@ -343,6 +351,30 @@ export async function facturerEcheances(echeancierId: number, ids: number[], com
     throw err;
   }
   return crees;
+}
+
+// facture libérée (annulée ou couverte par un avoir) : l'échéance qu'elle quitte est gardée dans ses détails. En SQL : maj_le ne bouge pas
+const garderEcheance = (tx: Prisma.TransactionClient, factureId: number, echeanceId: number) => tx.$executeRaw`
+  UPDATE factures SET details = (CASE WHEN jsonb_typeof(details) = 'object' THEN details ELSE '{}'::jsonb END) || jsonb_build_object('echeanceId', ${echeanceId}::int)
+  WHERE id = ${factureId} AND (statut_paiement = 'ANNULEE' OR EXISTS (SELECT 1 FROM factures a WHERE a.avoir_de_id = ${factureId}))`;
+// échéance d'un plan libre dont cette facture, annulée, a été refacturée ailleurs
+export const echeanceDeDetails = (d: unknown): number | null => {
+  const id = (d as { echeanceId?: unknown } | null)?.echeanceId;
+  return typeof id === 'number' ? id : null;
+};
+// Rétablir une facture annulée d'un plan libre : refusé si son échéance porte une autre facture en vigueur, sinon elle la reprend
+export async function retablirEcheance(tx: Prisma.TransactionClient, factureId: number): Promise<void> {
+  await tx.$queryRaw`SELECT id FROM factures WHERE id = ${factureId} FOR UPDATE`;
+  const f = await tx.facture.findUniqueOrThrow({ where: { id: factureId }, select: { details: true, total: true } });
+  const id = echeanceDeDetails(f.details);
+  if (id === null) return;
+  await tx.$queryRaw`SELECT id FROM echeances WHERE id = ${id} FOR UPDATE`;
+  const e = await tx.echeance.findUnique({ where: { id }, include: { facture: { select: { id: true, numeroFacture: true, statutPaiement: true } } } });
+  if (!e || e.factureId === factureId) return;
+  const avoirs = new Set((await tx.facture.findMany({ where: { avoirDeId: e.factureId ?? -1 }, select: { avoirDeId: true } })).map(a => a.avoirDeId!));
+  if (verrouillee(e, avoirs)) throw new Refus(`Cette échéance a été refacturée (facture ${e.facture!.numeroFacture || `n° ${e.factureId}`}) : annulez d’abord cette autre facture.`, 409);
+  if (e.factureId !== null) await garderEcheance(tx, e.factureId, id);   // celle qu'elle remplace ne se rétablira pas à son tour
+  await tx.echeance.update({ where: { id }, data: { factureId, montant: f.total, dejaFacturee: true } });
 }
 
 // ---- facturation automatique (option « facturationAutomatique » du contrat, contrats.ts) ----

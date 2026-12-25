@@ -253,8 +253,9 @@ async function charger() {
   $('b-inventaire').disabled = !COFFRES.length;
   if (enInventaire()) { for (const it of objetsInv()) if ($(`s-${it.id}`)) { $(`s-${it.id}`).innerHTML = surSite(it); $(`d-${it.id}`).innerHTML = diff(it); } compter(); }
   else garderFocus(tout);
-  if ($('stock-attente')) {
-    $('stock-attente').remove(); $('stock-contenu').classList.remove('cache');
+  // premier affichage, ou retour après un premier chargement en échec
+  if ($('stock-contenu').classList.contains('cache')) {
+    $('stock-attente')?.remove(); $('stock-contenu').classList.remove('cache');
     // mesurée masquée, la liste se croit étroite : corrigé tout de suite, l'observateur arrive une image trop tard
     $('l-items').classList.toggle('liste-lignes--etroite', $('l-items').clientWidth < SEUIL_OBJETS);
   }

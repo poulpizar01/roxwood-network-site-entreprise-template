@@ -13,6 +13,7 @@ import { prisma } from '../src/socle/db.js';
 import { chargerGrades } from '../src/socle/droits.js';
 import { declarerParametres } from '../src/socle/parametres.js';
 import { entreprise } from '../src/entreprise/index.js';
+import { creerEcheancierPaiement, facturerEcheances } from '../src/entreprise/echeanciers.js';
 import { facturesComptees, recevoirFactureCommande, transformerDevis } from '../src/entreprise/facture.js';
 import { debutSemaineParis, finSemaineParis, jourDeSemaineParis, versDate } from '../src/entreprise/texte.js';
 import { compta } from '../src/entreprise/routes/compta.js';
@@ -251,6 +252,44 @@ test('une facture de contrat ne se rétablit pas si sa période a été refactur
     await prisma.facture.deleteMany({ where: { contratId: c.id } });
     await prisma.contrat.delete({ where: { id: c.id } });
   }
+});
+
+test('une facture de plan libre ne se rétablit pas si son échéance a été refacturée', async () => {
+  const p = await prisma.echeancier.create({ data: { type: 'facturation', partenaire: CLIENT, echeances: { create: { datePrevue: versDate('2024-09-09'), montant: 1000 } } }, include: { echeances: true } });
+  const id = p.echeances[0].id, crees: number[] = [];
+  const statut = (f: number, s: string) => appeler('gest', 'POST', `/api/compta/factures/${f}/statut`, { statut: s }).then(r => r.status);
+  try {
+    const [a] = await facturerEcheances(p.id, [id], 1, crees);
+    assert.equal(await statut(a, 'ANNULEE'), 200);
+    const [b] = await facturerEcheances(p.id, [id], 1);
+    crees.push(b);
+    assert.equal(await statut(a, 'EN_ATTENTE'), 409);
+    assert.equal(await statut(b, 'ANNULEE'), 200);
+    const [d] = await facturerEcheances(p.id, [id], 1);   // refacturée une seconde fois : la première reste bloquée
+    crees.push(d);
+    assert.equal(await statut(a, 'EN_ATTENTE'), 409);
+    assert.equal(await statut(d, 'ANNULEE'), 200);
+    assert.equal(await statut(a, 'EN_ATTENTE'), 200);
+    assert.equal((await prisma.echeance.findUniqueOrThrow({ where: { id } })).factureId, a);   // elle reprend son échéance
+    assert.equal(await statut(d, 'EN_ATTENTE'), 409);
+    await assert.rejects(facturerEcheances(p.id, [id], 1), /déjà été facturée/);
+  } finally {
+    await prisma.echeancier.delete({ where: { id: p.id } });
+    await prisma.facture.deleteMany({ where: { id: { in: crees } } });
+  }
+});
+
+test('plan de règlement créé pendant la modification de la facture : au nouveau total', async () => {
+  const f = await doc({});
+  let plan!: ReturnType<typeof creerEcheancierPaiement>;
+  await prisma.$transaction(async tx => {
+    await tx.facture.update({ where: { id: f.id }, data: { total: 1500, sousTotal: 1500 } });
+    plan = creerEcheancierPaiement(f.id, { premiere: '2024-09-10', nombre: 3, rythme: 'mensuel' }, 1);
+    await new Promise(r => setTimeout(r, 500));
+  });
+  const { id } = await plan;
+  assert.equal((await prisma.echeance.aggregate({ where: { echeancierId: id }, _sum: { montant: true } }))._sum.montant, 1500);
+  await prisma.echeancier.delete({ where: { id } });
 });
 
 test('un devis accepté pendant sa modification n’est pas réécrit', async () => {
