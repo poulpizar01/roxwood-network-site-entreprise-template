@@ -64,6 +64,25 @@ test('rattachement par le seul nom en jeu : noté une fois dans l’historique d
   await prisma.historiqueEmploye.deleteMany({ where: { employeId: f.id } });
 });
 
+test('semaine verrouillée : ni la fin ni la nouvelle prise du bot n’écrivent dans son service', async () => {
+  // un lundi lointain dans le passé, pour ne figer aucune semaine réelle
+  const semaine = new Date('2021-03-01T00:00:00Z');
+  await prisma.declarationDot.create({ data: { semaine, statut: 'validee', resume: {}, salaries: [], ecritures: [] } });
+  try {
+    const d = '900000000000000929', prise = '2021-03-07T22:00:00.000Z', fin = '2021-03-08T01:00:00.000Z';   // dimanche 23 h → lundi 2 h (Paris)
+    const creer = () => prisma.service.create({ data: { serviceId: `zz-test-${d}`, employeNom: 'zz-test', discordId: d, debut: new Date(prise) } });
+    await creer();
+    await recevoirDuty(duty(d, 'out', fin));
+    let s = await lignes(d);
+    assert.equal(s.length, 1); assert.equal(s[0]!.fin, null);
+    await recevoirDuty(duty(d, 'in', '2021-03-08T09:00:00.000Z'));
+    s = await lignes(d);
+    assert.equal(s.length, 2); assert.equal(s[0]!.fin, null); assert.equal(s[0]!.anomalie, ''); assert.equal(s[1]!.fin, null);
+  } finally {
+    await prisma.declarationDot.delete({ where: { semaine } });
+  }
+});
+
 test('la vraie fin remplace une fin saisie à la main : plus tôt, ou une heure après au plus', async () => {
   const manuel = async (discordId: string, debut: number, finManuelle: number) => {
     await prisma.service.create({ data: { serviceId: `zz-test-${discordId}`, employeNom: 'zz-test', discordId, debut: new Date(min(debut)), fin: new Date(min(finManuelle)), finSource: 'manuel' } });

@@ -696,6 +696,7 @@ let AGENDA_EVENEMENT_MODIFIABLE = true;
 // champs ; une création va directement au formulaire (rien à lire). EVENEMENT_OPTIONS_COURANTES permet de redessiner
 // sans rouvrir (bouton Modifier).
 let EVENEMENT_LECTURE = false;
+let ABSENCE_LUE = null;   // dates et type affichés : renvoyés avec la décision, refusée s'ils ont changé entre-temps
 let EVENEMENT_OPTIONS_COURANTES = null;
 
 // puces, horaire et notes d'un événement existant — tout ce que la fiche en lecture montre avant « Modifier »
@@ -795,6 +796,7 @@ function remplirModaleEvenement() {
   const bandeau = document.getElementById("evenement-absence-bandeau");
   bandeau.classList.toggle("cache", !estAbsence);
   if (estAbsence) {
+    ABSENCE_LUE = { jour: e.jour, jour_fin: e.jour_fin, type_id: e.type_id };
     const [libelleEtat, classeEtat] = ETATS_ABSENCE[e.statut_absence] || ETATS_ABSENCE.en_attente;
     document.getElementById("evenement-absence-pastille").className = `puce ${classeEtat}`;
     document.getElementById("evenement-absence-pastille").textContent = libelleEtat;
@@ -1083,7 +1085,7 @@ async function validerAbsence(approuve) {
   const motif = document.getElementById("refus-absence-motif").value.trim();
   if (!approuve && !await gestion.confirmer("L’auteur en est prévenu sur Discord, avec le motif indiqué s’il y en a un. L’absence reste visible un mois puis disparaît.", "Refuser cette absence ?", "Refuser l’absence", { danger: true })) return;
   try {
-    const reponse = await socle.api(`/api/agenda/${id}/absence`, { method: "POST", body: { approuve, motif: approuve ? undefined : motif } });
+    const reponse = await socle.api(`/api/agenda/${id}/absence`, { method: "POST", body: { ...ABSENCE_LUE, approuve, motif: approuve ? undefined : motif } });
     fermerModaleEvenement();
     gestion.notifier(approuve ? "Absence approuvée ✓" : "Absence refusée ✓");
     if (reponse?.avertissement) gestion.message("zone-message-agenda", reponse.avertissement);
@@ -1095,6 +1097,7 @@ async function validerAbsence(approuve) {
     }
   } catch (e) {
     gestion.message("zone-message-modale-evenement", e.message);
+    if (e.status === 409) chargerAgenda(false);   // la fiche rouverte montre la demande à jour
   }
 }
 document.getElementById("bouton-approuver-absence").addEventListener("click", () => validerAbsence(true));

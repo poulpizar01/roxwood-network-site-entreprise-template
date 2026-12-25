@@ -18,6 +18,8 @@ const COMPTES = { direction: '990000000000000801', auteur: '990000000000000802',
 const ids: Record<string, number> = {};
 let srv: ReturnType<ReturnType<typeof express>['listen']>, url = '';
 const evenements: number[] = [];
+// dates et type affichés par la page au moment de décider (ceux de absence())
+const VUE = { jour: '2031-06-02', jour_fin: '2031-06-04', type_id: null };
 
 const appel = async (profil: string, methode: string, chemin: string, corps?: object) => {
   const r = await fetch(`${url}${chemin}`, { method: methode, headers: { 'x-profil': profil, 'content-type': 'application/json', origin: 'http://localhost' }, body: corps ? JSON.stringify(corps) : undefined });
@@ -52,7 +54,7 @@ after(async () => {
 
 test('refuser une absence : elle reste, avec son motif et la date de décision, et l’auteur est prévenu ou averti', async () => {
   const e = await absence();
-  const r = await appel('direction', 'POST', `/api/agenda/${e.id}/absence`, { approuve: false, motif: 'Période de forte activité' });
+  const r = await appel('direction', 'POST', `/api/agenda/${e.id}/absence`, { ...VUE, approuve: false, motif: 'Période de forte activité' });
   assert.equal(r.status, 200);
   assert.equal(typeof r.json.avertissement, 'string', 'sans bot relié, le serveur dit que l’auteur n’a pas pu être prévenu');
   const apres = await prisma.evenementAgenda.findUniqueOrThrow({ where: { id: e.id } });
@@ -69,21 +71,29 @@ test('refuser une absence : elle reste, avec son motif et la date de décision, 
 
 test('une absence décidée ne se décide pas deux fois, et on ne valide pas la sienne', async () => {
   const e = await absence();
-  assert.equal((await appel('auteur', 'POST', `/api/agenda/${e.id}/absence`, { approuve: true })).status, 403);
-  const [x, y] = await Promise.all([appel('direction', 'POST', `/api/agenda/${e.id}/absence`, { approuve: true }), appel('direction', 'POST', `/api/agenda/${e.id}/absence`, { approuve: false })]);
+  assert.equal((await appel('auteur', 'POST', `/api/agenda/${e.id}/absence`, { ...VUE, approuve: true })).status, 403);
+  const [x, y] = await Promise.all([appel('direction', 'POST', `/api/agenda/${e.id}/absence`, { ...VUE, approuve: true }), appel('direction', 'POST', `/api/agenda/${e.id}/absence`, { ...VUE, approuve: false })]);
   assert.deepEqual([x.status, y.status].sort(), [200, 404]);
 });
 
 test('le motif est limité à 200 caractères et ignoré pour une approbation', async () => {
   const e = await absence();
-  assert.equal((await appel('direction', 'POST', `/api/agenda/${e.id}/absence`, { approuve: false, motif: 'x'.repeat(201) })).status, 400);
-  assert.equal((await appel('direction', 'POST', `/api/agenda/${e.id}/absence`, { approuve: true, motif: 'ignoré' })).status, 200);
+  assert.equal((await appel('direction', 'POST', `/api/agenda/${e.id}/absence`, { ...VUE, approuve: false, motif: 'x'.repeat(201) })).status, 400);
+  assert.equal((await appel('direction', 'POST', `/api/agenda/${e.id}/absence`, { ...VUE, approuve: true, motif: 'ignoré' })).status, 200);
   assert.equal((await prisma.evenementAgenda.findUniqueOrThrow({ where: { id: e.id } })).absenceMotifRefus, null);
+});
+
+test('une absence modifiée depuis sa lecture ne se décide pas (409) et reste en attente', async () => {
+  const e = await absence();
+  assert.equal((await appel('auteur', 'PUT', `/api/agenda/${e.id}`, { jour: '2031-06-02', jour_fin: '2031-06-28' })).status, 200);
+  assert.equal((await appel('direction', 'POST', `/api/agenda/${e.id}/absence`, { ...VUE, approuve: true })).status, 409);
+  assert.equal((await appel('direction', 'POST', `/api/agenda/${e.id}/absence`, { approuve: true })).status, 409, 'sans les dates lues');
+  assert.equal((await prisma.evenementAgenda.findUniqueOrThrow({ where: { id: e.id } })).statutAbsence, 'en_attente');
 });
 
 test('une absence refusée n’est visible ni des autres employés ni modifiable', async () => {
   const e = await absence();
-  await appel('direction', 'POST', `/api/agenda/${e.id}/absence`, { approuve: false });
+  await appel('direction', 'POST', `/api/agenda/${e.id}/absence`, { ...VUE, approuve: false });
   const vue = (await appel('autre', 'GET', '/api/agenda?debut=2031-06-01&fin=2031-06-30')).json.evenements as { id: number }[];
   assert.equal(vue.some(x => x.id === e.id), false);
 });
@@ -96,7 +106,7 @@ test('déclarer une absence : sans titre ni horaire, le titre se déduit ; modif
   assert.equal(creee.titre, 'Absence');
   assert.equal(creee.statutAbsence, 'en_attente');
   assert.equal(creee.destination, 'perso');
-  await appel('direction', 'POST', `/api/agenda/${id}/absence`, { approuve: true });
+  await appel('direction', 'POST', `/api/agenda/${id}/absence`, { jour: '2031-07-07', jour_fin: '2031-07-08', type_id: null, approuve: true });
   const m = await appel('auteur', 'PUT', `/api/agenda/${id}`, { jour: '2031-07-07', jour_fin: '2031-07-09', notes: 'Congé prolongé' });
   assert.equal(m.status, 200);
   const apres = await prisma.evenementAgenda.findUniqueOrThrow({ where: { id } });
@@ -107,7 +117,7 @@ test('déclarer une absence : sans titre ni horaire, le titre se déduit ; modif
 
 test('une absence approuvée se corrige et se supprime par qui valide : elle reste approuvée, l’auteur est averti ; un autre employé n’y touche pas', async () => {
   const e = await absence();
-  await appel('direction', 'POST', `/api/agenda/${e.id}/absence`, { approuve: true });
+  await appel('direction', 'POST', `/api/agenda/${e.id}/absence`, { ...VUE, approuve: true });
   const vue = async () => ((await appel('direction', 'GET', '/api/agenda?debut=2031-06-01&fin=2031-06-30')).json.evenements as { id: number; modifiable: boolean }[]).find(x => x.id === e.id);
   assert.equal((await vue())?.modifiable, true);
   assert.equal((await appel('autre', 'PUT', `/api/agenda/${e.id}`, { jour: '2031-06-02', jour_fin: '2031-06-05' })).status, 404, 'invisible pour un autre employé');
@@ -130,7 +140,7 @@ test('une absence en attente reste hors de portée de la modification par la dir
 test('absence approuvée corrigée puis supprimée : l’auteur reçoit le message (faux bot), sans avertissement', { skip: !config.discord.simulation }, async () => {
   declarerParametres(entreprise.parametres ?? []);
   const e = await absence();
-  await appel('direction', 'POST', `/api/agenda/${e.id}/absence`, { approuve: true });
+  await appel('direction', 'POST', `/api/agenda/${e.id}/absence`, { ...VUE, approuve: true });
   const messages = async () => {
     const salon = await appelBot('POST', '/users/@me/channels', { recipient_id: COMPTES.auteur }) as { id: string };
     return ((await appelBot('GET', `/channels/${salon.id}/messages`)) as { content: string }[]).map(m => m.content).join('\n');
@@ -155,7 +165,7 @@ test('ticket partagé : la décision et l’événement sont enregistrés, rien 
     await appelBot('POST', `/guilds/${config.discord.guildId}/channels`, { name: 'ticket-zz-test', parent_id: categorie, permission_overwrites: [{ id: COMPTES.auteur, type: 1 }, { id: COMPTES.autre, type: 1 }] });
     type Demande = { texte: string; confirme: unknown } | null;
     const e = await absence();
-    const r = await appel('direction', 'POST', `/api/agenda/${e.id}/absence`, { approuve: true });
+    const r = await appel('direction', 'POST', `/api/agenda/${e.id}/absence`, { ...VUE, approuve: true });
     assert.match((r.json.aConfirmer as Demande)!.texte, /ticket-zz-test/);
     assert.equal((await prisma.evenementAgenda.findUniqueOrThrow({ where: { id: e.id } })).statutAbsence, 'approuve');
     const suite = `/api/agenda/${e.id}/absence/prevenir`;

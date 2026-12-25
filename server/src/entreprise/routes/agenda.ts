@@ -173,6 +173,13 @@ async function prevenir(discordId: string, nom: string, ev: Parameters<typeof te
 // Sinon, avec beaucoup d'invités ou un Discord lent, la page dépassait le délai du serveur web : erreur affichée alors
 // que l'événement était créé, et l'agent le recréait en double.
 const EN_PARALLELE = 4, DELAI_REPONSE_MS = 20_000;
+async function parQuatre<T>(file: T[], envoyer: (x: T) => Promise<void>): Promise<void> {
+  const travailleur = async () => { for (let x = file.shift(); x !== undefined; x = file.shift()) await envoyer(x); };
+  const tous = Promise.all(Array.from({ length: Math.min(EN_PARALLELE, file.length) }, travailleur));
+  let minuteur: NodeJS.Timeout | undefined;
+  await Promise.race([tous, new Promise(r => { minuteur = setTimeout(r, DELAI_REPONSE_MS); })]);
+  clearTimeout(minuteur);
+}
 async function prevenirInvitations(invitations: InvitationAgenda[], ev: Parameters<typeof texteMessage>[1], auteur: string, confirme: Record<string, unknown> = {}) {
   const envois: { nom: string; prevenu: Envoi['prevenu']; avertissement: string }[] = [];
   if (!invitations.length) return { envois, enCours: 0, aConfirmer: null };
@@ -190,9 +197,7 @@ async function prevenirInvitations(invitations: InvitationAgenda[], ev: Paramete
     else file.push(inv);
   }
   const aEnvoyer = file.length;
-  const travailleur = async () => {
-    for (let inv = file.shift(); inv; inv = file.shift()) {
-      const invitation = inv;
+  await parQuatre(file, async invitation => {
       try {
         const envoi = await prevenir(invitation.discordId, invitation.nom, ev, auteur, salons);
         await prisma.invitationAgenda.updateMany({
@@ -201,12 +206,7 @@ async function prevenirInvitations(invitations: InvitationAgenda[], ev: Paramete
         });
         envois.push({ nom: invitation.nom, prevenu: envoi.prevenu, avertissement: envoi.avertissement });
       } catch (e) { console.error('[agenda] invitation non prévenue :', e); envois.push({ nom: invitation.nom, prevenu: '', avertissement: `${invitation.nom} n’a pas pu être prévenu sur Discord : prévenez-le vous-même.` }); }
-    }
-  };
-  const tous = Promise.all(Array.from({ length: Math.min(EN_PARALLELE, aEnvoyer) }, travailleur));
-  let minuteur: NodeJS.Timeout | undefined;
-  await Promise.race([tous, new Promise(r => { minuteur = setTimeout(r, DELAI_REPONSE_MS); })]);
-  clearTimeout(minuteur);
+  });
   // copie : la liste continue de se remplir en arrière-plan
   const aConfirmer = doutes.length
     ? { texte: texteDoute(doutes), pour: doutes.map(d => d.nom).join(', '), confirme: Object.fromEntries(doutes.map(d => [d.id, d.doute.cle])) }
@@ -279,6 +279,18 @@ async function prevenirRetrait(invitation: InvitationAgenda, titre: string): Pro
   } catch (e) {
     return `${invitation.nom} a été retiré de l’événement, mais l’annulation n’a pas pu être signalée sur Discord (${pourquoi(e)}).`;
   }
+}
+
+async function prevenirRetraits(retires: InvitationAgenda[], titre: string) {
+  const avertissements: string[] = [];
+  let annulations = 0, faits = 0;
+  await parQuatre([...retires], async invitation => {
+    const avertissement = await prevenirRetrait(invitation, titre);
+    faits++;
+    if (avertissement) avertissements.push(avertissement);
+    else if (invitation.prevenu) annulations++;
+  });
+  return { annulations, avertissements: [...avertissements], enCours: retires.length - faits };
 }
 
 // ---- types d'événements ----
@@ -496,6 +508,8 @@ agenda.post('/api/agenda', ...valide, traiter(async (req, res) => {
   });
 }));
 
+const ABSENCE_MODIFIEE = 'Cette absence vient d’être modifiée : relisez-la.';
+
 // un événement qu'on ne peut pas modifier répond 404 s'il est invisible, 403 s'il est seulement visible
 async function modifiableOuRefus(req: Request) {
   const e = await prisma.evenementAgenda.findUnique({ where: { id: intParam(req, 'id') }, include: { invitations: true } });
@@ -513,10 +527,12 @@ agenda.put('/api/agenda/:id', ...valide, traiter(async (req, res) => {
     const a = await lireAbsence(b);
     const parValideur = e.statutAbsence === 'approuve' && e.compteId !== req.compte.id;
     const remiseEnAttente = e.statutAbsence === 'approuve' && !parValideur;
-    await prisma.evenementAgenda.update({
-      where: { id: e.id },
+    // sous condition d'état : une décision (ou une autre modification) passée entre la lecture et l'écriture n'est pas écrasée
+    const { count } = await prisma.evenementAgenda.updateMany({
+      where: { id: e.id, statutAbsence: e.statutAbsence },
       data: { jour: a.jour, jourFin: a.jourFin, typeId: a.typeId, notes: a.notes, titre: a.titre, ...(remiseEnAttente ? { statutAbsence: 'en_attente', absenceDecideLe: null, absenceMotifRefus: null } : {}) },
     });
+    if (!count) throw new Refus(ABSENCE_MODIFIEE, 409);
     const avertissements = remiseEnAttente ? ['Absence remise en attente de validation après modification.']
       : parValideur ? await prevenirChangementAbsence(e, { jour: a.jour, jourFin: a.jourFin }, req.compte.nom || req.compte.pseudo) : [];
     res.json({ ok: true, notifications: [], en_cours: 0, annulations: 0, avertissements });
@@ -598,14 +614,12 @@ agenda.put('/api/agenda/:id', ...valide, traiter(async (req, res) => {
       : [];
   });
   const auteur = req.compte.nom || req.compte.pseudo;
+  const retraits = prevenirRetraits(retires, e.titre);   // en même temps que les invitations : leurs délais ne s'additionnent pas
   const { envois, enCours, aConfirmer } = await prevenirInvitations(ajoutes, { ...d, jour: String(b.jour), jourFin: String(b.jour_fin) }, auteur);
   const avertissements = envois.map(x => x.avertissement).filter(Boolean);
-  let annulations = 0;
-  for (const invitation of retires) {
-    const avertissement = await prevenirRetrait(invitation, e.titre);
-    if (!avertissement && invitation.prevenu) annulations++;
-    if (avertissement) avertissements.push(avertissement);
-  }
+  const { annulations, avertissements: echecs, enCours: retraitsEnCours } = await retraits;
+  avertissements.push(...echecs);
+  if (retraitsEnCours) avertissements.push(`${retraitsEnCours} ${retraitsEnCours === 1 ? 'annulation encore en cours d’envoi' : 'annulations encore en cours d’envoi'} sur Discord.`);
   res.json({ ok: true, notifications: envois.map(({ nom, prevenu }) => ({ nom, prevenu })), en_cours: enCours, annulations, avertissements, aConfirmer });
 }));
 
@@ -637,14 +651,19 @@ agenda.post('/api/agenda/:id/absence', ...valide, traiter(async (req, res) => {
   const droits = await droitsDe(req);
   if (!peutValiderAbsences(droits)) throw new Refus('Vous n’avez pas le droit de valider les absences.', 403);
   const b = body(req), approuve = !!b.approuve;
+  // ce que la page affichait (dates et type) : l'auteur a pu modifier la demande depuis, on ne décide que ce qui a été lu
+  if (b.jour !== e.jour.toISOString().slice(0, 10) || b.jour_fin !== e.jourFin.toISOString().slice(0, 10) || (b.type_id ?? null) !== e.typeId) throw new Refus(ABSENCE_MODIFIEE, 409);
   if (String(b.motif ?? '').length > 200) throw new Refus('Le motif est trop long (200 caractères maximum).');
   const motifRefus = approuve ? null : (text(b.motif, 200) || null);
   // décision sous condition d'état : deux validateurs simultanés ne décident pas deux fois
   const { count } = await prisma.evenementAgenda.updateMany({
-    where: { id: e.id, statutAbsence: 'en_attente' },
+    where: { id: e.id, statutAbsence: 'en_attente', jour: e.jour, jourFin: e.jourFin, typeId: e.typeId },
     data: { statutAbsence: approuve ? 'approuve' : 'refuse', absenceDecideLe: new Date(), absenceMotifRefus: motifRefus },
   });
-  if (!count) throw new Refus('Absence introuvable ou déjà traitée.', 404);
+  if (!count) {
+    if (await prisma.evenementAgenda.count({ where: { id: e.id, statutAbsence: 'en_attente' } })) throw new Refus(ABSENCE_MODIFIEE, 409);
+    throw new Refus('Absence introuvable ou déjà traitée.', 404);
+  }
   res.json({ ok: true, approuve, ...await prevenirDecisionAbsence(e, approuve, motifRefus, req.compte.nom || req.compte.pseudo) });
 }));
 

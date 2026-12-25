@@ -47,19 +47,37 @@ async function enregistrer(ev: EvenementDuty, fiche: Fiche | null): Promise<void
   const nom = (fiche ? `${fiche.prenom} ${fiche.nom}`.trim() : ev.nom).slice(0, 120);
   const personne = { discordId: ev.discordId };
   await prisma.$transaction(async tx => {
-    // semaine figée par la DOT : événement abandonné (journalisé, sans erreur : le bot ne réessaie pas), contrôlé sous le verrou de la semaine
-    if (await verrouSemaine(tx, semaineDe(ev.instant))) { console.warn('[services] événement monitoring.duty ignoré : semaine verrouillée'); return; }
+    // services que l'événement peut modifier : ils peuvent appartenir à une semaine antérieure à la sienne
+    // la ligne « fin sans début » que complète une prise arrivée après sa fin
+    const sansDebut = () => tx.service.findFirst({ where: { ...personne, anomalie: 'fin_sans_debut', fin: { gte: ev.instant } }, orderBy: { fin: 'asc' } });
+    // services commencés avant la prise et restés ouverts (ou fermés par une prise plus tardive)
+    const restesOuverts = () => tx.service.findMany({ where: { ...personne, debut: { lt: ev.instant }, OR: [{ fin: null }, { finSource: 'doublon', fin: { gt: ev.instant } }] } });
+    // le dernier service commencé avant la fin
+    const precedent = async () => await tx.service.findFirst({ where: { ...personne, debut: { lt: ev.instant } }, orderBy: { debut: 'desc' } })
+      ?? await tx.service.findFirst({ where: { ...personne, debut: ev.instant } });
+    const vises = ev.sens === 'debut' ? [await sansDebut(), ...await restesOuverts()] : [await precedent()];
+    // verrous dans l'ordre des semaines (comme exigerSemainesOuvertes : pas d'interblocage), puis les services sont relus
+    for (const s of [...new Set([ev.instant, ...vises.flatMap(v => v ? [v.debut] : [])].map(semaineDe))].sort()) await verrouSemaine(tx, s);
+    // semaine figée par la DOT : rien n'y est écrit (journalisé, sans erreur : le bot ne réessaie pas)
+    const figee = async (instant: Date) => {
+      const oui = await verrouSemaine(tx, semaineDe(instant));
+      if (oui) console.warn('[services] événement monitoring.duty : service d’une semaine verrouillée laissé tel quel');
+      return oui;
+    };
+    if (await figee(ev.instant)) return;
     if (ev.sens === 'debut') {
       if (await tx.service.findUnique({ where: { serviceId: ev.serviceId } })) return;   // déjà reçu
       // sa fin est déjà arrivée (reçue avant elle) : la ligne « fin sans début » est complétée, pas de service fantôme
-      const orpheline = await tx.service.findFirst({ where: { ...personne, anomalie: 'fin_sans_debut', fin: { gte: ev.instant } }, orderBy: { fin: 'asc' } });
-      if (orpheline && !await tx.service.count({ where: { ...personne, debut: { gte: ev.instant, lt: orpheline.debut } } })) {
+      const orpheline = await sansDebut();
+      if (orpheline && !await tx.service.count({ where: { ...personne, debut: { gte: ev.instant, lt: orpheline.debut } } }) && !await figee(orpheline.debut)) {
         await tx.service.update({ where: { id: orpheline.id }, data: { serviceId: ev.serviceId, debut: ev.instant, anomalie: '' } });
         return;
       }
       // un service commencé avant et resté ouvert (ou fermé par une prise plus tardive) s'arrête à cette prise
+      const aFermer: number[] = [];
+      for (const s of await restesOuverts()) if (!await figee(s.debut)) aFermer.push(s.id);
       await tx.service.updateMany({
-        where: { ...personne, debut: { lt: ev.instant }, OR: [{ fin: null }, { finSource: 'doublon', fin: { gt: ev.instant } }] },
+        where: { id: { in: aFermer } },
         data: { fin: ev.instant, causeFin: 'Nouvelle prise de service sans fin', finSource: 'doublon', anomalie: 'debut_en_double' },
       });
       // une prise plus tardive est déjà arrivée : ce service s'arrête au plus tard à elle (une vraie fin reçue ensuite corrige)
@@ -78,10 +96,10 @@ async function enregistrer(ev: EvenementDuty, fiche: Fiche | null): Promise<void
     // c'est la fin d'un service suivant dont la prise manque, qui allongerait celui-ci d'autant d'heures payées
     // (un service commencé exactement à cet instant n'est repris que s'il n'y en a pas d'autre avant : fin et prise
     // simultanées reçues dans le désordre ne ferment pas la nouvelle prise à 0 min)
-    const dernier = await tx.service.findFirst({ where: { ...personne, debut: { lt: ev.instant } }, orderBy: { debut: 'desc' } })
-      ?? await tx.service.findFirst({ where: { ...personne, debut: ev.instant } });
+    const dernier = await precedent();
     if (dernier && (!dernier.fin || dernier.finSource === 'auto'
       || (dernier.finSource === 'manuel' && ev.instant.getTime() - dernier.fin.getTime() <= 3600e3) || (dernier.finSource === 'doublon' && dernier.fin >= ev.instant))) {
+      if (await figee(dernier.debut)) return;   // ni modifié, ni doublé d'une « fin sans début »
       await tx.service.update({ where: { id: dernier.id }, data: { fin: ev.instant, causeFin: 'Fin de service', finSource: 'bot', anomalie: '' } });
       return;
     }
