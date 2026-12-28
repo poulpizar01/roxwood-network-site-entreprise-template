@@ -15,7 +15,7 @@ import { MODULES, moduleActif, pagesPubliquesInactives, selonModules } from '../
 import { recrutementSiteActif } from '../recrutement-mode.js';
 import { primesPourVitrine } from '../paie.js';
 import { injecterTombolas, tombolasVitrine } from '../tombola.js';
-import { ADRESSE_ACCUEIL, imagesReglees } from './apparence.js';
+import { photoAccueil } from './apparence.js';
 import { alternerFonds, injecterPresentation, injecterVitrine, postesPublics, presentationEnregistree, servicesPublics, urlPhoto } from '../vitrine.js';
 
 export const accueilPublic = Router();
@@ -149,8 +149,7 @@ accueilPublic.get(['/', '/index.html'], async (_req, res, next) => {
     }
     if (moduleActif('vitrine')) { const p = presentationEnregistree(); if (p) html = injecterPresentation(html, p); }   // réglage en mémoire : rien à mettre en cache
     html = mesurerPresentation(html);
-    const accueil = (await imagesReglees()).get('accueil');
-    html = habillerAccueil(html, site.style!, illustres, accueil ? `${ADRESSE_ACCUEIL}?v=${accueil.majLe.getTime()}` : null);
+    html = habillerAccueil(html, site.style!, illustres, await photoAccueil());
     if (moduleActif('avis')) html = injecterAvis(html, avis, site.style === 'nuit');
     if (moduleActif('tombola')) html = injecterTombolas(html, tombolas);
     if (recrutementSiteActif()) {

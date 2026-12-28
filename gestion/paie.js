@@ -138,8 +138,11 @@ function primesHtml(p) {
   const cartes = p.paliers.map((l, i) => `<li class="primes__palier" style="--r:${((i + 1) / n).toFixed(3)}"><b>+\u00a0${dollars(l.prime)}</b><span>dès ${nombre(l.seuil)}\u00a0unités vendues</span>${p.prixMoyen ? `<small>≈\u00a0${dollars(l.seuil * p.prixMoyen)} de ventes</small>` : ''}${l.seuil === p.quotaArrivee ? '<em>Votre quota à l’arrivée</em>' : ''}</li>`).join('');
   const arrivee = p.quotaArrivee && !dansLaListe ? ` À l’arrivée, le quota est de ${nombre(p.quotaArrivee)}\u00a0unités par semaine, sans prime.` : '';
   const seul = haut && n > 1 ? `Seul le palier le plus haut atteint compte\u00a0: à ${nombre(haut.seuil)}\u00a0unités, la prime est de ${dollars(haut.prime)}.` : '';
+  // « plus la prime monte » n'est vrai qu'avec au moins deux paliers, aux primes toutes croissantes
+  const monte = n > 1 && p.paliers.every((l, i) => !i || l.prime > p.paliers[i - 1].prime);
+  const regle = monte ? 'Plus vous vendez dans la semaine, plus la prime monte.' : 'La prime dépend du palier atteint dans la semaine.';
   const moyenne = p.prixMoyen ? `Une unité se vend ${dollars(p.prixMoyen)} en moyenne.` : '';
-  return `<div class="primes" id="primes-vitrine"><div class="primes__tete"><h3>Primes de la semaine</h3><p class="primes__intro">Plus vous vendez dans la semaine, plus la prime monte. Elle s’ajoute à ce que rapportent les ventes.${arrivee}</p></div><ul class="primes__paliers${n > 8 ? ' primes__paliers--nombreux' : ''}">${cartes}</ul>${seul || moyenne ? `<p class="primes__note">${[seul, moyenne].filter(Boolean).join(' ')}</p>` : ''}</div>`;
+  return `<div class="primes" id="primes-vitrine"><div class="primes__tete"><h3>Primes de la semaine</h3><p class="primes__intro">${regle} Elle s’ajoute à ce que rapportent les ventes.${arrivee}</p></div><ul class="primes__paliers${n > 8 ? ' primes__paliers--nombreux' : ''}">${cartes}</ul>${seul || moyenne ? `<p class="primes__note">${[seul, moyenne].filter(Boolean).join(' ')}</p>` : ''}</div>`;
 }
 
 document.querySelectorAll('[data-ajouter-palier]').forEach(btn => btn.addEventListener('click', () => {

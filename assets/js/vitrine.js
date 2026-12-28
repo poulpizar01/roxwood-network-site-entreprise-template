@@ -50,15 +50,27 @@
 
   // ligne survolée ou au clavier : sa photo s'affiche (Enseigne : .vue, Nuit : .vitre) ; au doigt, rien ne bouge avant d'avoir choisi
   const cartes = [...document.querySelectorAll('.carte--service')], vues = [...document.querySelectorAll('.vue')], vitres = [...document.querySelectorAll('.vitre[data-service]')];
+  const tailles = vitres[0]?.querySelector('img[sizes]')?.sizes;   // celles de la vitre allumée à l'arrivée
   const choisir = i => {
     cartes.forEach((c, k) => c.classList.toggle('actif', k === i));
     vues.forEach((v, k) => v.classList.toggle('actif', k === i));
-    if (vitres.some(v => Number(v.dataset.service) === i)) vitres.forEach(v => v.classList.toggle('actif', Number(v.dataset.service) === i));
+    if (vitres.some(v => Number(v.dataset.service) === i)) vitres.forEach(v => {
+      const allumee = v.classList.toggle('actif', Number(v.dataset.service) === i);
+      if (allumee && tailles) v.querySelectorAll('img[sizes]').forEach(img => { if (img.sizes !== tailles) img.sizes = tailles; });   // grande photo, pour rester nette
+    });
   };
   for (const type of ['pointerover', 'focusin']) document.addEventListener(type, e => {
     const n = e.target.closest?.('.carte--service, .vitre[data-service]');
     if (n && (type === 'focusin' || e.pointerType === 'mouse')) choisir(n.dataset.service ? Number(n.dataset.service) : cartes.indexOf(n));
   });
+
+  // Enseigne : une vue découpée n'est pas chargée par loading="lazy" ; toutes le sont quand le cadre arrive à l'écran (caché sur petit écran : jamais)
+  const cadre = document.getElementById('services-cadre');
+  if (cadre && vues.length) new IntersectionObserver(([e], vigie) => {
+    if (!e.isIntersecting) return;
+    cadre.querySelectorAll('img[loading]').forEach(img => { img.loading = 'eager'; });
+    vigie.disconnect();
+  }, { rootMargin: '0px 0px -25% 0px' }).observe(cadre);
 
   // fiche : <dialog> natif (focus piégé, Échap, fond inerte) ; le focus revient au bouton qui l'a ouverte
   const { dialogue, corps, devis, remplir } = window.creerFicheService();

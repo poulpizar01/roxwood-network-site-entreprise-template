@@ -159,8 +159,11 @@ export function primesHtml(p: PrimesPubliques): string {
   const cartes = p.paliers.map((l, i) => `<li class="primes__palier" style="--r:${((i + 1) / n).toFixed(3)}"><b>+\u00a0${dollars(l.prime)}</b><span>dès ${nombre(l.seuil)}\u00a0unités vendues</span>${p.prixMoyen ? `<small>≈\u00a0${dollars(l.seuil * p.prixMoyen)} de ventes</small>` : ''}${l.seuil === p.quotaArrivee ? '<em>Votre quota à l’arrivée</em>' : ''}</li>`).join('');
   const arrivee = p.quotaArrivee && !dansLaListe ? ` À l’arrivée, le quota est de ${nombre(p.quotaArrivee)}\u00a0unités par semaine, sans prime.` : '';
   const seul = haut && n > 1 ? `Seul le palier le plus haut atteint compte\u00a0: à ${nombre(haut.seuil)}\u00a0unités, la prime est de ${dollars(haut.prime)}.` : '';
+  // « plus la prime monte » n'est vrai qu'avec au moins deux paliers, aux primes toutes croissantes
+  const monte = n > 1 && p.paliers.every((l, i) => !i || l.prime > p.paliers[i - 1]!.prime);
+  const regle = monte ? 'Plus vous vendez dans la semaine, plus la prime monte.' : 'La prime dépend du palier atteint dans la semaine.';
   const moyenne = p.prixMoyen ? `Une unité se vend ${dollars(p.prixMoyen)} en moyenne.` : '';
-  return `<div class="primes" id="primes-vitrine"><div class="primes__tete"><h3>Primes de la semaine</h3><p class="primes__intro">Plus vous vendez dans la semaine, plus la prime monte. Elle s’ajoute à ce que rapportent les ventes.${arrivee}</p></div><ul class="primes__paliers${n > 8 ? ' primes__paliers--nombreux' : ''}">${cartes}</ul>${seul || moyenne ? `<p class="primes__note">${[seul, moyenne].filter(Boolean).join(' ')}</p>` : ''}</div>`;
+  return `<div class="primes" id="primes-vitrine"><div class="primes__tete"><h3>Primes de la semaine</h3><p class="primes__intro">${regle} Elle s’ajoute à ce que rapportent les ventes.${arrivee}</p></div><ul class="primes__paliers${n > 8 ? ' primes__paliers--nombreux' : ''}">${cartes}</ul>${seul || moyenne ? `<p class="primes__note">${[seul, moyenne].filter(Boolean).join(' ')}</p>` : ''}</div>`;
 }
 
 // Fonds alternés de l'accueil, posés sur les sections réellement affichées (`<section class="section"` sans `hidden`) :
@@ -174,7 +177,9 @@ export function alternerFonds(html: string): string {
 
 export function injecterVitrine(html: string, services: ServicePublic[], postes: PostePublic[], primes?: PrimesPubliques | null): string {
   if (services.length) {
-    const cartes = services.map((s, i) => `<article class="carte carte--service${s.urlPhotoMini ? '' : ' carte--sans-photo'}${i ? '' : ' actif'}">${s.urlPhotoMini ? `<img class="carte__photo" src="${esc(s.urlPhotoMini)}" alt="" loading="lazy" width="340" height="191">` : ''}<h3>${esc(s.nom)}</h3>${s.resume ? `<p>${esc(s.resume)}</p>` : ''}${etiquettesHtml(s.etiquettes)}<button type="button" class="btn btn--ligne" data-service="${i}" aria-label="Découvrir : ${esc(s.nom)}">Découvrir${FLECHE}</button></article>`).join('');
+    // fiche d'une page d'avant (sans le cadre des photos, assets/js/vitrine.js d'origine) : elle ne montre pas le résumé, donc pas de bouton sur une fiche vide
+    const ancienne = !html.includes('id="services-cadre"');
+    const cartes = services.map((s, i) => `<article class="carte carte--service${s.urlPhotoMini ? '' : ' carte--sans-photo'}${i ? '' : ' actif'}">${s.urlPhotoMini ? `<img class="carte__photo" src="${esc(s.urlPhotoMini)}" alt="" loading="lazy" width="340" height="191">` : ''}<h3>${esc(s.nom)}</h3>${s.resume ? `<p>${esc(s.resume)}</p>` : ''}${etiquettesHtml(s.etiquettes)}${ancienne && !s.description && !s.inclus.length ? '' : `<button type="button" class="btn btn--ligne" data-service="${i}" aria-label="Découvrir : ${esc(s.nom)}">Découvrir${FLECHE}</button>`}</article>`).join('');
     // données de la fiche (fenêtre « Découvrir ») : « < » échappé, le bloc ne peut pas se refermer sur une saisie
     const donnees = JSON.stringify(services.map(({ nom, resume, description, inclus, urlPhoto, etiquettes }) => ({ nom, resume, description, inclus, urlPhoto, etiquettes }))).replace(/</g, '\\u003c');
     html = html.replace('<div class="cartes cartes--services" id="services-liste"></div>', () => `<div class="cartes cartes--services" id="services-liste">${cartes}</div><script type="application/json" id="vitrine-services">${donnees}</script>`)

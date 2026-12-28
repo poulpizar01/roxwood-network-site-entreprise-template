@@ -24,7 +24,7 @@ export const IMAGES_MARQUE = [
   { cle: 'icone', fichier: '/assets/favicon.png', largeur: 64, hauteur: 64, libelle: 'Icône d’onglet', aide: 'Petite icône affichée dans l’onglet du navigateur.' },
   { cle: 'partage', fichier: '/assets/og-image.jpg', largeur: 1200, hauteur: 630, libelle: 'Image de partage', aide: 'Aperçu affiché quand un lien du site est partagé (Discord, réseaux…).' },
   // facultative : aucun fichier livré ; sans elle, l'accueil prend la photo d'un service (accueil-style.ts). Le style Nuit montre ses services à la place.
-  ...(site.style === 'nuit' ? [] : [{ cle: 'accueil', fichier: '/assets/accueil.webp', largeur: 1600, hauteur: 1000, facultative: true, libelle: 'Photo d’accueil', aide: 'Grande photo en haut de la page d’accueil. Sans elle, la photo d’un de vos services est utilisée.' }] as const),
+  ...(site.style === 'nuit' ? [] : [{ cle: 'accueil', fichier: '/assets/accueil.webp', largeur: 1600, hauteur: 1000, facultative: true, libelle: 'Photo d’accueil', aide: 'Grande photo en haut de la page d’accueil. Sans elle, la photo d’un de vos services est utilisée ; si aucun n’a de photo, la couleur du site et le logo.' }] as const),
 ] as const;
 export const ADRESSE_ACCUEIL = '/assets/accueil.webp';
 const PAR_CLE = new Map<string, (typeof IMAGES_MARQUE)[number]>(IMAGES_MARQUE.map(d => [d.cle, d]));
@@ -107,6 +107,15 @@ export async function imagesReglees() {
   return reglees;
 }
 
+// adresse de la photo d'accueil réglée, seulement si elle se lit (lecture gardée en mémoire, échec retenu 2 minutes) : sinon
+// l'accueil se compose comme sans photo, au lieu d'afficher une image cassée
+export async function photoAccueil(): Promise<string | null> {
+  const reglee = (await imagesReglees().catch(() => null))?.get('accueil');
+  if (!reglee) return null;
+  try { await lireImage(reglee.url); return `${ADRESSE_ACCUEIL}?v=${reglee.majLe.getTime()}`; }
+  catch (e) { console.error(`[apparence] photo d’accueil illisible sur le stockage (${(e as Error).message}) : accueil composé sans elle`); return null; }
+}
+
 // logo réduit, réglé sinon livré : ses octets, pour le document dessiné par le serveur (facture-image.ts)
 export async function logoReduit(): Promise<Buffer> {
   try { const reglee = (await imagesReglees()).get('logo'); if (reglee) return await lireImage(reglee.urlMini); }
@@ -138,7 +147,7 @@ for (const d of IMAGES_MARQUE) {
       const octets = await lireImage(reglee.url);
       res.set({ 'Content-Type': 'image/webp', 'Cache-Control': CACHE_COURT, ETag: `"apparence-${d.cle}-${reglee.majLe.getTime()}"` }).send(octets);
     } catch (e) {
-      console.error(`[apparence] « ${d.libelle} » illisible sur le stockage (${(e as Error).message}) : image d’origine servie`);
+      console.error(`[apparence] « ${d.libelle} » illisible sur le stockage (${(e as Error).message}) : ${facultative ? 'aucune image servie' : 'image d’origine servie'}`);
       livre();
     }
   });

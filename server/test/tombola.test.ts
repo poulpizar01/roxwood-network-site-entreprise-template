@@ -77,6 +77,14 @@ test('tout public : limites, même personne sur une ligne, tirage définitif, ac
   const billet = injecterTombolas(html.replace('<div id=', '<div class="tombolas" id='), (await tombolasVitrine()).filter(t => t.id === id));
   assert.ok(billet.includes('class="billet"') && billet.includes('zz-test &lt;b&gt;') && billet.includes('&lt;i&gt;lot&lt;/i&gt;') && billet.includes('Au siège') && !billet.includes(' hidden data-vente'));
   assert.equal((billet.match(/class="p"/g) ?? []).length, 12);
+  // hors du grand billet : tickets restants, « Complet » quand tout est vendu, rien sans plafond
+  const v = (await tombolasVitrine()).find(t => t.id === id)!;
+  const liste = (autre: typeof v) => injecterTombolas('<div class="tombolas" id="tombolas-liste"></div>', [v, autre]).split('tombolas__autres')[1]!;
+  assert.match(liste({ ...v }), /· 4 tickets restants sur 10<\/p><b>50\u00a0\$ le ticket/);
+  assert.match(liste({ ...v, tickets: 9 }), /· 1 ticket restant sur 10</);
+  assert.match(liste({ ...v, tickets: 10 }), /<b>Complet<\/b>/);
+  assert.doesNotMatch(liste({ ...v, tickets: 10 }), /restant|le ticket/);
+  assert.doesNotMatch(liste({ ...v, nbTickets: null }), /restant|Complet/);
 
   await tirerTombola(id);
   await assert.rejects(tirerTombola(id), /déjà tirée/);

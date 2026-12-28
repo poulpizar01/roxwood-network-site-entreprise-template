@@ -478,7 +478,9 @@ function injecterBillets(html: string, liste: VueTombola[]): string {
       + `<div class="billet__souche"><b class="billet__prix${t.prix! >= 10_000 ? ' billet__prix--long' : ''}">${nombre(t.prix!)}\u00a0$</b><span>le ticket</span></div></article>`;
   }
   const autres = liste.filter(v => v !== t);
-  if (autres.length) contenu += `<ul class="tombolas__autres">${autres.map(v => `<li><h3>${esc(v.nom)}</h3><div>${v.lots.map((_, i) => `<span>${lot(v, i)}</span>`).join('')}</div><p>${v.tireeLe ? `Tirée le ${jourLong(v.tireeLe)}` : `Tirage le ${jourLong(v.dateTirage)}`}</p><b>${v.tireeLe ? `${nombre(v.participants)} participant${s(v.participants)}` : `${nombre(v.prix!)}\u00a0$ le ticket`}</b></li>`).join('')}</ul>`;
+  // hors du grand billet : ce qui reste (rien sans plafond), et « Complet » à la place du prix quand tout est vendu
+  const reste = (v: VueTombola) => (v.tireeLe || !v.nbTickets ? null : Math.max(0, v.nbTickets - v.tickets));
+  if (autres.length) contenu += `<ul class="tombolas__autres">${autres.map(v => `<li><h3>${esc(v.nom)}</h3><div>${v.lots.map((_, i) => `<span>${lot(v, i)}</span>`).join('')}</div><p>${v.tireeLe ? `Tirée le ${jourLong(v.tireeLe)}` : `Tirage le ${jourLong(v.dateTirage)}`}${reste(v) ? ` · ${nombre(reste(v)!)} ticket${s(reste(v)!)} restant${s(reste(v)!)} sur ${nombre(v.nbTickets!)}` : ''}</p><b>${v.tireeLe ? `${nombre(v.participants)} participant${s(v.participants)}` : reste(v) === 0 ? 'Complet' : `${nombre(v.prix!)}\u00a0$ le ticket`}</b></li>`).join('')}</ul>`;
   return html.replace(PLACE, () => `<div class="tombolas" id="tombolas-liste">${contenu}</div>`).replace(/ data-si-tombolas hidden/g, '');
 }
 // l'attribut est déjà échappé dans la page : ticketHtml échappe à son tour

@@ -207,7 +207,7 @@
       if (remplacer) { imageVisee = remplacer.dataset.remplacer; $('apparence-fichier').click(); }
       if (retablir) {
         const retrait = 'facultative' in retablir.dataset;
-        if (!await (retrait ? gestion.confirmer('L’accueil montrera à la place la photo d’un de vos services.', 'Retirer la photo d’accueil ?', 'Retirer la photo')
+        if (!await (retrait ? gestion.confirmer('L’accueil montrera à la place la photo d’un de vos services, ou la couleur du site et le logo si aucun n’en a.', 'Retirer la photo d’accueil ?', 'Retirer la photo')
           : gestion.confirmer('L’image d’origine du site reviendra partout.', 'Rétablir l’image d’origine ?', 'Rétablir', { danger: false }))) return;
         try { await socle.api(`/api/apparence/${encodeURIComponent(retablir.dataset.retablir)}`, { method: 'DELETE' }); gestion.notifier(retrait ? 'Photo d’accueil retirée ✓' : 'Image d’origine rétablie ✓'); chargerApparence(); }
         catch (err) { gestion.notifier(err.message, 'erreur'); }

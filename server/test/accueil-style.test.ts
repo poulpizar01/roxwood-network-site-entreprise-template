@@ -10,7 +10,7 @@ import { injecterAvis } from '../src/entreprise/avis.js';
 import { STYLES, largeurNom } from '../src/entreprise/style.js';
 
 const PAGE = '<section class="hero"><div class="hero__visuel" id="hero-visuel"></div></section><div class="services__cadre" id="services-cadre"></div><div class="contact__fond" id="contact-fond"></div>';
-const s = (nom: string, urlPhoto: string | null) => ({ nom, resume: `résumé ${nom}`, urlPhoto });
+const s = (nom: string, urlPhoto: string | null) => ({ nom, resume: `résumé ${nom}`, urlPhoto, urlPhotoMini: urlPhoto && urlPhoto.replace('.webp', '-mini.webp') });
 
 test('index.html porte les conteneurs remplis par le serveur', () => {
   const html = readFileSync(join(config.root, 'index.html'), 'utf8');
@@ -40,6 +40,12 @@ test('Nuit : quatre vitres au plus, reliées à leur service, nom échappé ; sa
   const html = habillerAccueil(PAGE, 'nuit', [s('sans', null), ...['v', 'w', 'x', 'y', 'z<b>'].map(n => s(n, `/${n[0]}.webp`))], null);
   assert.deepEqual([...html.matchAll(/data-service="(\d)"/g)].map(m => m[1]), ['1', '2', '3', '4']);
   assert.match(html, /id="contact-fond"><img src="\/z\.webp"/);
+  // miniature et grande au choix ; l'allumée en priorité, les éteintes après, en petit sur téléphone ; photo et teinte : un seul fichier
+  const imgs = [...html.matchAll(/<img (?:class="teinte" )?(sizes="[^"]*" srcset="[^"]*" [^>]*)>/g)].map(m => m[1]!);
+  assert.equal(imgs.length, 8);
+  assert.equal(imgs[0], imgs[1]);
+  assert.equal(imgs[0], 'sizes="max(58vw, 178vh)" srcset="/v-mini.webp 600w, /v.webp 1800w" src="/v.webp" alt="" fetchpriority="high"');
+  assert.equal(imgs[2], 'sizes="(max-width:860px) 100px, max(58vw, 178vh)" srcset="/w-mini.webp 600w, /w.webp 1800w" src="/w.webp" alt="" fetchpriority="low"');
   assert.match(habillerAccueil(PAGE, 'nuit', [s('<i>', null)], null), /<b>&lt;i&gt;<\/b>/);
   const vide = habillerAccueil(PAGE, 'nuit', [], null);
   assert.doesNotMatch(vide, /data-service/);
