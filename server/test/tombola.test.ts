@@ -73,6 +73,10 @@ test('tout public : limites, même personne sur une ligne, tirage définitif, ac
   const rendu = injecterTombolas(html, (await tombolasVitrine()).filter(t => t.id === id));
   assert.ok(rendu.includes('zz-test &lt;b&gt;') && rendu.includes('&lt;i&gt;lot&lt;/i&gt;') && rendu.includes('Au siège') && !rendu.includes(' hidden data-vente'));
   assert.equal((rendu.match(/class="p"/g) ?? []).length, 12);   // 6 vendus sur 10 : 12 trous sur 20
+  // page du modèle : billet, mêmes chiffres, mêmes échappements
+  const billet = injecterTombolas(html.replace('<div id=', '<div class="tombolas" id='), (await tombolasVitrine()).filter(t => t.id === id));
+  assert.ok(billet.includes('class="billet"') && billet.includes('zz-test &lt;b&gt;') && billet.includes('&lt;i&gt;lot&lt;/i&gt;') && billet.includes('Au siège') && !billet.includes(' hidden data-vente'));
+  assert.equal((billet.match(/class="p"/g) ?? []).length, 12);
 
   await tirerTombola(id);
   await assert.rejects(tirerTombola(id), /déjà tirée/);

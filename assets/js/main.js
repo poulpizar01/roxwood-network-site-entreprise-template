@@ -8,6 +8,18 @@ if (burger && menu) {
   addEventListener('keydown', e => { if (e.key === 'Escape' && menu.classList.contains('is-open')) { e.preventDefault(); basculer(false); burger.focus(); } });   // le focus revient au bouton, pas sur la page
 }
 
+// repère du menu : la section lue est soulignée ; « defile » : la page a quitté le haut (en-tête posé sur une photo : style Nuit)
+const ancres = [...document.querySelectorAll('.menu a[href^="/#"]:not(.btn)')].map(a => ({ a, section: document.getElementById(a.hash.slice(1)) })).filter(x => x.section);
+let prevu = false;
+const situer = () => {
+  prevu = false;
+  document.body.classList.toggle('defile', scrollY > 60);
+  const lue = ancres.filter(x => x.section.getBoundingClientRect().top < innerHeight * .45).sort((x, y) => y.section.offsetTop - x.section.offsetTop)[0];
+  ancres.forEach(x => (x === lue ? x.a.setAttribute('aria-current', 'true') : x.a.removeAttribute('aria-current')));
+};
+addEventListener('scroll', () => { if (!prevu) { prevu = true; requestAnimationFrame(situer); } }, { passive: true });
+situer();
+
 // Fenêtres <dialog> modales de la vitrine (panier, commande, avis, demande, candidature, facture) : Tab boucle dans la fenêtre.
 // Sans cela, après le dernier bouton le focus part vers la barre du navigateur, jamais vers la page cachée derrière mais hors de la fenêtre.
 addEventListener('keydown', e => {

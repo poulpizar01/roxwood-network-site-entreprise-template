@@ -5,7 +5,7 @@
 import crypto from 'node:crypto';
 import { Prisma } from '../generated/prisma/client.js';
 import { prisma } from '../socle/db.js';
-
+import { site } from '../socle/site.js';
 import { viderCacheAccueil } from './cache-accueil.js';
 import { moduleActif } from './modules.js';
 import { Refus } from './refus.js';
@@ -454,14 +454,32 @@ export const tombolasVitrine = () => lire(affichees(true));
 
 // accueil : la plus proche du tirage en grand, les autres dessous ; section cachée tant qu'il n'y a rien. La phrase de
 // vente des tickets est celle de la page (data-vente de la section, index.html).
+// Page du modèle (« tombolas ») : la prochaine en billet, les autres en liste. Une page d'avant garde ses tickets imprimés.
+const PLACE = '<div class="tombolas" id="tombolas-liste"></div>';
 export function injecterTombolas(html: string, liste: VueTombola[]): string {
   if (!liste.length) return html;
+  if (html.includes(PLACE)) return injecterBillets(html, liste);
   const vente = /id="tombolas"[^>]*data-vente="([^"]*)"/.exec(html)?.[1] ?? '';
   const grande = liste[0]!.tireeLe ? null : liste[0]!;
   const autres = liste.filter(t => t !== grande);
   const tickets = (grande ? ticketHtml(grande, { grand: true, vente: decoder(vente) }) : '')
     + (autres.length ? `<div class="tk-autres">${autres.map(t => ticketHtml(t)).join('')}</div>` : '');
   return html.replace('<div id="tombolas-liste"></div>', () => `<div id="tombolas-liste">${tickets}</div>`).replace(/ data-si-tombolas hidden/g, '');
+}
+function injecterBillets(html: string, liste: VueTombola[]): string {
+  const vente = /id="tombolas"[^>]*data-vente="([^"]*)"/.exec(html)?.[1] ?? '';   // déjà échappée dans la page
+  const t = liste[0]!.tireeLe ? null : liste[0]!;
+  const lot = (v: VueTombola, i: number) => `${esc(v.lots[i]!)}${v.gagnants?.[i] ? `, gagné par ${esc(v.gagnants[i]!)}` : ''}`;
+  let contenu = '';
+  if (t) {
+    const restants = t.nbTickets ? Math.max(0, t.nbTickets - t.tickets) : 0, perces = t.nbTickets ? Math.floor((t.tickets * 20) / t.nbTickets) : 0;
+    contenu = `<div class="tombola__vente">${t.nbTickets ? `<p class="tombola__reste"><b>${nombre(restants)}</b> ticket${s(restants)} restant${s(restants)} sur ${nombre(t.nbTickets)}</p><div class="trous" aria-hidden="true">${Array.from({ length: 20 }, (_, i) => (i < perces ? '<i class="p"></i>' : '<i></i>')).join('')}</div>` : ''}${vente ? `<p>${vente}</p>` : ''}<a class="btn btn--ligne" href="#entreprise">Nous trouver</a></div>`
+      + `<article class="billet"><div class="billet__corps"><p class="billet__marque"><img src="/assets/logo-mini.png" alt="" width="40" height="40">${esc(site.nom!)}</p><h3>${esc(t.nom)}</h3><p>Tirage le ${jourLong(t.dateTirage)}</p><ol class="billet__lots">${t.lots.map((_, i) => `<li><span>${rang(i)}</span><b>${lot(t, i)}</b></li>`).join('')}</ol></div>`
+      + `<div class="billet__souche"><b class="billet__prix${t.prix! >= 10_000 ? ' billet__prix--long' : ''}">${nombre(t.prix!)}\u00a0$</b><span>le ticket</span></div></article>`;
+  }
+  const autres = liste.filter(v => v !== t);
+  if (autres.length) contenu += `<ul class="tombolas__autres">${autres.map(v => `<li><h3>${esc(v.nom)}</h3><div>${v.lots.map((_, i) => `<span>${lot(v, i)}</span>`).join('')}</div><p>${v.tireeLe ? `Tirée le ${jourLong(v.tireeLe)}` : `Tirage le ${jourLong(v.dateTirage)}`}</p><b>${v.tireeLe ? `${nombre(v.participants)} participant${s(v.participants)}` : `${nombre(v.prix!)}\u00a0$ le ticket`}</b></li>`).join('')}</ul>`;
+  return html.replace(PLACE, () => `<div class="tombolas" id="tombolas-liste">${contenu}</div>`).replace(/ data-si-tombolas hidden/g, '');
 }
 // l'attribut est déjà échappé dans la page : ticketHtml échappe à son tour
 const decoder = (v: string) => v.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');

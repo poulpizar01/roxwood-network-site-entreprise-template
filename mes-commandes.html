@@ -21,7 +21,7 @@
        compte créé). Script : assets/js/mes-commandes.js ; serveur : /api/boutique/moi (entreprise/routes/boutique.ts). -->
   <header class="entete">
     <div class="wrap entete__barre">
-      <a class="marque" href="/"><img src="/assets/logo-mini.png" alt="" width="36" height="36"><span>{{nom}}</span></a>
+      <a class="marque" href="/"><img src="/assets/logo-mini.png" alt="" width="40" height="40"><span>{{nom}}</span></a>
       <button class="burger" type="button" aria-expanded="false" aria-controls="menu" aria-label="Menu"><span></span></button>
       <nav class="menu" id="menu">
         <a href="/#services">Services</a>
@@ -34,7 +34,7 @@
     </div>
   </header>
 
-  <main class="wrap mc" id="contenu" aria-busy="true"><div class="mc__tete"><div><p class="surtitre">Espace client</p><h1>Mes commandes</h1></div></div></main>
+  <main class="wrap page--etroite mc" id="contenu" aria-busy="true"><header class="tete-page"><h1>Mes commandes</h1></header></main>
 
   <footer class="pied">
     <div class="wrap pied__grille">
@@ -57,8 +57,8 @@
 
   <dialog class="fenetre" id="fenetre-annuler" aria-labelledby="annuler-titre">
     <div class="fenetre__tete"><h2 id="annuler-titre"></h2><button type="button" class="fermer" data-fermer aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-    <div class="fenetre__corps"><p style="margin:0">L’équipe ne l’a pas encore prise en charge : elle est retirée tout de suite et l’équipe en est prévenue dans votre salon Discord.</p><p class="avis-etat" role="alert" id="annuler-erreur" hidden></p></div>
-    <div class="fenetre__pied"><button type="button" class="btn btn--accent" style="background:var(--erreur)" data-confirmer-annulation>Annuler la commande</button></div>
+    <div class="fenetre__corps"><p>L’équipe ne l’a pas encore prise en charge : elle est retirée tout de suite et l’équipe en est prévenue dans votre salon Discord.</p><p class="avis-etat" role="alert" id="annuler-erreur" hidden></p></div>
+    <div class="fenetre__pied"><button type="button" class="btn btn--danger" data-confirmer-annulation>Annuler la commande</button></div>
   </dialog>
 
   <dialog class="fenetre fenetre--facture" id="fenetre-facture" aria-labelledby="facture-titre">

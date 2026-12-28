@@ -13,6 +13,7 @@ import { config } from '../../socle/config.js';
 import { prisma } from '../../socle/db.js';
 import { permission } from '../../socle/http.js';
 import { confirmerEnvoi, enregistrerImage, recevoirImage, retirerImage } from '../../socle/images.js';
+import { site } from '../../socle/site.js';
 import { storage } from '../../socle/storage.js';
 import { Refus, traiter } from '../refus.js';
 import { viderCacheAccueil } from '../cache-accueil.js';
@@ -22,7 +23,10 @@ export const IMAGES_MARQUE = [
   { cle: 'logo', fichier: '/assets/logo.png', largeur: 512, hauteur: 512, libelle: 'Logo', aide: 'Menu et pages de connexion de l’espace de gestion, en-tête des pages publiques.' },
   { cle: 'icone', fichier: '/assets/favicon.png', largeur: 64, hauteur: 64, libelle: 'Icône d’onglet', aide: 'Petite icône affichée dans l’onglet du navigateur.' },
   { cle: 'partage', fichier: '/assets/og-image.jpg', largeur: 1200, hauteur: 630, libelle: 'Image de partage', aide: 'Aperçu affiché quand un lien du site est partagé (Discord, réseaux…).' },
+  // facultative : aucun fichier livré ; sans elle, l'accueil prend la photo d'un service (accueil-style.ts). Le style Nuit montre ses services à la place.
+  ...(site.style === 'nuit' ? [] : [{ cle: 'accueil', fichier: '/assets/accueil.webp', largeur: 1600, hauteur: 1000, facultative: true, libelle: 'Photo d’accueil', aide: 'Grande photo en haut de la page d’accueil. Sans elle, la photo d’un de vos services est utilisée.' }] as const),
 ] as const;
+export const ADRESSE_ACCUEIL = '/assets/accueil.webp';
 const PAR_CLE = new Map<string, (typeof IMAGES_MARQUE)[number]>(IMAGES_MARQUE.map(d => [d.cle, d]));
 
 // ---- relais des images réglées ----
@@ -125,8 +129,9 @@ apparence.get('/assets/logo-mini.png', async (_req, res) => {
   catch (e) { console.error(`[apparence] logo réduit illisible sur le stockage (${(e as Error).message}) : image d’origine servie`); livre(); }
 });
 for (const d of IMAGES_MARQUE) {
-  apparence.get(d.fichier, async (_req, res) => {
-    const livre = () => res.sendFile(join(config.root, d.fichier), { headers: { 'Cache-Control': CACHE_COURT } });
+  const facultative = 'facultative' in d;
+  apparence.get(d.fichier, async (_req, res, next) => {
+    const livre = () => facultative ? next() : res.sendFile(join(config.root, d.fichier), { headers: { 'Cache-Control': CACHE_COURT } });
     const reglee = (await imagesReglees().catch(() => null))?.get(d.cle);
     if (!reglee) { livre(); return; }
     try {
@@ -146,7 +151,7 @@ apparence.get('/api/apparence', ...gerer, async (_req, res) => {
   const reglees = new Map((await prisma.apparenceImage.findMany()).map(r => [r.cle, r]));
   res.json({
     stockage: storage.accepte,
-    images: IMAGES_MARQUE.map(d => ({ cle: d.cle, libelle: d.libelle, aide: d.aide, largeur: d.largeur, hauteur: d.hauteur, apercu: d.fichier, personnalisee: reglees.has(d.cle), majLe: reglees.get(d.cle)?.majLe ?? null })),
+    images: IMAGES_MARQUE.map(d => ({ cle: d.cle, libelle: d.libelle, aide: d.aide, largeur: d.largeur, hauteur: d.hauteur, apercu: 'facultative' in d && !reglees.has(d.cle) ? null : d.fichier, facultative: 'facultative' in d, personnalisee: reglees.has(d.cle), majLe: reglees.get(d.cle)?.majLe ?? null })),
   });
 });
 
@@ -197,7 +202,7 @@ apparence.post('/api/apparence/:cle', ...gerer, ...recevoirImage, traiter(async 
   catch (e) { await retirerOuNettoyer(image); throw e; }
   // proportions très différentes de l'image livrée : signalées, pas refusées
   const ratio = image.largeur / image.hauteur, attendu = d.largeur / d.hauteur;
-  res.json({ ok: true, avertissement: Math.abs(ratio - attendu) / attendu > 0.08 ? `Proportions différentes de l’image d’origine (${d.largeur} × ${d.hauteur}) : elle peut apparaître déformée ou rognée.` : null });
+  res.json({ ok: true, avertissement: !('facultative' in d) && Math.abs(ratio - attendu) / attendu > 0.08 ? `Proportions différentes de l’image d’origine (${d.largeur} × ${d.hauteur}) : elle peut apparaître déformée ou rognée.` : null });
 }));
 
 // rétablir l'image d'origine

@@ -13,7 +13,7 @@
   const garder = () => { try { sessionStorage.setItem(CLE, JSON.stringify([...panier])); } catch { /* navigation privée */ } };
 
   // montant : espace insécable des milliers, symbole collé par une insécable (jamais coupé sur deux lignes)
-  const dollars = n => `${Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} $`;
+  const dollars = n => `${Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0')} $`;
   const fleche = sens => `<svg class="fleche" viewBox="0 0 24 24" aria-hidden="true"><path d="${{ gauche: 'M15 6l-6 6 6 6', sortie: 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5' }[sens]}"/></svg>`;
   const article = id => B.articles.find(a => a.id === id);
   // poids d'une unité en grammes (null : l'article n'en a pas), montré en kg comme le prix l'est en $
@@ -49,10 +49,10 @@
         const n = panier.get(a.id);
         const action = !a.disponible ? '<span class="indispo">Indisponible</span>'
           : !B.ouverte ? ''
-          : n ? quantite(a, n) : `<button type="button" class="btn btn--accent btn--petit" data-ajouter="${a.id}">Ajouter</button>`;
-        return `<article class="produit${a.disponible ? '' : ' produit--indispo'}">
-          <div class="produit__visuel">${a.photoMini ? `<img src="${esc(a.photoMini)}" alt="" loading="lazy">` : ''}${a.categorie ? `<span class="produit__cat">${esc(a.categorie)}</span>` : ''}</div>
-          <div class="produit__corps"><h3>${esc(a.nom)}</h3><p>${esc(a.description)}</p>
+          : n ? quantite(a, n) : `<button type="button" class="btn btn--accent btn--petit" data-ajouter="${a.id}" aria-label="Ajouter : ${esc(a.nom)}">Ajouter</button>`;
+        return `<article class="produit${a.photoMini ? '' : ' produit--sans-photo'}${a.disponible ? '' : ' produit--indispo'}">
+          ${a.photoMini ? `<img class="produit__photo" src="${esc(a.photoMini)}" alt="" loading="lazy">` : ''}
+          <div class="produit__corps">${a.categorie ? `<small class="produit__cat">${esc(a.categorie)}</small>` : ''}<h3>${esc(a.nom)}</h3>${a.description ? `<p>${esc(a.description)}</p>` : ''}
           <div class="produit__pied"><span class="produit__prix"><span class="prix">${dollars(a.prix)}</span>${a.poidsGrammes > 0 ? `<span class="produit__poids">${kg(a.poidsGrammes)}</span>` : ''}</span>${action}</div></div></article>`;
       }).join('') : `<p class="bq-vide">Aucun article ne correspond à « ${esc(q)} ». <button type="button" class="lien" data-effacer>Effacer la recherche</button></p>`;
   }
@@ -64,13 +64,13 @@
     const lignes = [...panier].map(([id, q]) => {
       const a = article(id);
       return `<li class="panier__ligne"><b>${esc(a.nom)}</b><span class="prix">${dollars(a.prix * q)}</span>
-        ${quantite(a, q)}<span class="panier__unite">L’unité\u00a0: ${dollars(a.prix)}${a.poidsGrammes > 0 ? ` · ${kg(a.poidsGrammes)}` : ''}</span></li>`;
+        ${quantite(a, q)}<span class="panier__unite">L’unité\u00a0: ${dollars(a.prix)}${a.poidsGrammes > 0 ? `, ${kg(a.poidsGrammes)}` : ''}</span></li>`;
     }).join('');
     const poids = poidsPanier();
     return `${tete}<ul class="panier__lignes">${lignes}</ul>
       <div class="panier__pied"><div class="panier__total"><span>Sous-total</span><span class="prix">${dollars(sousTotal())}</span></div>
       ${poids ? `<div class="panier__poids"><span>Poids total</span><span>${poids}</span></div>` : ''}
-      <p class="panier__note">${noteLivraison()} À régler à la réception${B.facturation ? ', sur facture' : ''} : rien n’est débité maintenant.</p>
+      <p class="panier__note">${noteLivraison()} À régler à la réception${B.facturation ? ', sur facture' : ''}\u00a0: rien n’est débité maintenant.</p>
       <button type="button" class="btn btn--accent btn--grand" data-commander${B.ouverte ? '' : ' disabled'}>${B.ouverte ? 'Commander' : 'Boutique fermée'}</button></div>`;
   }
 
@@ -80,9 +80,7 @@
     if ($('#fenetre-panier').open) $('#panier-fenetre').innerHTML = contenuPanier(false);
     const n = nombre();
     $('#bq-barre').hidden = !n;
-    document.body.classList.toggle('avec-barre', n > 0);
-    const poids = n ? poidsPanier() : '';
-    $('#bq-barre-texte').textContent = `${articles(n)} · ${dollars(n ? sousTotal() : 0)}${poids ? ` · ${poids}` : ''}`;
+    $('#bq-barre').textContent = `Voir le panier : ${articles(n)}, ${dollars(n ? sousTotal() : 0)}`;
     $('#bq-fermee').hidden = B.ouverte;
     $('#bq-fermee-message').textContent = B.message || 'Vous pouvez parcourir le catalogue en attendant.';
   }
@@ -112,8 +110,8 @@
           <div class="champ"><label for="c-id">ID Unique de votre personnage</label><input id="c-id" autocomplete="off" maxlength="40" value="${esc(dernierId)}">${dernierNom ? '<p class="champ-aide">Nom et ID repris de votre dernière commande.</p>' : ''}</div>
           <fieldset class="champ"><legend>Réception</legend>
             <div class="choix">
-              <label class="est-choisi"><input type="radio" name="reception" value="retrait" checked>Retrait sur place<small>Vous passez la récupérer · gratuit</small></label>
-              <label><input type="radio" name="reception" value="livraison">Livraison<small>L’équipe vous l’apporte · ${texteFrais()}</small></label>
+              <label class="est-choisi"><input type="radio" name="reception" value="retrait" checked>Retrait sur place<small>Vous passez la récupérer, gratuit</small></label>
+              <label><input type="radio" name="reception" value="livraison">Livraison<small>L’équipe vous l’apporte, ${texteFrais()}</small></label>
             </div><p class="champ-aide">Le lieu et l’heure se conviennent ensuite dans votre salon Discord.</p></fieldset>
           <div class="champ"><label for="c-note">Précisions pour l’équipe <small>facultatif</small></label><textarea id="c-note" rows="3" maxlength="500" placeholder="Ex. véhicule : Sultan bleu"></textarea></div>
           <p class="avis-etat" role="alert" id="commande-erreur" hidden></p>
@@ -171,7 +169,7 @@
     else if (d.cat) categorie = d.cat;
     else if ('effacer' in d) $('#recherche').value = '';
     else if (t.id === 'bq-barre') {
-      if (matchMedia('(min-width:1024px)').matches) { $('#panier-cote').scrollIntoView({ block: 'nearest' }); $('#panier-cote').querySelector('button')?.focus(); return; }
+      if (matchMedia('(min-width:1121px)').matches) { $('#panier-cote').scrollIntoView({ block: 'nearest' }); $('#panier-cote').querySelector('button')?.focus(); return; }
       $('#panier-fenetre').innerHTML = contenuPanier(false); $('#fenetre-panier').showModal(); return;
     }
     else if ('commander' in d) { if (B.ouverte && nombre()) ouvrirCommande(); return; }

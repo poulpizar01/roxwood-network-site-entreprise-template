@@ -21,7 +21,7 @@
        Discord est gardé avec l'avis pour la modération, jamais affiché. Serveur : /api/avis (entreprise/routes/avis.ts). -->
   <header class="entete">
     <div class="wrap entete__barre">
-      <a class="marque" href="/"><img src="/assets/logo-mini.png" alt="" width="36" height="36"><span>{{nom}}</span></a>
+      <a class="marque" href="/"><img src="/assets/logo-mini.png" alt="" width="40" height="40"><span>{{nom}}</span></a>
       <button class="burger" type="button" aria-expanded="false" aria-controls="menu" aria-label="Menu"><span></span></button>
       <nav class="menu" id="menu">
         <a href="/#entreprise">L'entreprise</a>
@@ -33,31 +33,26 @@
   </header>
 
   <main>
-    <section class="section">
-      <div class="wrap">
-        <a class="btn btn--ligne" href="/#avis"><svg class="fleche" viewBox="0 0 16 16" aria-hidden="true"><path d="M12.667 8H3.333M6.667 4.667 3.333 8l3.334 3.333"/></svg> Retour à l'accueil</a>
-        <p class="surtitre" style="margin-top:28px;">Avis</p>
-        <h1 class="section__titre">Tous les avis</h1>
+    <div class="wrap page--etroite page">
+      <header class="tete-page">
+        <h1>Tous les avis</h1>
         <p class="avis-compte" id="avis-compte"></p>
+      </header>
 
-        <div class="avis-page" id="avis-liste"><p class="avis-vide">Chargement…</p></div>
+      <div class="avis-page" id="avis-liste"><p class="avis-vide">Chargement…</p></div>
 
-        <nav class="pagination" id="avis-pagination" aria-label="Pages d'avis" hidden>
-          <button type="button" class="btn btn--ligne" id="avis-precedente">Page précédente</button>
-          <span class="pagination__page" id="avis-page-texte"></span>
-          <button type="button" class="btn btn--ligne" id="avis-suivante">Page suivante</button>
-        </nav>
-      </div>
-    </section>
+      <nav class="pagination" id="avis-pagination" aria-label="Pages d'avis" hidden>
+        <button type="button" class="btn btn--ligne" id="avis-precedente">Page précédente</button>
+        <span class="pagination__page" id="avis-page-texte"></span>
+        <button type="button" class="btn btn--ligne" id="avis-suivante">Page suivante</button>
+      </nav>
 
-    <section class="section section--alt" id="donner">
-      <div class="wrap">
-        <p class="surtitre">Votre avis</p>
-        <h2 class="section__titre">Vous nous connaissez ?</h2>
-        <p class="avis-etat">Racontez-nous votre expérience : votre avis sera publié après vérification.</p>
-        <p><button type="button" class="btn btn--accent" data-ouvrir-avis>Donner votre avis</button></p>
-      </div>
-    </section>
+      <section class="donner" id="donner" aria-labelledby="donner-titre">
+        <h2 id="donner-titre">Vous nous connaissez ?</h2>
+        <p>Racontez-nous votre expérience : votre avis sera publié après vérification.</p>
+        <button type="button" class="btn btn--accent" data-ouvrir-avis>Donner votre avis</button>
+      </section>
+    </div>
   </main>
 
   <footer class="pied">

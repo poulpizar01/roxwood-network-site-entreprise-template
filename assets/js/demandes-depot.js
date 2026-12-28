@@ -16,9 +16,9 @@
   const saisie = (type = 'text', max = 200, auto) => { const i = el('input'); i.type = type; i.maxLength = max; if (auto) i.autocomplete = auto; return i; };
 
   const params = new URLSearchParams(location.search);
-  const typeRetour = ['devis', 'contact'].includes(params.get('demande')) ? params.get('demande') : null, retour = typeRetour ? params.get('discord') : null;   // le marqueur « demande » distingue ce retour de celui des avis
+  const typeRetour = ['devis', 'contact'].includes(params.get('demande')) ? params.get('demande') : null, retour = typeRetour ? params.get('discord') : null, serviceRetour = params.get('service');   // le marqueur « demande » distingue ce retour de celui des avis
   if (retour) {   // l'adresse redevient propre ; la fenêtre se rouvre plus bas
-    params.delete('discord'); params.delete('demande');
+    params.delete('discord'); params.delete('demande'); params.delete('service');
     history.replaceState(null, '', location.pathname + (params.toString() ? `?${params}` : '') + location.hash);
   }
 
@@ -87,19 +87,20 @@
     bloc.hidden = !!discord || !merci.hidden; form.hidden = !discord || !merci.hidden;
     if (discord) { pseudo.textContent = discord.pseudo; if (!nom.value) nom.value = discord.pseudo; }
   };
-  async function ouvrir(depuis, t) {
+  // prestation : service déjà choisi (fiche d'un service, vitrine.js) ; il suit l'aller-retour par Discord
+  async function ouvrir(depuis, t, prestation) {
     declencheur = depuis || declencheur; type = t === 'devis' ? 'devis' : 'contact';
     titre.textContent = type === 'devis' ? 'Demander un devis' : 'Nous écrire';
     blocDevis.hidden = type !== 'devis';
-    lien.href = `/api/discord/connecter?next=${encodeURIComponent(`${location.pathname}?demande=${type}`)}`;
+    lien.href = `/api/discord/connecter?next=${encodeURIComponent(`${location.pathname}?demande=${type}${prestation ? `&service=${encodeURIComponent(prestation)}` : ''}`)}`;
     merci.hidden = true; erreur.hidden = true;
-    if (type === 'devis') await chargerServices();
+    if (type === 'devis') { await chargerServices(); if (prestation) service.value = prestation; }
     try { afficher((await (await fetch('/api/discord/moi', { credentials: 'same-origin' })).json()).discord); } catch { afficher(null); }
     if (!dialogue.open) dialogue.showModal();
     (form.hidden ? lien : nom).focus();
   }
-  ouvrants.forEach(b => b.addEventListener('click', e => { if (b.tagName === 'A') e.preventDefault(); ouvrir(b, b.dataset.ouvrirDemande); }));   // lien du menu : la fenêtre s'ouvre sans quitter la page
-  if (retour) ouvrir(document.querySelector(`[data-ouvrir-demande="${typeRetour}"]`) || ouvrants[0], typeRetour);
+  ouvrants.forEach(b => b.addEventListener('click', e => { if (b.tagName === 'A') e.preventDefault(); ouvrir(b, b.dataset.ouvrirDemande, b.dataset.prestation); }));   // lien du menu : la fenêtre s'ouvre sans quitter la page
+  if (retour) ouvrir(document.querySelector(`[data-ouvrir-demande="${typeRetour}"]`) || ouvrants[0], typeRetour, serviceRetour);
   dialogue.addEventListener('click', e => { if (e.target === dialogue) dialogue.close(); });   // clic sur le fond
   dialogue.addEventListener('close', () => declencheur?.focus());
   dialogue.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); dialogue.close(); } });   // preventDefault : sinon le SDK du jeu ferme aussi la tablette (guide FBFA, B5)

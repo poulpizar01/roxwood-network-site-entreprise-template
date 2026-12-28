@@ -14,11 +14,11 @@
     return d;
   }
   function carte(a) {
-    const c = el('article', `avis-carte${a.epingle ? ' avis-carte--epingle' : ''}`);
+    const c = el('article', `avis-carte${a.epingle ? ' avis-carte--epingle' : ''}${a.texte.length > 380 ? ' avis-carte--tres-long' : a.texte.length > 150 ? ' avis-carte--long' : ''}`);
     if (a.epingle) c.append(el('p', 'avis-carte__label', 'Avis mis en avant'));
-    c.append(etoiles(a.note), el('p', 'avis-carte__texte', `« ${a.texte} »`));
+    c.append(etoiles(a.note), el('p', 'avis-carte__texte', `«\u00a0${a.texte}\u00a0»`));
     const auteur = el('p', 'avis-carte__auteur', a.nom);
-    auteur.append(el('span', '', `${a.entreprise ? `${a.entreprise} · ` : ''}${new Date(a.creeLe).toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris' })}`));
+    auteur.append(el('span', '', `${a.entreprise ? `${a.entreprise}, ` : ''}${new Date(a.creeLe).toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris' })}`));
     c.append(auteur);
     return c;
   }

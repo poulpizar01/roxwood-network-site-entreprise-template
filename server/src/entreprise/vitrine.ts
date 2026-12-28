@@ -140,7 +140,9 @@ export const postesPublics = async () => (await listerPostes()).filter(p => p.no
 // index.html garde ses sections cachées (`data-si-services`, `data-si-postes` + `hidden`) et deux conteneurs vides ; on remplit
 // les conteneurs et on retire `hidden` seulement s'il y a quelque chose à montrer. Fonction pure (testée).
 const esc = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
-type ServicePublic = Awaited<ReturnType<typeof servicesPublics>>[number];
+// flèche dessinée, jamais un caractère (docs/design.md)
+export const FLECHE = '<svg class="fleche" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+export type ServicePublic = Awaited<ReturnType<typeof servicesPublics>>[number];
 type PostePublic = { nom: string; nombre: number };
 
 const etiquettesHtml = (liste: ServicePublic['etiquettes']) => liste.length
@@ -152,8 +154,13 @@ const dollars = (n: number) => `${nombre(Math.round(n))} $`;
 // Primes de la semaine sous les postes ouverts (paliers communs de run ; jamais de salaire) : seuil, prime et, si le site
 // a des ventes récentes, une estimation du chiffre d'affaires du palier. Pure (testée).
 export function primesHtml(p: PrimesPubliques): string {
-  const cartes = p.paliers.map(l => `<li class="primes__palier"><strong>${nombre(l.seuil)}</strong><span>unités</span><b>+ ${dollars(l.prime)}</b><small>de prime</small>${p.prixMoyen ? `<small>≈ ${dollars(l.seuil * p.prixMoyen)} de ventes</small>` : ''}</li>`).join('');
-  return `<div class="primes" id="primes-vitrine"><h3>Primes de la semaine</h3><p class="primes__intro">Paliers communs à tous les grades${p.quotaArrivee ? ` · à l’arrivée : ${nombre(p.quotaArrivee)} unités par semaine, sans prime` : ''}.</p><ul class="primes__paliers">${cartes}</ul>${p.prixMoyen ? `<p class="primes__note">La prime s’ajoute à ce que rapportent les ventes (${dollars(p.prixMoyen)} par unité en moyenne).</p>` : ''}</div>`;
+  // --r : part du chemin parcouru (la hauteur d'une marche, le remplissage d'une jauge), du premier palier au dernier
+  const n = p.paliers.length, haut = p.paliers[n - 1], dansLaListe = p.paliers.some(l => l.seuil === p.quotaArrivee);
+  const cartes = p.paliers.map((l, i) => `<li class="primes__palier" style="--r:${((i + 1) / n).toFixed(3)}"><b>+\u00a0${dollars(l.prime)}</b><span>dès ${nombre(l.seuil)}\u00a0unités vendues</span>${p.prixMoyen ? `<small>≈\u00a0${dollars(l.seuil * p.prixMoyen)} de ventes</small>` : ''}${l.seuil === p.quotaArrivee ? '<em>Votre quota à l’arrivée</em>' : ''}</li>`).join('');
+  const arrivee = p.quotaArrivee && !dansLaListe ? ` À l’arrivée, le quota est de ${nombre(p.quotaArrivee)}\u00a0unités par semaine, sans prime.` : '';
+  const seul = haut && n > 1 ? `Seul le palier le plus haut atteint compte\u00a0: à ${nombre(haut.seuil)}\u00a0unités, la prime est de ${dollars(haut.prime)}.` : '';
+  const moyenne = p.prixMoyen ? `Une unité se vend ${dollars(p.prixMoyen)} en moyenne.` : '';
+  return `<div class="primes" id="primes-vitrine"><div class="primes__tete"><h3>Primes de la semaine</h3><p class="primes__intro">Plus vous vendez dans la semaine, plus la prime monte. Elle s’ajoute à ce que rapportent les ventes.${arrivee}</p></div><ul class="primes__paliers${n > 8 ? ' primes__paliers--nombreux' : ''}">${cartes}</ul>${seul || moyenne ? `<p class="primes__note">${[seul, moyenne].filter(Boolean).join(' ')}</p>` : ''}</div>`;
 }
 
 // Fonds alternés de l'accueil, posés sur les sections réellement affichées (`<section class="section"` sans `hidden`) :
@@ -167,14 +174,14 @@ export function alternerFonds(html: string): string {
 
 export function injecterVitrine(html: string, services: ServicePublic[], postes: PostePublic[], primes?: PrimesPubliques | null): string {
   if (services.length) {
-    const cartes = services.map((s, i) => `<article class="carte carte--service${s.urlPhotoMini ? '' : ' carte--sans-photo'}">${s.urlPhotoMini ? `<img class="carte__photo" src="${esc(s.urlPhotoMini)}" alt="" loading="lazy" width="340" height="191">` : ''}<h3>${esc(s.nom)}</h3>${s.resume ? `<p>${esc(s.resume)}</p>` : ''}${etiquettesHtml(s.etiquettes)}${s.description || s.inclus.length ? `<button type="button" class="btn btn--ligne" data-service="${i}" aria-label="Découvrir : ${esc(s.nom)}">Découvrir</button>` : ''}</article>`).join('');
+    const cartes = services.map((s, i) => `<article class="carte carte--service${s.urlPhotoMini ? '' : ' carte--sans-photo'}${i ? '' : ' actif'}">${s.urlPhotoMini ? `<img class="carte__photo" src="${esc(s.urlPhotoMini)}" alt="" loading="lazy" width="340" height="191">` : ''}<h3>${esc(s.nom)}</h3>${s.resume ? `<p>${esc(s.resume)}</p>` : ''}${etiquettesHtml(s.etiquettes)}<button type="button" class="btn btn--ligne" data-service="${i}" aria-label="Découvrir : ${esc(s.nom)}">Découvrir${FLECHE}</button></article>`).join('');
     // données de la fiche (fenêtre « Découvrir ») : « < » échappé, le bloc ne peut pas se refermer sur une saisie
-    const donnees = JSON.stringify(services.map(({ nom, description, inclus, urlPhoto, etiquettes }) => ({ nom, description, inclus, urlPhoto, etiquettes }))).replace(/</g, '\\u003c');
+    const donnees = JSON.stringify(services.map(({ nom, resume, description, inclus, urlPhoto, etiquettes }) => ({ nom, resume, description, inclus, urlPhoto, etiquettes }))).replace(/</g, '\\u003c');
     html = html.replace('<div class="cartes cartes--services" id="services-liste"></div>', () => `<div class="cartes cartes--services" id="services-liste">${cartes}</div><script type="application/json" id="vitrine-services">${donnees}</script>`)
       .replace(/ data-si-services hidden/g, '');
   }
   if (postes.length) {
-    const lignes = postes.map(p => `<li class="poste"><strong>${esc(p.nom)}</strong><span class="poste__places">${p.nombre} place${p.nombre > 1 ? 's' : ''}</span><button type="button" class="btn btn--ligne" data-ouvrir-candidature="${esc(p.nom)}" data-si-recrutement hidden>Postuler</button></li>`).join('');
+    const lignes = postes.map(p => `<li class="poste"><strong>${esc(p.nom)}</strong><span class="poste__places">${p.nombre} place${p.nombre > 1 ? 's' : ''}</span><button type="button" class="btn btn--ligne" data-ouvrir-candidature="${esc(p.nom)}" aria-label="Postuler : ${esc(p.nom)}" data-si-recrutement hidden>Postuler${FLECHE}</button></li>`).join('');
     html = html.replace('<ul class="postes" id="postes-liste"></ul>', () => `<ul class="postes" id="postes-liste">${lignes}</ul>${primes?.paliers.length ? primesHtml(primes) : ''}`).replace(/ data-si-postes hidden/g, '');
   }
   return html;

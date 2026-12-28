@@ -57,12 +57,15 @@ test('prixMoyenUnite : total des ventes ÷ quantité, sans vente rien', () => {
 });
 
 test('primesHtml : paliers, estimation des ventes', () => {
-  const html = primesHtml({ paliers: [{ seuil: 5000, prime: 5000 }], quotaArrivee: 4000, prixMoyen: 8 });
-  assert.ok(html.includes('<span>unités</span>') && html.includes('par unité en moyenne'));
-  assert.ok(/≈\u00a040\s?000\u00a0\$ de ventes/.test(html) || html.includes('de ventes'));
-  assert.ok(html.includes('à l’arrivée'));
+  const html = primesHtml({ paliers: [{ seuil: 5000, prime: 5000 }], quotaArrivee: 4000, prixMoyen: 8 }).replace(/[\u00a0\u202f]/g, ' ');
+  assert.ok(html.includes('+ 5 000 $') && html.includes('dès 5 000 unités vendues') && html.includes('en moyenne'));
+  assert.ok(html.includes('≈ 40 000 $ de ventes'));
+  assert.ok(html.includes('À l’arrivée, le quota est de 4 000 unités'));   // quota sans prime : dit dans l'introduction
   const sans = primesHtml({ paliers: [{ seuil: 5000, prime: 5000 }], quotaArrivee: 0, prixMoyen: null });
-  assert.ok(!sans.includes('de ventes') && !sans.includes('à l’arrivée'));
+  assert.ok(!sans.includes('de ventes') && !sans.includes('l’arrivée') && !sans.includes('primes__note'));
+  const deux = primesHtml({ paliers: [{ seuil: 100, prime: 500 }, { seuil: 250, prime: 1500 }], quotaArrivee: 100, prixMoyen: null });
+  assert.equal(deux.match(/Votre quota à l’arrivée/g)?.length, 1);   // quota qui est un palier : dit sur ce palier
+  assert.ok(deux.includes('--r:0.500') && deux.includes('--r:1.000') && deux.includes('Seul le palier le plus haut'));
 });
 
 

@@ -128,13 +128,17 @@ const ETOILE = '<path d="M10 1l2.6 5.9 6.4.6-4.8 4.3 1.4 6.2L10 14.9 4.4 18l1.4-
 const jour = (d: Date) => d.toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris' });
 
 export const carteAvisHtml = (a: AvisPublic) =>
-  `<article class="avis-carte${a.epingle ? ' avis-carte--epingle' : ''}">${a.epingle ? '<p class="avis-carte__label">Avis mis en avant</p>' : ''}`
+  `<article class="avis-carte${a.epingle ? ' avis-carte--epingle' : ''}${a.texte.length > 380 ? ' avis-carte--tres-long' : a.texte.length > 150 ? ' avis-carte--long' : ''}">${a.epingle ? '<p class="avis-carte__label">Avis mis en avant</p>' : ''}`
   + `<div class="etoiles" role="img" aria-label="${a.note} sur 5">${[1, 2, 3, 4, 5].map(n => `<svg class="${n <= a.note ? 'est-pleine' : 'est-vide'}" viewBox="0 0 20 20" aria-hidden="true">${ETOILE}</svg>`).join('')}</div>`
-  + `<p class="avis-carte__texte">« ${esc(a.texte)} »</p>`
-  + `<p class="avis-carte__auteur">${esc(a.nom)}<span>${a.entreprise ? `${esc(a.entreprise)} · ` : ''}${jour(a.creeLe)}</span></p></article>`;
+  + `<p class="avis-carte__texte">«\u00a0${esc(a.texte)}\u00a0»</p>`
+  + `<p class="avis-carte__auteur">${esc(a.nom)}<span>${a.entreprise ? `${esc(a.entreprise)}, ` : ''}${jour(a.creeLe)}</span></p></article>`;
 
 // la section reste visible même sans avis publié : elle porte le lien « Donner votre avis »
 export function injecterAvis(html: string, avis: AvisPublic[]): string {
   const liste = avis.length ? avis.map(carteAvisHtml).join('') : '<p class="avis-vide">Aucun avis publié pour le moment.</p>';
-  return html.replace('<div class="avis" id="avis-liste"></div>', () => `<div class="avis" id="avis-liste">${liste}</div>`).replace(/ data-si-avis hidden/g, '');
+  // page du modèle (« avis--panneau ») : l'avis mis en avant à part, les autres dans leur propre bande
+  const premier = avis[0]?.epingle ? carteAvisHtml(avis[0]) : '', suite = premier ? avis.slice(1) : avis;
+  const panneau = `${premier}${suite.length || !avis.length ? `<div class="avis__suite">${suite.length ? suite.map(carteAvisHtml).join('') : liste}</div>` : ''}`;
+  return html.replace('<div class="avis avis--panneau" id="avis-liste"></div>', () => `<div class="avis avis--panneau" id="avis-liste">${panneau}</div>`)
+    .replace('<div class="avis" id="avis-liste"></div>', () => `<div class="avis" id="avis-liste">${liste}</div>`).replace(/ data-si-avis hidden/g, '');
 }

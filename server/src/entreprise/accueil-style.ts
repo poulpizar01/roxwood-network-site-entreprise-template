@@ -1,0 +1,37 @@
+// ENTREPRISE — ce que chaque style montre d'images sur l'accueil : photo d'ouverture (Enseigne, Comptoir), photo qui suit la liste
+// des services (Enseigne), vitres (Nuit), fond du contact (Nuit). Écrit dans le HTML envoyé, à la place des conteneurs vides
+// d'index.html (hero-visuel, services-cadre, contact-fond) ; une page sans ces conteneurs est rendue telle quelle. Fonction pure (testée).
+import type { ServicePublic } from './vitrine.js';
+
+const esc = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+const EMBLEME = '<img class="embleme" src="/assets/logo.png" alt="" width="512" height="512">';
+const VITRES_MAX = 4;
+
+// accueil : photo réglée dans Paramètres → Images ; sans elle, celle du dernier service qui en a une (pas du premier, montré juste dessous)
+export function habillerAccueil(html: string, style: string, services: Pick<ServicePublic, 'nom' | 'resume' | 'urlPhoto'>[], accueil: string | null): string {
+  const avecPhoto = services.map((s, i) => ({ ...s, i })).filter(s => s.urlPhoto);
+  const derniere = avecPhoto[avecPhoto.length - 1]?.urlPhoto ?? null;
+  const photo = accueil ?? derniere;
+  if (style === 'nuit') {
+    // vitres : les services à photo, sinon les premiers services, teintés à la couleur du site
+    const vitres = (avecPhoto.length ? avecPhoto : services.map((s, i) => ({ ...s, i }))).slice(0, VITRES_MAX);
+    html = html.replace('<div class="hero__visuel" id="hero-visuel"></div>', () => vitres.length
+      ? `<div class="hero__visuel vitres" id="hero-visuel">${vitres.map((s, k) => `<button type="button" class="vitre${k ? '' : ' actif'}" data-service="${s.i}">${s.urlPhoto ? `<img src="${esc(s.urlPhoto)}" alt=""${k ? '' : ' fetchpriority="high"'}><img class="teinte" src="${esc(s.urlPhoto)}" alt="">` : EMBLEME}<span><b>${esc(s.nom)}</b><small>${esc(s.resume)}</small></span></button>`).join('')}</div>`
+      : `<div class="hero__visuel vitres" id="hero-visuel"><div class="vitre actif">${EMBLEME}</div></div>`)
+      .replace('<div class="contact__fond" id="contact-fond"></div>', () => (derniere ? `<div class="contact__fond" id="contact-fond"><img src="${esc(derniere)}" alt="" loading="lazy"></div>` : ''));
+    return avecPhoto.length ? html : html.replace('<section class="hero">', '<section class="hero hero--sans-photo">');
+  }
+  if (style === 'enseigne' && services.length) {
+    html = html.replace('<div class="services__cadre" id="services-cadre"></div>', () =>
+      `<div class="services__cadre" id="services-cadre" aria-hidden="true"><div>${services.map((s, i) => `<div class="vue${s.urlPhoto ? '' : ' vue--logo'}${i ? '' : ' actif'}">${s.urlPhoto ? `<img src="${esc(s.urlPhoto)}" alt="" loading="lazy">` : EMBLEME}</div>`).join('')}</div></div>`);
+  }
+  html = html.replace('<div class="hero__visuel" id="hero-visuel"></div>', () => `<div class="hero__visuel" id="hero-visuel">${photo ? `<img class="hero__photo" src="${esc(photo)}" alt="" fetchpriority="high">` : EMBLEME}</div>`);
+  return photo ? html : html.replace('<section class="hero">', '<section class="hero hero--sans-photo">');
+}
+
+// « Qui sommes-nous » s'ouvre sur son premier paragraphe en grand (.texte__une), les autres suivent à part (.texte__suite) ; au-delà d'une
+// phrase ou deux, la feuille du style le remet à une taille de lecture. Une page sans <div class="texte"> est rendue telle quelle
+export const mesurerPresentation = (html: string): string => html.replace(/<div class="texte">\s*<p>([\s\S]*?)<\/p>([\s\S]*?)<\/div>/, (_t, une: string, suite: string) =>
+  `<div class="texte${une.length > 420 ? ' texte--long' : une.length > 190 ? ' texte--moyen' : ''}"><p class="texte__une">${une}</p>${suite.trim() ? `<div class="texte__suite">${suite}</div>` : ''}</div>`);
+// une valeur laissée vide dans site.json n'affiche ni libellé seul ni ligne vide
+export const sansLignesVides = (html: string): string => html.replace(/\s*<div><dt>[^<]*<\/dt><dd>\s*<\/dd><\/div>/g, '').replace(/<span>(?:Téléphone : )?<\/span>/g, '');

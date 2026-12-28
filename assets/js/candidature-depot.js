@@ -4,7 +4,7 @@
    une connexion Discord (vérification légère du socle, /api/discord/…) ; au retour de Discord (?candidature=1&discord=ok), la fenêtre se
    rouvre d'elle-même sur le formulaire. Tout texte arrive par textContent. */
 (() => {
-  const ouvrants = document.querySelectorAll('[data-ouvrir-candidature]');
+  const ouvrants = document.querySelectorAll('[data-ouvrir-candidature]:not([hidden])');
   if (!ouvrants.length) return;
   const el = (tag, classe, texte) => { const n = document.createElement(tag); if (classe) n.className = classe; if (texte !== undefined) n.textContent = texte; return n; };
   const champ = (id, libelle, controle, { aide, facultatif } = {}) => {
