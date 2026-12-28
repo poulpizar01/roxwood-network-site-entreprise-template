@@ -32,6 +32,15 @@
   --accent-soft:rgba({{couleur_rvb}},.12);
   --on-accent:{{sur_accent}};
   --accent-inverse:{{inverse_accent}};
+  /* palette de la vitrine, calculée d'après les trois couleurs de site.json et le style (entreprise/style.ts, palette) ; la gestion n'en lit rien.
+     Secondaire : boutons, tickets, primes (la principale si elle est vide) ; --bouton-accent : bouton posé sur un aplat de la principale */
+  --seconde:{{seconde}};--on-seconde:{{sur_seconde}};--trait-seconde:{{trait_seconde}};
+  --bouton-accent:{{bouton_accent}};--bouton-accent-texte:{{texte_bouton_accent}};
+  --billet-souche:{{souche}};--billet-souche-texte:{{texte_souche}};
+  --teinte:{{teinte}};--fond-calcule:{{fond_page}};--fond-calcule-marque:{{fond_marque}};--texte-discret:{{texte_discret}};--accent-texte:{{accent_texte}};
+  /* états de la vitrine : même sens partout, nuance ajustée pour se lire sur le fond */
+  --etat-erreur:{{etat_erreur}};--danger-fond:{{danger_fond}};--danger-texte:{{danger_texte}};--danger-trait:{{danger_trait}};
+  --etat-attente:{{point_attente}};--etat-ok:{{point_ok}};--etat-non:{{point_non}};
   /* états (formulaires, badges, messages) */
   --ok:#166b39;   /* thème sombre : ajouter --ok-texte, un vert éclairci pour le texte des pastilles (gestion.css) */
   --alerte:#8a5200;

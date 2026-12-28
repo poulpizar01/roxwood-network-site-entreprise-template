@@ -1,8 +1,8 @@
 // ENTREPRISE — style de la vitrine, choisi une fois par projet dans site.json (« style ») : trois mises en page livrées avec le modèle.
 // Les pages publiques chargent la feuille du style choisi par {{style}} (assets/css/style-<style>.css), les autres ne partent jamais.
-// Calcule aussi ce que theme.css ne peut pas calculer seul : le texte lisible sur la couleur du site, quelle qu'elle soit.
+// Calcule aussi la palette que theme.css ne peut pas calculer seul : fonds teintés, textes et états lisibles, quelles que soient les couleurs.
 // Module feuille, lu par index.ts avant le premier rendu : il complète les valeurs de site.json (site.ts).
-import { site } from '../socle/site.js';
+import { nuances, site } from '../socle/site.js';
 
 // approche : espacement des lettres du nom sur l'accueil (en em, le letter-spacing de .hero__titre) ; avances : largeur des caractères
 // 32 à 126 de la police, en centièmes d'em, à la graisse du titre. Les deux servent à largeurNom et se remesurent si la police change.
@@ -26,6 +26,54 @@ export function contraste(a: string, b: string): number {
 // blanc de préférence, sinon encre, sinon noir : le premier qui se lit (4,5:1) ; l'un des trois convient toujours
 export const texteSur = (couleur: string) => ['#ffffff', '#17181c', '#000000'].find(t => contraste(couleur, t) >= 4.5) ?? '#000000';
 
+// distance perçue entre deux couleurs (OKLab) : moins de 0,15, on les confond d'un coup d'œil
+export function oklab(rvb: number[]): [number, number, number] {
+  const [r, v, b] = rvb.map(x => { const c = x / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }) as [number, number, number];
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * v + 0.0514459929 * b), m = Math.cbrt(0.2119034982 * r + 0.6806995451 * v + 0.1073969566 * b), s = Math.cbrt(0.0883024619 * r + 0.2817188376 * v + 0.6299787005 * b);
+  return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
+}
+const composantes = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+const distance = (a: string, b: string) => { const x = oklab(composantes(a)), y = oklab(composantes(b)); return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]); };
+// couleur posée sous un voile opaque à `part` (0 à 1)
+const voiler = (couleur: string, voile: string, part: number) => { const v = composantes(voile); return '#' + composantes(couleur).map((c, i) => Math.round(c * (1 - part) + v[i]! * part).toString(16).padStart(2, '0')).join(''); };
+// même teinte, foncée ou éclaircie juste assez pour se lire sur tous ces fonds ; déjà lisible : rendue telle quelle
+function lisibleSur(couleur: string, fonds: string[], mini: number, vers: string): string {
+  for (let p = 0; p < 1; p += 0.05) { const c = voiler(couleur, vers, p); if (fonds.every(f => contraste(c, f) >= mini)) return c; }
+  return vers;
+}
+
+// Les neutres de chaque style (mêmes valeurs qu'en tête de sa feuille) : voile posé sur la teinte du fond, texte secondaire, états.
+// voiles : part du voile sur le fond de page, puis sur le fond le plus coloré ; surfaces : cartes et champs, jamais teintés
+type Neutres = { voile: string; voiles: [number, number]; surfaces: string[]; extreme: string; discret: string; erreur: string; danger: string; attente: string; ok: string; non: string };
+const CLAIR = { voile: '#ffffff', surfaces: ['#ffffff', '#f3f4f6'], extreme: '#000000', erreur: '#b92525', danger: '#b92525', attente: '#e08a00', ok: '#1f9d57', non: '#d6453b' };
+const NEUTRES: Record<string, Neutres> = {
+  enseigne: { ...CLAIR, voiles: [0.93, 0.86], discret: '#5f646e' },
+  comptoir: { ...CLAIR, voiles: [0.88, 0.72], discret: '#545a65' },
+  nuit: { voile: '#0a0c11', voiles: [0.88, 0.76], surfaces: ['#191d26'], extreme: '#ffffff', discret: '#c0c6d0', erreur: '#ff9c92', danger: '#c4362c', attente: '#f0a02c', ok: '#3dbd78', non: '#f0665b' },
+};
+const HEX = /^#[0-9a-f]{6}$/i;
+
+// Toutes les couleurs déduites des trois choisies (principale, et facultatives : secondaire, teinte du fond), lues par theme.css.
+// Pure : l'écran de paramétrage s'en sert aussi pour son aperçu.
+export function palette(style: string, couleur: string, secondaire = '', fond = ''): Record<string, string> {
+  const n = NEUTRES[style]!, sur = texteSur(couleur), seconde = secondaire || couleur, teinte = fond || couleur;
+  // Enseigne reste blanc tant qu'aucune teinte n'est choisie ; les deux autres styles teintent leur fond avec la principale
+  const blanc = style === 'enseigne' && !fond, page = blanc ? '#ffffff' : voiler(teinte, n.voile, n.voiles[0]), marque = blanc ? '#f1f2f4' : voiler(teinte, n.voile, n.voiles[1]);
+  const fonds = [page, ...n.surfaces], erreur = lisibleSur(n.erreur, fonds, 4.5, n.extreme);
+  // sur un aplat de la principale, le bouton prend la secondaire si elle s'en détache, sinon le blanc ou l'encre du texte
+  const detache = !!secondaire && distance(secondaire, couleur) >= 0.25;
+  const confondu = distance(seconde, n.danger) < 0.15;   // boutons rouges : « Annuler » se distingue alors par son contour
+  return {
+    sur_accent: sur, inverse_accent: sur === '#ffffff' ? couleur : '#ffffff',
+    seconde, sur_seconde: texteSur(seconde), trait_seconde: contraste(seconde, page) < 1.6 ? n.discret : 'transparent',
+    bouton_accent: detache ? secondaire : sur, texte_bouton_accent: detache ? texteSur(secondaire) : sur === '#ffffff' ? couleur : '#ffffff',
+    souche: secondaire || '#ffffff', texte_souche: secondaire ? texteSur(secondaire) : '#14161a',
+    teinte, fond_page: page, fond_marque: marque, accent_texte: lisibleSur(nuances(couleur).couleur_sombre, [...fonds, marque], 4.5, n.extreme), texte_discret: lisibleSur(n.discret, [...fonds, marque], 4.5, n.extreme),
+    etat_erreur: erreur, danger_fond: confondu ? 'transparent' : n.danger, danger_texte: confondu ? erreur : '#ffffff', danger_trait: confondu ? erreur : 'transparent',
+    point_attente: lisibleSur(n.attente, fonds, 3, n.extreme), point_ok: lisibleSur(n.ok, fonds, 3, n.extreme), point_non: lisibleSur(n.non, fonds, 3, n.extreme),
+  };
+}
+
 // Le nom de l'entreprise remplit la largeur de l'accueil, qu'il ait 3 ou 50 lettres. La feuille du style calcule sa taille d'après la
 // ligne la plus longue s'il est écrit sur 1, 2 ou 3 lignes (--l1, --l2, --l3, en em) : rien à mesurer dans le navigateur, rien ne saute.
 export function largeurNom(nom: string, { approche, avances }: Pick<Style, 'approche' | 'avances'>): string {
@@ -43,8 +91,8 @@ export function largeurNom(nom: string, { approche, avances }: Pick<Style, 'appr
 export function valeursStyle(s: Record<string, string>): Record<string, string> {
   if (s.style && !Object.hasOwn(STYLES, s.style)) console.warn(`site.json : style inconnu « ${s.style} » (connus : ${Object.keys(STYLES).join(', ')}), ${STYLE_DEFAUT} utilisé`);
   const style = s.style && Object.hasOwn(STYLES, s.style) ? s.style : STYLE_DEFAUT;
-  const sur = texteSur(s.couleur!);
-  // inverse_accent : texte d'un bouton posé sur un aplat de la couleur (le bouton prend sur_accent en fond)
-  return { style, police_style: STYLES[style]!.police, largeur_nom: largeurNom(s.nom ?? '', STYLES[style]!), sur_accent: sur, inverse_accent: sur === '#ffffff' ? s.couleur! : '#ffffff' };
+  // insérées telles quelles dans les feuilles : jamais autre chose qu'une couleur
+  const [secondaire, fond] = ['couleur_secondaire', 'couleur_fond'].map(c => { if (s[c] && !HEX.test(s[c]!)) console.warn(`site.json : « ${c} » doit être une couleur du type #3e7bfa, ignorée`); return HEX.test(s[c] ?? '') ? s[c]! : ''; });
+  return { style, police_style: STYLES[style]!.police, largeur_nom: largeurNom(s.nom ?? '', STYLES[style]!), ...palette(style, s.couleur!, secondaire, fond) };
 }
 Object.assign(site, valeursStyle(site));

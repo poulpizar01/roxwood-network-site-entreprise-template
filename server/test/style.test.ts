@@ -4,11 +4,38 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { config } from '../src/socle/config.js';
-import { STYLES, contraste, texteSur, valeursStyle } from '../src/entreprise/style.js';
+import { STYLES, contraste, palette, texteSur, valeursStyle } from '../src/entreprise/style.js';
 
 test('style : celui de site.json ; absent, inconnu ou piégé, Enseigne', () => {
   assert.equal(valeursStyle({ couleur: '#2563eb', style: 'nuit' }).style, 'nuit');
   for (const style of [undefined, '', 'neon', '../theme', 'constructor']) assert.equal(valeursStyle({ couleur: '#2563eb', style: style as string }).style, 'enseigne');
+});
+
+test('palette : textes et états lisibles sur leur fond, quelles que soient les trois couleurs', () => {
+  const c = ['#000000', '#ffffff', '#ff0000', '#00ff00', '#0000ff', '#ffff00', '#808080', '#c2410c', '#0b1f3a'];
+  for (const style of Object.keys(STYLES)) for (const a of c) for (const s of ['', ...c]) for (const f of ['', ...c]) {
+    const p = palette(style, a, s, f), cas = [style, a, s, f].join(' ');
+    for (const [texte, fond] of [['texte_discret', 'fond_page'], ['texte_discret', 'fond_marque'], ['accent_texte', 'fond_marque'], ['etat_erreur', 'fond_page'], ['sur_seconde', 'seconde'], ['texte_bouton_accent', 'bouton_accent'], ['texte_souche', 'souche']] as const)
+      assert.ok(contraste(p[texte]!, p[fond]!) >= 4.5, `${cas} : ${texte}`);
+    for (const point of ['point_attente', 'point_ok', 'point_non']) assert.ok(contraste(p[point]!, p.fond_page!) >= 3, `${cas} : ${point}`);
+  }
+});
+
+test('palette : couleurs facultatives vides ou fausses, la principale sert partout', () => {
+  const nu = valeursStyle({ couleur: '#2563eb' });
+  assert.equal(nu.seconde, '#2563eb'); assert.equal(nu.teinte, '#2563eb'); assert.equal(nu.fond_page, '#ffffff'); assert.equal(nu.bouton_accent, '#ffffff');
+  assert.deepEqual(valeursStyle({ couleur: '#2563eb', couleur_secondaire: 'red;}body{', couleur_fond: '#fff' }), nu);
+  assert.equal(palette('enseigne', '#2563eb', '#dc2626').danger_fond, 'transparent');   // bouton rouge : « Annuler » passe en contour
+  assert.equal(palette('enseigne', '#2563eb').danger_fond, '#b92525');
+});
+
+test('palette : les neutres de style.ts sont ceux des feuilles', () => {
+  const feuille = (s: string) => readFileSync(join(config.root, `assets/css/style-${s}.css`), 'utf8');
+  assert.match(feuille('comptoir'), /--bg3:#f3f4f6/); assert.match(feuille('nuit'), /--bg2:#191d26/);
+  for (const [s, base, page, fort] of [['comptoir', '255,255,255', '.88', '.72'], ['nuit', '10,12,17', '.88', null]] as const) {
+    assert.ok(feuille(s).includes(`--fond-page:rgba(${base},${page})`), s);
+    if (fort) assert.ok(feuille(s).includes(`--fond-teinte:rgba(${base},${fort})`), s);
+  }
 });
 
 test('style : chaque style a sa feuille et sa police dans assets/', () => {

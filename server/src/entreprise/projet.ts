@@ -23,6 +23,11 @@ export function lireProjet(b: Record<string, unknown>, actuel: Record<string, un
     s[cle] = v;
   }
   if (typeof b.couleur !== 'string' || !/^#[0-9a-f]{6}$/i.test(b.couleur)) throw new ProjetRefuse('Choisissez une couleur.');
+  for (const c of ['couleur_secondaire', 'couleur_fond']) {
+    const v = b[c] ?? '';
+    if (typeof v !== 'string' || (v && !/^#[0-9a-f]{6}$/i.test(v))) throw new ProjetRefuse('Choisissez une couleur, ou laissez-la vide.');
+    s[c] = v.toLowerCase();
+  }
   if (typeof b.style !== 'string' || !Object.hasOwn(STYLES, b.style)) throw new ProjetRefuse('Choisissez un style de vitrine.');
   const voulus = Array.isArray(b.modules) ? b.modules : [];
   const inconnu = voulus.find(m => typeof m !== 'string' || !Object.hasOwn(MODULES, m));

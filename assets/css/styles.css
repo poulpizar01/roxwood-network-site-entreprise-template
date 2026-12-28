@@ -5,6 +5,7 @@
   --marge:clamp(18px,2.4vw,36px);   /* bord de page */
   --largeur:1320px;                 /* largeur du contenu */
   --rayon-btn:var(--radius);        /* boutons, champs, petites cases */
+  --erreur:var(--etat-erreur);--ink2:var(--texte-discret);--accent-dark:var(--accent-texte);
   --champ:var(--ink2);              /* contour d'un champ : 3:1 au moins sur son fond */
   --voile:rgba(9,12,20,.62);        /* derrière une fenêtre */
   /* posées par une zone de couleur, jamais ici : --btn-fond et --btn-texte (bouton plein), --anneau (contour du focus) */
@@ -26,12 +27,12 @@ h1,h2,h3,h4{font-family:var(--display);line-height:1.1;text-wrap:balance}
 
 /* ---------- boutons, liens, flèches ---------- */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;max-width:100%;min-height:50px;padding:0 22px;border:0;border-radius:var(--rayon-btn);background:none;color:inherit;font:600 16px/1.2 var(--body);text-align:center;text-decoration:none;cursor:pointer;transition:background .2s,color .2s,filter .2s}
-.btn--accent{background:var(--btn-fond,var(--accent));color:var(--btn-texte,var(--on-accent))}
+.btn--accent{background:var(--btn-fond,var(--seconde));color:var(--btn-texte,var(--on-seconde));box-shadow:inset 0 0 0 1.5px var(--trait-seconde)}   /* contour : seulement si la couleur se perd dans le fond */
 .btn--ligne{box-shadow:inset 0 0 0 1.5px currentColor}
 .btn:not([disabled]):hover{filter:brightness(.92)}
 .btn[disabled]{opacity:.5;cursor:default}
 .btn--petit{min-height:44px;padding:0 16px}
-.btn--danger{background:var(--erreur);color:#fff}
+.btn--danger{background:var(--danger-fond);color:var(--danger-texte);box-shadow:inset 0 0 0 2px var(--danger-trait)}
 .lien{padding:4px 0;border:0;background:none;color:inherit;font:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 /* flèche dessinée (un caractère « → » se pose trop bas : docs/design.md) */
 svg.fleche{flex:none;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;transition:transform .3s cubic-bezier(.2,.8,.2,1)}
@@ -98,6 +99,7 @@ svg.fleche{flex:none;width:24px;height:24px;fill:none;stroke:currentColor;stroke
 .donner{display:grid;justify-items:start;gap:14px;margin-top:64px;padding:28px;border-radius:var(--radius);background:var(--bg3)}
 
 /* ---------- pied de page ---------- */
+.signature{--accent:var(--accent-dark)}
 .pied__grille{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px 40px;padding:32px 0 20px}
 .pied__ligne{display:flex;flex-wrap:wrap;gap:6px 24px}
 .pied__ligne strong{flex-basis:100%}

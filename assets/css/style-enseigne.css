@@ -1,7 +1,7 @@
 /* VITRINE — style « Enseigne » : le nom de l'entreprise traverse la page, moitié sur la couleur du site, moitié sur la photo. Angles droits,
    grands aplats, une coupe 42 / 58 reprise partout. Palette neutre et formes du style : à changer ici, jamais plus bas. */
 :root{
-  --bg:#fff;--bg2:#fff;--bg3:#f1f2f4;--ink:#14161a;--ink2:#5f646e;--line:#d8dbe0;--champ:#81868f;
+  --bg:var(--fond-calcule);--bg2:#fff;--bg3:var(--fond-calcule-marque);--ink:#14161a;--line:rgba(20,22,26,.16);--champ:#81868f;
   --radius:0px;--rayon-btn:0px;--def-rayon:0;
   --marge:clamp(18px,2.2vw,36px);--largeur:none;
   --coupe:42fr 58fr;--barre:72px;--gouttiere:clamp(16px,1.7vw,28px);
@@ -22,7 +22,7 @@ h1,h2,h3{font-weight:560;letter-spacing:-.03em}
 /* ---------- ouverture ---------- */
 .hero{position:relative;display:grid;grid-template-columns:var(--coupe);height:calc(100vh - var(--barre));min-height:600px;max-height:940px;overflow:hidden}
 .hero__contenu{display:contents}
-.hero__texte{grid-area:1/1;display:flex;flex-direction:column;align-items:flex-start;padding:var(--marge);background:var(--accent);color:var(--on-accent);--btn-fond:var(--on-accent);--btn-texte:var(--accent-inverse);--anneau:var(--on-accent)}
+.hero__texte{grid-area:1/1;display:flex;flex-direction:column;align-items:flex-start;padding:var(--marge);background:var(--accent);color:var(--on-accent);--btn-fond:var(--bouton-accent);--btn-texte:var(--bouton-accent-texte);--trait-seconde:transparent;--anneau:var(--on-accent)}
 .hero__slogan{max-width:15ch;font-size:clamp(26px,2.6vw,42px);font-weight:520;line-height:1.06;letter-spacing:-.025em;text-wrap:balance}
 .hero__desc{max-width:44ch;margin-top:20px}
 .hero__actions{gap:10px;margin-top:26px}
@@ -100,7 +100,7 @@ h1,h2,h3{font-weight:560;letter-spacing:-.03em}
 .billet__lots{margin-top:24px}
 .billet__lots li{display:grid;grid-template-columns:64px minmax(0,1fr);padding:9px 0;border-top:1px solid #d3d6db}
 .billet__lots b{font-weight:600;overflow-wrap:anywhere}
-.billet__souche{writing-mode:vertical-rl;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border-left:2px dashed #9da2ab}
+.billet__souche{writing-mode:vertical-rl;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:var(--billet-souche);color:var(--billet-souche-texte);border-left:2px dashed #9da2ab}
 .billet__prix{font-size:76px;font-weight:620;line-height:1;letter-spacing:-.05em;white-space:nowrap}
 .billet__prix--long{font-size:48px}
 .tombolas__autres{grid-column:1/-1}
@@ -124,7 +124,7 @@ h1,h2,h3{font-weight:560;letter-spacing:-.03em}
 .primes__intro{max-width:52ch;font-size:18px}
 /* une marche par palier : le montant et la condition se lisent dedans */
 .primes__paliers{display:flex;align-items:flex-end;gap:4px}
-.primes__palier{flex:1 1 0;min-width:0;min-height:calc(132px + var(--r)*190px);display:flex;flex-direction:column;padding:18px 20px;background:var(--accent);color:var(--on-accent)}
+.primes__palier{flex:1 1 0;min-width:0;min-height:calc(132px + var(--r)*190px);display:flex;flex-direction:column;padding:18px 20px;background:var(--seconde);color:var(--on-seconde)}
 .primes__palier b{word-spacing:.06em;font-size:clamp(28px,3.5vw,58px);font-weight:600;line-height:1;letter-spacing:-.045em;white-space:nowrap}
 .primes__palier span{margin-top:8px}
 .primes__palier small{font-size:14px}
@@ -186,7 +186,7 @@ h1,h2,h3{font-weight:560;letter-spacing:-.03em}
 .avis-page .avis-carte--epingle .avis-carte__texte{max-width:none;font-size:clamp(27px,3.2vw,44px);line-height:1.08}
 .avis-page .avis-carte--epingle.avis-carte--long .avis-carte__texte{font-size:clamp(22px,2.2vw,30px);line-height:1.2}
 .avis-page .avis-carte--epingle.avis-carte--tres-long .avis-carte__texte{font-size:19px;line-height:1.45}
-.donner{background:var(--accent);color:var(--on-accent);--btn-fond:var(--on-accent);--btn-texte:var(--accent-inverse);--anneau:var(--on-accent)}
+.donner{background:var(--accent);color:var(--on-accent);--btn-fond:var(--bouton-accent);--btn-texte:var(--bouton-accent-texte);--trait-seconde:transparent;--anneau:var(--on-accent)}
 .mc h2,.page-texte h2,.donner h2,.connexion-requise h2{font-size:28px;letter-spacing:-.025em}
 .reussite__icone,.avatar{border-radius:0}
 

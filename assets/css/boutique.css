@@ -91,7 +91,7 @@
 .choix label:focus-within{outline:3px solid var(--ink);outline-offset:2px}
 .encart{display:flex;gap:12px;margin:18px 0;padding:14px 16px;border-radius:var(--rayon-btn);background:var(--bg3);font-size:15px}
 .encart svg{flex:none;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.bouton-discord{background:var(--accent);color:var(--on-accent)}
+.bouton-discord{background:var(--seconde);color:var(--on-seconde)}
 .bouton-discord svg{width:22px;height:22px}
 .reussite{padding:8px 0 28px;text-align:center}
 .reussite__icone{display:inline-grid;place-items:center;width:64px;height:64px;margin-bottom:18px;border-radius:50%;background:var(--accent);color:var(--on-accent)}
@@ -133,9 +133,9 @@
 /* état : un point de couleur et un mot, jamais la couleur seule */
 .pastille{display:inline-flex;align-items:center;gap:8px;font-size:15px;font-weight:600;white-space:nowrap}
 .pastille::before{content:"";flex:none;width:10px;height:10px;border-radius:50%;background:var(--ink2)}
-.pastille--recue::before,.pastille--prep::before,.pastille--aregler::before{background:var(--point-attente,#e08a00)}
-.pastille--prete::before,.pastille--payee::before,.pastille--fin::before{background:var(--point-ok,#1f9d57)}
-.pastille--annulee::before{background:var(--point-non,#d6453b)}
+.pastille--recue::before,.pastille--prep::before,.pastille--aregler::before{background:var(--etat-attente)}
+.pastille--prete::before,.pastille--payee::before,.pastille--fin::before{background:var(--etat-ok)}
+.pastille--annulee::before{background:var(--etat-non)}
 .historique,.factures{border-bottom:1px solid var(--line)}
 .historique>li,.factures>li{border-top:1px solid var(--line)}
 .historique summary{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.2fr) auto minmax(150px,auto) 24px;align-items:center;gap:6px 18px;padding:16px 0;cursor:pointer;list-style:none}
