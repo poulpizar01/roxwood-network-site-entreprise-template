@@ -1,7 +1,7 @@
 // ENTREPRISE — écran de paramétrage du projet, en développement seulement : index.ts ne monte ces routes qu'avec DEV_LOGIN (refusé en
 // production et hors de localhost, config.ts), et chacune n'accepte qu'une requête arrivée directement sur la machine. En ligne,
 // l'adresse répond 404 à tout le monde. La page et ses images restent dans server/, jamais servi : rien n'en part non plus.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Router, type RequestHandler } from 'express';
 import sharp from 'sharp';
@@ -19,6 +19,11 @@ const DOSSIER = join(config.root, 'server/src/entreprise/projet'), FICHIER = joi
 const lire = () => JSON.parse(readFileSync(FICHIER, 'utf8')) as Record<string, unknown>;
 const demarrage = Date.now();   // change au redémarrage : la page sait que ses choix sont en place
 
+// le type annoncé par le navigateur ne prouve rien : un SVG nommé .png passe recevoirImage, d'où la lecture du contenu
+async function controlerFormat(image: Buffer) {
+  const { format } = await sharp(image, { limitInputPixels: 25_000_000 }).metadata();
+  if (!['jpeg', 'png', 'webp'].includes(format ?? '')) throw new Error(`format refusé : ${format}`);
+}
 // 160 px suffisent à compter les couleurs ; une image illisible est refusée comme à l'enregistrement
 const lireCouleurs = async (image: Buffer | string) => couleursLogo(await sharp(image, { limitInputPixels: 25_000_000 }).resize(160, 160, { fit: 'inside', withoutEnlargement: true }).toColourspace('srgb').ensureAlpha().raw().toBuffer());
 const ILLISIBLE = 'Cette image est illisible. Essayez un autre fichier PNG, JPEG ou WebP.';
@@ -44,7 +49,7 @@ projet.get('/api/projet', local, async (_req, res) => {
 
 // couleurs d'un logo pas encore enregistré
 projet.post('/api/projet/logo/couleurs', local, ...recevoirImage, async (req, res) => {
-  try { res.json(await lireCouleurs(req.file!.buffer)); } catch { res.status(400).json({ error: ILLISIBLE }); }
+  try { await controlerFormat(req.file!.buffer); res.json(await lireCouleurs(req.file!.buffer)); } catch { res.status(400).json({ error: ILLISIBLE }); }
 });
 
 // aperçu : les variables de theme.css qui dépendent des couleurs, recalculées pour des choix pas encore enregistrés
@@ -61,6 +66,7 @@ projet.post('/api/projet/logo', local, ...recevoirImage, async (req, res) => {
   if (!req.file) { res.status(400).json({ error: 'Choisissez une image PNG, JPEG ou WebP.' }); return; }
   let tailles: Buffer[];
   try {
+    await controlerFormat(req.file.buffer);
     tailles = await Promise.all([512, 128, 64].map(t => sharp(req.file!.buffer, { limitInputPixels: 25_000_000 }).rotate().resize(t, t, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer()));
   } catch { res.status(400).json({ error: ILLISIBLE }); return; }
   for (const [i, f] of ['logo.png', 'logo-mini.png', 'favicon.png'].entries()) writeFileSync(join(config.root, 'assets', f), tailles[i]!);
@@ -70,9 +76,13 @@ projet.post('/api/projet/logo', local, ...recevoirImage, async (req, res) => {
 });
 
 projet.put('/api/projet', local, (req, res) => {
+  // écrit à côté puis renommé : un arrêt en cours d'écriture ne laisse pas un site.json tronqué (le serveur ne démarrerait plus)
+  const temporaire = `${FICHIER}.tmp`;
   try {
-    writeFileSync(FICHIER, JSON.stringify(lireProjet(body(req), lire()), null, 2) + '\n');
+    writeFileSync(temporaire, JSON.stringify(lireProjet(body(req), lire()), null, 2) + '\n');
+    renameSync(temporaire, FICHIER);
   } catch (e) {
+    rmSync(temporaire, { force: true });
     if (!(e instanceof ProjetRefuse)) throw e;
     res.status(400).json({ error: e.message }); return;
   }

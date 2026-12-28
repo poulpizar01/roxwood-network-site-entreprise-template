@@ -60,6 +60,10 @@
     .module[aria-pressed="true"] .piste { background: var(--text); }
     .module[aria-pressed="true"] .piste::after { transform: translateX(18px); }
     .note { min-height: 1.6em; margin: 12px 0 0; font-size: var(--fs-4); font-weight: 600; }
+    .projet fieldset[inert] { opacity: .55; }
+    .projet .champ { scroll-margin-top: 16px; }
+    .champ [aria-invalid="true"] { border-color: var(--erreur); box-shadow: 0 0 0 1px var(--erreur); }
+    .reprise p.erreur { color: var(--erreur); font-weight: 600; }
     .barre { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin-top: 36px; padding: 16px 0; background: var(--bg); border-top: 1px solid var(--border); }
     .barre p { flex: 1 1 300px; margin: 0; font-size: var(--fs-4); }
     .barre p.erreur { color: var(--erreur); font-weight: 600; }
@@ -142,7 +146,12 @@
     const regler = (cle, oui) => modules.find(m => m.dataset.module === cle).setAttribute('aria-pressed', String(oui));
     let requiert = {}, demarrage = 0;
 
-    const dire = (texte, erreur = false) => { $('etat').textContent = texte; $('etat').classList.toggle('erreur', erreur); };
+    // zones annoncées (role=status, <output>) : réécrites seulement si le texte change, sinon chaque frappe les fait relire
+    const ecrire = (el, texte) => { if (el.textContent !== texte) el.textContent = texte; };
+    const dire = (texte, erreur = false) => { ecrire($('etat'), texte); $('etat').classList.toggle('erreur', erreur); };
+    const direLogo = (texte, erreur = false) => { ecrire($('etat-logo'), texte); $('etat-logo').classList.toggle('erreur', erreur); };
+    // la barre collée en bas ne doit pas recouvrir l'élément qui reçoit le focus ; sa hauteur suit son texte
+    new ResizeObserver(([e]) => { document.documentElement.style.scrollPaddingBottom = `${e.target.offsetHeight + 8}px`; }).observe(document.querySelector('.barre'));
     const marquerStyle = () => styles.forEach(r => r.closest('.style').classList.toggle('pris', r.checked));
     const styleChoisi = () => styles.find(r => r.checked)?.value ?? 'enseigne';
 
@@ -155,7 +164,7 @@
       ROLES.forEach(role => {
         const b = bloc(role), v = choix[role];
         $(role).value = v || choix.couleur;
-        b.querySelector('output').textContent = v || VIDE[role]();
+        ecrire(b.querySelector('output'), v || VIDE[role]());
         const retirer = b.querySelector('.lien-retirer'); if (retirer) retirer.hidden = !v;
         b.querySelectorAll('.pastilles button').forEach(p => p.setAttribute('aria-pressed', String(p.dataset.hex === v)));
       });
@@ -167,7 +176,7 @@
         const p = document.createElement('button'); p.type = 'button'; p.dataset.hex = hex; p.style.background = hex; p.title = hex; p.setAttribute('aria-label', `Prendre ${hex}`); return p;
       })));
       $('reprendre').hidden = !logo.principale;
-      $('etat-logo').textContent = logo.principale ? '' : 'Ce logo est noir, blanc ou gris : aucune couleur à y reprendre. Choisissez-les ci-dessous.';
+      direLogo(logo.principale ? '' : 'Ce logo est noir, blanc ou gris : aucune couleur à y reprendre. Choisissez-les ci-dessous.');
     }
     const reprendre = () => { Object.assign(choix, { couleur: logo.principale, couleur_secondaire: logo.secondaire, couleur_fond: logo.principale }); marquerCouleurs(); };
 
@@ -214,7 +223,15 @@
     }
 
     const change = () => dire('Choix non enregistrés.');
+    // champ obligatoire vide : contour d'erreur, et le message de la barre est lu avec le champ
+    function signaler(champ, faux) {
+      const aide = champ.id === 'description' ? 'aide-description' : '';
+      if (faux) champ.setAttribute('aria-invalid', 'true'); else champ.removeAttribute('aria-invalid');
+      const ids = [faux ? 'etat' : '', aide].filter(Boolean).join(' ');
+      if (ids) champ.setAttribute('aria-describedby', ids); else champ.removeAttribute('aria-describedby');
+    }
     $('projet').addEventListener('input', e => {
+      if (e.target.hasAttribute('aria-invalid')) signaler(e.target, false);
       if (ROLES.includes(e.target.id)) { choix[e.target.id] = e.target.value; aLaMain = true; }
       marquerStyle(); marquerCouleurs(); change();
     });
@@ -239,13 +256,18 @@
       const f = $('logo').files[0]; vue = f ? URL.createObjectURL(f) : null;
       $('logo-vu').src = vue || '/assets/logo.png';
       if (!f) { montrerLogo(logoEnPlace); return; }
-      $('etat-logo').textContent = 'Lecture des couleurs du logo…';
+      direLogo('Lecture des couleurs du logo…');
       try {
         const lu = await envoyerLogo('/api/projet/logo/couleurs', f);
         if ($('logo').files[0] !== f) return;
         montrerLogo(lu);
-        if (lu.principale && !aLaMain) { reprendre(); $('etat-logo').textContent = 'Couleurs reprises du logo. Changez-les si besoin.'; }
-      } catch (err) { $('etat-logo').textContent = err.message; }
+        if (lu.principale && !aLaMain) { reprendre(); direLogo('Couleurs reprises du logo. Changez-les si besoin.'); }
+      } catch (err) {
+        if ($('logo').files[0] !== f) return;
+        // le fichier est retiré : resté choisi, il ferait refuser tout l'enregistrement
+        $('logo').value = ''; URL.revokeObjectURL(vue); vue = null; $('logo-vu').src = '/assets/logo.png';
+        montrerLogo(logoEnPlace); direLogo(err.message, true);
+      }
     });
 
     // le serveur s'arrête puis revient (docker) : l'heure de démarrage change quand les nouveaux choix sont en place
@@ -259,8 +281,16 @@
     $('projet').addEventListener('submit', async e => {
       e.preventDefault();
       const manque = ['nom', 'description'].find(c => !$(c).value.trim());
-      if (manque) { $(manque).focus(); dire(manque === 'nom' ? 'Donnez le nom de l’entreprise.' : 'Écrivez une présentation courte.', true); return; }
-      $('enregistrer').disabled = true;
+      if (manque) {
+        dire(manque === 'nom' ? 'Donnez le nom de l’entreprise.' : 'Écrivez une présentation courte.', true);
+        signaler($(manque), true);
+        $(manque).closest('.champ').scrollIntoView({ block: 'nearest' });   // le libellé avec le champ
+        $(manque).focus({ preventScroll: true }); return;
+      }
+      // ce qui serait saisi d'ici le retour du site serait écrasé par charger() : la saisie est bloquée (la barre reste lue)
+      const geler = oui => { document.querySelectorAll('#projet fieldset').forEach(f => { f.inert = oui; }); $('enregistrer').disabled = oui; };
+      const rendre = () => { geler(false); $('enregistrer').focus(); };
+      geler(true);
       let avertissement = '';
       try {
         const f = $('logo').files[0];
@@ -270,13 +300,15 @@
         }
         await socle.api('/api/projet', { method: 'PUT', body: { ...Object.fromEntries(CHAMPS.map(c => [c, $(c).value])), ...choix,
           style: styleChoisi(), modules: modules.filter(allume).map(m => m.dataset.module) } });
-      } catch (err) { dire(err.message, true); $('enregistrer').disabled = false; return; }
+      } catch (err) { dire(err.message, true); rendre(); return; }
       dire('Enregistré. Le site redémarre avec vos choix, cela prend moins d’une minute…');
-      if (!await attendreRetour()) { dire('Vos choix sont enregistrés, mais le site ne répond pas encore. S’il ne revient pas, lancez « docker compose up » puis rechargez cette page.', true); $('enregistrer').disabled = false; return; }
+      if (!await attendreRetour()) { dire('Vos choix sont enregistrés, mais le site ne répond pas encore. S’il ne revient pas, relancez le site dans Docker Desktop, puis rechargez cette page.', true); rendre(); return; }
       demarrage = 0; $('logo').value = '';
-      await charger();
-      $('etat').innerHTML = 'C’est en place. <a href="/index.html">Voir le site</a> ou <a href="/gestion/">ouvrir la gestion</a>. Pensez à commiter : la mise en ligne reprendra ces choix.';
+      try { await charger(); } catch { dire('Vos choix sont enregistrés. Rechargez la page pour les revoir.', true); return; }
+      geler(false);
+      $('etat').innerHTML = 'C’est en place. <a href="/index.html">Voir le site</a> ou <a href="/gestion/">ouvrir la gestion</a>. Ces choix sont sur votre poste. Pour les mettre en ligne, demandez à Claude de les enregistrer dans le projet.';
       if (avertissement) $('etat').append(` ${avertissement}`);
+      $('etat').querySelector('a').focus();
     });
 
     async function charger() {

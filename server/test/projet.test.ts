@@ -60,6 +60,20 @@ test('projet : seulement une requête arrivée directement sur le poste', async 
   } finally { srv.close(); }
 });
 
+test('projet : un logo est refusé d’après son contenu, pas d’après le type annoncé', async () => {
+  const app = express().use(projet), srv = app.listen(0), port = (srv.address() as { port: number }).port;
+  try {
+    // l'ordre compte : si le contrôle cède, la première adresse échoue avant que la seconde n'écrive dans assets/
+    for (const chemin of ['/api/projet/logo/couleurs', '/api/projet/logo']) {
+      const corps = new FormData();
+      corps.append('image', new Blob(['<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="red"/></svg>'], { type: 'image/png' }), 'logo.png');
+      const r = await fetch(`http://localhost:${port}${chemin}`, { method: 'POST', body: corps });
+      assert.equal(r.status, 400, chemin);
+      assert.match((await r.json() as { error: string }).error, /illisible/);
+    }
+  } finally { srv.close(); }
+});
+
 test('projet : routes absentes sans la connexion de développement', async () => {
   const env = { ...process.env, DEV_LOGIN: '', DISCORD_BOT_TOKEN: '', SESSION_SECRET: 'x'.repeat(40), DISCORD_CLIENT_ID: '1', DISCORD_CLIENT_SECRET: '1', DISCORD_GUILD_ID: '123456789012345678' };
   const code = `const { entreprise } = await import('./src/entreprise/index.js'); const chemins = entreprise.routes.flatMap(r => r.stack.map(c => String(c.route?.path ?? ''))); console.log('PROJET', chemins.filter(c => c.includes('projet')).length, chemins.length > 50); process.exit(0);`;
