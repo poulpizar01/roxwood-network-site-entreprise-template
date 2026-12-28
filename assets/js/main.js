@@ -20,6 +20,18 @@ const situer = () => {
 addEventListener('scroll', () => { if (!prevu) { prevu = true; requestAnimationFrame(situer); } }, { passive: true });
 situer();
 
+// derniers avis qui défilent de côté (style Nuit) : les flèches ne se montrent que si tout ne tient pas, et s'éteignent en bout de course
+const rail = document.querySelector('.avis__rail + .avis__suite'), fleches = document.querySelectorAll('[data-rail]');
+if (rail) {
+  const etat = () => {
+    const reste = rail.scrollWidth - rail.clientWidth;
+    fleches[0].parentNode.classList.toggle('utile', reste > 4);
+    fleches[0].disabled = rail.scrollLeft < 4; fleches[1].disabled = rail.scrollLeft > reste - 4;
+  };
+  fleches.forEach(b => b.addEventListener('click', () => rail.scrollBy({ left: Number(b.dataset.rail) * rail.clientWidth * .8, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' })));
+  rail.addEventListener('scroll', etat, { passive: true }); addEventListener('resize', etat); etat();
+}
+
 // Fenêtres <dialog> modales de la vitrine (panier, commande, avis, demande, candidature, facture) : Tab boucle dans la fenêtre.
 // Sans cela, après le dernier bouton le focus part vers la barre du navigateur, jamais vers la page cachée derrière mais hors de la fenêtre.
 addEventListener('keydown', e => {

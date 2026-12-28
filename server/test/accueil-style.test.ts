@@ -77,5 +77,7 @@ test('avis en panneau : le mis en avant à part, les autres dans leur bande ; pa
   assert.match(injecterAvis(page, [avis(1, true), avis(2, false)]), /avis-carte--epingle[\s\S]*<div class="avis__suite"><article class="avis-carte">/);
   assert.doesNotMatch(injecterAvis(page, [avis(1, true)]), /avis__suite/);
   assert.match(injecterAvis(page, []), /avis__suite"><p class="avis-vide">/);
+  assert.match(injecterAvis(page, [avis(1, true), avis(2, false), avis(3, false)], true), /avis__rail[\s\S]*<div class="avis__suite" tabindex="0"/);
+  for (const l of [[], [avis(1, false)], [avis(1, true), avis(2, false)]]) assert.doesNotMatch(injecterAvis(page, l, true), /avis__rail/, 'rien à faire défiler');
   assert.doesNotMatch(injecterAvis('<div class="avis" id="avis-liste"></div>', [avis(1, true)]), /avis__suite/);
 });

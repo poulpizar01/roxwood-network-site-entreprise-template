@@ -29,7 +29,7 @@ async function chargerDonnees(): Promise<Donnees> {
   const [photos, services, postes, primes, avis, tombolas] = await Promise.all([
     vitrine ? prisma.apparenceImage.findMany({ where: { cle: { startsWith: 'service-' } }, select: { cle: true, majLe: true } }) : [],
     vitrine ? servicesPublics(() => null) : [], vitrine ? postesPublics() : [], vitrine ? primesPourVitrine() : [],
-    moduleActif('avis') ? listerAvisAccueil() : [],
+    moduleActif('avis') ? listerAvisAccueil(site.style === 'nuit' ? 8 : 3) : [],
     moduleActif('tombola') ? tombolasVitrine() : [],
   ]);
   return { photos, services, postes, primes, avis, tombolas } as Donnees;
@@ -151,7 +151,7 @@ accueilPublic.get(['/', '/index.html'], async (_req, res, next) => {
     html = mesurerPresentation(html);
     const accueil = (await imagesReglees()).get('accueil');
     html = habillerAccueil(html, site.style!, illustres, accueil ? `${ADRESSE_ACCUEIL}?v=${accueil.majLe.getTime()}` : null);
-    if (moduleActif('avis')) html = injecterAvis(html, avis);
+    if (moduleActif('avis')) html = injecterAvis(html, avis, site.style === 'nuit');
     if (moduleActif('tombola')) html = injecterTombolas(html, tombolas);
     if (recrutementSiteActif()) {
       // la section Recrutement s'affiche même sans poste ouvert (candidature spontanée), et ses boutons « Postuler » se montrent
