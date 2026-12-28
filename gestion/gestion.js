@@ -690,6 +690,31 @@ window.gestion = {
   ordreEnService,
   servicesEnCours,
 
+  // Aperçu de la vitrine : un cadre qui charge les feuilles de la vraie page publique, donc le style choisi pour ce site. Seul son
+  // contenu change ensuite (texte HTML ou élément) : rien ne se recharge à la frappe. `suivre` : la hauteur suit le contenu.
+  apercuVitrine(zone, contenu, { titre, page = '/', css = '', suivre = false }) {
+    let cadre = zone.querySelector('iframe');
+    if (!cadre) {
+      cadre = Object.assign(document.createElement('iframe'), { className: 'apercu-vitrine', title: titre, tabIndex: -1 });
+      zone.replaceChildren(cadre);
+      cadre.pret = fetch(page).then(r => r.text()).then(texte => new Promise(ok => {
+        const liens = [...new DOMParser().parseFromString(texte, 'text/html').head.querySelectorAll('link[rel="stylesheet"], link[rel="preload"]')].map(l => l.outerHTML).join('');
+        cadre.addEventListener('load', () => {
+          const corps = cadre.contentDocument.body;
+          if (suivre) new ResizeObserver(() => { cadre.style.height = `${Math.ceil(corps.getBoundingClientRect().height)}px`; }).observe(corps);
+          ok(corps);
+        }, { once: true });
+        cadre.srcdoc = `<!doctype html><html lang="fr"><head><meta charset="utf-8">${liens}<style>a,button{pointer-events:none}${css}</style></head><body></body></html>`;
+      }));
+    }
+    cadre.contenu = contenu;
+    cadre.pret.then(corps => {
+      if (typeof cadre.contenu === 'string') { if (cadre.pose !== cadre.contenu) corps.innerHTML = cadre.pose = cadre.contenu; }
+      else if (cadre.contenu.parentNode !== corps) corps.replaceChildren(cadre.contenu);
+      corps.querySelectorAll('a, button').forEach(n => { n.tabIndex = -1; });
+    }).catch(() => { zone.innerHTML = '<p class="champ-aide">L’aperçu n’a pas pu s’afficher. Rechargez la page.</p>'; });
+  },
+
   // rubriques visibles du menu pour un filtre de permission donné (coque, et l'aperçu d'un grade dans grades.html) :
   // regroupées sous leur titre, un groupe sans aucune rubrique visible n'apparaît pas.
   rubriques(peutFn, modules) {

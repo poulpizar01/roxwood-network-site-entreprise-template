@@ -1120,9 +1120,10 @@ function apercuPrestation() {
   $c("prestation-compteur").textContent = `${desc.length} / 160`;
   const poids = lirePoidsPrestation();   // comme sur la boutique : à côté du prix
   const photo = PHOTO_EN_ATTENTE ? URL.createObjectURL(PHOTO_EN_ATTENTE) : PRESTATION?.photo;
-  $c("prestation-apercu").innerHTML = !boutique ? `<div class="ca-hors">${SANS_FACTURES ? "Pas sur la boutique : les clients ne voient pas cet article." : "Pas sur la boutique : cette prestation ne sert qu’aux factures."}</div>`
-    : `<div class="apercu-carte${dispo ? "" : " apercu-carte--indispo"}"><div class="apercu-carte__visuel">${photo ? `<img src="${echapper(photo)}" alt="">` : ""}${cat ? `<span class="apercu-carte__cat">${echapper(cat)}</span>` : ""}</div>
-      <div class="apercu-carte__corps"><b>${echapper(nom)}</b><p>${echapper(desc) || "&nbsp;"}</p><div class="apercu-carte__pied"><span>${formaterArgentStats(Number($c("prestation-prix").value) || 0)}${poids > 0 ? `<small>${formaterPoidsCatalogue(poids)}</small>` : ""}</span><i>${dispo ? "Ajouter" : "Indisponible"}</i></div></div></div>`;
+  if (!boutique) { $c("prestation-apercu").innerHTML = `<div class="ca-hors">${SANS_FACTURES ? "Pas sur la boutique : les clients ne voient pas cet article." : "Pas sur la boutique : cette prestation ne sert qu’aux factures."}</div>`; return; }
+  const carte = carteArticle.html({ nom, categorie: cat, description: desc.trim(), prix: Number($c("prestation-prix").value) || 0, poidsGrammes: poids, photoMini: photo, disponible: dispo }, '<button type="button" class="btn btn--accent btn--petit">Ajouter</button>');
+  gestion.apercuVitrine($c("prestation-apercu"), `<main><div class="bq-produits">${carte}</div></main>`, { titre: "Aperçu de l’article sur la boutique", page: "/boutique.html", suivre: true,
+    css: "html,body{height:auto;min-height:0}body{display:block;overflow:hidden}main{display:block;margin:0;padding:20px}.bq-produits{grid-template-columns:minmax(0,1fr)!important}" });
 }
 function photoPrestation() {
   const p = PRESTATION, photo = PHOTO_EN_ATTENTE ? URL.createObjectURL(PHOTO_EN_ATTENTE) : p?.photo;

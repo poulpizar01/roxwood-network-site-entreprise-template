@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="/gestion/gestion.css">
   <script src="/socle/socle.js"></script>
   <script src="/gestion/gestion.js"></script>
+  <script src="/assets/js/vitrine.js"></script>
   <title>Vitrine — {{nom}}</title>
 </head>
 <body class="page-gestion">
@@ -160,16 +161,8 @@
           </div>
           <aside class="service-apercu" aria-labelledby="titre-service-apercu">
             <h3 id="titre-service-apercu">Aperçu sur le site</h3>
-            <div class="service-apercu-fenetre">
-              <img id="apercu-photo" src="" alt="">
-              <div class="service-apercu-texte">
-                <p class="service-apercu-sur">Nos services</p>
-                <p class="service-apercu-titre" id="apercu-titre"></p>
-                <p id="apercu-description"></p>
-                <ul class="service-apercu-inclus" id="apercu-inclus"></ul>
-                <span class="service-apercu-bouton" aria-hidden="true">Nous contacter</span>
-              </div>
-            </div>
+            <div id="service-apercu"></div>
+            <p class="champ-aide">La fiche telle qu’elle s’ouvre sur un téléphone.</p>
           </aside>
         </div>
         <div class="service-fiche-pied">
@@ -287,7 +280,6 @@
       remplirPhoto(sv);
       gestion.message('zone-message-service', '');
       ficheModifiee = false; $('service-modifie').hidden = true;
-      majApercu();
       $('modale-service').classList.remove('cache');
       document.querySelector('.service-fiche-corps').scrollTop = 0;   // une fiche s'ouvre toujours en haut
       $('service-nom').focus({ preventScroll: true });
@@ -307,7 +299,7 @@
     function remplirPhoto(sv) {
       // la fiche n'affiche la photo qu'en petit (168 et ~340 px) : la miniature suffit, pas la pleine taille
       const url = sv ? sv.photo.apercuMini : apercuEnAttente;   // sans photo : aucune image, ni dans la fiche ni dans l'aperçu
-      for (const id of ['service-photo-apercu', 'apercu-photo']) { const img = $(id); if (url) img.src = url; else img.removeAttribute('src'); img.hidden = !url; }
+      const img = $('service-photo-apercu'); if (url) img.src = url; else img.removeAttribute('src'); img.hidden = !url;
       $('service-photo-etat').textContent = !sv ? (!vitrine.stockage ? 'Le stockage des images n’est pas configuré : demandez-le à la personne qui s’occupe du site.'
           : photoEnAttente ? `« ${photoEnAttente.name} » sera enregistrée avec le service.` : 'Facultative : vous pouvez aussi l’ajouter plus tard. Format conseillé : paysage, 1 600 × 1 000 environ.')
         : !vitrine.stockage ? 'Le stockage des images n’est pas configuré : la photo actuelle reste en place. Demandez-le à la personne qui s’occupe du site.'
@@ -316,6 +308,7 @@
       $('service-photo-remplacer').disabled = !vitrine.stockage || !PEUT_GERER_SERVICES;
       $('service-photo-remplacer').textContent = sv?.photo.personnalisee || photoEnAttente ? 'Remplacer la photo' : 'Choisir une photo';
       $('service-photo-retirer').classList.toggle('cache', sv ? !sv.photo.personnalisee : !photoEnAttente);
+      majApercu();
     }
 
     // points inclus : une ligne par point. Ajouter, retirer ou réordonner ne touche jamais qu'un seul nœud (jamais de
@@ -365,12 +358,16 @@
       if (!$('service-inclus-ajouter').disabled) $('service-inclus-ajouter').click();
     });
 
+    // la vraie fiche de la vitrine (assets/js/vitrine.js), ouverte dans un cadre au style du site
+    const ficheApercu = window.creerFicheService();
+    ficheApercu.dialogue.setAttribute('open', '');
     function majApercu() {
-      $('apercu-titre').textContent = $('service-nom').value.trim() || 'Nom du service';
-      $('apercu-description').textContent = $('service-description').value.trim();
+      ficheApercu.remplir({ nom: $('service-nom').value.trim() || 'Nom du service', resume: $('service-resume').value.trim(), description: $('service-description').value.trim(),
+        inclus: pointsSaisis().map(p => p.trim()).filter(Boolean), urlPhoto: $('service-photo-apercu').getAttribute('src'),
+        etiquettes: (vitrine.etiquettes || []).filter(et => etiquettesChoisies.includes(et.id)) });
+      gestion.apercuVitrine($('service-apercu'), ficheApercu.dialogue, { titre: 'Aperçu de la fiche du service', css: 'dialog.fiche{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border-radius:0;box-shadow:none;animation:none}::-webkit-scrollbar{width:0}' });
       $('service-description-compteur').textContent = `${$('service-description').value.length} / ${DESCRIPTION_MAX}`;
       $('service-resume-compteur').textContent = `${$('service-resume').value.length} / ${RESUME_MAX}`;
-      $('apercu-inclus').innerHTML = pointsSaisis().map(p => p.trim()).filter(Boolean).map(p => `<li>${echapper(p)}</li>`).join('');
     }
     function modifierFiche() { ficheModifiee = true; $('service-modifie').hidden = false; majApercu(); }
     $('formulaire-service').addEventListener('input', e => { if (e.target.type !== 'file') modifierFiche(); });
@@ -506,6 +503,7 @@
         // une étiquette supprimée disparait aussi de la sélection en cours, sur la fiche ouverte derrière
         etiquettesChoisies = etiquettesChoisies.filter(id => vitrine.etiquettes.some(et => et.id === id));
         dessinerChoixEtiquettes();
+        majApercu();
         return true;
       } catch (e) { gestion.message('zone-message-etiquettes', e.message); }
       return false;
@@ -734,6 +732,7 @@
     // page ouverte à tout compte validé : deux onglets sans droit commun, chacun masqué et chargé
     // séparément selon son propre droit de lecture
     gestion.coque('vitrine').then(moi => {
+      if (moi.modules && !moi.modules.includes('demandes')) ficheApercu.devis.remove();
       PEUT_VOIR_SERVICES = socle.peut(moi, 'vitrine-voir');
       PEUT_GERER_SERVICES = socle.peut(moi, 'vitrine');
       if (PEUT_GERER_SERVICES) installerTri();

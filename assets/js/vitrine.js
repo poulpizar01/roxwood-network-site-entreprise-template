@@ -2,19 +2,51 @@
    déjà dans le HTML (rendus par le serveur, server/src/entreprise/routes/accueil-public.ts) : ce script n'ajoute rien à la page. Tout
    texte arrive par textContent. Chaque style place à sa façon les quatre parties de la fiche (visuel, titre, corps, pied). */
 (() => {
-  const donnees = document.getElementById('vitrine-services');
-  if (!donnees) return;
-  let services;
-  try { services = JSON.parse(donnees.textContent); } catch { return; }
   const el = (tag, classe, texte) => { const n = document.createElement(tag); if (classe) n.className = classe; if (texte !== undefined) n.textContent = texte; return n; };
 
-  // couleur d'une étiquette : posée par script (un attribut style en ligne est refusé par la CSP) ; seul le point de couleur change
-  document.querySelectorAll('.etiquette[data-couleur]').forEach(n => n.style.setProperty('--etiquette', n.dataset.couleur));
   const etiquettes = liste => {
     const p = el('p', 'etiquettes');
     liste.forEach(t => { const n = el('span', 'etiquette', t.nom); if (/^#[0-9a-f]{6}$/i.test(t.couleur)) n.style.setProperty('--etiquette', t.couleur); p.append(n); });
     return p;
   };
+
+  // la fiche et son contenu, sans aucun comportement : l'aperçu de la gestion (gestion/vitrine.html) montre exactement la même
+  window.creerFicheService = () => {
+    const dialogue = el('dialog', 'fiche-service fiche');
+    dialogue.setAttribute('aria-labelledby', 'fiche-service-titre');
+    const visuel = el('div', 'fiche__visuel'), tete = el('div', 'fiche__tete'), corps = el('div', 'fiche__corps'), pied = el('div', 'fiche__pied');
+    const titre = el('h2'); titre.id = 'fiche-service-titre';
+    const bouton = (classe, texte) => { const b = el('button', classe, texte); b.type = 'button'; return b; };
+    const croix = bouton('fermer'); croix.setAttribute('aria-label', 'Fermer');
+    croix.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+    const devis = bouton('btn btn--accent', 'Demander un devis');   // module « demandes » : la page l'enlève s'il est éteint
+    const img = el('img'); img.alt = '';
+    visuel.append(img); tete.append(titre, croix); pied.append(devis, bouton('btn btn--ligne', 'Fermer'));
+    dialogue.append(visuel, tete, corps, pied);
+    const remplir = s => {
+      titre.textContent = s.nom;
+      const src = s.urlPhoto || '/assets/logo.png';
+      if (img.getAttribute('src') !== src) img.src = src;
+      visuel.classList.toggle('fiche__visuel--logo', !s.urlPhoto);
+      const texte = el('div'), presentation = s.description || s.resume;
+      if (s.etiquettes.length) texte.append(etiquettes(s.etiquettes));
+      if (presentation) texte.append(el('p', 'fiche__texte', presentation));
+      corps.replaceChildren(texte);
+      if (s.inclus.length) {
+        const bloc = el('div'), ul = el('ul', 'fiche__inclus');
+        ul.append(...s.inclus.map(p => el('li', '', p))); bloc.append(el('h3', '', 'Ce qui est inclus'), ul); corps.append(bloc);
+      }
+    };
+    return { dialogue, corps, devis, remplir };
+  };
+
+  const donnees = document.getElementById('vitrine-services');
+  if (!donnees) return;
+  let services;
+  try { services = JSON.parse(donnees.textContent); } catch { return; }
+
+  // couleur d'une étiquette : posée par script (un attribut style en ligne est refusé par la CSP) ; seul le point de couleur change
+  document.querySelectorAll('.etiquette[data-couleur]').forEach(n => n.style.setProperty('--etiquette', n.dataset.couleur));
 
   // ligne survolée ou au clavier : sa photo s'affiche (Enseigne : .vue, Nuit : .vitre) ; au doigt, rien ne bouge avant d'avoir choisi
   const cartes = [...document.querySelectorAll('.carte--service')], vues = [...document.querySelectorAll('.vue')], vitres = [...document.querySelectorAll('.vitre[data-service]')];
@@ -29,38 +61,19 @@
   });
 
   // fiche : <dialog> natif (focus piégé, Échap, fond inerte) ; le focus revient au bouton qui l'a ouverte
-  const dialogue = el('dialog', 'fiche-service fiche');
-  dialogue.setAttribute('aria-labelledby', 'fiche-service-titre');
-  const visuel = el('div', 'fiche__visuel'), tete = el('div', 'fiche__tete'), corps = el('div', 'fiche__corps'), pied = el('div', 'fiche__pied');
-  const titre = el('h2'); titre.id = 'fiche-service-titre';
-  const bouton = (classe, texte) => { const b = el('button', classe, texte); b.type = 'button'; b.addEventListener('click', () => dialogue.close()); return b; };
-  const croix = bouton('fermer'); croix.setAttribute('aria-label', 'Fermer');
-  croix.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
-  tete.append(titre, croix);
+  const { dialogue, corps, devis, remplir } = window.creerFicheService();
   // module « demandes » allumé (le menu porte le même bouton) : la fiche se ferme et la demande s'ouvre, service déjà choisi (demandes-depot.js)
-  const devis = document.querySelector('#menu [data-ouvrir-demande]') ? bouton('btn btn--accent', 'Demander un devis') : null;
-  if (devis) { devis.dataset.ouvrirDemande = 'devis'; pied.append(devis); }
-  pied.append(bouton('btn btn--ligne', 'Fermer'));
-  dialogue.append(visuel, tete, corps, pied);
+  if (document.querySelector('#menu [data-ouvrir-demande]')) devis.dataset.ouvrirDemande = 'devis'; else devis.remove();
   document.body.append(dialogue);
   let declencheur = null;
   dialogue.addEventListener('click', e => { if (e.target === dialogue) dialogue.close(); });   // clic sur le fond
+  dialogue.querySelectorAll('button').forEach(b => b.addEventListener('click', () => dialogue.close()));
   dialogue.addEventListener('close', () => declencheur?.focus());
   dialogue.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); dialogue.close(); } });   // preventDefault : sinon le SDK du jeu ferme aussi la tablette (guide FBFA, B5)
   function ouvrir(s, depuis) {
     declencheur = depuis;
-    titre.textContent = s.nom;
-    if (devis) devis.dataset.prestation = s.nom;
-    const img = el('img'); img.src = s.urlPhoto || '/assets/logo.png'; img.alt = '';
-    visuel.classList.toggle('fiche__visuel--logo', !s.urlPhoto); visuel.replaceChildren(img);
-    const texte = el('div'), presentation = s.description || s.resume;
-    if (s.etiquettes.length) texte.append(etiquettes(s.etiquettes));
-    if (presentation) texte.append(el('p', 'fiche__texte', presentation));
-    corps.replaceChildren(texte);
-    if (s.inclus.length) {
-      const bloc = el('div'), ul = el('ul', 'fiche__inclus');
-      ul.append(...s.inclus.map(p => el('li', '', p))); bloc.append(el('h3', '', 'Ce qui est inclus'), ul); corps.append(bloc);
-    }
+    devis.dataset.prestation = s.nom;
+    remplir(s);
     dialogue.showModal(); corps.scrollTop = 0;
   }
   document.querySelectorAll('[data-service]').forEach(b => b.addEventListener('click', () => ouvrir(services[Number(b.dataset.service)], b)));

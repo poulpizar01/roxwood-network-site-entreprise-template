@@ -226,6 +226,8 @@ h1,h2,h3{font-weight:600;letter-spacing:-.03em}
 .fiche__tete .fermer{position:absolute;z-index:2;top:24px;right:24px;border-radius:50%;background:var(--bg2)}
 .fiche__corps{padding:12px 32px 24px}
 .fiche__corps .etiquettes{position:absolute;z-index:2;top:26px;left:26px;right:80px;gap:6px;margin:0}
+.fiche__visuel--logo~.fiche__corps .etiquettes{position:static;margin:0 0 12px}   /* sans photo : elles recouvriraient le logo */
+.fiche__visuel--logo~.fiche__corps .etiquette{background:var(--bg3);color:var(--ink)}
 .fiche__texte{max-width:62ch;color:var(--ink2)}
 .fiche__corps h3{margin:22px 0 10px}
 .fiche__inclus{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:8px}

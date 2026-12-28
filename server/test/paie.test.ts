@@ -29,6 +29,9 @@ test('calculerPaie : salaire de base inactif ou absent ne compte pas', () => {
 
 // ---------- paliers communs à tous les grades ----------
 import { normaliserPaliers, prixMoyenUnite, verifierSeuilsUtilises } from '../src/entreprise/paie.js';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { config } from '../src/socle/config.js';
 import { primesHtml } from '../src/entreprise/vitrine.js';
 import { Refus } from '../src/entreprise/refus.js';
 
@@ -87,4 +90,13 @@ test('montantHoraire : minutes × taux ÷ 60, arrondi (même calcul que la DOT e
   assert.equal(montantHoraire(0, 100), 0);
   assert.equal(montantHoraire(45, 0), 0);
   assert.equal(montantHoraire(1, 100), 2);   // 1,67 arrondi
+});
+
+test('aperçu des primes de la gestion (gestion/paie.js) : même balisage que la vitrine', () => {
+  const page = readFileSync(join(config.root, 'gestion/paie.js'), 'utf8').replace(/\r/g, '');
+  const code = page.slice(page.indexOf('const nombre = n =>'), page.indexOf("document.querySelectorAll('[data-ajouter-palier]')"));
+  const apercu = new Function(`${code}; return primesHtml;`)() as typeof primesHtml;
+  const paliers = [1000, 2500, 5000, 7000, 9000, 11000, 13000, 15000, 17000].map((seuil, i) => ({ seuil, prime: (i + 1) * 500 }));
+  for (const p of [{ paliers, quotaArrivee: 2500, prixMoyen: 8.4 }, { paliers: paliers.slice(0, 1), quotaArrivee: 4000, prixMoyen: null }, { paliers: paliers.slice(0, 3), quotaArrivee: 0, prixMoyen: 12 }])
+    assert.equal(apercu(p), primesHtml(p));
 });

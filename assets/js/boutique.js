@@ -12,12 +12,9 @@
   const panier = new Map((() => { try { return JSON.parse(sessionStorage.getItem(CLE) || '[]'); } catch { return []; } })());
   const garder = () => { try { sessionStorage.setItem(CLE, JSON.stringify([...panier])); } catch { /* navigation privée */ } };
 
-  // montant : espace insécable des milliers, symbole collé par une insécable (jamais coupé sur deux lignes)
-  const dollars = n => `${Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0')} $`;
+  const { dollars, kg } = carteArticle;   // assets/js/carte-article.js, partagé avec l'aperçu du catalogue
   const fleche = sens => `<svg class="fleche" viewBox="0 0 24 24" aria-hidden="true"><path d="${{ gauche: 'M15 6l-6 6 6 6', sortie: 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5' }[sens]}"/></svg>`;
   const article = id => B.articles.find(a => a.id === id);
-  // poids d'une unité en grammes (null : l'article n'en a pas), montré en kg comme le prix l'est en $
-  const kg = g => `${(g / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 3 })}\u00a0kg`;
   // poids total du panier ; vide si aucun article n'a de poids, « au moins » s'il en manque un
   const poidsPanier = () => {
     const lignes = [...panier].map(([id, q]) => [article(id).poidsGrammes, q]);
@@ -47,13 +44,8 @@
     $('#produits').innerHTML = !B.articles.length ? '<p class="bq-vide">Aucun article en vente pour le moment. Revenez bientôt !</p>'
       : liste.length ? liste.map(a => {
         const n = panier.get(a.id);
-        const action = !a.disponible ? '<span class="indispo">Indisponible</span>'
-          : !B.ouverte ? ''
-          : n ? quantite(a, n) : `<button type="button" class="btn btn--accent btn--petit" data-ajouter="${a.id}" aria-label="Ajouter : ${esc(a.nom)}">Ajouter</button>`;
-        return `<article class="produit${a.photoMini ? '' : ' produit--sans-photo'}${a.disponible ? '' : ' produit--indispo'}">
-          ${a.photoMini ? `<img class="produit__photo" src="${esc(a.photoMini)}" alt="" loading="lazy">` : ''}
-          <div class="produit__corps">${a.categorie ? `<small class="produit__cat">${esc(a.categorie)}</small>` : ''}<h3>${esc(a.nom)}</h3>${a.description ? `<p>${esc(a.description)}</p>` : ''}
-          <div class="produit__pied"><span class="produit__prix"><span class="prix">${dollars(a.prix)}</span>${a.poidsGrammes > 0 ? `<span class="produit__poids">${kg(a.poidsGrammes)}</span>` : ''}</span>${action}</div></div></article>`;
+        return carteArticle.html(a, !B.ouverte ? '' : n ? quantite(a, n)
+          : `<button type="button" class="btn btn--accent btn--petit" data-ajouter="${a.id}" aria-label="Ajouter : ${esc(a.nom)}">Ajouter</button>`);
       }).join('') : `<p class="bq-vide">Aucun article ne correspond à « ${esc(q)} ». <button type="button" class="lien" data-effacer>Effacer la recherche</button></p>`;
   }
 
