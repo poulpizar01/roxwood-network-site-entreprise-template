@@ -72,7 +72,7 @@ projet.post('/api/projet/logo', local, ...recevoirImage, async (req, res) => {
   for (const [i, f] of ['logo.png', 'logo-mini.png', 'favicon.png'].entries()) writeFileSync(join(config.root, 'assets', f), tailles[i]!);
   // un logo réglé dans la gestion l'emporte sur le fichier du site
   const masque = await prisma.apparenceImage.count({ where: { cle: 'logo' } });
-  res.json({ avertissement: masque ? 'Un logo réglé dans la gestion (Paramètres, Apparence) s’affiche à la place : retirez-le pour voir celui-ci.' : null });
+  res.json({ avertissement: masque ? 'Un logo réglé dans la gestion (Paramètres, onglet Images) s’affiche à la place : retirez-le pour voir celui-ci.' : null });
 });
 
 projet.put('/api/projet', local, (req, res) => {

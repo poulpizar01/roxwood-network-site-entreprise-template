@@ -1,6 +1,6 @@
 // ENTREPRISE — tombolas (module « tombola ») : publiques (tickets vendus en jeu, saisis par un employé) ou des employés
-// (un ticket par palier de quota atteint sur une semaine). Tirage sur le serveur, gardé comme preuve. Les tickets imprimés
-// (accueil et page Quota) sont écrits ici, style : /tombola.css.
+// (un ticket par palier de quota atteint sur une semaine). Tirage sur le serveur, gardé comme preuve. Le HTML est écrit ici :
+// billets de l'accueil (dessinés par les feuilles des styles) et tickets imprimés (page Quota, accueil d'avant), style : /tombola.css.
 // run.ts, facture.ts et paie.ts sont chargés au moment de l'appel : ils remontent jusqu'à index.ts (dépendance circulaire).
 import crypto from 'node:crypto';
 import { Prisma } from '../generated/prisma/client.js';

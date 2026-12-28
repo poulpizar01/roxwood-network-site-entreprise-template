@@ -102,6 +102,8 @@ Base de connaissance pour quiconque crée ou modifie une page, un composant ou u
   Vu : Agenda, Contrats, Employés, Grades et Paramètres sans aucune icône, puis l'icône « briefcase » de l'onglet Recrutement de la Vitrine, citée mais jamais définie.
 - **Une même chose se choisit partout avec le même composant** : un seul champ pour choisir un client (`gestion/client-saisie.js`, commun aux factures, devis et commandes).
   Vu : « Nouvelle commande » proposait « Compte Discord / Nom seul » alors que la facture avait son champ de recherche.
+- **Un champ et ce qu'il ouvre (liste, calendrier) partagent le même arrondi**, réglé par une seule variable (`--rayon-champ`).
+  Vu : un champ en pastille comme les boutons, la zone de texte à 14 px, la liste et le calendrier à angles droits.
 - **Une recherche ignore les accents et les majuscules** (comparer des textes normalisés, `normalize('NFD')` sans les signes diacritiques).
   Vu : dans une liste déroulante, « lea » ne trouvait pas « Léa ».
 
@@ -147,6 +149,8 @@ Base de connaissance pour quiconque crée ou modifie une page, un composant ou u
 ## 10. Compatibilité : navigateur en jeu et CSS
 
 - **Le navigateur de l'ordinateur en jeu est ancien** : pas de `:has()`, pas de `color-mix()` ; une API récente (plein écran, transitions) se teste et se masque si elle manque.
+- **Pas de mélange de couleurs en jeu** (`mix-blend-mode`) : sous `html.en-jeu`, un voile simple le remplace.
+  Vu : des photos teintées par mélange ; sans carte graphique, 30 % des images sautaient.
 - **Pas de transformation persistante sur un conteneur** : une animation garde `animation-fill-mode: backwards`, sinon l'élément garde une transformation et tout élément `position: fixed` à l'intérieur (fenêtre, bouton) se place par rapport à lui.
 - **Un identifiant posé par la coque ne doit pas exister dans une page** : préfixer ceux de la coque.
   Vu : un panneau de la coque nommé comme un bloc de l'accueil — il s'ouvrait au mauvais endroit et ne se fermait plus.
@@ -165,6 +169,19 @@ Base de connaissance pour quiconque crée ou modifie une page, un composant ou u
 - **Une section de la vitrine sans contenu n'existe pas** : pas de titre au-dessus du vide ; elle est rendue par le serveur dans le HTML (rien ne saute).
 - **Un fichier demandé dit son poids et sa durée de garde** près du champ (« 5 Mo au plus pour l’ensemble, effacée 90 jours après réception »).
 - **Réglage d'un formulaire** (gestion) : un aperçu en direct de ce qui sera enregistré (pastille « à enregistrer », libellé barré pour ce qui sera retiré), jamais un changement qui ne se voit qu'après enregistrement.
+
+## 12. Couleurs, images et formes
+
+- **Un texte posé sur la couleur du site, ou écrit avec elle, se calcule pour rester lisible** (`--on-accent`, `--accent-dark`), jamais blanc ou assombri d'office.
+  Vu : avec un jaune ou un bleu ciel, du blanc illisible sur les boutons et des titres de la gestion sous 3:1.
+- **Un texte qui peut être long ne se place pas en position absolue dans une hauteur fixe** : il reste dans le flux et la boîte grandit avec lui.
+  Vu : un nom géant qui recouvrait les boutons avec un slogan long ; des étiquettes posées sur le titre d'un service sur téléphone.
+- **Ni fond ni contour derrière une photo** qui remplit son cadre.
+  Vu : un liseré qui apparaissait à certains niveaux de zoom.
+- **Une découpe se fait par masque** (`mask`), jamais par une forme peinte à la couleur du fond.
+  Vu : les encoches d'un ticket ; sur son ombre, celle du bas se voyait comme une pastille.
+- **Survoler un bouton dont la zone cliquable couvre la carte ne change rien à cette zone** : pas de `filter` ni de `transform` sur lui.
+  Vu : le filtre du survol faisait du bouton le cadre de sa propre zone ; la carte perdait puis reprenait le survol sans fin.
 
 ---
 

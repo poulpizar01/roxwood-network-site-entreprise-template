@@ -1,4 +1,4 @@
-// ENTREPRISE — Paramètres → Apparence : images de la marque (logo, icône d'onglet, image de partage).
+// ENTREPRISE — Paramètres, onglet Images : images de la marque (logo, icône d'onglet, image de partage).
 // Les images d'origine restent dans assets/, livrées avec le code. La Direction (permission « parametres ») peut en
 // remplacer une : le fichier passe par le traitement d'images du socle (contrôle, réencodage WebP, transparence
 // gardée) puis part sur le stockage ; seule son adresse est enregistrée (table apparence_images). « Rétablir » efface
@@ -153,7 +153,7 @@ for (const d of IMAGES_MARQUE) {
   });
 }
 
-// ---- Paramètres → Apparence ----
+// ---- Paramètres, onglet Images ----
 const gerer = permission('parametres');
 
 apparence.get('/api/apparence', ...gerer, async (_req, res) => {
