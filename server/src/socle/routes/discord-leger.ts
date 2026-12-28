@@ -34,7 +34,7 @@ function lireCookie(cookieHeader: string | undefined, nom: string): string | nul
 }
 
 // chemin du site seulement, jamais une autre origine (« //hote » et la barre oblique inverse en seraient une)
-const RE_RETOUR = /^\/(?![/\\])[A-Za-z0-9\-._~/?=&%]{0,300}$/;
+const RE_RETOUR = /^\/(?![/\\])[A-Za-z0-9\-._~/?=&%]{0,600}$/;
 export const lireRetour = (v: unknown): string => (typeof v === 'string' && RE_RETOUR.test(v) ? v : '/');
 
 const signer = (valeur: string) => crypto.createHmac('sha256', config.sessionSecret).update(valeur).digest('hex');

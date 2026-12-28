@@ -47,21 +47,25 @@
     }
     function positionner() {
       const r = select.getBoundingClientRect();
-      const hauteur = Math.min(select.options.length * 34 + 12, 260);
       const visible = document.documentElement.clientWidth, largeur = Math.round(r.width);
       let gauche = Math.round(r.left);
       if (gauche + largeur > visible - 8) gauche = Math.round(r.right) - largeur;
       flottant.style.left = Math.max(8, Math.min(gauche, visible - largeur - 8)) + 'px';
       flottant.style.width = largeur + 'px';
-      // près du bas de la fenêtre, la liste s'ouvre vers le haut
-      flottant.style.top = (r.bottom + hauteur > innerHeight && r.top > hauteur ? Math.round(r.top - hauteur - 6) : Math.round(r.bottom + 6)) + 'px';
+      // hauteur mesurée (liste affichée, largeur posée) ; près du bas elle s'ouvre vers le haut, et se réduit à la place libre
+      flottant.style.maxHeight = '';
+      const hauteur = flottant.offsetHeight, dessous = innerHeight - r.bottom - 14, dessus = r.top - 14;
+      const enHaut = hauteur > dessous && dessus > dessous, h = Math.min(hauteur, enHaut ? dessus : dessous);
+      flottant.style.maxHeight = h + 'px';
+      flottant.style.top = Math.round(enHaut ? r.top - h - 6 : r.bottom + 6) + 'px';
     }
     function ouvrir() {
       if (select.disabled) return;
       fermer();
       (select.closest('dialog[open]') || document.body).appendChild(flottant);
-      rendre(); positionner();
+      rendre();
       flottant.hidden = false;
+      positionner();
       enveloppe.classList.add('ouvert');
       ouvert = { select, flottant, enveloppe };
     }
@@ -71,8 +75,7 @@
       if (ouvert && ouvert.select === select) fermer(); else ouvrir();
     });
     select.addEventListener('blur', () => { setTimeout(() => { if (ouvert && ouvert.select === select) fermer(); }, 120); });
-    select.addEventListener('keydown', ev => {
-      if (['Enter', ' ', 'ArrowDown', 'ArrowUp'].includes(ev.key)) { ev.preventDefault(); if (!(ouvert && ouvert.select === select)) ouvrir(); }
-    });
+    // au clavier, le select natif reste responsable du choix et de son annonce (comme dans la gestion)
+    select.addEventListener('keydown', ev => { if (ouvert && ouvert.select === select && ev.key !== 'Escape') fermer(); });
   };
 })();

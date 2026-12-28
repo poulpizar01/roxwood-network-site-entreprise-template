@@ -92,7 +92,9 @@
     declencheur = depuis || declencheur; type = t === 'devis' ? 'devis' : 'contact';
     titre.textContent = type === 'devis' ? 'Demander un devis' : 'Nous écrire';
     blocDevis.hidden = type !== 'devis';
-    lien.href = `/api/discord/connecter?next=${encodeURIComponent(`${location.pathname}?demande=${type}${prestation ? `&service=${encodeURIComponent(prestation)}` : ''}`)}`;
+    // ' ( ) ! * encodés aussi : l'adresse de retour du serveur les refuse tels quels
+    const encoder = v => encodeURIComponent(v).replace(/[!'()*]/g, c => `%${c.charCodeAt(0).toString(16)}`);
+    lien.href = `/api/discord/connecter?next=${encodeURIComponent(`${location.pathname}?demande=${type}${prestation ? `&service=${encoder(prestation)}` : ''}`)}`;
     merci.hidden = true; erreur.hidden = true;
     if (type === 'devis') { await chargerServices(); if (prestation) service.value = prestation; }
     try { afficher((await (await fetch('/api/discord/moi', { credentials: 'same-origin' })).json()).discord); } catch { afficher(null); }

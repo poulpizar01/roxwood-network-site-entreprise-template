@@ -112,7 +112,9 @@
   };
   async function ouvrir(depuis, visee) {
     declencheur = depuis || declencheur;
-    lien.href = `/api/discord/connecter?next=${encodeURIComponent(`${location.pathname}?candidature=1&poste=${encodeURIComponent(visee || '')}`)}`;
+    // ' ( ) ! * encodés aussi : l'adresse de retour du serveur les refuse tels quels
+    const encoder = v => encodeURIComponent(v).replace(/[!'()*]/g, c => `%${c.charCodeAt(0).toString(16)}`);
+    lien.href = `/api/discord/connecter?next=${encodeURIComponent(`${location.pathname}?candidature=1&poste=${encoder(visee || '')}`)}`;
     merci.hidden = true; erreur.hidden = true;
     // attente (préchargement absent ou périmé) : bouton gelé mais intact, son texte ne change pas
     const frais = config && Date.now() - chargeLe < 60000;
