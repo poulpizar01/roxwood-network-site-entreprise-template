@@ -98,8 +98,7 @@ h1,h2,h3{font-weight:600;letter-spacing:-.03em}
 .tombola__reste b{display:block;font-size:52px;font-weight:650;line-height:1;letter-spacing:-.05em}
 .trous{grid-template-columns:repeat(10,minmax(0,1fr));max-width:260px}
 .billet{--souche:170px;grid-area:1/1;position:relative;display:grid;grid-template-columns:minmax(0,1fr) var(--souche);border-radius:22px;background:var(--seconde);color:var(--on-seconde)}
-.billet::before,.billet::after{content:"";position:absolute;right:calc(var(--souche) - 15px);width:30px;height:30px;border-radius:50%;background:var(--ink)}
-.billet::before{top:-15px}.billet::after{bottom:-15px}
+.billet{-webkit-mask:radial-gradient(circle 15px at calc(100% - var(--souche)) 0,#0000 98%,#000) top/100% 51% no-repeat,radial-gradient(circle 15px at calc(100% - var(--souche)) 100%,#0000 98%,#000) bottom/100% 51% no-repeat;mask:radial-gradient(circle 15px at calc(100% - var(--souche)) 0,#0000 98%,#000) top/100% 51% no-repeat,radial-gradient(circle 15px at calc(100% - var(--souche)) 100%,#0000 98%,#000) bottom/100% 51% no-repeat}   /* vrais trous à la découpe, jamais des ronds peints à la couleur du fond */
 .billet__corps{min-width:0;padding:28px 30px}
 .billet__marque{display:flex;align-items:center;gap:10px;font-weight:600;line-height:1.2}
 .billet__marque img{width:38px;height:38px;object-fit:contain}
@@ -259,7 +258,7 @@ h1,h2,h3{font-weight:600;letter-spacing:-.03em}
   .carte--service .btn{padding:18px}
   .tombola__vente,.billet{grid-area:auto}
   .billet{order:-1;grid-template-columns:minmax(0,1fr)}
-  .billet::before,.billet::after{display:none}
+  .billet{-webkit-mask:none;mask:none}
   .billet__corps{padding:22px}
   .billet__souche{flex-direction:row;align-items:baseline;gap:10px;padding:16px;border-left:0;border-top:2.5px dashed currentColor}
   .tombolas__autres li{grid-template-columns:minmax(0,1fr)}

@@ -89,18 +89,19 @@ h1,h2,h3{font-weight:560;letter-spacing:-.03em}
 .tombola__reste b{margin-right:4px;font-size:30px;font-weight:600;letter-spacing:-.02em}
 .trous+p{margin-top:20px}
 .tombola__vente .btn{margin-top:30px}
-.billet{--souche:190px;grid-area:1/2/3/3;justify-self:center;align-self:center;position:relative;display:grid;grid-template-columns:minmax(0,1fr) var(--souche);width:100%;max-width:780px;background:var(--papier);color:#14161a;transform:rotate(-4deg);box-shadow:0 26px 44px rgba(10,12,18,.3);transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+.billet{--souche:190px;grid-area:1/2/3/3;justify-self:center;align-self:center;position:relative;display:grid;grid-template-columns:minmax(0,1fr) var(--souche);width:100%;max-width:780px;color:#14161a;transform:rotate(-4deg);transition:transform .5s cubic-bezier(.2,.8,.2,1)}
 .billet:hover{transform:rotate(-1.5deg)}
-.billet::before,.billet::after{content:"";position:absolute;z-index:1;right:calc(var(--souche) - 14px);width:28px;height:28px;border-radius:50%;background:var(--accent)}
-.billet::before{top:-15px}.billet::after{bottom:-15px}
-.billet__corps{padding:30px 34px 32px;min-width:0}
+/* vrais trous à la découpe : le fond et l'ombre se voient au travers. Une ombre ne se dessine pas sous sa propre boîte : celle-ci est
+   posée par une boîte hors de vue, 3 000 px plus haut */
+.billet::before{content:"";position:absolute;z-index:-1;top:-3000px;bottom:3000px;left:0;right:0;box-shadow:0 3026px 44px rgba(10,12,18,.3)}
+.billet__corps{padding:30px 34px 32px;min-width:0;background:var(--papier);-webkit-mask:radial-gradient(circle 14px at 100% 0,#0000 98%,#000) top/100% 51% no-repeat,radial-gradient(circle 14px at 100% 100%,#0000 98%,#000) bottom/100% 51% no-repeat;mask:radial-gradient(circle 14px at 100% 0,#0000 98%,#000) top/100% 51% no-repeat,radial-gradient(circle 14px at 100% 100%,#0000 98%,#000) bottom/100% 51% no-repeat}
 .billet__marque{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:550;line-height:1.2}
 .billet__marque img{width:36px;height:36px;object-fit:contain}
 .billet h3{margin:26px 0 6px;font-size:clamp(28px,3vw,44px);font-weight:600;line-height:1;letter-spacing:-.035em;overflow-wrap:break-word}
 .billet__lots{margin-top:24px}
 .billet__lots li{display:grid;grid-template-columns:64px minmax(0,1fr);padding:9px 0;border-top:1px solid #d3d6db}
 .billet__lots b{font-weight:600;overflow-wrap:anywhere}
-.billet__souche{writing-mode:vertical-rl;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:var(--billet-souche);color:var(--billet-souche-texte);border-left:2px dashed #9da2ab}
+.billet__souche{writing-mode:vertical-rl;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:var(--billet-souche);color:var(--billet-souche-texte);border-left:2px dashed #9da2ab;-webkit-mask:radial-gradient(circle 14px at 0 0,#0000 98%,#000) top/100% 51% no-repeat,radial-gradient(circle 14px at 0 100%,#0000 98%,#000) bottom/100% 51% no-repeat;mask:radial-gradient(circle 14px at 0 0,#0000 98%,#000) top/100% 51% no-repeat,radial-gradient(circle 14px at 0 100%,#0000 98%,#000) bottom/100% 51% no-repeat}
 .billet__prix{font-size:76px;font-weight:620;line-height:1;letter-spacing:-.05em;white-space:nowrap}
 .billet__prix--long{font-size:48px}
 .tombolas__autres{grid-column:1/-1}
