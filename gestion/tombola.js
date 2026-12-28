@@ -11,7 +11,7 @@ $t('tombola-retour').firstElementChild.insertAdjacentHTML('afterbegin', gestion.
 const nb = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 const pl = (n, mot) => `${nb(n)} ${mot}${n > 1 ? 's' : ''}`;
 const jour = iso => iso.split('-').reverse().join('/');
-const moisJour = iso => new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${iso}T00:00:00Z`));
+const moisJour = iso => socle.premier(new Date(`${iso}T00:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' }));
 const ajouterJours = (iso, n) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const quoi = t => (t.palierRun && t.palierFacture ? 'Quota run et factures' : t.palierFacture ? 'Quota factures' : 'Quota run');
 const pastille = publique => (publique ? 'Tout public' : 'Employés');
@@ -50,7 +50,7 @@ function regle(t) {
   const paliers = [t.palierRun ? `par palier de ${nb(t.palierRun)} unités` : '', t.palierFacture ? `par palier de ${nb(t.palierFacture)} $ facturés` : ''].filter(Boolean).join(' et ');
   const sur = t.palierRun && t.palierFacture ? 'les ventes run et les factures' : t.palierFacture ? 'les factures' : 'les ventes run';
   const fin = ajouterJours(t.semaine, 6);
-  const du = t.semaine.slice(5, 7) === fin.slice(5, 7) ? Number(t.semaine.slice(8)) : moisJour(t.semaine);
+  const du = t.semaine.slice(5, 7) === fin.slice(5, 7) ? moisJour(t.semaine).split(' ')[0] : moisJour(t.semaine);
   return `Un ticket ${paliers} atteint, sur ${sur} du ${du} au ${moisJour(fin)} : rien à saisir.`;
 }
 

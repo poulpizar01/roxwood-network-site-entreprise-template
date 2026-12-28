@@ -5,7 +5,9 @@ import { join } from 'node:path';
 import { Router } from 'express';
 import { config } from '../../socle/config.js';
 import { prisma } from '../../socle/db.js';
-import { renderFile, withNonce } from '../../socle/site.js';
+import { lienParametre } from '../../socle/parametres.js';
+import { renderFile, site, withNonce } from '../../socle/site.js';
+import { habillerAccueil, mesurerPresentation, sansLignesVides } from '../accueil-style.js';
 import { carteAvisHtml, injecterAvis, listerAvisAccueil, listerAvisPublics } from '../avis.js';
 import { reglagesBoutique } from '../boutique.js';
 import { cacheAccueil, DUREE_CACHE_ACCUEIL_MS } from '../cache-accueil.js';
@@ -13,6 +15,7 @@ import { MODULES, moduleActif, pagesPubliquesInactives, selonModules } from '../
 import { recrutementSiteActif } from '../recrutement-mode.js';
 import { primesPourVitrine } from '../paie.js';
 import { injecterTombolas, tombolasVitrine } from '../tombola.js';
+import { photoAccueil } from './apparence.js';
 import { alternerFonds, injecterPresentation, injecterVitrine, postesPublics, presentationEnregistree, servicesPublics, urlPhoto } from '../vitrine.js';
 
 export const accueilPublic = Router();
@@ -26,7 +29,7 @@ async function chargerDonnees(): Promise<Donnees> {
   const [photos, services, postes, primes, avis, tombolas] = await Promise.all([
     vitrine ? prisma.apparenceImage.findMany({ where: { cle: { startsWith: 'service-' } }, select: { cle: true, majLe: true } }) : [],
     vitrine ? servicesPublics(() => null) : [], vitrine ? postesPublics() : [], vitrine ? primesPourVitrine() : [],
-    moduleActif('avis') ? listerAvisAccueil() : [],
+    moduleActif('avis') ? listerAvisAccueil(site.style === 'nuit' ? 8 : 3) : [],
     moduleActif('tombola') ? tombolasVitrine() : [],
   ]);
   return { photos, services, postes, primes, avis, tombolas } as Donnees;
@@ -44,17 +47,17 @@ function donneesAccueil(): Promise<Donnees> {
 // Menu de la vitrine : un seul, le même sur chaque page publique, écrit ici d'après les modules allumés. Remplace le
 // <nav class="menu"> de la page servie.
 async function menuVitrine(courante: string): Promise<string> {
-  const liens: [string, string][] = [];
+  // dans l'ordre où la page d'accueil les montre au défilement, puis les autres pages ; Nuit présente l'entreprise avant ses services
+  const liens: [string, string][] = [['/#entreprise', "L'entreprise"]];
   if (moduleActif('vitrine')) {
     const { services, postes } = await donneesAccueil();
-    if (services.length > 0) liens.push(['/#services', 'Services']);
+    if (services.length > 0) liens.splice(site.style === 'nuit' ? 1 : 0, 0, ['/#services', 'Services']);
     // la section Recrutement existe s'il y a des postes ouverts, ou en mode site (candidature spontanée)
     if (recrutementSiteActif() || postes.length > 0) liens.push(['/#recrutement', 'Recrutement']);
   }
-  liens.push(['/#entreprise', "L'entreprise"]);
-  if (moduleActif('boutique')) liens.push(['/boutique.html', 'Boutique']);
   if (moduleActif('avis')) liens.push(['/avis.html', 'Avis']);
-  // avec les demandes, le bouton « Demander un devis » mène au contact (fenêtre sur l'accueil) ; « Mes commandes » est au pied de page
+  if (moduleActif('boutique')) liens.push(['/boutique.html', 'Boutique'], ['/mes-commandes.html', 'Mes commandes']);
+  // avec les demandes, le bouton « Demander un devis » mène au contact (fenêtre sur l'accueil)
   const devis = moduleActif('demandes');
   if (!devis) liens.push(['/#contact', 'Contact']);
   const boutons = (devis ? '<a class="btn btn--accent" href="/#contact" data-ouvrir-demande="devis">Demander un devis</a>\n        ' : '')
@@ -64,11 +67,20 @@ ${liens.map(([href, texte]) => `        <a href="${href}"${href === courante ? '
 `).join('')}        ${boutons}
       </nav>`;
 }
+// repères du panneau latéral (style Comptoir) : horaires, adresse, téléphone de site.json, ceux qui sont renseignés
+const infosPanneau = () => {
+  const { horaires, adresse, telephone } = site;
+  if (site.style !== 'comptoir' || !(horaires || adresse || telephone)) return '';
+  return `<p class="entete__infos">${horaires ? `<b>${esc(horaires)}</b>` : ''}${adresse ? `<span>${esc(adresse)}</span>` : ''}${telephone ? `<span>Téléphone : ${esc(telephone)}</span>` : ''}</p>`;
+};
 // menu commun, et lien « Mes commandes » du pied de page sur toutes les pages publiques
 const avecMenu = async (html: string, courante: string) => {
-  const menu = await menuVitrine(courante);
+  const menu = await menuVitrine(courante) + infosPanneau();
+  // lien du Discord posé tout de suite : ajouté par socle.js après coup, il poussait ses voisins
+  const discord = lienParametre('discord_entreprise');
+  if (discord) html = html.replace(/<a\b[^>]*data-lien="discord_entreprise"[^>]*>/g, a => a.replace(' hidden', '').replace('<a', `<a href="${esc(discord)}"`));
   if (moduleActif('boutique')) html = html.replace(/ data-si-boutique hidden/g, '');
-  return html.replace(/<nav class="menu" id="menu">[\s\S]*?<\/nav>/, () => menu);
+  return sansLignesVides(html).replace(/<nav class="menu" id="menu">[\s\S]*?<\/nav>/, () => menu);
 };
 
 // Boutique fermée et avis : écrits dans la page servie. Arrivés après coup par script, le bandeau poussait la grille et la
@@ -109,10 +121,10 @@ accueilPublic.get(['/boutique.html', '/mes-commandes.html', '/avis.html'], async
 });
 
 // confidentialité : ne décrit que les collectes des modules allumés, et ce qui reste des autres
-accueilPublic.get('/confidentialite.html', (_req, res, next) => {
+accueilPublic.get('/confidentialite.html', async (_req, res, next) => {
   let html: string;
   try { html = renderFile(join(config.root, 'confidentialite.html')); } catch { next(); return; }
-  res.type('text/html').send(withNonce(selonModules(html), res));
+  try { res.type('text/html').send(withNonce(await avecMenu(selonModules(html), ''), res)); } catch (e) { next(e); }
 });
 
 // plan du site : les pages publiques d'un module n'y figurent que s'il est allumé (avis.html sans le module répond 404)
@@ -129,20 +141,23 @@ accueilPublic.get(['/', '/index.html'], async (_req, res, next) => {
     let html: string;
     try { html = renderFile(join(config.root, 'index.html')); } catch { next(); return; }
     const { photos, services, postes, primes, avis, tombolas } = await donneesAccueil();
+    const parCle = new Map(photos.map(p => [p.cle, p]));
+    const illustres = services.map(s => ({ ...s, urlPhoto: urlPhoto(s, parCle.get(`service-${s.id}`)), urlPhotoMini: urlPhoto(s, parCle.get(`service-${s.id}`), true) }));
     if (moduleActif('vitrine')) {
-      const parCle = new Map(photos.map(p => [p.cle, p]));
       // les photos se résolvent sur la liste déjà lue : une seule lecture des services pour la page et son menu
-      html = injecterVitrine(html, services.map(s => ({ ...s, urlPhoto: urlPhoto(s, parCle.get(`service-${s.id}`)), urlPhotoMini: urlPhoto(s, parCle.get(`service-${s.id}`), true) })), postes, primes);
+      html = injecterVitrine(html, illustres, postes, primes);
     }
     if (moduleActif('vitrine')) { const p = presentationEnregistree(); if (p) html = injecterPresentation(html, p); }   // réglage en mémoire : rien à mettre en cache
-    if (moduleActif('avis')) html = injecterAvis(html, avis);
+    html = mesurerPresentation(html);
+    html = habillerAccueil(html, site.style!, illustres, await photoAccueil());
+    if (moduleActif('avis')) html = injecterAvis(html, avis, site.style === 'nuit');
     if (moduleActif('tombola')) html = injecterTombolas(html, tombolas);
     if (recrutementSiteActif()) {
       // la section Recrutement s'affiche même sans poste ouvert (candidature spontanée), et ses boutons « Postuler » se montrent
       html = html.replace(/ data-si-recrutement hidden/g, '').replace(/(<section[^>]*id="recrutement")[^>]*>/, '$1>');
     }
     // boutons « Demander un devis » / « Nous écrire », et leur texte à la place de celui qui renvoie à Discord
-    if (moduleActif('demandes')) html = html.replace(/ data-si-demandes hidden/g, '').replace(/\s*<p data-sans-demandes>[\s\S]*?<\/p>/g, '');
+    if (moduleActif('demandes')) html = html.replace(/ data-si-demandes hidden/g, '').replace(/\s*<(p|a)\b[^>]* data-sans-demandes[^>]*>[\s\S]*?<\/\1>/g, '');
     html = alternerFonds(html);   // en dernier : chaque section est montrée ou laissée cachée
     res.type('text/html').send(withNonce(await avecMenu(html, '/'), res));
   } catch (e) { next(e); }

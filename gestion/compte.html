@@ -116,7 +116,7 @@
       const etiq = (libelle, valeur) => `<span class="compte-etiq">${echapper(libelle)} <strong>${echapper(valeur)}</strong></span>`;
       $('etiquettes').innerHTML = `<span class="compte-etiq compte-etiq--grade">${echapper(MON_GRADE)}</span>`
         + (MA_FICHE && !MA_FICHE.idProvisoire ? etiq('ID Unique', MA_FICHE.idUnique) : '')
-        + (MA_FICHE?.dateArrivee ? etiq('Arrivé le', new Date(`${MA_FICHE.dateArrivee}T12:00:00Z`).toLocaleDateString('fr-FR', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' })) : '');
+        + (MA_FICHE?.dateArrivee ? etiq('Arrivé le', socle.premier(new Date(`${MA_FICHE.dateArrivee}T12:00:00Z`).toLocaleDateString('fr-FR', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' }))) : '');
     }
     const nombre = n => n.toLocaleString('fr-FR');   // même format que la page Quota
     // mêmes règles de couleur que la page Quota (quota.js, etatQuota) : gris sans objectif, rouge à 0, orange en cours, vert atteint
@@ -149,7 +149,7 @@
     }
     // « Ma paie de la semaine » et les fiches publiées ont la même présentation ; une ligne sans montant ne s'affiche pas
     const argent = n => `${Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0')}\u00a0$`;
-    const jourLong = iso => new Date(`${iso}T12:00:00Z`).toLocaleDateString('fr-FR', { timeZone: 'UTC', day: 'numeric', month: 'long' });
+    const jourLong = iso => socle.premier(new Date(`${iso}T12:00:00Z`).toLocaleDateString('fr-FR', { timeZone: 'UTC', day: 'numeric', month: 'long' }));
     const heures = m => `${Math.floor(m / 60)}\u00a0h${m % 60 ? ` ${String(m % 60).padStart(2, '0')}` : ''}`;
     const totalPaie = f => f.salaireTotal + (f.commission || 0) + (f.recrutement || 0) + f.prime;
     function detailPaie(f, recrues) {
@@ -194,7 +194,7 @@
       // même pastille que la page Sanctions : le type et sa couleur, puis la date et la note
       $('mes-sanctions').innerHTML = sanctions.map(s => `<li>
         ${s.type ? `<span class="sanction-type" style="--vis:${echapper(s.type.couleur)}">${echapper(s.type.nom)}</span>` : '<span class="sanction-type sanction-type--aucun">Sans type</span>'}
-        <span><strong>${new Date(s.creeLe).toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'long', year: 'numeric' })}</strong>${s.note ? ` · ${echapper(s.note)}` : ''}</span>
+        <span><strong>${socle.premier(new Date(s.creeLe).toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'long', year: 'numeric' }))}</strong>${s.note ? ` · ${echapper(s.note)}` : ''}</span>
       </li>`).join('');
     }
     // quatre chargements indépendants : la page s'affiche en une fois, une fois tous arrivés (sinon elle se recompose

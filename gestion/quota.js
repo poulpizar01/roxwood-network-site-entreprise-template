@@ -68,12 +68,12 @@ function majNavSemaine() {
   const fin = new Date(debut); fin.setUTCDate(fin.getUTCDate() + 6);
   const options = { day: 'numeric', month: 'short', timeZone: 'UTC' };
   const bouton = $run('run-aujourdhui');
-  bouton.textContent = courante ? 'Cette semaine' : `Sem. du ${debut.toLocaleDateString('fr-FR', options)}`;
+  bouton.textContent = courante ? 'Cette semaine' : `Sem. du ${socle.premier(debut.toLocaleDateString('fr-FR', options))}`;
   bouton.classList.toggle('sur-semaine-courante', courante);
   bouton.setAttribute('aria-label', courante ? 'Cette semaine' : `${bouton.textContent} : revenir à cette semaine`);
   bouton.title = courante ? 'Raccourci : touche T' : 'Revenir à cette semaine (touche T)';
   $run('run-semaine-suivante').disabled = courante;
-  $run('run-periode').textContent = `${AVEC_FACTURES ? 'Run et facturation' : 'Run'} du ${debut.toLocaleDateString('fr-FR', options)} au ${fin.toLocaleDateString('fr-FR', options)}`;   // pas de point : « oct. » en porte déjà un
+  $run('run-periode').textContent = `${AVEC_FACTURES ? 'Run et facturation' : 'Run'} du ${socle.premier(debut.toLocaleDateString('fr-FR', options))} au ${socle.premier(fin.toLocaleDateString('fr-FR', options))}`;   // pas de point : « oct. » en porte déjà un
 }
 
 // gris : pas d'objectif pour ce grade (quelle que soit l'évolution) ; rouge : pas commencé ; orange : en cours ; vert : atteint

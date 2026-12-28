@@ -9,10 +9,11 @@
   <link rel="canonical" href="{{url}}/boutique.html">
   <meta name="theme-color" content="{{couleur}}">
   <link rel="icon" type="image/png" href="/assets/favicon.png">
-  <link rel="preload" href="/assets/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/{{police_style}}.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/theme.css">
   <link rel="stylesheet" href="/assets/css/styles.css">
   <link rel="stylesheet" href="/assets/css/boutique.css">
+  <link rel="stylesheet" href="/assets/css/style-{{style}}.css">
   <link rel="stylesheet" href="/socle/signature.css">
 </head>
 <body>
@@ -22,7 +23,7 @@
        serveur : /api/boutique (entreprise/routes/boutique.ts). -->
   <header class="entete">
     <div class="wrap entete__barre">
-      <a class="marque" href="/"><img src="/assets/logo-mini.png" alt="" width="36" height="36"><span>{{nom}}</span></a>
+      <a class="marque" href="/"><img src="/assets/logo-mini.png" alt="" width="40" height="40"><span>{{nom}}</span></a>
       <button class="burger" type="button" aria-expanded="false" aria-controls="menu" aria-label="Menu"><span></span></button>
       <nav class="menu" id="menu">
         <a href="/#services">Services</a>
@@ -36,14 +37,14 @@
   </header>
 
   <main>
-    <section class="wrap bq-tete">
-      <p class="surtitre">Boutique</p>
+    <section class="wrap tete-page bq-tete">
       <h1>Commander en ligne</h1>
       <p>Choisissez vos articles : l’équipe prépare la commande et vous écrit dans un salon Discord privé. Vous payez à la réception.</p>
+      <a class="btn btn--ligne bq-suivi" href="/mes-commandes.html">Mes commandes</a>
       <ul class="bq-garanties">
-        <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/></svg>Rien à payer en ligne</li>
-        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Suivi dans votre salon Discord</li>
-        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z"/><path d="M9 20v-6h6v6"/></svg>Retrait sur place ou livraison</li>
+        <li>Rien à payer en ligne</li>
+        <li>Suivi dans votre salon Discord</li>
+        <li>Retrait sur place ou livraison</li>
       </ul>
       <div class="bq-fermee" id="bq-fermee" role="status" hidden>
         <strong>La boutique est fermée pour le moment.</strong>
@@ -55,10 +56,7 @@
       <div>
         <div class="bq-outils">
           <div class="bq-filtres" role="group" aria-label="Catégories" id="filtres"></div>
-          <div class="bq-recherche">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
-            <input type="search" id="recherche" aria-label="Rechercher un article" placeholder="Rechercher un article">
-          </div>
+          <input class="bq-recherche" type="search" id="recherche" aria-label="Rechercher un article" placeholder="Rechercher un article">
         </div>
         <div class="bq-produits" id="produits" aria-busy="true"><p class="bq-vide">Chargement du catalogue…</p></div>
       </div>
@@ -66,10 +64,7 @@
     </div>
   </main>
 
-  <button type="button" class="bq-barre" id="bq-barre" hidden>
-    <span id="bq-barre-texte"></span>
-    <span class="btn btn--accent btn--petit">Voir le panier</span>
-  </button>
+  <button type="button" class="btn btn--accent bq-barre" id="bq-barre" hidden></button>
 
   <footer class="pied">
     <div class="wrap pied__grille">
@@ -105,6 +100,7 @@
 
   <script src="/socle/socle.js"></script>
   <script src="/assets/js/main.js"></script>
+  <script src="/assets/js/carte-article.js"></script>
   <script src="/assets/js/boutique.js"></script>
 </body>
 </html>

@@ -23,7 +23,7 @@ const PERIODES = {
 const PALETTE_TYPES_CONTRAT = ['#ef7f73', '#a99cf5', '#5fd39a', '#6fb7e8', '#e89a5f', '#d784c4', '#9fb4c7', '#e3cf6f'];
 const formaterMontant = n => `${Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} $`;
 // jour AAAA-MM-JJ (sans heure) affiché tel quel, sans décalage de fuseau
-const jourFr = (iso, options = { day: 'numeric', month: 'short', year: 'numeric' }) => (iso ? new Date(`${iso}T00:00:00Z`).toLocaleDateString('fr-FR', { timeZone: 'UTC', ...options }) : '');
+const jourFr = (iso, options = { day: 'numeric', month: 'short', year: 'numeric' }) => (iso ? socle.premier(new Date(`${iso}T00:00:00Z`).toLocaleDateString('fr-FR', { timeZone: 'UTC', ...options })) : '');
 const jourCourt = iso => jourFr(iso, { day: 'numeric', month: 'short' });
 const typesPour = partie => TYPES_CONTRAT.filter(t => t.partie === partie);
 const pluriel = (n, un, plusieurs) => `${n} ${n > 1 ? plusieurs : un}`;
@@ -248,7 +248,7 @@ function sectionFacturation(c) {
 function sectionBeneficiaires(c) {
   if (c.partie !== 'client') return '';
   const n = c.beneficiaires.length;
-  const maj = c.beneficiairesMajLe ? `Liste mise à jour le ${new Date(c.beneficiairesMajLe).toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'long' })}.` : '';
+  const maj = c.beneficiairesMajLe ? `Liste mise à jour le ${socle.premier(new Date(c.beneficiairesMajLe).toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'long' }))}.` : '';
   return `<section class="tiroir-section" aria-labelledby="titre-beneficiaires-contrat">
     <h3 id="titre-beneficiaires-contrat">Bénéficiaires <span class="tiroir-compte">${n}</span></h3>
     ${n ? `<ul class="contrat-personnes">${c.beneficiaires.map(b => `<li><span>${echapper(b.nom)}</span>${b.idUnique ? `<small>ID ${echapper(b.idUnique)}</small>` : ''}</li>`).join('')}</ul><p class="champ-aide">${maj} Le client remplit lui-même cette liste avec son lien d’accès.</p>`

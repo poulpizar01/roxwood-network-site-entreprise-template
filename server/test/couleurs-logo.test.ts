@@ -1,0 +1,21 @@
+// ENTREPRISE — couleurs du logo (couleurs-logo.ts) : ce que l'écran de paramétrage propose.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { couleursLogo } from '../src/entreprise/couleurs-logo.js';
+
+const image = (...zones: [string, number, number?][]) => Uint8Array.from(zones.flatMap(([hex, n, a = 255]) => Array.from({ length: n }, () => [...[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)), a]).flat()));
+
+test('logo à deux couleurs : reprises telles quelles, blanc, gris et transparent ignorés', () => {
+  const r = couleursLogo(image(['#ffffff', 900], ['#808080', 500], ['#00ff00', 900, 0], ['#0b1f3a', 300], ['#f97316', 90]));
+  assert.deepEqual(r, { couleurs: ['#0b1f3a', '#f97316'], principale: r.principale, secondaire: r.secondaire });
+  assert.deepEqual([r.principale, r.secondaire].sort(), ['#0b1f3a', '#f97316']);
+});
+test('logo d’une couleur : liseré et nuance voisine ne font pas une secondaire', () => {
+  assert.deepEqual(couleursLogo(image(['#2563eb', 500], ['#2f6af0', 60], ['#dc2626', 8])), { couleurs: ['#2563eb'], principale: '#2563eb', secondaire: '' });
+});
+test('logo noir, blanc ou gris, ou vide : rien à reprendre', () => {
+  for (const p of [image(['#000000', 50], ['#ffffff', 50], ['#7c7f86', 50]), new Uint8Array()]) assert.deepEqual(couleursLogo(p), { couleurs: [], principale: '', secondaire: '' });
+});
+test('logo très coloré : cinq couleurs au plus', () => {
+  assert.equal(couleursLogo(image(['#ff0000', 90], ['#00ff00', 80], ['#0000ff', 70], ['#ffff00', 60], ['#ff00ff', 50], ['#00ffff', 40], ['#7c2d12', 30])).couleurs.length, 5);
+});

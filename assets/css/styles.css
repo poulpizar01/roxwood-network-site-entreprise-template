@@ -1,202 +1,204 @@
-/* VITRINE (personnalisable) — styles de la page d'accueil et des pages publiques (404, confidentialité).
-   Toutes les couleurs et polices viennent de theme.css. Point de départ : à transformer librement. */
+/* VITRINE — base commune des pages publiques. L'apparence du site (couleurs neutres, police, formes, mise en page de l'accueil) vient de
+   la feuille du style choisi dans site.json (style-enseigne.css, style-comptoir.css, style-nuit.css), chargée après celle-ci : ici, ce
+   que les trois partagent. Aucune couleur ni police en dur : variables de theme.css, complétées ci-dessous, redéfinies par chaque style. */
+:root{
+  --marge:clamp(18px,2.4vw,36px);   /* bord de page */
+  --largeur:1320px;                 /* largeur du contenu */
+  --rayon-btn:var(--radius);        /* boutons, petites cases */
+  --rayon-champ:var(--rayon-btn);   /* champs, et la liste ou le calendrier qu'ils ouvrent */
+  --erreur:var(--etat-erreur);--ink2:var(--texte-discret);--accent-dark:var(--accent-texte);
+  --champ:var(--ink2);              /* contour d'un champ : 3:1 au moins sur son fond */
+  --voile:rgba(9,12,20,.62);        /* derrière une fenêtre */
+  /* posées par une zone de couleur, jamais ici : --btn-fond et --btn-texte (bouton plein), --anneau (contour du focus) */
+}
 *,*::before,*::after{box-sizing:border-box}
-html{scrollbar-gutter:stable;scroll-behavior:smooth;-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.6;overflow-x:hidden}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--body);overflow-x:hidden;-webkit-font-smoothing:antialiased}
+@supports (overflow:clip){body{overflow-x:clip}}   /* hidden empêcherait l'en-tête et le panier de rester collés */
 img{max-width:100%;height:auto;display:block}
 a{color:inherit}
-h1,h2,h3{font-family:var(--display);line-height:1.1;margin:0 0 .5em}
-.wrap{max-width:var(--wrap);margin:0 auto;padding:0 24px}
+button{font-family:inherit}
+h1,h2,h3,h4,p,ul,ol,dl,dd,figure{margin:0;padding:0}
+ul,ol{list-style:none}
+h1,h2,h3,h4{font-family:var(--display);line-height:1.1;text-wrap:balance}
+.wrap{width:calc(100% - var(--marge)*2);max-width:var(--largeur);margin-inline:auto}
+:focus-visible{outline:2.5px solid var(--anneau,var(--ink));outline-offset:3px}
+[tabindex="-1"]:focus{outline:0}
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 
-/* ---------- boutons ---------- */
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 20px;border-radius:999px;border:1px solid transparent;font:600 15px/1.2 var(--body);text-decoration:none;cursor:pointer;transition:background .2s,border-color .2s,color .2s}
-.btn--accent{background:var(--accent);color:var(--on-accent)}
-.btn--accent:hover{background:var(--accent-dark)}
-.btn--ligne{border-color:var(--line);color:var(--ink)}
-.btn--ligne:hover{border-color:var(--accent);color:var(--accent)}
-.btn--grand{min-height:52px;padding:0 28px;font-size:17px}
-
-.surtitre{margin:0 0 12px;font-family:var(--mono);font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--accent-dark)}
+/* ---------- boutons, liens, flèches ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;max-width:100%;min-height:50px;padding:0 22px;border:0;border-radius:var(--rayon-btn);background:none;color:inherit;font:600 16px/1.2 var(--body);text-align:center;text-decoration:none;cursor:pointer;transition:background .2s,color .2s,filter .2s}
+.btn--accent{background:var(--btn-fond,var(--seconde));color:var(--btn-texte,var(--on-seconde));box-shadow:inset 0 0 0 1.5px var(--trait-seconde)}   /* contour : seulement si la couleur se perd dans le fond */
+.btn--ligne{box-shadow:inset 0 0 0 1.5px currentColor}
+.btn:not([disabled]):hover{filter:brightness(.92)}
+.btn[disabled]{opacity:.5;cursor:default}
+.btn--petit{min-height:44px;padding:0 16px}
+.btn--danger{background:var(--danger-fond);color:var(--danger-texte);box-shadow:inset 0 0 0 2px var(--danger-trait)}
+.lien{padding:4px 0;border:0;background:none;color:inherit;font:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+/* flèche dessinée (un caractère « → » se pose trop bas : docs/design.md) */
+svg.fleche{flex:none;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;transition:transform .3s cubic-bezier(.2,.8,.2,1)}
 
 /* ---------- en-tête et menu ---------- */
-.entete{position:sticky;top:0;z-index:20;background:var(--bg-voile);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
-.entete__barre{display:flex;align-items:center;gap:24px;min-height:68px}
-.marque{display:flex;align-items:center;gap:10px;font-family:var(--display);font-weight:700;font-size:18px;text-decoration:none;margin-right:auto;min-width:0}
-.marque span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.entete__barre{display:flex;align-items:center;justify-content:space-between;gap:24px}
+.marque{display:flex;align-items:center;gap:12px;min-width:0;font-weight:600;line-height:1.15;text-decoration:none}
+.marque img{flex:none;width:40px;height:40px;object-fit:contain}
+.marque span{overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .menu{display:flex;align-items:center;gap:22px}
-.menu a:not(.btn){text-decoration:none;color:var(--ink2);font-weight:500}
-.menu a:not(.btn):hover{color:var(--ink)}
-.burger{display:none;width:44px;height:44px;border:1px solid var(--line);border-radius:10px;background:none;cursor:pointer;position:relative}
-.burger span,.burger span::before,.burger span::after{position:absolute;left:12px;width:18px;height:2px;background:var(--ink);content:"";transition:transform .2s}
-.burger span{top:21px}.burger span::before{left:0;top:-6px}.burger span::after{left:0;top:6px}
-.burger[aria-expanded="true"] span{background:transparent}
-.burger[aria-expanded="true"] span::before{transform:translateY(6px) rotate(45deg)}
-.burger[aria-expanded="true"] span::after{transform:translateY(-6px) rotate(-45deg)}
+.menu a{white-space:nowrap}
+.menu a:not(.btn){text-decoration:none}
+.menu a:not(.btn):hover,.menu a[aria-current]{text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:1.5px}
+.menu .btn{min-height:44px;padding:0 18px}
+.burger{display:none;flex:none;position:relative;width:44px;height:44px;border:0;background:none;color:inherit;cursor:pointer}
+.burger span,.burger span::before{position:absolute;left:11px;width:22px;height:2px;background:currentColor;content:"";transition:transform .2s,top .2s}
+.burger span{top:17px}.burger span::before{left:0;top:9px}
+.burger[aria-expanded="true"] span{top:21px;transform:rotate(45deg)}
+.burger[aria-expanded="true"] span::before{top:0;transform:rotate(-90deg)}
 /* menu burger tant que le nom de l'entreprise, les liens et les deux boutons ne tiennent pas sur une ligne */
-@media (max-width:1080px){
+@media (max-width:1120px){
   .burger{display:block}
-  .menu{position:absolute;top:100%;left:0;right:0;flex-direction:column;align-items:stretch;gap:0;padding:8px 24px 20px;background:var(--bg2);border-bottom:1px solid var(--line);box-shadow:var(--shadow);display:none}
-  .menu.is-open{display:flex;max-height:calc(100vh - 76px);max-height:calc(100svh - 76px);overflow-y:auto}
-  .menu a:not(.btn){padding:12px 0;border-bottom:1px solid var(--line)}
-  .menu .btn{margin-top:14px}
+  .entete .menu{display:none;position:absolute;z-index:20;top:100%;left:0;right:0;flex-direction:column;align-items:stretch;gap:0;padding:12px var(--marge) 24px;background:var(--bg2);color:var(--ink);border-radius:0 0 var(--radius) var(--radius);box-shadow:0 24px 40px -16px rgba(9,12,20,.5)}
+  .entete .menu.is-open{display:flex;max-height:calc(100vh - 76px);max-height:calc(100svh - 76px);overflow-y:auto}
+  .entete .menu a:not(.btn){padding:14px 0;font-size:19px;border-bottom:1px solid var(--line)}
+  .entete .menu .btn{margin-top:12px;min-height:48px;flex:none}
 }
+/* juste au-dessus du seuil : liens et boutons se resserrent plutôt que de couper le nom */
+@media (min-width:1121px) and (max-width:1300px){.menu{gap:14px}.menu .btn{padding:0 13px}}
 
-/* ---------- hero ---------- */
-.hero{padding:88px 0 72px}
-.hero__grille{display:grid;grid-template-columns:1.3fr .7fr;gap:48px;align-items:center}
-.hero__titre{font-size:clamp(42px,7vw,84px);font-weight:800;letter-spacing:-.02em;overflow-wrap:anywhere}
-.hero__slogan{font-size:clamp(20px,2.4vw,26px);color:var(--accent);font-weight:600;margin:0 0 16px}
-.hero__texte{color:var(--ink2);max-width:58ch;margin:0 0 28px}
-.hero__actions{display:flex;flex-wrap:wrap;gap:12px}
-.hero__logo{justify-self:center;width:100%;max-width:360px;filter:drop-shadow(0 20px 40px rgba(0,0,0,.18))}
-@media (max-width:900px){.hero{padding:56px 0}.hero__grille{grid-template-columns:1fr}.hero__logo{max-width:220px;order:-1}}
+/* ---------- accueil : ce que chaque style place à sa façon ---------- */
+.hero__titre{overflow-wrap:anywhere}
+.hero__actions,.boutons,.avis__pied{display:flex;flex-wrap:wrap;gap:12px}
+.hero--sans-photo .hero__photo{display:none}
+.services__cadre:empty,.contact__fond:empty{display:none}
+.section__tete{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:20px}
+.carte--service,.vitre{position:relative}
+.carte--service .btn::after{content:"";position:absolute;inset:0;z-index:2}   /* toute la carte ouvre la fiche ; un seul bouton au clavier */
+.carte--service .btn:focus-visible{outline:0}
+/* jamais de filtre ni de transformation sur ce bouton : il deviendrait le cadre de son ::after, qui ne couvrirait plus la carte ; la souris en
+   sortirait et y rentrerait sans fin (clignotement) */
+.carte--service .btn:not([disabled]):hover{filter:none}
+.carte--service .btn:focus-visible::after{outline:3px solid var(--anneau,currentColor);outline-offset:-3px;border-radius:var(--radius)}
+.carte--service h3,.poste strong,.porte,.primes__palier em{overflow-wrap:break-word;min-width:0}
+.carte--service:hover .fleche,.poste .btn:hover .fleche,.porte:hover .fleche{transform:translateX(5px)}
+.etiquettes{display:flex;flex-wrap:wrap;gap:4px 14px}
+.etiquette{--etiquette:var(--accent);display:inline-flex;align-items:center;gap:7px;font-size:15px}
+.etiquette::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--etiquette);box-shadow:0 0 0 1px var(--anneau-point,rgba(20,22,26,.35))}   /* le contour garde visible un point de la couleur du fond */
+.primes__palier em{font-style:normal;font-weight:600}
+.trous{display:grid;grid-template-columns:repeat(20,minmax(0,1fr));gap:6px;width:100%;max-width:400px}
+.trous i{aspect-ratio:1;border-radius:50%;border:1.5px solid currentColor}
+.trous .p{background:currentColor}
+.porte{display:flex;align-items:center;justify-content:space-between;gap:20px;width:100%;border:0;background:none;color:inherit;font:inherit;text-align:left;text-decoration:none;cursor:pointer}
 
-/* ---------- sections ---------- */
-.section{padding:80px 0;border-top:1px solid var(--line)}
-.section--alt{background:var(--bg3)}
-.section__titre{font-size:clamp(30px,4vw,44px)}
-.cartes{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:20px;margin-top:32px}
-.carte{background:var(--bg2);border:1px solid var(--line);border-radius:var(--radius);padding:26px;box-shadow:var(--shadow)}
-.carte h3{font-size:21px}
-.carte p{margin:0;color:var(--ink2)}
-.colonnes{display:grid;grid-template-columns:.8fr 1.2fr;gap:48px}
-.section>.wrap>:last-child{margin-bottom:0}
-/* « Qui sommes-nous » : le texte, puis les repères (téléphone, adresse, horaires) lisibles d'un coup d'œil */
-.qui{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px 56px;align-items:start}
-.faits{display:grid;gap:12px;margin:0;padding:22px 24px;background:var(--bg2);border:1px solid var(--line);border-radius:var(--radius)}
-.faits div{display:flex;justify-content:space-between;gap:16px;padding-bottom:12px;border-bottom:1px solid var(--line)}
-.faits div:last-child{padding-bottom:0;border-bottom:0}
-.faits dt{color:var(--ink2)}.faits dd{margin:0;font-weight:600;text-align:right}
-.texte p{margin:0 0 16px;color:var(--ink2)}
-.contact{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px 32px;align-items:center}
-.contact p{margin:0;color:var(--ink2);max-width:52ch}
-.contact__actions{display:flex;gap:12px;flex-wrap:wrap}
-[hidden]{display:none!important}
-@media (max-width:800px){.section{padding:56px 0}.colonnes{grid-template-columns:1fr;gap:12px}.qui,.contact{grid-template-columns:1fr}}
+/* ---------- avis (index.html, avis.html, assets/js/avis.js) ---------- */
+.avis-carte{display:flex;flex-direction:column;gap:18px;min-width:0}
+.avis-carte__texte{overflow-wrap:anywhere}
+.avis-carte__label{font-weight:600}
+.avis-carte__auteur{font-weight:600;overflow-wrap:anywhere}
+.avis-carte__auteur span{display:block;font-weight:400;font-size:15px;color:var(--ink2)}
+.etoiles{display:flex;gap:3px}
+.etoiles svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linejoin:round}
+.etoiles .est-pleine{fill:currentColor}
+.avis-vide{color:var(--ink2)}
+.avis-page{min-height:220px}   /* une rangée réservée : le bouton « Donner votre avis » ne descend pas quand les avis arrivent */
+.pagination{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:14px 24px;margin-top:36px}
+.donner{display:grid;justify-items:start;gap:14px;margin-top:64px;padding:28px;border-radius:var(--radius);background:var(--bg3)}
 
 /* ---------- pied de page ---------- */
-.pied{border-top:1px solid var(--line);padding:28px 0 12px;color:var(--ink2);font-size:15px}
-.pied__grille{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-between;align-items:baseline}
-/* séparateurs posés en CSS : un lien masqué (module éteint) ne laisse pas de « · » orphelin */
-.pied__ligne{display:flex;flex-wrap:wrap;align-items:baseline;row-gap:4px}
-.pied__ligne>:not([hidden])~:not([hidden])::before{content:"·";display:inline-block;margin:0 .6em}
-/* étroit : un « · » finirait en tête de ligne, l'écart suffit */
-@media (max-width:600px){.pied__ligne{column-gap:18px}.pied__ligne>:not([hidden])~:not([hidden])::before{display:none}}
-.pied p{margin:0}
-.pied a{display:inline-block;padding-block:4px;text-decoration:underline;text-underline-offset:3px}
+.signature{--accent:var(--accent-dark)}
+.pied__grille{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px 40px;padding:32px 0 20px}
+.pied__ligne{display:flex;flex-wrap:wrap;gap:6px 24px}
+.pied__ligne strong{flex-basis:100%}
+.pied a{padding:4px 0;text-decoration:underline;text-underline-offset:3px}
 
-/* ---------- pages de texte (confidentialité, 404) ---------- */
-.page-texte{max-width:760px;margin:0 auto;padding:64px 24px 80px}
-.page-texte h1{font-size:clamp(36px,7vw,60px);margin-top:24px}
-.page-texte h2{margin:40px 0 12px;font-family:var(--mono);font-size:14px;letter-spacing:.16em;text-transform:uppercase;color:var(--accent)}
-.page-texte p,.page-texte li{color:var(--ink2)}
-.page-texte b{color:var(--ink);font-weight:600}
-.page-texte a{color:var(--accent)}
-.page-vide{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:24px}
-.page-vide h1{font-size:clamp(80px,20vw,180px);color:var(--accent);margin:0}
+/* ---------- autres pages : titre, texte suivi (confidentialité), page introuvable ---------- */
+.tete-page{padding:clamp(40px,6vw,96px) 0 28px}
+.tete-page h1{overflow-wrap:break-word}
+.tete-page p{max-width:60ch;margin-top:20px;font-size:18px}
+.page{padding-bottom:96px}
+.page--etroite{max-width:980px}
+.page-texte{max-width:720px;padding-bottom:96px}
+.page-texte h2{margin:44px 0 12px;font-size:27px;line-height:1.2}
+.page-texte p{margin-bottom:14px}
+.page-texte li{position:relative;margin-bottom:8px;padding-left:20px}
+.page-texte li::before{content:"";position:absolute;left:0;top:.68em;width:8px;height:2px;background:currentColor}
+.page-vide{min-height:66vh;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:16px;padding-block:40px}
+.page-vide__code{font:800 clamp(120px,26vw,340px)/.8 var(--display);letter-spacing:-.05em}
 
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
-
-/* flèche dessinée, centrée sur son texte (un caractère « ← » se pose trop bas : docs/design.md) */
-svg.fleche{width:1.1em;height:1.1em;vertical-align:-.2em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-
-/* ---------- services et postes ouverts (assets/js/vitrine.js) ---------- */
-.cartes--services{grid-template-columns:repeat(auto-fill,minmax(260px,360px))}  /* une seule carte ne s'étire pas sur toute la largeur */
-.carte--service{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:0 0 26px;overflow:hidden}
-.carte--service>:not(.carte__photo){margin:0 26px}
-.carte--service>h3:not(.carte__photo){margin-top:20px;margin-bottom:0}
-.carte--service .btn{margin-top:6px}
-.carte__photo{width:100%;aspect-ratio:16/9;object-fit:cover;background:var(--bg3)}
-.etiquettes{display:flex;flex-wrap:wrap;gap:6px}
-.etiquette{--etiquette:var(--accent);display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border:1px solid var(--line);border-radius:999px;font-size:13px;color:var(--ink2)}
-.etiquette::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--etiquette)}
-.fiche-service{width:min(560px,calc(100% - 32px));max-height:calc(100dvh - 32px);padding:0;border:1px solid var(--line);border-radius:var(--radius);background:var(--bg2);color:var(--ink);box-shadow:var(--shadow);overflow:auto}
-.fiche-service::backdrop{background:rgba(0,0,0,.5)}
-.fiche-service__photo{width:100%;aspect-ratio:16/9;object-fit:cover}
-.fiche-service__corps{display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:24px 26px 26px}
-.fiche-service__corps h3,.fiche-service__corps p{margin:0}
-.fiche-service__corps p{color:var(--ink2)}
-.fiche-service__inclus{margin:0;padding-left:20px;color:var(--ink2)}
-.postes{list-style:none;margin:32px 0 0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;max-width:560px}
-.poste{display:flex;flex-wrap:wrap;overflow-wrap:anywhere;justify-content:space-between;gap:16px;padding:14px 18px;background:var(--bg2);border:1px solid var(--line);border-radius:var(--radius)}
-.poste__places{margin-left:auto;color:var(--ink2);white-space:nowrap}
-.poste{align-items:center}
-.primes{margin-top:28px;max-width:960px;padding:20px;background:var(--bg2);border:1px solid var(--line);border-radius:var(--radius)}
-.primes h3{margin:0 0 4px}.primes__intro,.primes__note{margin:0;color:var(--ink2);font-size:.9rem}.primes__note{margin-top:12px}
-.primes__paliers{list-style:none;margin:16px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
-.primes__palier{display:flex;flex-direction:column;gap:2px;padding:12px 14px;background:var(--bg);border:1px solid var(--line);border-radius:var(--radius)}
-.primes__palier strong{font-size:1.4rem;line-height:1.1}.primes__palier span,.primes__palier small{color:var(--ink2);font-size:.85rem}
-.primes__palier b{margin-top:6px;color:var(--accent);font-size:1.15rem;white-space:nowrap}
-
-/* ---------- avis (module « avis » : index.html, avis.html, assets/js/avis.js) ---------- */
-.avis,.avis-page{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:20px;margin-top:32px}
-.avis-carte{display:flex;flex-direction:column;gap:10px;padding:24px;background:var(--bg2);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
-.avis-carte--epingle{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent),var(--shadow)}
-.avis-carte__label{margin:0;font:600 12px/1.4 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
-.etoiles{display:flex;gap:3px}
-.etoiles svg{width:18px;height:18px}
-.etoiles .est-pleine{fill:var(--accent)}
-.etoiles .est-vide{fill:var(--line)}
-.avis-carte__texte{flex:1;margin:0;color:var(--ink);overflow-wrap:anywhere}
-.avis-carte__auteur{margin:0;font-weight:600;overflow-wrap:anywhere}
-.avis-carte__auteur span{display:block;font-weight:400;font-size:14px;color:var(--ink2)}
-.avis__pied{display:flex;flex-wrap:wrap;gap:12px;margin:32px 0 0}
-.avis-vide,.avis-compte,.avis-etat{color:var(--ink2)}
-.avis-compte{margin:0;min-height:1.6em}
-.avis-page{min-height:220px;align-content:start}   /* une rangée réservée : le bouton « Donner votre avis » ne descend pas quand les avis arrivent */
-.pagination{display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin-top:32px}
-.pagination .btn[disabled]{opacity:.45;cursor:default}
-.avis-depot{max-width:560px;margin-top:24px}
-.champ{display:flex;flex-direction:column;gap:6px;margin:0 0 18px;padding:0;border:0;min-width:0}
-.champ label,.champ legend{padding:0;font-weight:600;font-size:15px}
-.champ small{font-weight:400;color:var(--ink2)}
-.champ input:not([type=radio]):not([type=checkbox]),.champ select,.champ textarea{width:100%;min-height:44px;padding:11px 14px;font:inherit;color:var(--ink);background:var(--bg2);border:1px solid var(--ink2);border-radius:var(--radius)}
+/* ---------- champs ---------- */
+.champ{display:flex;flex-direction:column;gap:6px;margin:0 0 20px;padding:0;border:0;min-width:0}
+.champ label,.champ legend{padding:0;font-weight:600}
+.champ legend{margin-bottom:6px}
+.champ small{font-weight:400;font-size:15px;color:var(--ink2)}
+.champ input:not([type=radio]):not([type=checkbox]),.champ select,.champ textarea{width:100%;min-height:48px;padding:11px 14px;font:16px/1.4 var(--body);color:var(--ink);background:var(--bg2);border:1.5px solid var(--champ);border-radius:var(--rayon-champ)}
 .champ textarea{resize:vertical}
-.champ input:focus-visible,.champ select:focus-visible,.champ textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.champ-aide{margin:0;font-size:14px;color:var(--ink2)}
+.champ input::file-selector-button{margin:0 12px 0 0;padding:2px 12px;border:0;border-radius:var(--radius-sm,0);background:var(--bg3);color:inherit;font:inherit;font-weight:600;cursor:pointer}
+::placeholder{color:var(--ink2);opacity:1}
+.champ input:focus-visible,.champ select:focus-visible,.champ textarea:focus-visible{outline-offset:2px}
+.champ-aide{font-size:15px;color:var(--ink2)}
+.champ-erreur{font-size:15px;color:var(--erreur)}
+.champ .champ-invalide:not([type=radio]):not([type=checkbox]){border-color:var(--erreur)}
+.avis-etat[role=alert]{padding:12px 16px;border:2px solid var(--erreur);border-radius:var(--rayon-btn);font-weight:600}
 .seulement-en-jeu{display:none}
 html.en-jeu .seulement-en-jeu{display:block}
-html.en-jeu [data-hors-jeu]{display:none!important}
-/* navigateur du jeu : ce qui coûte au GPU est coupé (docs/folkos.md) */
-html.en-jeu .entete{backdrop-filter:none;background:var(--bg)}
-.lien{padding:0;border:0;background:none;color:var(--accent-dark);font:inherit;text-decoration:underline;cursor:pointer}
+html.en-jeu .entete{backdrop-filter:none}   /* navigateur du jeu : ce qui coûte au GPU est coupé (docs/folkos.md) */
 
-/* fenêtre de dépôt d'un avis (assets/js/avis-depot.js) : note en étoiles = boutons radio, donc flèches du clavier */
-.fenetre-avis,.fenetre-demande{width:min(520px,calc(100% - 32px))}
-/* fenêtre de dépôt en trois parties (comme .fenetre de boutique.css) : seul le corps défile, le titre, la croix et le bouton d'envoi restent en vue */
-.fenetre-depot{overflow:hidden}
-.fenetre-depot[open]{display:flex;flex-direction:column}
+/* ---------- fenêtres : seul le corps défile ; le titre, la croix et les boutons restent en vue ---------- */
+.fiche-service,.fenetre{width:min(600px,calc(100% - 24px));max-height:min(860px,calc(100% - 24px));padding:0;border:0;border-radius:var(--radius);background:var(--bg2);color:var(--ink);overflow:hidden}
+.fiche-service[open],.fenetre[open]{display:flex;flex-direction:column;animation:ouvre .22s cubic-bezier(.2,.8,.2,1)}
+@keyframes ouvre{from{opacity:0;transform:translateY(14px)}}
+.fiche-service::backdrop,.fenetre::backdrop{background:var(--voile,rgba(9,12,20,.62))}   /* avant Chrome 122, ::backdrop n'hérite pas des variables */
 .fenetre-depot__etape{display:flex;flex-direction:column;flex:1;min-height:0}
-.fenetre-depot__tete{display:flex;align-items:center;gap:12px;padding:12px 12px 12px 26px;border-bottom:1px solid var(--line)}
-.fenetre-depot__tete h3{flex:1;margin:0;font-size:22px}
-.fenetre-depot__fermer{flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border:0;border-radius:999px;background:none;color:var(--ink);cursor:pointer}
-.fenetre-depot__fermer:hover{background:var(--bg3)}
-.fenetre-depot__fermer:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.fenetre-depot__fermer svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
-.fenetre-depot__corps{flex:1;min-height:0;overflow:auto;padding:20px 26px}
-.fenetre-depot__corps p{margin:0}
-.fenetre-depot__pied{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;padding:14px 26px;border-top:1px solid var(--line)}
-@media (max-width:520px){.fenetre-depot__pied .btn{flex:1 1 150px}}
-.avis-bloc,.avis-form{display:flex;flex-direction:column;gap:14px;align-items:flex-start;width:100%}
-.avis-bloc p,.avis-form .champ,.avis-form .avis-etat{margin:0}
+.fenetre-depot__tete,.fenetre__tete,.fiche__tete{flex:none;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 18px 10px 28px}
+.fenetre-depot__tete h3,.fenetre__tete h2,.fiche__tete h2{flex:1;min-width:0;font-size:27px;line-height:1.15;overflow-wrap:break-word}
+.fenetre-depot__fermer,.fermer{flex:none;display:grid;place-items:center;width:44px;height:44px;border:0;background:none;color:inherit;cursor:pointer}
+.fenetre-depot__fermer svg,.fermer svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.fenetre-depot__corps,.fenetre__corps,.fiche__corps{flex:1;min-height:0;overflow:auto;padding:18px 28px 24px}
+.fenetre-depot__pied,.fenetre__pied,.fiche__pied{flex:none;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;padding:16px 28px;border-top:1px solid var(--line)}
+.avis-bloc,.avis-form{display:flex;flex-direction:column;gap:18px;align-items:flex-start;width:100%}
 .avis-form .champ{width:100%;margin-bottom:0}
-/* étape « connexion Discord » des fenêtres de dépôt (classe posée par chaque *-depot.js) : centrée, une icône, le bouton pleine largeur */
-.avis-bloc--connexion{position:relative;align-items:center;text-align:center;gap:12px;padding:36px 32px 12px}
-.avis-bloc--connexion::before{content:"";width:64px;height:64px;margin-bottom:6px;border-radius:50%;background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--line)}
-.avis-bloc--connexion::after{content:"";position:absolute;width:30px;height:30px;top:53px;left:50%;margin-left:-15px;background:var(--accent);-webkit-mask:url(/assets/img/discord.svg) center/contain no-repeat;mask:url(/assets/img/discord.svg) center/contain no-repeat}
-.avis-bloc--connexion p:first-child{max-width:36ch;color:var(--ink);font-size:17px;line-height:1.45}
-.avis-bloc--connexion .champ-aide{max-width:40ch;font-size:13px}
-.avis-bloc--connexion+.fenetre-depot__pied{border-top:0;padding:12px 32px 32px}
-.avis-bloc--connexion+.fenetre-depot__pied .btn{flex:1 1 100%;min-height:52px;font-size:16px}
-/* message annoncé au lecteur d'écran (reçoit le focus par script) : pas de cadre autour du texte */
-.fenetre-depot__corps p[tabindex="-1"]{outline:0}
+/* étape « connexion Discord » : centrée, une icône au-dessus du texte */
+.avis-bloc--connexion{align-items:center;text-align:center;padding-block:36px}
+.avis-bloc--connexion::before{content:"";width:44px;height:44px;background:currentColor;-webkit-mask:url(/assets/img/discord.svg) center/contain no-repeat;mask:url(/assets/img/discord.svg) center/contain no-repeat}
+.avis-bloc--connexion p{max-width:48ch}
+/* note en étoiles : boutons radio, donc flèches du clavier */
 .avis-note__etoiles{display:flex;gap:2px}
 .avis-note__etoiles label{position:relative;display:block;cursor:pointer}
 .avis-note__etoiles input{position:absolute;inset:0;margin:0;opacity:0;cursor:pointer}
-.avis-note__etoile{display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:var(--radius)}
-.avis-note__etoile svg{width:30px;height:30px;fill:var(--line);stroke:var(--ink2);stroke-width:1}
-.avis-note__etoiles label.est-pleine svg{fill:var(--accent);stroke:var(--accent)}
-.avis-note__etoiles input:focus-visible+.avis-note__etoile{outline:2px solid var(--accent);outline-offset:1px}
-.sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
-.champ-erreur{margin:0;font-size:14px;color:var(--erreur,#b42318)}
-.champ input.champ-invalide{border-color:var(--erreur,#b42318)}
+.avis-note__etoile{display:grid;place-items:center;width:44px;height:44px}
+.avis-note__etoile svg{width:32px;height:32px;fill:none;stroke:currentColor;stroke-width:1.2}
+.avis-note__etoiles .est-pleine svg{fill:currentColor}
+.avis-note__etoiles input:focus-visible+.avis-note__etoile{outline:2.5px solid var(--ink);outline-offset:-2px}
+
+/* fiche d'un service (assets/js/vitrine.js) : le visuel, le titre, le texte, les boutons ; chaque style les place. Une photo n'a jamais de
+   fond derrière elle et passe de 2 px sous le bord de la fenêtre, seule à découper : à une échelle d'écran non entière, tout le reste
+   ferait un liseré */
+.fiche[open]{display:grid;opacity:.999}
+.fiche__visuel{position:relative;display:grid;place-items:center;opacity:.999}
+.fiche__visuel img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.fiche__visuel--logo{background:var(--accent)}
+.fiche__visuel--logo img{margin:auto;width:min(46%,240px);height:80%;object-fit:contain}
+.fiche__texte{font-size:18px}
+.fiche__corps h3{margin-bottom:4px;font-size:17px}
+.fiche__corps .etiquettes{margin-bottom:10px;font-weight:600}
+.fiche__inclus li{position:relative;padding:10px 0 10px 28px;border-top:1px solid var(--line)}
+.fiche__inclus li::before{content:"";position:absolute;left:3px;top:17px;width:12px;height:7px;border:solid currentColor;border-width:0 0 2.5px 2.5px;transform:rotate(-45deg)}
+.fiche__pied{justify-content:flex-start}
+
+@media (max-width:640px){
+  .fenetre-depot__tete,.fenetre__tete,.fiche__tete{padding:14px 10px 8px 20px}
+  .fenetre-depot__tete h3,.fenetre__tete h2,.fiche__tete h2{font-size:24px}
+  .fenetre-depot__corps,.fenetre__corps,.fiche__corps{padding:14px 20px 20px}
+  .fenetre-depot__pied,.fenetre__pied,.fiche__pied{padding:14px 20px}
+  .fenetre-depot__pied .btn,.fenetre__pied .btn,.fiche__pied .btn,.boutons .btn{flex:1 1 auto}
+  .donner{padding:22px 18px}
+}
+
+/* ---------- défilement aux couleurs du site ---------- */
+:root{--def:var(--champ);--def-piste:var(--bg3)}
+::-webkit-scrollbar{width:13px;height:13px}
+::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:var(--def-piste)}
+::-webkit-scrollbar-thumb{background:var(--def);border:3px solid var(--def-piste);border-radius:var(--def-rayon,99px)}
+::-webkit-scrollbar-thumb:hover{background:var(--ink)}
+dialog,dialog *,.panier,.panier *{--def-piste:var(--bg2)}
+@supports not selector(::-webkit-scrollbar){*{scrollbar-color:var(--def) var(--def-piste)}}
+
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation:none!important;transition:none!important}}

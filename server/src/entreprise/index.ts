@@ -1,7 +1,9 @@
 // ENTREPRISE — ce que ce site branche sur le socle (contrat : src/socle/contrat.ts).
 // Tout src/entreprise/ est libre : ajouter des routes (routes/), des modules métier, des tâches planifiées.
+import './style.js';   // d'abord : complète site.json avant tout rendu
 import { Router } from 'express';
 import type { Entreprise } from '../socle/contrat.js';
+import { config } from '../socle/config.js';
 import { prisma } from '../socle/db.js';
 import { actualiserGrades } from '../socle/grades-imposes.js';
 import { chargerReglages, reglage } from '../socle/reglages.js';
@@ -49,6 +51,8 @@ const routesRecrutement = moduleActif('recrutement') ? [(await import('./routes/
 const routesTombola = moduleActif('tombola') ? [(await import('./routes/tombola.js')).tombola] : [];
 const routesStock = moduleActif('stock') ? [(await import('./routes/stock.js')).stock] : [];
 const routesBoutique = moduleActif('boutique') ? [(await import('./routes/boutique.js')).boutique] : [];
+// paramétrage du projet : en développement seulement, l'adresse n'existe pas en ligne
+const routesProjet = config.devLogin ? [(await import('./routes/projet.js')).projet] : [];
 
 export const entreprise: Entreprise = {
   // niveau d'accès de chaque page de gestion/ (sans .html) : 'public', 'connecte', 'valide' ou une permission.
@@ -73,7 +77,7 @@ export const entreprise: Entreprise = {
   pagesPubliquesInactives,
 
   // apparence en premier : elle répond sur les adresses des images de la marque, avant le fichier livré
-  routes: [fermees, apparence, accueilPublic, agenda, rh, contratsTravail, run, compta, contrats, echeanciers, paie, services, accueil, compte, ...routesVitrine, ...routesAvis, ...routesDemandes, ...routesRecrutement, ...routesBoutique, ...routesTombola, ...routesStock],
+  routes: [...routesProjet, fermees, apparence, accueilPublic, agenda, rh, contratsTravail, run, compta, contrats, echeanciers, paie, services, accueil, compte, ...routesVitrine, ...routesAvis, ...routesDemandes, ...routesRecrutement, ...routesBoutique, ...routesTombola, ...routesStock],
 
   // page Paramètres (socle) : liens et réglages de ce site, déclarés dans parametres.ts
   parametres: PARAMETRES,

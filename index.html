@@ -16,27 +16,26 @@
   <meta name="theme-color" content="{{couleur}}">
   <link rel="icon" type="image/png" href="/assets/favicon.png">
   <!-- polices annoncées tout de suite : prêtes au premier affichage, le texte ne se redessine plus en arrivant -->
-  <link rel="preload" href="/assets/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/{{police_style}}.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/theme.css">
   <link rel="stylesheet" href="/assets/css/styles.css">
   <link rel="stylesheet" href="/assets/css/champs-date.css">
   <link rel="stylesheet" href="/assets/css/liste-deroulante.css">
-  <link rel="stylesheet" href="/tombola.css">
+  <link rel="stylesheet" href="/assets/css/style-{{style}}.css">
   <link rel="stylesheet" href="/socle/signature.css">
 </head>
 <body>
-  <!-- VITRINE (personnalisable) : point de départ. Remplacer les textes marqués « Texte à remplacer », ajouter, retirer
-       ou réordonner les sections librement. Garder la signature Roxwood Network en pied de page.
-       Fonds alternés : posés par le serveur sur les sections de classe « section » affichées (alternerFonds, vitrine.ts), jamais écrits ici. -->
+  <!-- VITRINE (personnalisable) : une seule page pour les trois styles (« style » de site.json) ; la feuille assets/css/style-….css du style
+       choisi décide de la mise en page. Remplacer les textes marqués « Texte à remplacer », ajouter ou retirer des sections librement.
+       Garder la signature Roxwood Network en pied de page. Les conteneurs vides (hero-visuel, services-cadre, contact-fond, …-liste) sont
+       remplis par le serveur : images dans accueil-style.ts, sections dans vitrine.ts, avis.ts et tombola.ts. -->
   <header class="entete">
     <div class="wrap entete__barre">
-      <a class="marque" href="/"><img src="/assets/logo-mini.png" alt="" width="36" height="36"><span>{{nom}}</span></a>
+      <a class="marque" href="/"><img src="/assets/logo-mini.png" alt="" width="40" height="40"><span>{{nom}}</span></a>
       <button class="burger" type="button" aria-expanded="false" aria-controls="menu" aria-label="Menu"><span></span></button>
+      <!-- remplacé par le serveur, selon les modules allumés (menuVitrine, routes/accueil-public.ts) -->
       <nav class="menu" id="menu">
-        <a href="#services" data-si-services hidden>Services</a>
         <a href="#entreprise">L'entreprise</a>
-        <a href="/boutique.html" data-si-boutique hidden>Boutique</a>
-        <a href="#avis" data-si-avis hidden>Avis</a>
         <a href="#contact">Contact</a>
         <a class="btn btn--accent" href="/gestion/">Espace employés</a>
       </nav>
@@ -45,55 +44,40 @@
 
   <main>
     <section class="hero">
-      <div class="wrap hero__grille">
-        <div>
-          <p class="surtitre">{{secteur}} · {{serveur}}</p>
-          <h1 class="hero__titre">{{nom}}</h1>
+      <div class="hero__contenu">
+        <!-- le nom remplit la largeur : --l1, --l2, --l3 sont calculés par le serveur (largeurNom, style.ts) -->
+        <h1 class="hero__titre" aria-label="{{nom}}" data-nom="{{nom}}" style="{{largeur_nom}}"><span>{{nom}}</span></h1>
+        <div class="hero__texte">
           <p class="hero__slogan">{{slogan}}</p>
-          <p class="hero__texte">{{description}}</p>
+          <p class="hero__desc">{{description}}</p>
           <div class="hero__actions">
-            <a class="btn btn--accent" href="#contact">Nous contacter</a>
+            <button type="button" class="btn btn--accent" data-ouvrir-demande="devis" data-si-demandes hidden>Demander un devis</button>
+            <a class="btn btn--accent" href="#contact" data-sans-demandes>Nous contacter</a>
             <a class="btn btn--ligne" href="/boutique.html" data-si-boutique hidden>Commander en ligne</a>
-            <a class="btn btn--ligne" href="#services" data-si-services hidden>Nos services</a>
           </div>
         </div>
-        <img class="hero__logo" src="/assets/logo.png" alt="Logo de {{nom}}" width="360" height="360">
       </div>
+      <div class="hero__visuel" id="hero-visuel"></div>
+      <dl class="hero__infos">
+        <div><dt>Adresse</dt><dd>{{adresse}}</dd></div>
+        <div><dt>Ouvert</dt><dd>{{horaires}}</dd></div>
+        <div><dt>Téléphone</dt><dd>{{telephone}}</dd></div>
+      </dl>
     </section>
 
     <!-- Services : lus dans la base (gestion → Vitrine, module « vitrine » de site.json) ; section absente tant qu'il n'y en a aucun
          ou si le module est éteint. Chaque carte ouvre sa fiche (assets/js/vitrine.js). -->
     <section class="section" id="services" data-si-services hidden>
+      <div class="services__cadre" id="services-cadre"></div>
       <div class="wrap">
-        <p class="surtitre">Services</p>
         <h2 class="section__titre">Ce que nous proposons</h2>
         <div class="cartes cartes--services" id="services-liste"></div>
       </div>
     </section>
 
-    <!-- Tombolas tout public (module « tombola ») : écrites par le serveur ; section absente sans tombola à montrer.
-         data-vente : où se vendent les tickets, imprimé sur le grand ticket. -->
-    <section class="section" id="tombolas" data-si-tombolas hidden data-vente="Tickets en vente en jeu, auprès de nos employés.">
-      <div class="wrap">
-        <h2 class="section__titre">Tombolas</h2>
-        <div id="tombolas-liste"></div>
-      </div>
-    </section>
-
-    <!-- Postes ouverts : réglés à la main dans la gestion (Vitrine → Recrutement) ; section absente s'il n'y en a aucun -->
-    <section class="section" id="recrutement" data-si-postes hidden>
-      <div class="wrap">
-        <p class="surtitre">Recrutement</p>
-        <h2 class="section__titre">Postes ouverts</h2>
-        <ul class="postes" id="postes-liste"></ul>
-        <p class="avis__pied" data-si-recrutement hidden><button type="button" class="btn btn--accent" data-ouvrir-candidature="">Candidature spontanée</button></p>
-      </div>
-    </section>
-
     <section class="section" id="entreprise">
       <div class="wrap qui">
-        <div>
-          <p class="surtitre">L'entreprise</p>
+        <div class="qui__texte">
           <h2 class="section__titre">Qui sommes-nous</h2>
           <div class="texte">
           <p>Texte à remplacer : l'histoire de l'entreprise, ses valeurs, ce qui la distingue.</p>
@@ -109,31 +93,52 @@
       </div>
     </section>
 
-    <!-- Avis (module « avis ») : épinglé + 3 derniers, écrits par le serveur dans le HTML ; la section porte aussi le lien pour en déposer un -->
+    <!-- Tombolas tout public (module « tombola ») : écrites par le serveur ; section absente sans tombola à montrer.
+         data-vente : où se vendent les tickets, écrit à côté du billet. -->
+    <section class="section" id="tombolas" data-si-tombolas hidden data-vente="Tickets en vente en jeu, auprès de nos employés.">
+      <div class="wrap">
+        <h2 class="section__titre">Tombolas</h2>
+        <div class="tombolas" id="tombolas-liste"></div>
+      </div>
+    </section>
+
+    <!-- Postes ouverts : réglés à la main dans la gestion (Vitrine → Recrutement) ; section absente s'il n'y en a aucun -->
+    <section class="section" id="recrutement" data-si-postes hidden>
+      <div class="wrap">
+        <div class="section__tete">
+          <h2 class="section__titre">Postes ouverts</h2>
+          <button type="button" class="btn btn--accent" data-ouvrir-candidature="" data-si-recrutement hidden>Candidature spontanée</button>
+        </div>
+        <ul class="postes" id="postes-liste"></ul>
+      </div>
+    </section>
+
+    <!-- Avis (module « avis ») : celui mis en avant et les derniers, écrits par le serveur ; la section porte aussi le bouton pour en déposer un -->
     <section class="section" id="avis" data-si-avis hidden>
       <div class="wrap">
-        <p class="surtitre">Avis</p>
-        <h2 class="section__titre">Ils nous font confiance</h2>
-        <div class="avis" id="avis-liste"></div>
-        <p class="avis__pied">
-          <a class="btn btn--ligne" href="/avis.html">Voir tous les avis</a>
-          <button type="button" class="btn btn--accent" data-ouvrir-avis>Donner votre avis</button>
-        </p>
+        <div class="section__tete">
+          <h2 class="section__titre">Ils nous font confiance</h2>
+          <p class="avis__pied">
+            <button type="button" class="btn btn--accent" data-ouvrir-avis>Donner votre avis</button>
+            <a class="btn btn--ligne" href="/avis.html">Voir tous les avis</a>
+          </p>
+        </div>
+        <div class="avis avis--panneau" id="avis-liste"></div>
       </div>
     </section>
 
     <section class="section" id="contact">
+      <div class="contact__fond" id="contact-fond"></div>
       <div class="wrap contact">
-        <div>
-          <p class="surtitre">Contact</p>
+        <div class="contact__texte">
           <h2 class="section__titre">Nous contacter</h2>
           <p data-si-demandes hidden>Un devis ou une question : écrivez-nous ici après vous être connecté avec Discord. L'équipe vous répond dans un salon Discord ouvert pour vous.</p>
           <p data-sans-demandes>Commandes, rendez-vous, candidatures : tout passe par notre serveur Discord.</p>
         </div>
-        <div class="contact__actions">
-          <button type="button" class="btn btn--accent btn--grand" data-ouvrir-demande="devis" data-si-demandes hidden>Demander un devis</button>
-          <button type="button" class="btn btn--ligne btn--grand" data-ouvrir-demande="contact" data-si-demandes hidden>Nous écrire</button>
-          <a class="btn btn--accent btn--grand" data-lien="discord_entreprise" data-hors-jeu rel="noopener" data-nouvel-onglet hidden>Rejoindre le Discord</a>
+        <div class="portes">
+          <button type="button" class="porte" data-ouvrir-demande="devis" data-si-demandes hidden>Demander un devis<svg class="fleche" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+          <button type="button" class="porte" data-ouvrir-demande="contact" data-si-demandes hidden>Nous écrire<svg class="fleche" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+          <a class="porte" data-lien="discord_entreprise" data-hors-jeu rel="noopener" data-nouvel-onglet hidden>Rejoindre le Discord<svg class="fleche" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
         </div>
       </div>
     </section>

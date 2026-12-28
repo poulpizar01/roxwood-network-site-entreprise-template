@@ -7,6 +7,7 @@ import { tousLesGrades } from '../droits.js';
 import { gradeALaConnexion } from '../grade-connexion.js';
 import { gradesImposes } from '../grades-imposes.js';
 import { arrivee, cheminSur, noncesFolkos } from '../folkos-sso.js';
+import { requeteLocale } from '../http.js';
 import { estRetourVerification, terminerVerification } from './discord-leger.js';
 
 const DISCORD_API = 'https://discord.com/api/v10';
@@ -29,12 +30,6 @@ const CHEMIN_SUR = /^\/(?![/\\])[^\s\\]*$/;
 // elle ne vaut jamais reconfirmation « récente » (webhooks-abonnements.ts)
 const ouvrirSession = (req: Request, compteId: number, connecteLe = Date.now()) => new Promise<void>((ok, ko) =>
   req.session.regenerate(err => { if (err) ko(err); else { req.session.compteId = compteId; req.session.connecteLe = connecteLe; ok(); } }));
-
-// Connexion de dev : seulement pour une requête arrivée directement sur la machine (adresse localhost, sans passer par
-// un proxy). Derrière nginx, le Host est le domaine et nginx ajoute X-Forwarded-For : refusée même si DEV_LOGIN était
-// activé par erreur en production.
-const requeteLocale = (req: Request) =>
-  /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host ?? '') && !req.headers['x-forwarded-for'] && !req.headers['x-forwarded-host'];
 
 auth.get('/auth/discord', async (req, res) => {
   // ?next= : retour après connexion (reconfirmation Discord récente depuis un tiroir, ex. gestion/webhooks.html)

@@ -1,6 +1,8 @@
 /* ==========================================================
    ENTREPRISE — thème du site : variables de la direction artistique, chargées par toutes les pages (vitrine ET gestion) avant
-   leurs propres feuilles. Changer une valeur ici change tout le site.
+   leurs propres feuilles. Ce qui se règle ici : la gestion, les factures en image, les états et les valeurs que la vitrine ne redéfinit pas.
+   La vitrine a ses fonds, ses arrondis et, pour Comptoir et Nuit, sa police en tête de la feuille de son style (assets/css/style-<style>.css,
+   et styles.css pour ce qui est commun) : les changer ici ne les change pas.
    La couleur d'accent vient de site.json (« couleur ») ; ses nuances en sont calculées.
    Personnalisable : renommer, ajouter, retirer des variables est libre, tant que les feuilles qui les lisent suivent.
    ========================================================== */
@@ -24,12 +26,24 @@
   --ink:#16181d;
   --ink2:#5d6068;
   --line:rgba(22,24,29,.12);
-  /* accent (site.json) et ses nuances ; --on-accent : texte posé sur l'accent (à assombrir si l'accent est clair) */
+  /* accent (site.json) et ses nuances ; --on-accent : texte posé sur l'accent, calculé pour rester lisible (entreprise/style.ts) ;
+     --accent-inverse : texte d'un bouton posé sur un aplat de l'accent */
   --accent:{{couleur}};
   /* dérivées calculées par le site (site.ts) : pas de color-mix(), inconnu du navigateur en jeu */
-  --accent-dark:{{couleur_sombre}};
+  --accent-dark:{{accent_lisible}};   /* 30 % plus sombre, davantage si elle ne se lit pas comme texte sur les fonds de la gestion */
+  --ticket-tiree:{{couleur_sombre}};   /* souche d'un ticket tiré (tombola.css) : un aplat sous --on-accent, pas un texte */
   --accent-soft:rgba({{couleur_rvb}},.12);
-  --on-accent:#fff;
+  --on-accent:{{sur_accent}};
+  --accent-inverse:{{inverse_accent}};
+  /* palette de la vitrine, calculée d'après les trois couleurs de site.json et le style (entreprise/style.ts, palette) ; la gestion n'en lit rien.
+     Secondaire : boutons, tickets, primes (la principale si elle est vide) ; --bouton-accent : bouton posé sur un aplat de la principale */
+  --seconde:{{seconde}};--on-seconde:{{sur_seconde}};--trait-seconde:{{trait_seconde}};
+  --bouton-accent:{{bouton_accent}};--bouton-accent-texte:{{texte_bouton_accent}};
+  --billet-souche:{{souche}};--billet-souche-texte:{{texte_souche}};
+  --teinte:{{teinte}};--fond-calcule:{{fond_page}};--fond-calcule-marque:{{fond_marque}};--texte-discret:{{texte_discret}};--accent-texte:{{accent_texte}};
+  /* états de la vitrine : même sens partout, nuance ajustée pour se lire sur le fond */
+  --etat-erreur:{{etat_erreur}};--danger-fond:{{danger_fond}};--danger-texte:{{danger_texte}};--danger-trait:{{danger_trait}};
+  --etat-attente:{{point_attente}};--etat-ok:{{point_ok}};--etat-non:{{point_non}};
   /* états (formulaires, badges, messages) */
   --ok:#166b39;   /* thème sombre : ajouter --ok-texte, un vert éclairci pour le texte des pastilles (gestion.css) */
   --alerte:#8a5200;
@@ -37,7 +51,7 @@
   --ok-soft:rgba(23,112,60,.12);
   --alerte-soft:rgba(138,82,0,.12);
   --erreur-soft:rgba(198,40,40,.1);
-  --bg-voile:rgba(247,246,243,.88);   /* en-tête de la vitrine au-dessus du contenu qui défile */
+  --bg-voile:rgba(247,246,243,.88);   /* en-tête des vitrines d’avant les trois styles (28/12/2026) ; les styles du modèle ne la lisent pas */
   /* polices : titres, texte courant, petits libellés */
   --display:'Archivo','Arial Narrow',sans-serif;
   --body:'Archivo',system-ui,-apple-system,'Segoe UI',sans-serif;
@@ -45,7 +59,7 @@
   /* formes et largeur du contenu */
   --radius:10px;
   --shadow:0 1px 2px rgba(0,0,0,.06),0 8px 24px rgba(0,0,0,.06);
-  --wrap:1180px;
+  --wrap:1180px;   /* largeur des vitrines d’avant les trois styles : les feuilles du modèle lisent --largeur (styles.css) */
 }
 
 /* Navigation dans le navigateur FolkOS, y compris lorsque le contenu est mis en page en flex ou grid. */

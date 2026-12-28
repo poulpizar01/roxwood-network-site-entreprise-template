@@ -690,6 +690,32 @@ window.gestion = {
   ordreEnService,
   servicesEnCours,
 
+  // Aperçu de la vitrine : un cadre qui charge les feuilles de la vraie page publique, donc le style choisi pour ce site. Seul son
+  // contenu change ensuite (texte HTML ou élément) : rien ne se recharge à la frappe. `suivre` : la hauteur suit le contenu.
+  apercuVitrine(zone, contenu, { titre, page = '/index.html', css = '', suivre = false }) {
+    let cadre = zone.querySelector('iframe');
+    if (!cadre) {
+      cadre = Object.assign(document.createElement('iframe'), { className: 'apercu-vitrine', title: titre, tabIndex: -1 });
+      zone.replaceChildren(cadre);
+      cadre.pret = fetch(page).then(r => r.text()).then(texte => new Promise(ok => {
+        const liens = [...new DOMParser().parseFromString(texte, 'text/html').head.querySelectorAll('link[rel="stylesheet"], link[rel="preload"]')].map(l => l.outerHTML).join('');
+        cadre.addEventListener('load', () => {
+          const corps = cadre.contentDocument.body;
+          corps.dataset.style = /style-(\w+)\.css/.exec(liens)?.[1] || '';   // pour une retouche `css` propre à un style (sans :has)
+          if (suivre) new ResizeObserver(() => { cadre.style.height = `${Math.ceil(corps.getBoundingClientRect().height)}px`; }).observe(corps);
+          ok(corps);
+        }, { once: true });
+        cadre.srcdoc = `<!doctype html><html lang="fr"><head><meta charset="utf-8">${liens}<style>a,button{pointer-events:none}${css}</style></head><body></body></html>`;
+      }));
+    }
+    cadre.contenu = contenu;
+    cadre.pret.then(corps => {
+      if (typeof cadre.contenu === 'string') { if (cadre.pose !== cadre.contenu) corps.innerHTML = cadre.pose = cadre.contenu; }
+      else if (cadre.contenu.parentNode !== corps) corps.replaceChildren(cadre.contenu);
+      corps.querySelectorAll('a, button').forEach(n => { n.tabIndex = -1; });
+    }).catch(() => { zone.innerHTML = '<p class="champ-aide">L’aperçu n’a pas pu s’afficher. Rechargez la page.</p>'; });
+  },
+
   // rubriques visibles du menu pour un filtre de permission donné (coque, et l'aperçu d'un grade dans grades.html) :
   // regroupées sous leur titre, un groupe sans aucune rubrique visible n'apparaît pas.
   rubriques(peutFn, modules) {
@@ -1352,7 +1378,6 @@ function ameliorerSelect(select, pastille, portee, rechercher) {
   }
   function positionner() {
     const r = select.getBoundingClientRect();
-    const hauteurEstimee = Math.min(select.options.length * 30 + 12 + (rechercher ? 50 : 0), 260);
     // toujours la largeur exacte du champ : jamais plus large (la liste débordait visiblement de son déclencheur
     // sur un select resserré, ex. « Partie » dans une grille à deux colonnes)
     const largeur = Math.round(r.width);
@@ -1363,16 +1388,20 @@ function ameliorerSelect(select, pastille, portee, rechercher) {
     if (gauche + largeur > visible - 8) gauche = Math.round(r.right) - largeur;
     flottant.style.left = Math.max(8, Math.min(gauche, visible - largeur - 8)) + 'px';
     flottant.style.width = largeur + 'px';
-    // près du bas de la fenêtre, la liste s'ouvre vers le haut
-    flottant.style.top = (r.bottom + hauteurEstimee > innerHeight && r.top > hauteurEstimee ? Math.round(r.top - hauteurEstimee - 6) : Math.round(r.bottom + 6)) + 'px';
+    // hauteur mesurée (liste affichée, largeur posée) ; près du bas elle s'ouvre vers le haut, et se réduit à la place libre
+    flottant.style.maxHeight = '';
+    const hauteur = flottant.offsetHeight, dessous = innerHeight - r.bottom - 14, dessus = r.top - 14;
+    const enHaut = hauteur > dessous && dessus > dessous, h = Math.min(hauteur, enHaut ? dessus : dessous);
+    flottant.style.maxHeight = h + 'px';
+    flottant.style.top = Math.round(enHaut ? r.top - h - 6 : r.bottom + 6) + 'px';
   }
   function ouvrir() {
     if (select.disabled) return;
     fermerSelectOuvert();
     if (champRecherche) champRecherche.value = '';
     rendreOptions();
-    positionner();
     flottant.classList.remove('cache');
+    positionner();
     enveloppe.classList.add('ouvert');
     SELECT_OUVERT = { select, flottant, enveloppe };
     if (champRecherche) champRecherche.focus();

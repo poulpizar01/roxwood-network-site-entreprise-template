@@ -29,6 +29,9 @@ test('calculerPaie : salaire de base inactif ou absent ne compte pas', () => {
 
 // ---------- paliers communs à tous les grades ----------
 import { normaliserPaliers, prixMoyenUnite, verifierSeuilsUtilises } from '../src/entreprise/paie.js';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { config } from '../src/socle/config.js';
 import { primesHtml } from '../src/entreprise/vitrine.js';
 import { Refus } from '../src/entreprise/refus.js';
 
@@ -57,12 +60,21 @@ test('prixMoyenUnite : total des ventes ÷ quantité, sans vente rien', () => {
 });
 
 test('primesHtml : paliers, estimation des ventes', () => {
-  const html = primesHtml({ paliers: [{ seuil: 5000, prime: 5000 }], quotaArrivee: 4000, prixMoyen: 8 });
-  assert.ok(html.includes('<span>unités</span>') && html.includes('par unité en moyenne'));
-  assert.ok(/≈\u00a040\s?000\u00a0\$ de ventes/.test(html) || html.includes('de ventes'));
-  assert.ok(html.includes('à l’arrivée'));
+  const html = primesHtml({ paliers: [{ seuil: 5000, prime: 5000 }], quotaArrivee: 4000, prixMoyen: 8 }).replace(/[\u00a0\u202f]/g, ' ');
+  assert.ok(html.includes('+ 5 000 $') && html.includes('dès 5 000 unités vendues') && html.includes('en moyenne'));
+  assert.ok(html.includes('≈ 40 000 $ de ventes'));
+  assert.ok(html.includes('À l’arrivée, le quota est de 4 000 unités'));   // quota sans prime : dit dans l'introduction
   const sans = primesHtml({ paliers: [{ seuil: 5000, prime: 5000 }], quotaArrivee: 0, prixMoyen: null });
-  assert.ok(!sans.includes('de ventes') && !sans.includes('à l’arrivée'));
+  assert.ok(!sans.includes('de ventes') && !sans.includes('l’arrivée') && !sans.includes('primes__note'));
+  const deux = primesHtml({ paliers: [{ seuil: 100, prime: 500 }, { seuil: 250, prime: 1500 }], quotaArrivee: 100, prixMoyen: null });
+  assert.equal(deux.match(/Votre quota à l’arrivée/g)?.length, 1);   // quota qui est un palier : dit sur ce palier
+  assert.ok(deux.includes('--r:0.500') && deux.includes('--r:1.000') && deux.includes('Seul le palier le plus haut'));
+  assert.ok(deux.includes('plus la prime monte'));
+  // un seul palier, ou des primes qui ne montent pas toutes : la phrase serait fausse
+  for (const paliers of [[{ seuil: 100, prime: 500 }], [{ seuil: 100, prime: 500 }, { seuil: 200, prime: 500 }], [{ seuil: 100, prime: 900 }, { seuil: 200, prime: 500 }]]) {
+    const autre = primesHtml({ paliers, quotaArrivee: 0, prixMoyen: null });
+    assert.ok(!autre.includes('plus la prime monte') && autre.includes('dépend du palier atteint'));
+  }
 });
 
 
@@ -84,4 +96,14 @@ test('montantHoraire : minutes × taux ÷ 60, arrondi (même calcul que la DOT e
   assert.equal(montantHoraire(0, 100), 0);
   assert.equal(montantHoraire(45, 0), 0);
   assert.equal(montantHoraire(1, 100), 2);   // 1,67 arrondi
+});
+
+test('aperçu des primes de la gestion (gestion/paie.js) : même balisage que la vitrine', () => {
+  const page = readFileSync(join(config.root, 'gestion/paie.js'), 'utf8').replace(/\r/g, '');
+  const code = page.slice(page.indexOf('const nombre = n =>'), page.indexOf("document.querySelectorAll('[data-ajouter-palier]')"));
+  const apercu = new Function(`${code}; return primesHtml;`)() as typeof primesHtml;
+  const paliers = [1000, 2500, 5000, 7000, 9000, 11000, 13000, 15000, 17000].map((seuil, i) => ({ seuil, prime: (i + 1) * 500 }));
+  for (const p of [{ paliers, quotaArrivee: 2500, prixMoyen: 8.4 }, { paliers: paliers.slice(0, 1), quotaArrivee: 4000, prixMoyen: null }, { paliers: paliers.slice(0, 3), quotaArrivee: 0, prixMoyen: 12 },
+    { paliers: [paliers[1]!, { seuil: 6000, prime: 100 }], quotaArrivee: 0, prixMoyen: null }])
+    assert.equal(apercu(p), primesHtml(p));
 });

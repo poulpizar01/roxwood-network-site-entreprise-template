@@ -11,8 +11,8 @@ const LIBELLES_TYPE = { contact: 'Contact', devis: 'Devis' };
 const LIBELLES_STATUT = { nouvelle: 'Nouvelle', en_cours: 'En cours', traitee: 'Traitée', refusee: 'Refusée' };
 const PUCE_STATUT_DEMANDE = { nouvelle: 'puce-or', en_cours: 'puce-alerte', traitee: 'puce-ok', refusee: 'puce-off' };
 const badgeStatutDemande = s => `<span class="puce ${PUCE_STATUT_DEMANDE[s] || ''}">${echapper(LIBELLES_STATUT[s] || s)}</span>`;
-const jourCourtFr = iso => new Date(iso).toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'short' });
-const dateHeureFr = iso => new Date(iso).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const jourCourtFr = iso => socle.premier(new Date(iso).toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'short' }));
+const dateHeureFr = iso => socle.premier(new Date(iso).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }));
 
 async function chargerDemandes() {
   gestion.message('zone-message-demandes', '');

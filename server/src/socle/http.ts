@@ -63,3 +63,9 @@ export const entier = (v: unknown): number | null => {
 export const intParam = (req: Request, name: string): number => entier(req.params[name]) ?? -1;
 // couleur #rrggbb, sinon null
 export const couleur = (v: unknown): string | null => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : null);
+
+// Outils de dev (connexion sans Discord, écran /projet) : seulement pour une requête arrivée directement sur
+// la machine (adresse localhost, sans passer par un proxy). Derrière nginx, le Host est le domaine et nginx ajoute
+// X-Forwarded-For : refusée même si DEV_LOGIN était activé par erreur en production.
+export const requeteLocale = (req: Request) =>
+  /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host ?? '') && !req.headers['x-forwarded-for'] && !req.headers['x-forwarded-host'];

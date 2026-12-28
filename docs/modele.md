@@ -21,15 +21,16 @@ Ce que le socle apporte, prêt à l'emploi :
 - **Exploitation** : Docker (site, base, sauvegardes quotidiennes), nginx + HTTPS, plusieurs sites sur un même VPS, contrôle de santé, arrêt propre ;
 - **Règles et outils** pour Claude Code : [CLAUDE.md](../CLAUDE.md), commandes `/audit` et `/conception`.
 
-Et un **point de départ** côté entreprise, à transformer : une vitrine sobre, une gestion avec connexion, accueil, mon compte, comptes, grades, un agenda complet (événements personnels, d’équipe et par grade, types et droits exacts dans la fiche des grades), et un exemple complet de modules métier (RH, sanctions, prises de service, quota, factures, échéanciers, DOT, paie, contrats, contrats de travail, et les modules facultatifs de `site.json` : vitrine, avis, demandes, recrutement, boutique, stock, tombola) — détail de cet exemple dans [ENTREPRISE.md](../ENTREPRISE.md).
+Et un **point de départ** côté entreprise, à transformer : une vitrine en trois styles au choix (Enseigne, Comptoir, Nuit), une gestion avec connexion, accueil, mon compte, comptes, grades, un agenda complet (événements personnels, d’équipe et par grade, types et droits exacts dans la fiche des grades), et un exemple complet de modules métier (RH, sanctions, prises de service, quota, factures, échéanciers, DOT, paie, contrats, contrats de travail, et les modules facultatifs de `site.json` : vitrine, avis, demandes, recrutement, boutique, stock, tombola) — détail de cet exemple dans [ENTREPRISE.md](../ENTREPRISE.md).
 
 En bas de chaque vitrine : la signature **« Développé par Roxwood Network »** (à garder, style dans `socle/signature.css`).
 
 ## Créer un nouveau site
 1. **Nouveau dépôt** : sur GitHub, bouton **Use this template** → nom du dépôt du site. Le cloner sur le poste.
-2. **Identité** : remplir [`site.json`](../site.json). `nom` et `description` sont obligatoires, `couleur` (accent, `#rrggbb`) facultative ; `modules` : ne garder que les modules voulus (`vitrine avis demandes recrutement boutique quota stock tombola facturation contrats dot` ; `contrats` a besoin de `facturation`. Sans `facturation`, la boutique suit le paiement sur la commande et le quota ne garde que le run ; sans `dot`, ni paie à l’heure ni fiches de paie ; les données d’un module éteint restent en base.) — un module allumé publie ses pages et collecte des identités Discord ; le lien d’invitation au Discord de l’entreprise ne s’écrit pas ici : il se règle dans la gestion, Paramètres → Discord ; toute autre clé texte est libre (`slogan`, `secteur`, `adresse`, `horaires`…). Dans une page, `{{cle}}` insère la valeur, `{{Cle}}` la même avec une majuscule, `{{url}}` l'adresse du site (`BASE_URL`).
-3. **Direction artistique** : [`theme.css`](../theme.css) (couleurs, polices dans `assets/fonts/`, formes), chargé par toutes les pages. Puis la vitrine ([`index.html`](../index.html), [`assets/css/styles.css`](../assets/css/styles.css)) et la gestion ([`gestion/`](../gestion/)) : libres.
-4. **Visuels** (dans `assets/`) : `logo.png` (carré, fond transparent), `favicon.png`, `og-image.jpg` (1200 × 630). Ne pas toucher à `roxwood.png`.
+2. **Paramétrage** : `docker compose up`, puis ouvrir http://localhost:3000 : un projet neuf arrive sur l’écran `/projet`. Il règle l’identité, la couleur, le logo, le style de la vitrine et les modules, les enregistre dans [`site.json`](../site.json) (et `assets/` pour le logo) et relance le site. Il ne reste qu’à **commiter**. On y revient quand on veut ; en ligne, l’adresse n’existe pas (404).
+   Ce que contient `site.json`, pour qui le modifie à la main : `nom` et `description` sont obligatoires, `couleur` (accent, `#rrggbb`) facultative, comme `couleur_secondaire` (boutons, tickets, primes de la vitrine) et `couleur_fond` (teinte du fond de la vitrine) ; `style` : `enseigne` (défaut), `comptoir` ou `nuit` ; `modules` : ne garder que les modules voulus (`vitrine avis demandes recrutement boutique quota stock tombola facturation contrats dot` ; `contrats` a besoin de `facturation`. Sans `facturation`, la boutique suit le paiement sur la commande et le quota ne garde que le run ; sans `dot`, ni paie à l’heure ni fiches de paie ; les données d’un module éteint restent en base.) — un module allumé publie ses pages et collecte des identités Discord ; le lien d’invitation au Discord de l’entreprise ne s’écrit pas ici : il se règle dans la gestion, Paramètres → Discord ; toute autre clé texte est libre (`slogan`, `secteur`, `adresse`, `horaires`…), sauf les réservées, calculées par le site : `url`, `couleur_rvb`, `couleur_sombre` (le serveur ne démarre pas) et `police_style`, `largeur_nom`, `accent_lisible`, `sur_accent`, `inverse_accent`, `seconde`, `sur_seconde`, `trait_seconde`, `bouton_accent`, `texte_bouton_accent`, `souche`, `texte_souche`, `teinte`, `fond_page`, `fond_marque`, `accent_texte`, `texte_discret`, `etat_erreur`, `danger_fond`, `danger_texte`, `danger_trait`, `point_attente`, `point_ok`, `point_non` (valeur remplacée, avertissement dans les journaux). Un `style` inconnu ou une couleur facultative invalide ne bloque pas : avertissement, valeur ignorée. Dans une page, `{{cle}}` insère la valeur, `{{Cle}}` la même avec une majuscule, `{{url}}` l'adresse du site (`BASE_URL`).
+3. **Direction artistique**, pour aller plus loin que le style choisi : [`theme.css`](../theme.css) (couleurs, polices dans `assets/fonts/`, formes) est chargé par toutes les pages et règle la gestion et les factures en image ; les fonds, les arrondis et, pour Comptoir et Nuit, la police de la vitrine se règlent dans la feuille de son style. La vitrine a une seule page d’accueil ([`index.html`](../index.html)), une feuille commune ([`assets/css/styles.css`](../assets/css/styles.css)) et une feuille par style (`assets/css/style-<style>.css`), dont une seule est chargée ; ses couleurs neutres et ses formes sont des variables en tête de cette feuille. La gestion ([`gestion/`](../gestion/)) est libre.
+4. **Visuels** : le logo se règle dans `/projet` ; restent dans `assets/` `og-image.jpg` (1200 × 630). La grande photo d’accueil des styles Enseigne et Comptoir se règle dans la gestion (Paramètres, onglet Images) ; sans elle, le dernier service illustré donne la sienne, sinon la couleur et le logo. Le style Nuit montre les photos des services. Ne pas toucher à `roxwood.png`.
 5. **Métier** : déclarer les permissions dans [`server/src/entreprise/permissions.ts`](../server/src/entreprise/permissions.ts), les tables dans [`entreprise.prisma`](../server/prisma/schema/entreprise.prisma), les routes dans `server/src/entreprise/routes/`, et brancher le tout dans [`server/src/entreprise/index.ts`](../server/src/entreprise/index.ts) (niveau d'accès des pages, routes, webhooks, liens et réglages de la page Paramètres).
 6. **Notes** : réécrire [`README.md`](../README.md) (présentation du site, pour qui ouvre le dépôt) et [`ENTREPRISE.md`](../ENTREPRISE.md) (ce que fait le site, ses tables, ses pièges) et compléter [`confidentialite.html`](../confidentialite.html) avec ce que le site enregistre (un passage propre à un module s’écrit entre `<!--si module-->…<!--/si-->`, son remplaçant quand le module est éteint entre `<!--sans module-->…<!--/sans-->`).
 7. **Déployer** : [server/README.md](../server/README.md).
@@ -58,6 +59,51 @@ Les conflits éventuels ne portent que sur les fichiers personnalisables (`site.
 
 **Note du 2026-12-24 (module Stock).** Il reste éteint tant que `stock` n'est pas ajouté aux `modules` de `site.json`. Il exige le bot 1.2.0 ou plus récent. Ordre de mise en route : [deploy/INSTALLATION.md](../deploy/INSTALLATION.md), section 5.
 
+**Note du 2026-12-28 (trois styles de vitrine).** Pour un site créé avant cette date. La vitrine a été réécrite. **Aucun conflit ne veut pas dire rien à faire** : git ne signale que les fichiers que le site avait modifiés. Les autres (pages, feuilles, scripts, `theme.css` resté d’origine, `site.json`) passent au nouveau modèle sans prévenir, et mélangés aux fichiers gardés ils cassent (boutique vide, couleurs absentes).
+
+Dans les deux cas, partir d’une copie propre et s’arrêter avant le commit (commandes valables sous bash et PowerShell ; `--allow-unrelated-histories` en plus la première fois) :
+
+```bash
+git fetch modele
+git merge --no-commit --no-ff modele/main
+git checkout HEAD -- site.json    # le sien : le modèle y ajoute « style » et retire « serveur »
+```
+
+**Cas 1 : prendre un des trois styles.**
+
+1. Prendre toute la vitrine du modèle. Les pages de la racine du modèle remplacent celles du site :
+   ```bash
+   git checkout modele/main -- ':(glob)*.html' theme.css assets/css assets/js
+   ```
+2. Reporter ses textes (`git show HEAD:index.html`, `HEAD:confidentialite.html`, `HEAD:404.html`) et, s’il en avait, ses polices de `theme.css`.
+3. Une page ajoutée par le site n’est pas touchée, mais ses anciennes classes n’existent plus. Après `styles.css`, ajouter `<link rel="stylesheet" href="/assets/css/style-{{style}}.css">` ; précharger `/assets/fonts/{{police_style}}.woff2` ; revoir son balisage. Pour qu’elle porte le menu commun, l’ajouter à la liste de `server/src/entreprise/routes/accueil-public.ts`.
+4. Régler les conflits restants, committer, puis choisir le style dans `/projet` (sans choix : Enseigne).
+
+Avec une couleur claire, le texte posé sur elle passe du blanc au noir, gestion comprise. La section Avis de l’accueil montre jusqu’à neuf avis avec le style Nuit, quatre avec les autres.
+
+**Cas 2 : garder sa vitrine.**
+
+1. Reprendre toute la vitrine du site, et les écrans de gestion dont les aperçus vont avec elle :
+   ```bash
+   git checkout HEAD -- ':(glob)*.html' theme.css assets/css assets/js gestion/gestion.css gestion/vitrine.html gestion/facturation.html gestion/facturation.js
+   ```
+   Les corrections du modèle dans ces fichiers ne sont pas reprises. Si la fusion rattrape aussi des mises à jour plus récentes, lire `git diff HEAD modele/main -- gestion` avant : ces fichiers de gestion peuvent porter d’autres changements.
+2. `server/src/entreprise/index.ts` : `import './style.js';` reste le premier import, même si le fichier était en conflit. Sans lui, les `{{…}}` des styles sortent tels quels.
+3. Ajouter à la fin de `gestion/gestion.css` (aperçu des primes de la page Paie ; `gestion/paie.js` reste celui du modèle) :
+   ```css
+   .apercu-vitrine { display: block; width: 100%; min-height: 160px; border: 0; }
+   ```
+4. Dans `theme.css`, remplacer ces variables (ou les ajouter dans `:root`). Rien ne casse sans elles, mais une couleur claire se lit mal :
+   ```css
+   --accent-dark:{{accent_lisible}};   /* la couleur du site en texte, lisible sur les fonds de la gestion */
+   --ticket-tiree:{{couleur_sombre}};  /* souche d’un ticket tiré */
+   --on-accent:{{sur_accent}};         /* texte posé sur la couleur du site */
+   ```
+   Puis, aux deux endroits où l’ancienne nuance servait de fond au survol, mettre `var(--ticket-tiree)` à la place de `var(--accent-dark)` : `.btn--accent:hover` dans `assets/css/styles.css` et `.cm-etapes [aria-pressed=true]:hover` dans `gestion/gestion.css`. Sinon, avec une couleur claire, ces boutons deviennent illisibles au survol. Dans une feuille propre au site, faire de même partout où `var(--accent-dark)` est un fond.
+5. Régler les conflits restants (`git status`), committer. Dans `server/test/accueil-style.test.ts`, retirer le test « index.html porte les conteneurs » : il décrit l’accueil du modèle.
+
+Sur une ancienne vitrine, la photo d’accueil (Paramètres, onglet Images) n’a aucun effet. Les primes arrivent avec un nouveau balisage, sans style : habiller `.primes__tete`, `.primes__palier` (`b`, `span`, `small`, `em`) et `.primes__note`. Une page ajoutée par le site ne change pas.
+
 ## Documentation
 | Sujet | Où |
 |---|---|
@@ -84,13 +130,14 @@ docker compose up          # http://localhost:3000  ·  gestion : http://localho
 ```
 - Créer un `.env` à la racine (ignoré par git) contenant au moins `SITE_ID=<nom du site>` : sans lui, le projet Docker s'appelle `site`, et deux sites en dev partageraient la même base. Ne pas copier `.env.example` (sa ligne `COMPOSE_FILE` désactive les réglages de dev).
 - Connexion sans Discord (bouton de connexion → compte « Dev local », propriétaire, tous les droits). Pour essayer un autre niveau d'accès : `http://localhost:3000/auth/discord?compte=<ID Discord>` ouvre la session d'un compte existant (dev uniquement).
-- Pages, CSS, JS et `site.json` : rafraîchir le navigateur suffit. Serveur (`server/src`) : `docker compose restart app`.
+- Paramétrage du projet (identité, style, modules) : http://localhost:3000/projet.
+- Pages, CSS et JS : rafraîchir le navigateur suffit. Serveur (`server/src`) et `site.json` modifié à la main : `docker compose restart app`.
 - Base : après une modification de `server/prisma/schema/entreprise.prisma`, `docker compose exec app npx prisma migrate dev --name <description>`, et **committer le dossier de migration créé**. `docker compose down -v` remet la base à zéro.
 - Tests : `docker compose exec -w /app/server app npm test` (`server/test/` : `socle-*.test.ts` pour le socle, le reste pour le site).
 - Tester les webhooks du bot en local : voir [docs/webhooks.md](webhooks.md#tester-en-local).
 
 ## Organisation
-- `README.md` — présentation du site ; `site.json` — identité ; `theme.css` — couleurs et polices ; `ENTREPRISE.md` — notes du site
+- `README.md` — présentation du site ; `site.json` — identité, style et modules (écran `/projet`) ; `theme.css` — couleurs et polices ; `ENTREPRISE.md` — notes du site
 - `tombola.css` — ticket de tombola imprimé
 - `index.html`, `404.html`, `confidentialite.html`, `robots.txt`, `sitemap.xml` — pages de la vitrine (plus `avis.html`, `boutique.html`, `mes-commandes.html` si leur module est allumé) (toujours à la racine : seul niveau servi)
 - `gestion/` — espace employés (pages libres ; `index`, `attente`, `refuse`, `accueil` : noms imposés)

@@ -6,7 +6,7 @@ const $b = id => document.getElementById(id);
 let CONTRATS_BENEF = [];
 // même comparaison que le serveur (contrats-beneficiaires.ts, cleNom) : « élodie-martin » trouve « Élodie Martin »
 const cle = v => String(v ?? '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[-\s]+/g, ' ');
-const jourMaj = d => new Date(d).toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'long' });
+const jourMaj = d => socle.premier(new Date(d).toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'long' }));
 const pastille = t => (t ? `<span class="sanction-type" style="--vis:${echapper(t.couleur)}">${echapper(t.nom)}</span>` : '');
 // une personne correspond si son ID est celui cherché, ou si tous les mots cherchés sont dans son nom
 function correspond(b, terme) {

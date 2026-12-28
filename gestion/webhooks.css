@@ -11,7 +11,7 @@
 /* étapes numérotées (tiroir Configurer / Remplacer la clé) */
 .webhooks-etapes { list-style: none; margin: 0 0 18px; padding: 0; counter-reset: e; display: grid; gap: 18px; }
 .webhooks-etapes li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 14px; counter-increment: e; }
-.webhooks-etapes li::before { content: counter(e); width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; font-size: var(--fs-2); background: var(--accent-soft); color: var(--accent); }
+.webhooks-etapes li::before { content: counter(e); width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; font-size: var(--fs-2); background: var(--accent-soft); color: var(--accent-dark); }
 .webhooks-etapes strong { display: block; font-weight: 500; color: var(--text); margin-bottom: 4px; }
 .webhooks-etapes p { margin: 0; font-size: var(--fs-3); color: var(--text-faint); }
 .webhooks-etapes .webhooks-adresse { margin: 8px 0 0; }

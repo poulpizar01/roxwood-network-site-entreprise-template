@@ -1,5 +1,5 @@
-/* ENTREPRISE — ticket de tombola imprimé, le même sur l'accueil et sur la page Quota (tickets écrits par
-   server/src/entreprise/tombola.ts). Couleurs et polices du thème ; --ticket-fond, --ticket-tiree et --ticket-tiree-texte
+/* ENTREPRISE — ticket de tombola imprimé, sur la page Quota et sur un accueil d'avant les trois styles (tickets écrits par
+   server/src/entreprise/tombola.ts ; l'accueil du modèle montre des billets, .billet dans les feuilles des styles). Couleurs et polices du thème ; --ticket-fond, --ticket-tiree et --ticket-tiree-texte
    (theme.css) permettent de les ajuster. Fichier à la racine : les mots entre doubles accolades y sont remplacés. */
 .tk{--cut:220px;position:relative;display:grid;grid-template-columns:minmax(0,1fr) var(--cut);border-radius:10px;overflow:hidden;font-family:var(--body);text-align:left;
  -webkit-mask:radial-gradient(circle at calc(100% - var(--cut)) 0,transparent 14px,#000 14.5px) top/100% 51% no-repeat,radial-gradient(circle at calc(100% - var(--cut)) 100%,transparent 14px,#000 14.5px) bottom/100% 51% no-repeat;
@@ -36,7 +36,7 @@
 /* lots imprimés sur le ticket ; compteur imprimé sur la souche, jauge en trous de poinçon */
 .gl{margin:0 0 14px}
 .gl:last-child{margin-bottom:0}
-.gl-k,.lt-k{font:600 14px/1.2 var(--body);color:var(--accent)}
+.gl-k,.lt-k{font:600 14px/1.2 var(--body);color:var(--accent-dark)}
 .gl-v{display:block;font:400 clamp(30px,3.4vw,42px)/1 var(--display);color:var(--ink);margin-top:4px}
 .gl-g,.lt-g{display:block;font-size:15px;font-weight:600;color:var(--accent-dark);margin-top:4px}
 .tk .lt{list-style:none;margin:0 0 22px;padding:0;max-width:520px}

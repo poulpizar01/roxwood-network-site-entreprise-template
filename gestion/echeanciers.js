@@ -13,7 +13,7 @@ let ECHEANCIER_OUVERT = null, OUVREUR_TIROIR = null;
 ['echeancier-premiere', 'echeance-date', 'ajuster-date'].forEach(id => champDateFr($c(id)));
 
 const formaterMontant = n => `${Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} $`;
-const jourFr = (iso, options = { day: 'numeric', month: 'short', year: 'numeric' }) => (iso ? new Date(`${iso}T00:00:00Z`).toLocaleDateString('fr-FR', { timeZone: 'UTC', ...options }) : '');
+const jourFr = (iso, options = { day: 'numeric', month: 'short', year: 'numeric' }) => (iso ? socle.premier(new Date(`${iso}T00:00:00Z`).toLocaleDateString('fr-FR', { timeZone: 'UTC', ...options })) : '');
 const jourCourt = iso => jourFr(iso, { day: 'numeric', month: 'short' });
 const peutGerer = () => !!MOI && socle.peut(MOI, 'factures');
 const echeancierOuvert = () => CACHE_ECHEANCIERS.find(e => e.id === ECHEANCIER_OUVERT);

@@ -1173,7 +1173,7 @@ body.avec-flottant .admin-contenu:not(.admin-contenu--pleine):not(.admin-contenu
 
 /* ---------- Aperçu d'une facture (facturation.html) : à l'écran, jamais un fichier téléchargé ni print() (docs/design.md
    §10) — présenté comme un vrai document (carte « papier » posée sur le fond de la fenêtre) pour qu'une capture
-   d'écran donne un rendu propre, logo de la marque (Paramètres → Apparence) en tête. ---------- */
+   d'écran donne un rendu propre, logo de la marque (Paramètres, onglet Images) en tête. ---------- */
 .modale.modale-apercu-facture {
   max-width: 760px; max-height: 90vh; padding: 0; background: var(--bg); display: flex; flex-direction: column; overflow: hidden;
 }
@@ -2026,7 +2026,7 @@ html.en-jeu .squelette, html.en-jeu .quota-service-point { animation: none; }
 }
 .compta-sous-onglet:hover, .run-onglet:hover { color: var(--text); border-bottom-color: var(--border-light); }
 .compta-sous-onglet.actif, .run-onglet.actif { background: none; color: var(--text); border-bottom-color: var(--accent); }
-.compta-sous-onglet.actif .ico, .run-onglet.actif .ico { color: var(--accent); }
+.compta-sous-onglet.actif .ico, .run-onglet.actif .ico { color: var(--accent-dark); }
 /* téléphone : sans les icônes, les trois onglets de Quota tiennent sur une ligne à 375 px */
 @media (max-width: 480px) { .compta-sous-onglet .ico, .run-onglet .ico, .grade-onglet .ico { display: none; } .compta-sous-onglet, .run-onglet { padding: 10px 8px; } }
 
@@ -2143,7 +2143,7 @@ html.en-jeu .squelette, html.en-jeu .quota-service-point { animation: none; }
 .client-etapes li { counter-increment: client-etape; display: grid; grid-template-columns: 24px 1fr; column-gap: 10px; align-items: baseline; }
 .client-etapes li::before {
   content: counter(client-etape); grid-row: 1 / 3; width: 24px; height: 24px; border-radius: 999px;
-  background: rgba({{couleur_rvb}}, 0.18); color: var(--accent); font-size: var(--fs-2); font-weight: 700; text-align: center; line-height: 24px;
+  background: rgba({{couleur_rvb}}, 0.18); color: var(--accent-dark); font-size: var(--fs-2); font-weight: 700; text-align: center; line-height: 24px;
 }
 .client-etapes strong { font-size: var(--fs-3); color: var(--text); }
 .client-etapes span { grid-column: 2; font-size: var(--fs-2); color: var(--text-muted); line-height: 1.5; }
@@ -2730,7 +2730,7 @@ a.aide-pas:hover b, a.aide-pas:focus-visible b { text-decoration: underline; }
 }
 .compta-sous-onglet:hover, .run-onglet:hover, .grade-onglet:hover { color: var(--text); border-bottom-color: var(--border-light); }
 .compta-sous-onglet.actif, .run-onglet.actif, .grade-onglet.actif { background: none; color: var(--text); border-bottom-color: var(--accent); }
-.compta-sous-onglet.actif .ico, .run-onglet.actif .ico, .grade-onglet.actif .ico { color: var(--accent); }
+.compta-sous-onglet.actif .ico, .run-onglet.actif .ico, .grade-onglet.actif .ico { color: var(--accent-dark); }
 .tiroir-grade [data-panneau] { padding-top: 16px; }
 /* recherche d'une permission (page longue sous Ressources humaines) : champ standard, résultats filtrés en JS */
 .grade-recherche input[type="search"] { max-width: 360px; }
@@ -2925,21 +2925,9 @@ ol.vitrine-grille { margin: 0; padding: 0; list-style: none; }
 .presentation-info { grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.3fr) auto; }
 .presentation-pied { display: flex; justify-content: flex-end; margin-top: 8px; }
 @media (max-width: 560px) { .presentation-info { grid-template-columns: auto minmax(0, 1fr) auto; } .presentation-info [data-champ="valeur"] { grid-column: 2; grid-row: 2; } }
-/* aperçu : reprend la fenêtre « Découvrir » de la vitrine (photo, titre, texte, liste cochée, bouton d'action) */
-.service-apercu { position: sticky; top: 0; }
-.service-apercu-fenetre { border: 1px solid var(--border-light); border-radius: var(--radius); overflow: hidden; background: var(--bg); }
-.service-apercu-fenetre > img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: var(--bg2); }
-.service-apercu-texte { padding: 16px 18px 18px; font-size: var(--fs-3); line-height: 1.5; color: var(--text-faint); overflow-wrap: anywhere; }
-.service-apercu-texte p { margin: 0 0 10px; }
-.service-apercu-sur { font-size: var(--fs-1); color: var(--accent); }
-p.service-apercu-titre { margin-bottom: 8px; font-size: var(--fs-6); font-weight: 600; color: var(--text); }
-.service-apercu-inclus { list-style: none; margin: 0 0 16px; padding: 0; display: flex; flex-direction: column; gap: 6px; color: var(--text); }
-.service-apercu-inclus li { position: relative; padding-left: 20px; }
-.service-apercu-inclus li::before {
-  content: ""; position: absolute; left: 3px; top: .35em; width: 5px; height: 9px;
-  border: solid var(--accent); border-width: 0 2px 2px 0; transform: rotate(45deg);
-}
-.service-apercu-bouton { display: inline-flex; align-items: center; height: 36px; padding: 0 16px; border-radius: 999px; background: var(--accent); color: var(--on-accent, #fff); font-size: var(--fs-2); font-weight: 500; }
+/* aperçu : la vitrine elle-même dans un cadre, au style du site (gestion.apercuVitrine) */
+.apercu-vitrine { display: block; width: 100%; min-height: 160px; border: 0; border-radius: var(--radius); box-shadow: 0 0 0 1px var(--border); }
+#service-apercu .apercu-vitrine, #prestation-apercu .apercu-vitrine { max-width: 420px; }
 /* étiquettes : pastilles à bascule, une par étiquette du catalogue (modale « Gérer les étiquettes ») */
 .service-etiquettes-choix { display: flex; flex-wrap: wrap; gap: 8px; }
 .service-etiquette-choix {
@@ -2955,7 +2943,6 @@ p.service-apercu-titre { margin-bottom: 8px; font-size: var(--fs-6); font-weight
 .service-fiche-pied .btn-or { flex: 1 1 200px; }   /* le bouton principal prend la place, comme .modale-boutons */
 @media (max-width: 860px) {
   .service-fiche-corps { grid-template-columns: minmax(0, 1fr); padding: 16px 18px 8px; }
-  .service-apercu { position: static; }
   .modale-service > .modale-entete { padding: 18px 18px 12px; }
   .service-fiche-pied { padding: 12px 18px 16px; }
 }
@@ -3135,7 +3122,7 @@ p.service-apercu-titre { margin-bottom: 8px; font-size: var(--fs-6); font-weight
 .cm-etapes .fait { color: var(--text); }
 .cm-etapes .fait i { background: var(--accent); border-color: var(--accent); }
 .cm-etapes [aria-pressed=true] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
-.cm-etapes [aria-pressed=true]:hover { background: var(--accent-dark); color: var(--on-accent); }
+.cm-etapes [aria-pressed=true]:hover { background: {{couleur_sombre}}; color: var(--on-accent); }
 .cm-etapes [aria-pressed=true] i { background: #fff; border-color: #fff; }
 .cm-statut-aide { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; margin: 10px 0 0; font-size: var(--fs-2); color: var(--text-faint); }
 .cm-lien-rouge { min-height: 24px; padding: 0; border: 0; background: none; color: var(--erreur); font: inherit; text-decoration: underline; cursor: pointer; }
@@ -3224,7 +3211,7 @@ p.service-apercu-titre { margin-bottom: 8px; font-size: var(--fs-6); font-weight
 .cm-champs-livraison .champ { flex: 1 1 220px; max-width: 320px; }
 .cm-bot { margin: 0 0 16px; padding: 12px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg3); font-size: var(--fs-3); }
 .cm-bot p { margin: 0; }
-.cm-bot a, .cm-def a, #cm-panneau-reglages a { color: var(--accent); text-decoration: underline; }
+.cm-bot a, .cm-def a, #cm-panneau-reglages a { color: var(--accent-dark); text-decoration: underline; }
 @media (max-width: 600px) { .cm-def { grid-template-columns: 1fr; gap: 0; } .cm-def dd { margin-bottom: 8px; } }
 .puce-bleue { background: var(--accent-soft); color: var(--accent-dark); }
 .puce-bleue::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
@@ -3236,19 +3223,6 @@ p.service-apercu-titre { margin-bottom: 8px; font-size: var(--fs-6); font-weight
 .ca-photo-vis { flex: 0 0 168px; width: 168px; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: var(--bg2); display: flex; align-items: center; justify-content: center; font-size: var(--fs-2); color: var(--text-faint); }
 .ca-photo-vis img { display: block; width: 100%; height: 100%; object-fit: cover; }
 @media (max-width: 520px) { .ca-photo-vis { flex-basis: auto; width: 100%; } }
-.apercu-carte { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--bg2); box-shadow: var(--shadow); }
-.apercu-carte__visuel { position: relative; aspect-ratio: 4 / 3; background: var(--bg3); }
-.apercu-carte__visuel img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.apercu-carte__cat { position: absolute; left: 10px; top: 10px; padding: 2px 9px; border-radius: 999px; background: var(--bg2); font-size: 12px; font-weight: 600; }
-.apercu-carte__corps { padding: 14px 16px 16px; }
-.apercu-carte__corps b { display: block; font-size: 17px; overflow-wrap: anywhere; }
-.apercu-carte__corps p { margin: 4px 0 12px; font-size: 14px; line-height: 1.4; color: var(--ink2); overflow-wrap: anywhere; }
-.apercu-carte__pied { display: flex; justify-content: space-between; align-items: center; }
-.apercu-carte__pied span { font-weight: 700; }
-.apercu-carte__pied small { margin-left: 8px; font-size: 14px; font-weight: 400; color: var(--ink2); }
-.apercu-carte__pied i { font-style: normal; padding: 7px 16px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: 14px; font-weight: 600; }
-.apercu-carte--indispo .apercu-carte__visuel { filter: grayscale(1); opacity: .6; }
-.apercu-carte--indispo .apercu-carte__pied i { background: none; color: var(--ink2); padding: 0; }
 .ca-hors { padding: 28px 16px; border: 1px dashed var(--border); border-radius: var(--radius); text-align: center; font-size: var(--fs-3); color: var(--text-faint); }
 
 /* Mon compte : les sections restent invisibles (place gardée) jusqu'à l'arrivée de toutes les données, pour que la page ne se recompose pas à vue */
@@ -3268,8 +3242,6 @@ p.service-apercu-titre { margin-bottom: 8px; font-size: var(--fs-6); font-weight
 .paie-paliers-titre { font-size: var(--fs-7); }
 .paie-vitrine-interrupteur { font-size: var(--fs-5); }
 .paie-apercu-libelle { margin: 18px 0 8px; }
-/* aperçu des primes : la vitrine elle-même dans un cadre (mêmes feuilles que le site public) */
-.paie-apercu-vitrine { display: block; width: 100%; min-height: 160px; border: 0; background: transparent; }
 
 /* ---------- Tombolas (tombola.html ; les tickets imprimés sont dans /tombola.css) ---------- */
 .tombola-titre { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-width: 0; }

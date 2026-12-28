@@ -9,7 +9,7 @@ export const STATUTS_AVIS = ['attente', 'publie', 'refuse'] as const;
 
 const texte = (v: unknown, max: number): string => String(v ?? '').trim().slice(0, max);
 
-// nombre d'avis par page de la vitrine (/avis.html) ; l'accueil n'en montre que 4 (épinglé + 3), voir listerAvisAccueil
+// nombre d'avis par page de la vitrine (/avis.html) ; l'accueil en montre 4 (épinglé + 3), 9 dans la bande du style Nuit : listerAvisAccueil
 export const AVIS_PAR_PAGE = 6;
 
 export function lireChampsAvis(b: Record<string, unknown>) {
@@ -44,12 +44,12 @@ export type AvisPublic = ReturnType<typeof publicAvis>;
 const publicAvis = ({ nom, entreprise, note, texte, epingle, creeLe }: LigneAvis) => ({ nom, entreprise, note, texte, epingle, creeLe });
 
 // l'épinglé (s'il existe) passe toujours en tête, même hors de son rang chronologique ; jamais répété sur la page 1
-export async function listerAvisAccueil() {
+export async function listerAvisAccueil(autresMax = 3) {
   const epingle = await prisma.avis.findFirst({ where: { statut: 'publie', epingle: true } });
   const autres = await prisma.avis.findMany({
     where: { statut: 'publie', id: { not: epingle?.id ?? -1 } },
     orderBy: { creeLe: 'desc' },
-    take: epingle ? 3 : 4,
+    take: epingle ? autresMax : autresMax + 1,
   });
   return (epingle ? [epingle, ...autres] : autres).map(publicAvis);
 }
@@ -128,13 +128,20 @@ const ETOILE = '<path d="M10 1l2.6 5.9 6.4.6-4.8 4.3 1.4 6.2L10 14.9 4.4 18l1.4-
 const jour = (d: Date) => d.toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris' });
 
 export const carteAvisHtml = (a: AvisPublic) =>
-  `<article class="avis-carte${a.epingle ? ' avis-carte--epingle' : ''}">${a.epingle ? '<p class="avis-carte__label">Avis mis en avant</p>' : ''}`
+  `<article class="avis-carte${a.epingle ? ' avis-carte--epingle' : ''}${a.texte.length > 380 ? ' avis-carte--tres-long' : a.texte.length > 150 ? ' avis-carte--long' : ''}">${a.epingle ? '<p class="avis-carte__label">Avis mis en avant</p>' : ''}`
   + `<div class="etoiles" role="img" aria-label="${a.note} sur 5">${[1, 2, 3, 4, 5].map(n => `<svg class="${n <= a.note ? 'est-pleine' : 'est-vide'}" viewBox="0 0 20 20" aria-hidden="true">${ETOILE}</svg>`).join('')}</div>`
-  + `<p class="avis-carte__texte">« ${esc(a.texte)} »</p>`
-  + `<p class="avis-carte__auteur">${esc(a.nom)}<span>${a.entreprise ? `${esc(a.entreprise)} · ` : ''}${jour(a.creeLe)}</span></p></article>`;
+  + `<p class="avis-carte__texte">«\u00a0${esc(a.texte)}\u00a0»</p>`
+  + `<p class="avis-carte__auteur">${esc(a.nom)}<span>${a.entreprise ? `${esc(a.entreprise)}, ` : ''}${jour(a.creeLe)}</span></p></article>`;
 
 // la section reste visible même sans avis publié : elle porte le lien « Donner votre avis »
-export function injecterAvis(html: string, avis: AvisPublic[]): string {
+// rail (style « Nuit ») : les autres avis défilent de côté, avec deux flèches (assets/js/main.js, visibles seulement si tout ne tient pas)
+const CHEVRON = (d: string) => `<svg class="fleche" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const TETE_RAIL = `<div class="avis__rail"><h3>Les derniers avis</h3><div class="rail-fleches"><button type="button" data-rail="-1" aria-label="Avis précédents">${CHEVRON('M19 12H5M11 6l-6 6 6 6')}</button><button type="button" data-rail="1" aria-label="Avis suivants">${CHEVRON('M5 12h14M13 6l6 6-6 6')}</button></div></div>`;
+export function injecterAvis(html: string, avis: AvisPublic[], rail = false): string {
   const liste = avis.length ? avis.map(carteAvisHtml).join('') : '<p class="avis-vide">Aucun avis publié pour le moment.</p>';
-  return html.replace('<div class="avis" id="avis-liste"></div>', () => `<div class="avis" id="avis-liste">${liste}</div>`).replace(/ data-si-avis hidden/g, '');
+  // page du modèle (« avis--panneau ») : l'avis mis en avant à part, les autres dans leur propre bande
+  const premier = avis[0]?.epingle ? carteAvisHtml(avis[0]) : '', suite = premier ? avis.slice(1) : avis;
+  const panneau = `${premier}${suite.length || !avis.length ? `${rail && suite.length > 1 ? `${TETE_RAIL}<div class="avis__suite" tabindex="0" role="group" aria-label="Les derniers avis">` : '<div class="avis__suite">'}${suite.length ? suite.map(carteAvisHtml).join('') : liste}</div>` : ''}`;
+  return html.replace('<div class="avis avis--panneau" id="avis-liste"></div>', () => `<div class="avis avis--panneau" id="avis-liste">${panneau}</div>`)
+    .replace('<div class="avis" id="avis-liste"></div>', () => `<div class="avis" id="avis-liste">${liste}</div>`).replace(/ data-si-avis hidden/g, '');
 }

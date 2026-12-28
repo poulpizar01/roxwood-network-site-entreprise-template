@@ -4,7 +4,7 @@
    une connexion Discord (vérification légère du socle, /api/discord/…) ; au retour de Discord (?candidature=1&discord=ok), la fenêtre se
    rouvre d'elle-même sur le formulaire. Tout texte arrive par textContent. */
 (() => {
-  const ouvrants = document.querySelectorAll('[data-ouvrir-candidature]');
+  const ouvrants = document.querySelectorAll('[data-ouvrir-candidature]:not([hidden])');
   if (!ouvrants.length) return;
   const el = (tag, classe, texte) => { const n = document.createElement(tag); if (classe) n.className = classe; if (texte !== undefined) n.textContent = texte; return n; };
   const champ = (id, libelle, controle, { aide, facultatif } = {}) => {
@@ -112,7 +112,9 @@
   };
   async function ouvrir(depuis, visee) {
     declencheur = depuis || declencheur;
-    lien.href = `/api/discord/connecter?next=${encodeURIComponent(`${location.pathname}?candidature=1&poste=${encodeURIComponent(visee || '')}`)}`;
+    // ' ( ) ! * encodés aussi : l'adresse de retour du serveur les refuse tels quels
+    const encoder = v => encodeURIComponent(v).replace(/[!'()*]/g, c => `%${c.charCodeAt(0).toString(16)}`);
+    lien.href = `/api/discord/connecter?next=${encodeURIComponent(`${location.pathname}?candidature=1&poste=${encoder(visee || '')}`)}`;
     merci.hidden = true; erreur.hidden = true;
     // attente (préchargement absent ou périmé) : bouton gelé mais intact, son texte ne change pas
     const frais = config && Date.now() - chargeLe < 60000;

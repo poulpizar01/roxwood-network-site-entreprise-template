@@ -84,6 +84,13 @@ test('injecterVitrine : une carte sans photo porte carte--sans-photo', () => {
   assert.ok(injecterVitrine(PAGE, [{ ...service, urlPhotoMini: undefined }], []).includes('carte--sans-photo'));
 });
 
+test('injecterVitrine : « Découvrir » sur toutes les cartes ; page d’avant : seulement si la fiche a du contenu', () => {
+  const nu = { ...service, description: '', inclus: [] };
+  assert.ok(injecterVitrine(`<div id="services-cadre"></div>${PAGE}`, [nu], []).includes('data-service="0"'));
+  assert.ok(!injecterVitrine(PAGE, [nu], []).includes('data-service='));
+  assert.ok(injecterVitrine(PAGE, [service], []).includes('data-service="0"'));
+});
+
 test('injecterVitrine : rien à montrer, sections laissées cachées', () => {
   assert.equal(injecterVitrine(PAGE, [], []), PAGE);
 });

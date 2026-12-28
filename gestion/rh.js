@@ -269,7 +269,7 @@ function dessinerRecrutement(r) {
   const p = r.recrutement, bloc = $rh('employe-recrutement');
   RECRUTEMENT = p;
   const montant = `${p.montant.toLocaleString('fr-FR')}\u00a0$`;
-  const semaine = new Date(`${p.semaine}T12:00:00Z`).toLocaleDateString('fr-FR', { timeZone: 'UTC', day: 'numeric', month: 'long' });
+  const semaine = socle.premier(new Date(`${p.semaine}T12:00:00Z`).toLocaleDateString('fr-FR', { timeZone: 'UTC', day: 'numeric', month: 'long' }));
   $rh('employe-recrutement-etat').textContent = p.sansPrime ? `Sans prime${p.motif ? ` : ${p.motif}` : ''}.`
     : p.recruteurId === null ? `Aucun recruteur : la prime de ${montant} n’est pas versée.`
       : `${p.recruteurNom ?? 'Fiche supprimée'} : ${montant}, semaine du ${semaine}${p.verrouillee ? ' (validée : sa paie ne change plus, une correction se paie sur une semaine ouverte)' : ''}.`;

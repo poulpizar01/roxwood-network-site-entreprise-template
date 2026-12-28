@@ -36,7 +36,7 @@ function lundiDeLaSemaine(date) {
 
 function capitaliser(t) { return t ? t.charAt(0).toUpperCase() + t.slice(1) : t; }
 const nomCourtJour = d => d.toLocaleDateString("fr-FR", { weekday: "short" });
-const jourLong = d => capitaliser(d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }));
+const jourLong = d => capitaliser(socle.premier(d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })));
 
 // Bornes de la période chargée : un jour, une semaine (aussi pour la liste du téléphone), ou la grille du mois
 // (du lundi de la semaine du 1er au dimanche de la semaine du dernier jour).
@@ -98,11 +98,11 @@ function majEnteteAgenda() {
   let ecart, nom, actuelle;
   if (vue === "jour") {
     ecart = Math.round((ref - auj) / 864e5);
-    nom = ecart === 0 ? "Aujourd’hui" : capitaliser(ref.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }));
+    nom = ecart === 0 ? "Aujourd’hui" : capitaliser(socle.premier(ref.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" })));
     actuelle = "aujourd’hui";
   } else if (parSemaine) {
     ecart = Math.round((lundiDeLaSemaine(ref) - lundiDeLaSemaine(auj)) / (7 * 864e5));
-    nom = ecart === 0 ? "Cette semaine" : `Sem. du ${debut.toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}`;
+    nom = ecart === 0 ? "Cette semaine" : `Sem. du ${socle.premier(debut.toLocaleDateString("fr-FR", { day: "numeric", month: "short" }))}`;
     actuelle = "cette semaine";
   } else {
     ecart = (ref.getFullYear() - auj.getFullYear()) * 12 + ref.getMonth() - auj.getMonth();
@@ -118,11 +118,11 @@ function majEnteteAgenda() {
   document.getElementById("agenda-semaine-precedente").setAttribute("aria-label", unite[0]);
   document.getElementById("agenda-semaine-suivante").setAttribute("aria-label", unite[1]);
   const mois = d => d.toLocaleDateString("fr-FR", { month: "long" });
-  if (vue === "jour") span.textContent = capitaliser(AGENDA_REF.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }));
+  if (vue === "jour") span.textContent = capitaliser(socle.premier(AGENDA_REF.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" })));
   else if (vue === "mois" || vue === "liste") span.textContent = capitaliser(AGENDA_REF.toLocaleDateString("fr-FR", { month: "long", year: "numeric" }));
   else span.textContent = debut.getMonth() === fin.getMonth()
-    ? `Du ${debut.getDate()} au ${fin.getDate()} ${mois(fin)} ${fin.getFullYear()}`
-    : `Du ${debut.getDate()} ${mois(debut)} au ${fin.getDate()} ${mois(fin)} ${fin.getFullYear()}`;
+    ? `Du ${socle.premier(debut.getDate())} au ${fin.getDate()} ${mois(fin)} ${fin.getFullYear()}`
+    : `Du ${debut.getDate()} ${mois(debut)} au ${socle.premier(fin.getDate())} ${mois(fin)} ${fin.getFullYear()}`;
   document.querySelectorAll(".agenda-vue-bouton").forEach(b => {
     const actif = b.dataset.vue === AGENDA_VUE_CHOISIE;
     b.classList.toggle("actif", actif);
@@ -682,7 +682,7 @@ function majBoutonsPiedCreation() {
   document.getElementById("bouton-enregistrer-evenement").textContent = "Ajouter";
 }
 
-const dateCourteFr = iso => new Date(iso + "T00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+const dateCourteFr = iso => socle.premier(new Date(iso + "T00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "short" }));
 const ETATS_ABSENCE = {
   en_attente: ["En attente de validation", "puce-or"],
   approuve: ["Approuvée", "puce-ok"],

@@ -8,6 +8,33 @@ if (burger && menu) {
   addEventListener('keydown', e => { if (e.key === 'Escape' && menu.classList.contains('is-open')) { e.preventDefault(); basculer(false); burger.focus(); } });   // le focus revient au bouton, pas sur la page
 }
 
+// repère du menu : le lien de la section lue est marqué, Avis compris (son lien mène à la page des avis) ; aucun si la section n'en a pas.
+// « defile » : la page a quitté le haut (en-tête posé sur une photo : style Nuit)
+const liens = menu ? [...menu.querySelectorAll('a:not(.btn)')] : [];
+const sections = [...document.querySelectorAll('main > section')].filter(s => s.offsetHeight).map(s => ({ s, a: liens.find(a => a.getAttribute('href') === `/#${s.id}` || (s.id === 'avis' && a.pathname === '/avis.html')) }));
+let prevu = false;
+const situer = () => {
+  prevu = false;
+  document.body.classList.toggle('defile', scrollY > 60);
+  if (!sections.some(x => x.a)) return;   // autre page que l'accueil : le serveur a déjà marqué son lien
+  const lue = sections.filter(x => x.s.getBoundingClientRect().top < innerHeight * .45).sort((x, y) => y.s.offsetTop - x.s.offsetTop)[0]?.a;
+  liens.forEach(l => (l === lue ? l.setAttribute('aria-current', 'true') : l.removeAttribute('aria-current')));
+};
+addEventListener('scroll', () => { if (!prevu) { prevu = true; requestAnimationFrame(situer); } }, { passive: true });
+situer();
+
+// derniers avis qui défilent de côté (style Nuit) : les flèches ne se montrent que si tout ne tient pas, et s'éteignent en bout de course
+const rail = document.querySelector('.avis__rail + .avis__suite'), fleches = document.querySelectorAll('[data-rail]');
+if (rail) {
+  const etat = () => {
+    const reste = rail.scrollWidth - rail.clientWidth;
+    fleches[0].parentNode.classList.toggle('utile', reste > 4);
+    fleches[0].disabled = rail.scrollLeft < 4; fleches[1].disabled = rail.scrollLeft > reste - 4;
+  };
+  fleches.forEach(b => b.addEventListener('click', () => rail.scrollBy({ left: Number(b.dataset.rail) * rail.clientWidth * .8, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' })));
+  rail.addEventListener('scroll', etat, { passive: true }); addEventListener('resize', etat); etat();
+}
+
 // Fenêtres <dialog> modales de la vitrine (panier, commande, avis, demande, candidature, facture) : Tab boucle dans la fenêtre.
 // Sans cela, après le dernier bouton le focus part vers la barre du navigateur, jamais vers la page cachée derrière mais hors de la fenêtre.
 addEventListener('keydown', e => {

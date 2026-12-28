@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="application-name" content="{{nom}}">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" type="image/png" href="/assets/favicon.png">
+  <link rel="preload" href="/assets/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/theme.css">
+  <link rel="stylesheet" href="/gestion/gestion.css">
+  <script src="/socle/socle.js"></script>
+  <script src="/gestion/gestion.js"></script>
+  <title>Paramétrage du projet</title>
+  <style>
+    .projet { max-width: 1120px; margin: 0 auto; padding: clamp(28px, 5vw, 64px) clamp(16px, 4vw, 40px) 32px; }
+    .projet > h1 { margin: 0 0 8px; font-size: clamp(2rem, 4vw, 3rem); }
+    .projet > p { max-width: 68ch; margin: 0; color: var(--text-faint); }
+    .projet fieldset { min-width: 0; margin: clamp(36px, 5vw, 56px) 0 0; padding: 0; border: 0; }
+    .projet legend { padding: 0; margin-bottom: 18px; font-family: var(--display); font-size: var(--fs-8); font-weight: 600; line-height: 1.2; }
+    .projet h3 { margin: 24px 0 10px; font-size: var(--fs-5); font-weight: 600; }
+    .champs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; }
+    .champs .large { grid-column: 1 / -1; }
+    .champ label small { font-size: var(--fs-2); font-weight: 400; color: var(--text-faint); }
+    .champ .champ-aide { font-size: var(--fs-3); }
+    .ligne-couleur, .ligne-logo { display: flex; align-items: center; gap: 14px; }
+    .couleurs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 24px; margin-top: 8px; }
+    .ligne-couleur { flex-wrap: wrap; gap: 6px 14px; }
+    .ligne-couleur output { font-size: var(--fs-4); }
+    .lien-retirer { min-height: 32px; padding: 0 4px; border: 0; background: none; color: inherit; font: inherit; font-size: var(--fs-3); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+    .pastilles { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .pastilles + .champ-aide { margin-top: 12px; }
+    .pastilles:empty { display: none; }
+    .pastilles button { width: 36px; height: 36px; padding: 0; border: 1px solid var(--contour-champ); border-radius: 50%; cursor: pointer; }
+    .pastilles button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--text); }
+    .reprise { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; min-height: 48px; margin-bottom: 14px; }
+    .reprise p { margin: 0; font-size: var(--fs-4); }
+    #apercu { min-height: 420px; }
+    #apercu iframe { display: block; }
+    .champ .ligne-couleur input { flex: none; width: 84px; height: 48px; padding: 4px; cursor: pointer; }
+    .ligne-logo img { flex: none; width: 64px; height: 64px; object-fit: contain; }
+    .styles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+    .style { position: relative; display: block; margin: 0; padding: 0; color: var(--text); font-weight: 400; letter-spacing: 0; text-transform: none; line-height: 1.5; border-radius: var(--radius); background: var(--bg-card); cursor: pointer; overflow: hidden; box-shadow: 0 0 0 1px var(--border); }
+    .style input { position: absolute; opacity: 0; }
+    .style:focus-within { outline: 2px solid var(--accent-dark); outline-offset: 5px; }
+    .style.pris { box-shadow: 0 0 0 3px var(--text); }
+    .style img { display: block; width: 100%; height: auto; aspect-ratio: 1440 / 860; }
+    .style > span { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; padding: 14px 16px 16px; }
+    .style b { font-size: var(--fs-6); }
+    .style small { flex-basis: 100%; order: 3; font-size: var(--fs-4); color: var(--text-faint); }
+    .style i { font-style: normal; font-size: var(--fs-3); font-weight: 600; line-height: 1.9; visibility: hidden; }
+    .style.pris i { visibility: visible; }
+    .modules { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .module { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 76px; padding: 12px 16px; border: 1px solid var(--contour-champ); border-radius: var(--radius); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+    .module b, .module small { display: block; line-height: 1.35; }
+    .module small { margin-top: 2px; font-size: var(--fs-3); color: var(--text-faint); }
+    .module[aria-pressed="true"] { background: var(--bg-card); border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
+    .module .piste { flex: none; width: 42px; height: 24px; border-radius: 99px; background: var(--contour-champ); position: relative; }
+    .module .piste::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .16s; }
+    .module[aria-pressed="true"] .piste { background: var(--text); }
+    .module[aria-pressed="true"] .piste::after { transform: translateX(18px); }
+    .note { min-height: 1.6em; margin: 12px 0 0; font-size: var(--fs-4); font-weight: 600; }
+    .projet fieldset[inert] { opacity: .55; }
+    .projet .champ { scroll-margin-top: 16px; }
+    .projet .champ [aria-invalid="true"], .projet .champ [aria-invalid="true"]:focus { border-color: var(--erreur); box-shadow: 0 0 0 1px var(--erreur); }
+    .reprise p.erreur { color: var(--erreur); font-weight: 600; }
+    .barre { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin-top: 36px; padding: 16px 0; background: var(--bg); border-top: 1px solid var(--border); }
+    .barre p { flex: 1 1 300px; margin: 0; font-size: var(--fs-4); }
+    .barre p.erreur { color: var(--erreur); font-weight: 600; }
+    .barre a { color: inherit; font-weight: 600; }
+    @media (max-width: 860px) { .modules { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 640px) { .champs, .styles, .modules, .couleurs { grid-template-columns: minmax(0, 1fr); } .barre .btn { flex: 1 1 100%; } }
+  </style>
+</head>
+<body class="page-gestion">
+  <main class="projet">
+    <h1>Paramétrage du projet</h1>
+    <p>Visible seulement sur votre poste, pendant le développement. Une fois le site en ligne, cet écran n’existe pas. Vous pouvez y revenir quand vous voulez.</p>
+    <form id="projet" novalidate>
+      <fieldset>
+        <legend>Identité</legend>
+        <div class="champs">
+          <div class="champ"><label for="nom">Nom de l’entreprise</label><input type="text" id="nom" maxlength="50" autocomplete="off" required placeholder="Ex. Garage du Port"></div>
+          <div class="champ"><label for="slogan">Slogan <small>facultatif</small></label><input type="text" id="slogan" maxlength="90" autocomplete="off" placeholder="Une phrase courte"></div>
+          <div class="champ"><label for="secteur">Secteur d’activité <small>facultatif</small></label><input type="text" id="secteur" maxlength="60" autocomplete="off" placeholder="Ex. Garage automobile"></div>
+          <div class="champ"><label for="telephone">Téléphone <small>facultatif</small></label><input type="text" id="telephone" maxlength="30" autocomplete="off" placeholder="Ex. 555-0100"></div>
+          <div class="champ"><label for="adresse">Adresse en ville <small>facultatif</small></label><input type="text" id="adresse" maxlength="90" autocomplete="off"></div>
+          <div class="champ"><label for="horaires">Horaires <small>facultatif</small></label><input type="text" id="horaires" maxlength="90" autocomplete="off" placeholder="Ex. Tous les jours, 18 h – 2 h"></div>
+          <div class="champ large"><label for="description">Présentation courte</label><textarea id="description" rows="2" maxlength="300" required aria-describedby="aide-description"></textarea><p class="champ-aide" id="aide-description">Reprise par les moteurs de recherche et les aperçus de lien.</p></div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Style de la vitrine</legend>
+        <div class="styles">
+          <label class="style"><input type="radio" name="style" value="enseigne"><img src="/projet/enseigne.webp" alt="" width="1440" height="860"><span><b>Enseigne</b><i aria-hidden="true">Choisi</i><small>Clair et graphique, le nom en très grand.</small></span></label>
+          <label class="style"><input type="radio" name="style" value="comptoir"><img src="/projet/comptoir.webp" alt="" width="1440" height="860"><span><b>Comptoir</b><i aria-hidden="true">Choisi</i><small>Clair et arrondi, menu fixe sur le côté.</small></span></label>
+          <label class="style"><input type="radio" name="style" value="nuit"><img src="/projet/nuit.webp" alt="" width="1440" height="860"><span><b>Nuit</b><i aria-hidden="true">Choisi</i><small>Sombre, les photos en pleine page.</small></span></label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Logo et couleurs</legend>
+        <div class="champ"><label for="logo">Logo <small>facultatif</small></label><div class="ligne-logo"><img id="logo-vu" src="/assets/logo.png" alt=""><input type="file" id="logo" accept="image/png,image/webp,image/jpeg" aria-describedby="aide-logo"></div><p class="champ-aide" id="aide-logo">Carré, sur fond transparent, 512 × 512 au moins. Ses couleurs sont proposées ci-dessous.</p></div>
+        <div class="reprise"><button type="button" class="btn btn-fantome" id="reprendre" hidden>Reprendre les couleurs du logo</button><p id="etat-logo" role="status"></p></div>
+        <div class="couleurs">
+          <div class="champ" data-role="couleur"><label for="couleur">Principale</label><div class="ligne-couleur"><input type="color" id="couleur" aria-describedby="aide-couleur"><output for="couleur"></output></div><div class="pastilles" role="group" aria-label="Couleurs du logo, pour la principale"></div><p class="champ-aide" id="aide-couleur">Grands aplats de la vitrine, boutons de la gestion, factures.</p></div>
+          <div class="champ" data-role="couleur_secondaire"><label for="couleur_secondaire">Secondaire <small>facultatif</small></label><div class="ligne-couleur"><input type="color" id="couleur_secondaire" aria-describedby="aide-secondaire"><output for="couleur_secondaire"></output><button type="button" class="lien-retirer" aria-label="Retirer la couleur secondaire">Retirer</button></div><div class="pastilles" role="group" aria-label="Couleurs du logo, pour la secondaire"></div><p class="champ-aide" id="aide-secondaire">Boutons, tickets de tombola et primes de la vitrine.</p></div>
+          <div class="champ" data-role="couleur_fond"><label for="couleur_fond">Teinte du fond <small>facultatif</small></label><div class="ligne-couleur"><input type="color" id="couleur_fond" aria-describedby="aide-fond"><output for="couleur_fond"></output><button type="button" class="lien-retirer" aria-label="Retirer la teinte du fond">Retirer</button></div><div class="pastilles" role="group" aria-label="Couleurs du logo, pour le fond"></div><p class="champ-aide" id="aide-fond">Le site en tire un fond très clair, ou très sombre avec Nuit.</p></div>
+        </div>
+        <h3 id="titre-apercu">Aperçu sur la vitrine</h3>
+        <div id="apercu" role="group" aria-labelledby="titre-apercu"></div>
+        <p class="champ-aide">Textes, boutons et états se règlent seuls pour rester lisibles.</p>
+      </fieldset>
+
+      <fieldset>
+        <legend>Modules</legend>
+        <p>Cliquez pour activer ou désactiver. Un module désactivé disparaît du site, du menu et des droits ; ses données sont gardées et reviennent avec lui.</p>
+        <h3>Sur le site public</h3>
+        <div class="modules">
+          <button type="button" class="module" data-module="vitrine"><span><b>Vitrine</b><small>Services et postes ouverts</small></span><span class="piste" aria-hidden="true"></span></button>
+          <button type="button" class="module" data-module="avis"><span><b>Avis</b><small>Avis des clients, relus avant parution</small></span><span class="piste" aria-hidden="true"></span></button>
+          <button type="button" class="module" data-module="demandes"><span><b>Demandes</b><small>Demandes de devis et messages</small></span><span class="piste" aria-hidden="true"></span></button>
+          <button type="button" class="module" data-module="recrutement"><span><b>Recrutement</b><small>Candidatures envoyées depuis le site</small></span><span class="piste" aria-hidden="true"></span></button>
+          <button type="button" class="module" data-module="boutique"><span><b>Boutique</b><small>Commandes en ligne et leur suivi</small></span><span class="piste" aria-hidden="true"></span></button>
+          <button type="button" class="module" data-module="tombola"><span><b>Tombola</b><small>Tickets, participants et tirage</small></span><span class="piste" aria-hidden="true"></span></button>
+        </div>
+        <h3>Dans la gestion seulement</h3>
+        <div class="modules">
+          <button type="button" class="module" data-module="facturation"><span><b>Facturation</b><small>Factures, devis et échéanciers</small></span><span class="piste" aria-hidden="true"></span></button>
+          <button type="button" class="module" data-module="contrats"><span><b>Contrats</b><small>Clients et fournisseurs. Active aussi Facturation</small></span><span class="piste" aria-hidden="true"></span></button>
+          <button type="button" class="module" data-module="quota"><span><b>Quota</b><small>Objectifs de la semaine et classements</small></span><span class="piste" aria-hidden="true"></span></button>
+          <button type="button" class="module" data-module="dot"><span><b>DOT</b><small>Déclaration et fiches de paie</small></span><span class="piste" aria-hidden="true"></span></button>
+          <button type="button" class="module" data-module="stock"><span><b>Stock</b><small>Contenu des coffres</small></span><span class="piste" aria-hidden="true"></span></button>
+        </div>
+        <p class="note" id="note" role="status"></p>
+      </fieldset>
+
+      <div class="barre"><button type="submit" class="btn btn-or" id="enregistrer" disabled>Enregistrer</button><p id="etat" role="status">Chargement…</p></div>
+    </form>
+  </main>
+  <script>
+    const $ = id => document.getElementById(id), CHAMPS = ['nom', 'slogan', 'secteur', 'telephone', 'adresse', 'horaires', 'description'];
+    const modules = [...document.querySelectorAll('.module')], styles = [...document.querySelectorAll('[name="style"]')];
+    const allume = m => m.getAttribute('aria-pressed') === 'true', nomDe = cle => modules.find(m => m.dataset.module === cle).querySelector('b').textContent;
+    const regler = (cle, oui) => modules.find(m => m.dataset.module === cle).setAttribute('aria-pressed', String(oui));
+    let requiert = {}, demarrage = 0;
+
+    // zones annoncées (role=status, <output>) : réécrites seulement si le texte change, sinon chaque frappe les fait relire
+    const ecrire = (el, texte) => { if (el.textContent !== texte) el.textContent = texte; };
+    const dire = (texte, erreur = false) => { ecrire($('etat'), texte); $('etat').classList.toggle('erreur', erreur); };
+    const direLogo = (texte, erreur = false) => { ecrire($('etat-logo'), texte); $('etat-logo').classList.toggle('erreur', erreur); };
+    // la barre collée en bas ne doit pas recouvrir l'élément qui reçoit le focus ; sa hauteur suit son texte
+    new ResizeObserver(([e]) => { document.documentElement.style.scrollPaddingBottom = `${e.target.offsetHeight + 8}px`; }).observe(document.querySelector('.barre'));
+    const marquerStyle = () => styles.forEach(r => r.closest('.style').classList.toggle('pris', r.checked));
+    const styleChoisi = () => styles.find(r => r.checked)?.value ?? 'enseigne';
+
+    // les trois couleurs ; vide : la facultative n'est pas choisie, son champ montre alors la principale
+    const ROLES = ['couleur', 'couleur_secondaire', 'couleur_fond'], choix = { couleur: '#3e7bfa', couleur_secondaire: '', couleur_fond: '' };
+    const bloc = role => document.querySelector(`[data-role="${role}"]`);
+    let logo = { couleurs: [], principale: '', secondaire: '' }, aLaMain = true;
+    const VIDE = { couleur_secondaire: () => 'Comme la principale', couleur_fond: () => (styleChoisi() === 'enseigne' ? 'Blanc' : 'Comme la principale') };
+    function marquerCouleurs() {
+      ROLES.forEach(role => {
+        const b = bloc(role), v = choix[role];
+        $(role).value = v || choix.couleur;
+        ecrire(b.querySelector('output'), v || VIDE[role]());
+        const retirer = b.querySelector('.lien-retirer'); if (retirer) retirer.hidden = !v;
+        b.querySelectorAll('.pastilles button').forEach(p => p.setAttribute('aria-pressed', String(p.dataset.hex === v)));
+      });
+      apercu();
+    }
+    function montrerLogo(nouveau) {
+      logo = nouveau;
+      ROLES.forEach(role => bloc(role).querySelector('.pastilles').replaceChildren(...logo.couleurs.map(hex => {
+        const p = document.createElement('button'); p.type = 'button'; p.dataset.hex = hex; p.style.background = hex; p.title = hex; p.setAttribute('aria-label', `Prendre ${hex}`); return p;
+      })));
+      $('reprendre').hidden = !logo.principale;
+      direLogo(logo.principale ? '' : 'Ce logo est noir, blanc ou gris : aucune couleur à y reprendre. Choisissez-les ci-dessous.');
+    }
+    const reprendre = () => { Object.assign(choix, { couleur: logo.principale, couleur_secondaire: logo.secondaire, couleur_fond: logo.principale }); marquerCouleurs(); };
+
+    // aperçu : les vraies feuilles de la vitrine, au style et aux couleurs choisis (palette calculée par le serveur, la même qu'en ligne)
+    const PLANCHE = nom => `<main class="planche"><section class="bandeau"><h2>${socle.esc(nom)}</h2><p>La couleur principale en grand aplat.</p><div class="boutons"><span class="btn btn--accent">Demander un devis</span><span class="btn btn--ligne">Commander en ligne</span></div></section>
+      <section><h3>Ce que nous proposons</h3><p>Le texte courant se lit sur le fond de la page.</p><p class="discret">Le texte secondaire aussi : dates, précisions, aides.</p><div class="boutons"><span class="btn btn--accent">Donner votre avis</span><span class="btn btn--ligne">Voir tous les avis</span><span class="btn btn--danger">Annuler la commande</span></div></section>
+      <section class="bloc"><h3>Commandes</h3><p class="etats"><span class="pastille pastille--recue">Reçue</span><span class="pastille pastille--prete">Prête</span><span class="pastille pastille--annulee">Annulée</span></p><div class="champ"><label>Votre ID Unique<input class="champ-invalide" value="12" tabindex="-1" readonly></label><span class="champ-erreur">Cet ID est trop court.</span></div></section>
+      <section class="prime"><h3>+ 1 500 $</h3><p>Primes et tickets : la couleur secondaire.</p></section></main>`;
+    const CSS_PLANCHE = `body{display:block!important;overflow:hidden;padding:clamp(14px,2.4vw,28px)}.planche{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(14px,2vw,24px)}
+      .planche section{padding:clamp(16px,2.4vw,30px);border-radius:var(--radius);margin:0}.planche h2{font-size:clamp(30px,4.4vw,54px);overflow-wrap:anywhere}.planche h3{margin-bottom:8px;font-size:24px}.planche .boutons{margin-top:20px}.planche .discret{color:var(--ink2)}
+      .bandeau{background:var(--accent);color:var(--on-accent);--btn-fond:var(--bouton-accent);--btn-texte:var(--bouton-accent-texte);--trait-seconde:transparent}.bandeau p{margin-top:10px}
+      .bloc{background:var(--bg3)}.etats{display:flex;flex-wrap:wrap;gap:6px 20px;margin-bottom:18px}.planche .champ{margin:0}.champ label{display:grid;gap:6px}
+      .prime{background:var(--seconde);color:var(--on-seconde)}.planche .prime h3{font-size:clamp(30px,4vw,48px)}
+      @media (max-width:640px){.planche{grid-template-columns:minmax(0,1fr)}}`;
+    let demande = 0, attente = 0;
+    function apercu() {
+      clearTimeout(attente);
+      attente = setTimeout(async () => {
+        const moi = ++demande, style = styleChoisi();
+        try {
+          gestion.apercuVitrine($('apercu'), PLANCHE($('nom').value.trim() || 'Votre entreprise'), { titre: 'Aperçu des couleurs et des boutons', css: CSS_PLANCHE, suivre: true });
+          const cadre = $('apercu').querySelector('iframe');
+          const [{ css }] = await Promise.all([socle.api(`/api/projet/palette?${new URLSearchParams({ style, ...choix })}`), cadre.pret]);
+          if (moi !== demande) return;
+          const doc = cadre.contentDocument, theme = doc.querySelector('link[href^="/theme.css"]');
+          if (!doc.getElementById('palette')) {
+            theme.insertAdjacentHTML('afterend', '<style id="palette"></style>');
+            doc.querySelector('link[href^="/assets/css/styles.css"]').insertAdjacentHTML('afterend', '<link rel="stylesheet" href="/assets/css/boutique.css">');
+          }
+          doc.getElementById('palette').textContent = css;
+          const feuille = doc.querySelector('link[rel="stylesheet"][href^="/assets/css/style-"]');
+          if (!feuille.getAttribute('href').startsWith(`/assets/css/style-${style}.css`)) feuille.setAttribute('href', `/assets/css/style-${style}.css`);
+        } catch { /* serveur en train de redémarrer : le prochain changement redessine */ }
+      }, 120);
+    }
+
+    // dépendances (modules.ts) : allumer un module allume ce qu'il exige, éteindre celui-ci éteint ceux qui en dépendent
+    function basculer(cle) {
+      const oui = !allume(modules.find(m => m.dataset.module === cle));
+      const suite = oui ? requiert[cle].filter(r => !allume(modules.find(m => m.dataset.module === r)))
+        : Object.keys(requiert).filter(m => requiert[m].includes(cle) && allume(modules.find(b => b.dataset.module === m)));
+      regler(cle, oui); suite.forEach(m => regler(m, oui));
+      $('note').textContent = suite.length ? `${nomDe(oui ? cle : suite[0])} a besoin de ${nomDe(oui ? suite[0] : cle)} : module ${suite.map(nomDe).join(', ')} ${oui ? 'activé' : 'désactivé'} aussi.` : '';
+    }
+
+    const change = () => dire('Choix non enregistrés.');
+    // champ obligatoire vide : contour d'erreur, et le message de la barre est lu avec le champ
+    function signaler(champ, faux) {
+      const aide = champ.id === 'description' ? 'aide-description' : '';
+      if (faux) champ.setAttribute('aria-invalid', 'true'); else champ.removeAttribute('aria-invalid');
+      const ids = [faux ? 'etat' : '', aide].filter(Boolean).join(' ');
+      if (ids) champ.setAttribute('aria-describedby', ids); else champ.removeAttribute('aria-describedby');
+    }
+    $('projet').addEventListener('input', e => {
+      if (e.target.hasAttribute('aria-invalid')) signaler(e.target, false);
+      if (ROLES.includes(e.target.id)) { choix[e.target.id] = e.target.value; aLaMain = true; }
+      marquerStyle(); marquerCouleurs(); change();
+    });
+    $('projet').addEventListener('click', e => {
+      const m = e.target.closest('.module'), p = e.target.closest('.pastilles button'), r = e.target.closest('.lien-retirer');
+      if (m) { basculer(m.dataset.module); change(); return; }
+      if (!p && !r) return;
+      const role = e.target.closest('[data-role]').dataset.role;
+      choix[role] = p ? p.dataset.hex : ''; aLaMain = true; marquerCouleurs(); change();
+      if (r) $(role).focus();   // le bouton vient de disparaître
+    });
+    $('reprendre').addEventListener('click', () => { reprendre(); change(); });
+    async function envoyerLogo(adresse, f) {
+      const corps = new FormData(); corps.append('image', f);
+      const r = await fetch(adresse, { method: 'POST', body: corps }), d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || 'Le logo n’a pas pu être envoyé. Réessayez.');
+      return d;
+    }
+    let vue = null, logoEnPlace = logo;
+    $('logo').addEventListener('change', async () => {
+      if (vue) URL.revokeObjectURL(vue);
+      const f = $('logo').files[0]; vue = f ? URL.createObjectURL(f) : null;
+      $('logo-vu').src = vue || '/assets/logo.png';
+      if (!f) { montrerLogo(logoEnPlace); return; }
+      direLogo('Lecture des couleurs du logo…');
+      try {
+        const lu = await envoyerLogo('/api/projet/logo/couleurs', f);
+        if ($('logo').files[0] !== f) return;
+        montrerLogo(lu);
+        if (lu.principale && !aLaMain) { reprendre(); direLogo('Couleurs reprises du logo. Changez-les si besoin.'); }
+      } catch (err) {
+        if ($('logo').files[0] !== f) return;
+        // le fichier est retiré : resté choisi, il ferait refuser tout l'enregistrement
+        $('logo').value = ''; URL.revokeObjectURL(vue); vue = null; $('logo-vu').src = '/assets/logo.png';
+        montrerLogo(logoEnPlace); direLogo(err.message, true);
+      }
+    });
+
+    // le serveur s'arrête puis revient (docker) : l'heure de démarrage change quand les nouveaux choix sont en place
+    async function attendreRetour() {
+      for (let i = 0; i < 80; i++) {
+        await new Promise(r => setTimeout(r, 1500));
+        try { const r = await fetch('/api/projet', { cache: 'no-store' }); if (r.ok && (await r.json()).demarrage !== demarrage) return true; } catch { /* pas encore revenu */ }
+      }
+      return false;
+    }
+    $('projet').addEventListener('submit', async e => {
+      e.preventDefault();
+      const manque = ['nom', 'description'].find(c => !$(c).value.trim());
+      if (manque) {
+        dire(manque === 'nom' ? 'Donnez le nom de l’entreprise.' : 'Écrivez une présentation courte.', true);
+        signaler($(manque), true);
+        $(manque).closest('.champ').scrollIntoView({ block: 'nearest' });   // le libellé avec le champ
+        $(manque).focus({ preventScroll: true }); return;
+      }
+      // ce qui serait saisi d'ici le retour du site serait écrasé par charger() : la saisie est bloquée (la barre reste lue)
+      const geler = oui => { document.querySelectorAll('#projet fieldset').forEach(f => { f.inert = oui; }); $('enregistrer').disabled = oui; };
+      const rendre = () => { geler(false); $('enregistrer').focus(); };
+      geler(true);
+      let avertissement = '';
+      try {
+        const f = $('logo').files[0];
+        if (f) {
+          dire('Envoi du logo…');
+          avertissement = (await envoyerLogo('/api/projet/logo', f)).avertissement || '';
+        }
+        await socle.api('/api/projet', { method: 'PUT', body: { ...Object.fromEntries(CHAMPS.map(c => [c, $(c).value])), ...choix,
+          style: styleChoisi(), modules: modules.filter(allume).map(m => m.dataset.module) } });
+      } catch (err) { dire(err.message, true); rendre(); return; }
+      dire('Enregistré. Le site redémarre avec vos choix, cela prend moins d’une minute…');
+      if (!await attendreRetour()) { dire('Vos choix sont enregistrés, mais le site ne répond pas encore. S’il ne revient pas, relancez le site dans Docker Desktop, puis rechargez cette page.', true); rendre(); return; }
+      demarrage = 0; $('logo').value = '';
+      try { await charger(); } catch { dire('Vos choix sont enregistrés. Rechargez la page pour les revoir.', true); return; }
+      geler(false);
+      $('etat').innerHTML = 'C’est en place. <a href="/index.html">Voir le site</a> ou <a href="/gestion/">ouvrir la gestion</a>. Ces choix sont sur votre poste. Pour les mettre en ligne, demandez à Claude de les enregistrer dans le projet.';
+      if (avertissement) $('etat').append(` ${avertissement}`);
+      $('etat').querySelector('a').focus();
+    });
+
+    async function charger() {
+      const d = await socle.api('/api/projet');
+      requiert = d.requiert; demarrage = d.demarrage;
+      CHAMPS.forEach(c => { $(c).value = d.valeurs[c]; });
+      ROLES.forEach(r => { choix[r] = d.valeurs[r]; });
+      aLaMain = !d.neuf; logoEnPlace = d.logo; montrerLogo(d.logo);   // projet neuf : le premier logo choisit les couleurs ; ensuite, seulement sur demande
+      styles.forEach(r => { r.checked = r.value === d.valeurs.style; });
+      modules.forEach(m => m.setAttribute('aria-pressed', String(d.valeurs.modules.includes(m.dataset.module))));
+      marquerStyle(); marquerCouleurs(); $('enregistrer').disabled = false; dire('');
+    }
+    charger().catch(e => dire(`Le projet n’a pas pu être lu (${e.message}). Rechargez la page.`, true));
+  </script>
+</body>
+</html>

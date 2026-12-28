@@ -190,13 +190,13 @@
         const r = await socle.api('/api/apparence');
         $('apparence').innerHTML = (r.stockage ? '' : '<p class="param-etat alerte" style="grid-column:1/-1;">Le stockage des images n’est pas configuré : les images d’origine restent en place. Demandez-le à la personne qui s’occupe du site.</p>') + r.images.map(i => `
           <div class="apparence-carte">
-            <div class="apparence-apercu"><img src="${echapper(i.apercu)}?v=${i.majLe ? new Date(i.majLe).getTime() : 0}" alt=""></div>
+            <div class="apparence-apercu">${i.apercu ? `<img src="${echapper(i.apercu)}?v=${i.majLe ? new Date(i.majLe).getTime() : 0}" alt="">` : '<span class="champ-aide">Aucune photo</span>'}</div>
             <div class="apparence-infos">
-              <strong>${echapper(i.libelle)}</strong>${i.personnalisee ? ' <span class="puce puce-or">Remplacée</span>' : ''}
-              <p class="champ-aide">${echapper(i.aide)} Proportions d’origine : ${i.largeur} × ${i.hauteur}.</p>
+              <strong>${echapper(i.libelle)}</strong>${i.personnalisee ? ` <span class="puce puce-or">${i.facultative ? 'Réglée' : 'Remplacée'}</span>` : ''}
+              <p class="champ-aide">${echapper(i.aide)} ${i.facultative ? 'Taille conseillée' : 'Proportions d’origine'} : ${i.largeur} × ${i.hauteur}.</p>
               <div class="apparence-actions">
-                <button type="button" class="btn btn-fantome btn-petit" data-remplacer="${echapper(i.cle)}" aria-label="Remplacer l’image : ${echapper(i.libelle || i.cle)}" ${r.stockage ? '' : 'disabled'}>Remplacer</button>
-                ${i.personnalisee ? `<button type="button" class="btn btn-fantome btn-petit" data-retablir="${echapper(i.cle)}" aria-label="Rétablir l’image d’origine : ${echapper(i.libelle || i.cle)}">Rétablir l’originale</button>` : ''}
+                <button type="button" class="btn btn-fantome btn-petit" data-remplacer="${echapper(i.cle)}" aria-label="${i.apercu ? 'Remplacer' : 'Ajouter'} l’image : ${echapper(i.libelle || i.cle)}" ${r.stockage ? '' : 'disabled'}>${i.apercu ? 'Remplacer' : 'Ajouter'}</button>
+                ${i.personnalisee ? `<button type="button" class="btn btn-fantome btn-petit" data-retablir="${echapper(i.cle)}"${i.facultative ? ' data-facultative' : ''} aria-label="${i.facultative ? 'Retirer l’image' : 'Rétablir l’image d’origine'} : ${echapper(i.libelle || i.cle)}">${i.facultative ? 'Retirer' : 'Rétablir l’originale'}</button>` : ''}
               </div>
             </div>
           </div>`).join('');
@@ -206,8 +206,10 @@
       const remplacer = e.target.closest('[data-remplacer]'), retablir = e.target.closest('[data-retablir]');
       if (remplacer) { imageVisee = remplacer.dataset.remplacer; $('apparence-fichier').click(); }
       if (retablir) {
-        if (!await gestion.confirmer('L’image d’origine du site reviendra partout.', 'Rétablir l’image d’origine ?', 'Rétablir', { danger: false })) return;
-        try { await socle.api(`/api/apparence/${encodeURIComponent(retablir.dataset.retablir)}`, { method: 'DELETE' }); gestion.notifier('Image d’origine rétablie ✓'); chargerApparence(); }
+        const retrait = 'facultative' in retablir.dataset;
+        if (!await (retrait ? gestion.confirmer('L’accueil montrera à la place la photo d’un de vos services, ou la couleur du site et le logo si aucun n’en a.', 'Retirer la photo d’accueil ?', 'Retirer la photo')
+          : gestion.confirmer('L’image d’origine du site reviendra partout.', 'Rétablir l’image d’origine ?', 'Rétablir', { danger: false }))) return;
+        try { await socle.api(`/api/apparence/${encodeURIComponent(retablir.dataset.retablir)}`, { method: 'DELETE' }); gestion.notifier(retrait ? 'Photo d’accueil retirée ✓' : 'Image d’origine rétablie ✓'); chargerApparence(); }
         catch (err) { gestion.notifier(err.message, 'erreur'); }
       }
     });

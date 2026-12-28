@@ -110,7 +110,7 @@ function majNavSemaineFactures() {
   const fin = new Date(debut); fin.setUTCDate(fin.getUTCDate() + 6);
   const options = { day: "numeric", month: "short", timeZone: "UTC" };
   const bouton = document.getElementById("factures-semaine-aujourdhui");
-  bouton.textContent = courante ? "Cette semaine" : `Sem. du ${debut.toLocaleDateString("fr-FR", options)}`;
+  bouton.textContent = courante ? "Cette semaine" : `Sem. du ${socle.premier(debut.toLocaleDateString("fr-FR", options))}`;
   bouton.classList.toggle("sur-semaine-courante", courante);
   bouton.setAttribute("aria-label", courante ? "Cette semaine" : `${bouton.textContent} : revenir à cette semaine`);
   bouton.title = courante ? "Raccourci : touche T" : "Revenir à cette semaine (touche T)";
@@ -869,14 +869,14 @@ function etatSignatureFacture(f) {
       : `Issue du devis ${echapper(numeroDocument(f))}, transformé en facture par l’équipe (accord donné hors du site).${lienDemande(`Voir la demande de ${f.demandeNom}`)}`;
   } else if (f?.demandeId && f.demandeNom) {
     html = `Établie pour la demande de ${echapper(f.demandeNom)}.${lienDemande("Voir la demande")}`;
-  } else if (s?.signeeLe) html = `Lecture confirmée par ${echapper(s.signeePar || "le client")} (Discord) le ${new Date(s.signeeLe).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long", year: "numeric" })}. Le site garde une copie figée de la facture telle qu’elle a été lue.`;
+  } else if (s?.signeeLe) html = `Lecture confirmée par ${echapper(s.signeePar || "le client")} (Discord) le ${socle.premier(new Date(s.signeeLe).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long", year: "numeric" }))}. Le site garde une copie figée de la facture telle qu’elle a été lue.`;
   else if (s?.lienEnvoye) html = "Lien de confirmation envoyé au client : en attente de sa lecture (valable 7 jours).";
   p.innerHTML = html;
   p.classList.toggle("cache", !html);
 }
 
 // facture d'un contrat (créée depuis son échéancier) : la note dit quelles périodes elle couvre
-const jourCourtFacture = iso => new Date(`${iso}T00:00:00Z`).toLocaleDateString("fr-FR", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
+const jourCourtFacture = iso => socle.premier(new Date(`${iso}T00:00:00Z`).toLocaleDateString("fr-FR", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" }));
 function noteContratFacture(p) {
   const note = document.getElementById("facture-note-contrat");
   note.textContent = p?.debut ? `Facture de contrat : périodes du ${jourCourtFacture(p.debut)} au ${jourCourtFacture(p.fin)}.` : "";
@@ -1120,16 +1120,17 @@ function apercuPrestation() {
   $c("prestation-compteur").textContent = `${desc.length} / 160`;
   const poids = lirePoidsPrestation();   // comme sur la boutique : à côté du prix
   const photo = PHOTO_EN_ATTENTE ? URL.createObjectURL(PHOTO_EN_ATTENTE) : PRESTATION?.photo;
-  $c("prestation-apercu").innerHTML = !boutique ? `<div class="ca-hors">${SANS_FACTURES ? "Pas sur la boutique : les clients ne voient pas cet article." : "Pas sur la boutique : cette prestation ne sert qu’aux factures."}</div>`
-    : `<div class="apercu-carte${dispo ? "" : " apercu-carte--indispo"}"><div class="apercu-carte__visuel">${photo ? `<img src="${echapper(photo)}" alt="">` : ""}${cat ? `<span class="apercu-carte__cat">${echapper(cat)}</span>` : ""}</div>
-      <div class="apercu-carte__corps"><b>${echapper(nom)}</b><p>${echapper(desc) || "&nbsp;"}</p><div class="apercu-carte__pied"><span>${formaterArgentStats(Number($c("prestation-prix").value) || 0)}${poids > 0 ? `<small>${formaterPoidsCatalogue(poids)}</small>` : ""}</span><i>${dispo ? "Ajouter" : "Indisponible"}</i></div></div></div>`;
+  if (!boutique) { $c("prestation-apercu").innerHTML = `<div class="ca-hors">${SANS_FACTURES ? "Pas sur la boutique : les clients ne voient pas cet article." : "Pas sur la boutique : cette prestation ne sert qu’aux factures."}</div>`; return; }
+  const carte = carteArticle.html({ nom, categorie: cat, description: desc.trim(), prix: Number($c("prestation-prix").value) || 0, poidsGrammes: poids, photoMini: photo, disponible: dispo }, '<button type="button" class="btn btn--accent btn--petit">Ajouter</button>');
+  gestion.apercuVitrine($c("prestation-apercu"), `<main><div class="bq-produits">${carte}</div></main>`, { titre: "Aperçu de l’article sur la boutique", page: "/boutique.html", suivre: true,
+    css: "html,body{height:auto;min-height:0}body{display:block;overflow:hidden}main{display:block;margin:0;padding:20px}.bq-produits{grid-template-columns:minmax(0,1fr)!important}" });
 }
 function photoPrestation() {
   const p = PRESTATION, photo = PHOTO_EN_ATTENTE ? URL.createObjectURL(PHOTO_EN_ATTENTE) : p?.photo;
   $c("prestation-vignette").innerHTML = photo ? `<img src="${echapper(photo)}" alt="">` : "Pas de photo";
   $c("prestation-photo-etat").textContent = !CATALOGUE_INFO.stockage ? "Le stockage des images n’est pas configuré : demandez-le à la personne qui s’occupe du site."
     : PHOTO_EN_ATTENTE ? `« ${PHOTO_EN_ATTENTE.name} » sera enregistrée avec la prestation.`
-    : p?.photo ? "Photo envoyée, réencodée en WebP." : "PNG, JPEG ou WebP, 10 Mo au plus. Sans photo, la carte garde un fond uni.";
+    : p?.photo ? "Photo envoyée, réencodée en WebP." : "PNG, JPEG ou WebP, 10 Mo au plus. Sans photo, la carte montre le logo du site.";
   $c("prestation-photo-choisir").disabled = !CATALOGUE_INFO.stockage;
   $c("prestation-photo-choisir").textContent = photo ? "Remplacer la photo" : "Choisir une photo";
   $c("prestation-photo-retirer").classList.toggle("cache", !photo);
@@ -1176,7 +1177,7 @@ $c("prestation-photo-fichier").addEventListener("change", async e => {
 });
 $c("prestation-photo-retirer").addEventListener("click", async () => {
   if (!PRESTATION) { PHOTO_EN_ATTENTE = null; photoPrestation(); return; }
-  if (!await gestion.confirmer("La carte de la boutique gardera un fond uni en attendant une autre photo.", "Retirer la photo ?", "Retirer la photo")) return;
+  if (!await gestion.confirmer("La carte de la boutique montrera le logo du site en attendant une autre photo.", "Retirer la photo ?", "Retirer la photo")) return;
   try { await socle.api(`/api/compta/catalogue/${PRESTATION.id}/photo`, { method: "DELETE" }); gestion.notifier("Photo retirée ✓"); await chargerCatalogue(); }
   catch (err) { gestion.message("zone-message-prestation", err.message); }
 });

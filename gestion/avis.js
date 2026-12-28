@@ -7,7 +7,7 @@ let PEUT_GERER = false;   // décider (publier, refuser, épingler, supprimer) :
 
 const COLONNES = [['attente', 'En attente'], ['publie', 'Publiés'], ['refuse', 'Refusés']];
 const ETOILE = '<path d="M12 3l2.6 5.9 6.4.6-4.8 4.3 1.4 6.2L12 17.3 6.4 20.2l1.4-6.2L3 9.6l6.2-.9z"/>';
-const dateFr = iso => new Date(iso).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'short', year: 'numeric' });
+const dateFr = iso => socle.premier(new Date(iso).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'short', year: 'numeric' }));
 
 function etoiles(note) {
   return `<div class="avis-fiche-etoiles" aria-label="${note} sur 5" role="img">${[1, 2, 3, 4, 5].map(n =>

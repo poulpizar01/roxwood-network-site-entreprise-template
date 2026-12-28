@@ -33,8 +33,8 @@ function formaterPlageSemaine(iso) {
   const debut = new Date(`${iso}T00:00:00Z`);
   const fin = new Date(debut); fin.setUTCDate(fin.getUTCDate() + 6);
   const memeMois = debut.getUTCMonth() === fin.getUTCMonth() && debut.getUTCFullYear() === fin.getUTCFullYear();
-  const debutTexte = debut.toLocaleDateString('fr-FR', memeMois ? { day: 'numeric', timeZone: 'UTC' } : { day: 'numeric', month: 'short', timeZone: 'UTC' });
-  const finTexte = fin.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  const debutTexte = socle.premier(debut.toLocaleDateString('fr-FR', memeMois ? { day: 'numeric', timeZone: 'UTC' } : { day: 'numeric', month: 'short', timeZone: 'UTC' }));
+  const finTexte = socle.premier(fin.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }));
   return `${debutTexte} – ${finTexte}`;
 }
 const SIM_SEMAINE_COURANTE = lundiDe(jourParisISO(new Date()));
@@ -126,25 +126,23 @@ function majVitrine() {
     zone.innerHTML = `<p class="palier-apercu-vide">${!$('paie-primes-vitrine').checked ? 'Les primes ne sont pas affichées sur la vitrine.' : 'Aucun palier de run ne verse de prime : rien à afficher.'}</p>`;
     return;
   }
-  let cadre = zone.querySelector('iframe');
-  if (!cadre) {
-    zone.innerHTML = '<iframe class="paie-apercu-vitrine" title="Aperçu des primes sur la vitrine" tabindex="-1" scrolling="no"></iframe>';
-    cadre = zone.querySelector('iframe');
-    // la hauteur suit le contenu (polices chargées après coup, fenêtre redimensionnée) : jamais de défilement dans le cadre
-    cadre.addEventListener('load', () => new ResizeObserver(() => { cadre.style.height = `${cadre.contentDocument.body.scrollHeight}px`; }).observe(cadre.contentDocument.body));
-  }
-  const html = apercuVitrineHtml(primes, arrivee?.quotaRun || 0);
-  if (cadre.dataset.html !== html) { cadre.dataset.html = html; cadre.srcdoc = html; }
+  gestion.apercuVitrine(zone, `<main><section class="section" id="recrutement"><div class="wrap">${primesHtml({ paliers: primes, quotaArrivee: arrivee?.quotaRun || 0, prixMoyen: PRIX_MOYEN })}</div></section></main>`,
+    { titre: 'Aperçu des primes sur la vitrine', suivre: true, css: 'html,body{height:auto;min-height:0}body{display:block;overflow:hidden}main,#recrutement{display:block;margin:0;padding:0;background:none}#recrutement .wrap{display:block;width:auto;max-width:none;margin:0;padding:28px}main .primes{margin:0}' });
 }
 
-// Aperçu = la vraie vitrine : mêmes feuilles (theme.css, assets/css/styles.css) et même balisage que primesHtml
-// (server/src/entreprise/vitrine.ts) — les deux se modifient ensemble. Un site qui renomme sa feuille de vitrine l'adapte ici.
-const nb = n => Number(n).toLocaleString('fr-FR');
-const dol = n => `${nb(Math.round(n))} $`;
-function apercuVitrineHtml(primes, quotaArrivee) {
-  const cartes = primes.map(l => `<li class="primes__palier"><strong>${nb(l.seuil)}</strong><span>unités</span><b>+ ${dol(l.prime)}</b><small>de prime</small>${PRIX_MOYEN ? `<small>≈ ${dol(l.seuil * PRIX_MOYEN)} de ventes</small>` : ''}</li>`).join('');
-  const corps = `<div class="primes" id="primes-vitrine"><h3>Primes de la semaine</h3><p class="primes__intro">Paliers communs à tous les grades${quotaArrivee ? ` · à l’arrivée : ${nb(quotaArrivee)} unités par semaine, sans prime` : ''}.</p><ul class="primes__paliers">${cartes}</ul>${PRIX_MOYEN ? `<p class="primes__note">La prime s’ajoute à ce que rapportent les ventes (${dol(PRIX_MOYEN)} par unité en moyenne).</p>` : ''}</div>`;
-  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/assets/css/styles.css"></head><body><style>html,body{display:block!important;height:auto!important;overflow:visible!important}.section{border:0;padding:0}.wrap{max-width:none;padding:0}.primes{margin-top:0;max-width:none}.primes__paliers{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}</style><section class="section section--alt"><div class="wrap">${corps}</div></section></body></html>`;
+// Même balisage que primesHtml de server/src/entreprise/vitrine.ts : test/paie.test.ts échoue si les deux divergent.
+const nombre = n => Number(n).toLocaleString('fr-FR'), dollars = n => `${nombre(Math.round(n))}\u00a0$`;
+function primesHtml(p) {
+  // --r : part du chemin parcouru (la hauteur d'une marche, le remplissage d'une jauge), du premier palier au dernier
+  const n = p.paliers.length, haut = p.paliers[n - 1], dansLaListe = p.paliers.some(l => l.seuil === p.quotaArrivee);
+  const cartes = p.paliers.map((l, i) => `<li class="primes__palier" style="--r:${((i + 1) / n).toFixed(3)}"><b>+\u00a0${dollars(l.prime)}</b><span>dès ${nombre(l.seuil)}\u00a0unités vendues</span>${p.prixMoyen ? `<small>≈\u00a0${dollars(l.seuil * p.prixMoyen)} de ventes</small>` : ''}${l.seuil === p.quotaArrivee ? '<em>Votre quota à l’arrivée</em>' : ''}</li>`).join('');
+  const arrivee = p.quotaArrivee && !dansLaListe ? ` À l’arrivée, le quota est de ${nombre(p.quotaArrivee)}\u00a0unités par semaine, sans prime.` : '';
+  const seul = haut && n > 1 ? `Seul le palier le plus haut atteint compte\u00a0: à ${nombre(haut.seuil)}\u00a0unités, la prime est de ${dollars(haut.prime)}.` : '';
+  // « plus la prime monte » n'est vrai qu'avec au moins deux paliers, aux primes toutes croissantes
+  const monte = n > 1 && p.paliers.every((l, i) => !i || l.prime > p.paliers[i - 1].prime);
+  const regle = monte ? 'Plus vous vendez dans la semaine, plus la prime monte.' : 'La prime dépend du palier atteint dans la semaine.';
+  const moyenne = p.prixMoyen ? `Une unité se vend ${dollars(p.prixMoyen)} en moyenne.` : '';
+  return `<div class="primes" id="primes-vitrine"><div class="primes__tete"><h3>Primes de la semaine</h3><p class="primes__intro">${regle} Elle s’ajoute à ce que rapportent les ventes.${arrivee}</p></div><ul class="primes__paliers${n > 8 ? ' primes__paliers--nombreux' : ''}">${cartes}</ul>${seul || moyenne ? `<p class="primes__note">${[seul, moyenne].filter(Boolean).join(' ')}</p>` : ''}</div>`;
 }
 
 document.querySelectorAll('[data-ajouter-palier]').forEach(btn => btn.addEventListener('click', () => {

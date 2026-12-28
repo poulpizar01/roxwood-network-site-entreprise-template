@@ -8,18 +8,31 @@
   <meta name="description" content="Ce que le site de {{nom}} enregistre, pourquoi, pendant combien de temps, et comment le faire effacer.">
   <link rel="icon" type="image/png" href="/assets/favicon.png">
   <!-- polices annoncées tout de suite : prêtes au premier affichage, le texte ne se redessine plus en arrivant -->
-  <link rel="preload" href="/assets/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/{{police_style}}.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/theme.css">
   <link rel="stylesheet" href="/assets/css/styles.css">
+  <link rel="stylesheet" href="/assets/css/style-{{style}}.css">
+  <link rel="stylesheet" href="/socle/signature.css">
 </head>
 <body>
 <!-- Personnalisable, mais doit rester VRAIE : la compléter dès que le site enregistre autre chose (tables de
      l'entreprise, images envoyées, événements du bot traités, origine ajoutée à la politique de sécurité).
      Un passage propre à un module est encadré par les marqueurs « si module » et « /si » (« si a+b » : tous allumés), retiré s’il est éteint (modules.ts). -->
-<main class="page-texte">
-  <a href="/"><svg class="fleche" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg> Retour au site</a>
-  <h1>Confidentialité</h1>
-  <p>Ce que le site de {{nom}} enregistre, pourquoi, pendant combien de temps, et comment le faire effacer.</p>
+  <header class="entete">
+    <div class="wrap entete__barre">
+      <a class="marque" href="/"><img src="/assets/logo-mini.png" alt="" width="40" height="40"><span>{{nom}}</span></a>
+      <button class="burger" type="button" aria-expanded="false" aria-controls="menu" aria-label="Menu"><span></span></button>
+      <nav class="menu" id="menu">
+        <a href="/">Accueil</a>
+        <a href="/#entreprise">L'entreprise</a>
+        <a href="/#contact">Contact</a>
+        <a class="btn btn--accent" href="/gestion/">Espace employés</a>
+      </nav>
+    </div>
+  </header>
+<main class="wrap page--etroite">
+  <header class="tete-page"><h1>Confidentialité</h1><p>Ce que le site de {{nom}} enregistre, pourquoi, pendant combien de temps, et comment le faire effacer.</p></header>
+  <div class="page-texte">
 
   <h2>Si tu visites seulement le site</h2>
   <p>Rien n'est enregistré sur toi : pas de compte, pas de cookie, pas de mesure d'audience, pas de publicité. Les polices et les scripts sont servis par le site lui-même : ta visite n'est signalée à aucun service extérieur. Une seule exception : quand tu ouvres le site depuis l'ordinateur du jeu, la page charge aussi deux scripts de l'opérateur du serveur de jeu, hébergés sur son domaine, qui font fonctionner l'ordinateur (clavier, fermeture de la fenêtre) ; cet opérateur reçoit alors ton adresse IP et la page demandée, comme tout serveur qui envoie un fichier.</p>
@@ -109,8 +122,27 @@
   <p>Pour toute autre demande (obtenir une copie de tes données), écris aux responsables de l'entreprise<a data-hors-jeu data-lien="discord_entreprise" rel="noopener" hidden> sur son serveur Discord</a>. Si la réponse ne te convient pas, tu peux saisir la <a href="https://www.cnil.fr/fr/plaintes" rel="noopener">CNIL</a>.</p>
 
   <p><i>Les responsables de {{nom}} sont responsables de ces données.</i></p>
+  </div>
 </main>
-  <!-- socle.js : lien du Discord de l’entreprise, réglé dans Paramètres (data-lien) -->
+  <footer class="pied">
+    <div class="wrap pied__grille">
+      <p class="pied__ligne"><strong>{{nom}}</strong><span>Téléphone : {{telephone}}</span><span>{{adresse}}</span></p>
+      <p class="pied__ligne"><a href="/confidentialite.html">Confidentialité</a><a href="/mes-commandes.html" data-si-boutique hidden>Mes commandes</a><a href="/gestion/">Espace employés</a></p>
+    </div>
+  </footer>
+  <!-- signature commune aux sites Roxwood Network : à garder telle quelle (style : socle/signature.css) -->
+  <div class="signature">
+    <div class="sig-pastille">
+      <img src="/assets/roxwood.png" alt="" width="20" height="20" loading="lazy">
+      <span class="sig-txt">Développé par <b>Roxwood Network</b></span>
+      <span class="sig-trait" aria-hidden="true"></span>
+      <span class="sig-actions">
+        <a href="https://roxwood-network.fbfa.fr/" data-nouvel-onglet rel="noopener">Site</a>
+        <a data-hors-jeu href="https://discord.gg/dZDfarP8zT" data-nouvel-onglet rel="noopener">Discord</a>
+      </span>
+    </div>
+  </div>
   <script src="/socle/socle.js"></script>
+  <script src="/assets/js/main.js"></script>
 </body>
 </html>
