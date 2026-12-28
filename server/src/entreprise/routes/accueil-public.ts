@@ -47,16 +47,16 @@ function donneesAccueil(): Promise<Donnees> {
 // Menu de la vitrine : un seul, le même sur chaque page publique, écrit ici d'après les modules allumés. Remplace le
 // <nav class="menu"> de la page servie.
 async function menuVitrine(courante: string): Promise<string> {
-  const liens: [string, string][] = [];
+  // dans l'ordre où la page d'accueil les montre au défilement, puis les autres pages ; Nuit présente l'entreprise avant ses services
+  const liens: [string, string][] = [['/#entreprise', "L'entreprise"]];
   if (moduleActif('vitrine')) {
     const { services, postes } = await donneesAccueil();
-    if (services.length > 0) liens.push(['/#services', 'Services']);
+    if (services.length > 0) liens.splice(site.style === 'nuit' ? 1 : 0, 0, ['/#services', 'Services']);
     // la section Recrutement existe s'il y a des postes ouverts, ou en mode site (candidature spontanée)
     if (recrutementSiteActif() || postes.length > 0) liens.push(['/#recrutement', 'Recrutement']);
   }
-  liens.push(['/#entreprise', "L'entreprise"]);
-  if (moduleActif('boutique')) liens.push(['/boutique.html', 'Boutique'], ['/mes-commandes.html', 'Mes commandes']);
   if (moduleActif('avis')) liens.push(['/avis.html', 'Avis']);
+  if (moduleActif('boutique')) liens.push(['/boutique.html', 'Boutique'], ['/mes-commandes.html', 'Mes commandes']);
   // avec les demandes, le bouton « Demander un devis » mène au contact (fenêtre sur l'accueil)
   const devis = moduleActif('demandes');
   if (!devis) liens.push(['/#contact', 'Contact']);
