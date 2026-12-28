@@ -29,6 +29,13 @@ test('photo d’accueil : celle réglée, sinon le dernier service illustré, si
   assert.equal((habillerAccueil(PAGE, 'enseigne', services, null).match(/class="vue/g) ?? []).length, 3, 'une vue par service, même sans photo');
 });
 
+test('Comptoir : chaque tuile propose sa grande photo, dans l’ordre des services illustrés', () => {
+  const carte = (n: string) => `<img class="carte__photo" src="/${n}-mini.webp">`;
+  const html = habillerAccueil(PAGE + carte('a') + carte('b'), 'comptoir', [{ ...s('a', '/a.webp'), urlPhotoMini: '/a-mini.webp' }, { ...s('nu', null), urlPhotoMini: null }, { ...s('b', '/b.webp'), urlPhotoMini: '/b-mini.webp' }], null);
+  assert.match(html, /srcset="\/a-mini\.webp 600w, \/a\.webp 1800w" src="\/a-mini\.webp"/);
+  assert.match(html, /srcset="\/b-mini\.webp 600w, \/b\.webp 1800w" src="\/b-mini\.webp"/);
+});
+
 test('Nuit : quatre vitres au plus, reliées à leur service, nom échappé ; sans service, le logo seul', () => {
   const html = habillerAccueil(PAGE, 'nuit', [s('sans', null), ...['v', 'w', 'x', 'y', 'z<b>'].map(n => s(n, `/${n[0]}.webp`))], null);
   assert.deepEqual([...html.matchAll(/data-service="(\d)"/g)].map(m => m[1]), ['1', '2', '3', '4']);
@@ -51,7 +58,8 @@ test('présentation : premier paragraphe à part, taille selon sa longueur', () 
 });
 
 test('valeur vide de site.json : ni libellé seul, ni ligne vide', () => {
-  assert.equal(sansLignesVides('<dl>\n<div><dt>Adresse</dt><dd></dd></div><div><dt>Ouvert</dt><dd>18 h</dd></div></dl><p><span>Téléphone : </span><span></span><span>x</span></p>'), '<dl><div><dt>Ouvert</dt><dd>18 h</dd></div></dl><p><span>x</span></p>');
+  assert.equal(sansLignesVides('<dl>\n<div><dt>Adresse</dt><dd></dd></div><div><dt>Ouvert</dt><dd>18 h</dd></div></dl><p class="pied__ligne"><span>Téléphone : </span><span></span><span>x</span></p>'), '<dl><div><dt>Ouvert</dt><dd>18 h</dd></div></dl><p class="pied__ligne"><span>x</span></p>');
+  assert.equal(sansLignesVides('<button class="burger"><span></span></button>'), '<button class="burger"><span></span></button>', 'l’icône du menu reste dessinée');
 });
 
 test('nom : une ligne plus longue que deux, deux que trois ; un seul mot ne se coupe pas ; caractère inconnu compté', () => {

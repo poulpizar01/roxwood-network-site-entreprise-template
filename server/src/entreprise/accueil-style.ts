@@ -8,7 +8,7 @@ const EMBLEME = '<img class="embleme" src="/assets/logo.png" alt="" width="512" 
 const VITRES_MAX = 4;
 
 // accueil : photo réglée dans Paramètres → Images ; sans elle, celle du dernier service qui en a une (pas du premier, montré juste dessous)
-export function habillerAccueil(html: string, style: string, services: Pick<ServicePublic, 'nom' | 'resume' | 'urlPhoto'>[], accueil: string | null): string {
+export function habillerAccueil(html: string, style: string, services: Pick<ServicePublic, 'nom' | 'resume' | 'urlPhoto' | 'urlPhotoMini'>[], accueil: string | null): string {
   const avecPhoto = services.map((s, i) => ({ ...s, i })).filter(s => s.urlPhoto);
   const derniere = avecPhoto[avecPhoto.length - 1]?.urlPhoto ?? null;
   const photo = accueil ?? derniere;
@@ -25,6 +25,10 @@ export function habillerAccueil(html: string, style: string, services: Pick<Serv
     html = html.replace('<div class="services__cadre" id="services-cadre"></div>', () =>
       `<div class="services__cadre" id="services-cadre" aria-hidden="true"><div>${services.map((s, i) => `<div class="vue${s.urlPhoto ? '' : ' vue--logo'}${i ? '' : ' actif'}">${s.urlPhoto ? `<img src="${esc(s.urlPhoto)}" alt="" loading="lazy">` : EMBLEME}</div>`).join('')}</div></div>`);
   }
+  // Comptoir : les tuiles sont grandes, la miniature de 600 px y serait floue ; le navigateur choisit selon l'écran
+  if (style === 'comptoir') {
+    avecPhoto.forEach(s => { html = html.replace('<img class="carte__photo" src=', () => `<img class="carte__photo" sizes="(max-width:760px) 100vw, 75vw" srcset="${esc(s.urlPhotoMini)} 600w, ${esc(s.urlPhoto)} 1800w" src=`); });
+  }
   html = html.replace('<div class="hero__visuel" id="hero-visuel"></div>', () => `<div class="hero__visuel" id="hero-visuel">${photo ? `<img class="hero__photo" src="${esc(photo)}" alt="" fetchpriority="high">` : EMBLEME}</div>`);
   return photo ? html : html.replace('<section class="hero">', '<section class="hero hero--sans-photo">');
 }
@@ -33,5 +37,5 @@ export function habillerAccueil(html: string, style: string, services: Pick<Serv
 // phrase ou deux, la feuille du style le remet à une taille de lecture. Une page sans <div class="texte"> est rendue telle quelle
 export const mesurerPresentation = (html: string): string => html.replace(/<div class="texte">\s*<p>([\s\S]*?)<\/p>([\s\S]*?)<\/div>/, (_t, une: string, suite: string) =>
   `<div class="texte${une.length > 420 ? ' texte--long' : une.length > 190 ? ' texte--moyen' : ''}"><p class="texte__une">${une}</p>${suite.trim() ? `<div class="texte__suite">${suite}</div>` : ''}</div>`);
-// une valeur laissée vide dans site.json n'affiche ni libellé seul ni ligne vide
-export const sansLignesVides = (html: string): string => html.replace(/\s*<div><dt>[^<]*<\/dt><dd>\s*<\/dd><\/div>/g, '').replace(/<span>(?:Téléphone : )?<\/span>/g, '');
+// une valeur laissée vide dans site.json n'affiche ni libellé seul ni ligne vide ; au pied de page seulement (le bouton du menu est dessiné par un <span> vide)
+export const sansLignesVides = (html: string): string => html.replace(/\s*<div><dt>[^<]*<\/dt><dd>\s*<\/dd><\/div>/g, '').replace(/<p class="pied__ligne">[\s\S]*?<\/p>/g, p => p.replace(/<span>(?:Téléphone : )?<\/span>/g, ''));

@@ -8,10 +8,12 @@ import { site } from '../socle/site.js';
 // 32 à 126 de la police, en centièmes d'em, à la graisse du titre. Les deux servent à largeurNom et se remesurent si la police change.
 type Style = { nom: string; police: string; approche: number; avances: string };
 const ARCHIVO = '20 29 45 59 54 97 74 25 36 36 41 64 30 33 30 30 58 58 58 58 58 58 58 58 58 58 34 34 64 64 64 61 100 71 71 72 73 67 61 80 74 29 59 70 57 85 74 78 67 78 72 67 62 73 68 96 69 68 64 34 30 34 64 51 21 56 60 55 60 57 31 59 59 26 25 55 26 87 59 60 60 60 37 54 32 59 53 77 55 53 51 39 25 39 64';
+const INSTRUMENT = '19 30 47 73 65 79 77 26 45 45 44 55 28 49 28 45 68 39 56 58 62 58 62 57 60 62 28 28 55 55 55 58 87 74 65 75 76 63 59 76 72 25 42 72 59 90 72 80 67 81 67 65 67 70 74 109 71 71 63 45 45 45 55 48 35 57 62 56 62 57 37 62 62 27 27 56 27 95 62 60 62 62 39 50 41 61 54 81 60 54 52 45 23 45 55';
+const HOST = '20 28 41 72 62 79 76 24 42 42 42 54 26 50 26 44 67 39 55 58 61 58 61 54 59 61 26 26 54 54 54 57 86 73 64 74 75 64 60 76 73 25 44 70 59 90 73 79 66 79 66 62 65 71 73 109 70 69 63 42 44 42 54 44 35 54 61 54 61 57 36 61 60 25 25 54 25 93 60 59 61 61 38 48 39 60 53 78 57 53 50 42 24 42 54';
 export const STYLES: Record<string, Style> = {
   enseigne: { nom: 'Enseigne', police: 'archivo-latin', approche: -0.05, avances: ARCHIVO },
-  comptoir: { nom: 'Comptoir', police: 'archivo-latin', approche: -0.05, avances: ARCHIVO },
-  nuit: { nom: 'Nuit', police: 'archivo-latin', approche: -0.05, avances: ARCHIVO },
+  comptoir: { nom: 'Comptoir', police: 'instrument-sans-latin', approche: -0.055, avances: INSTRUMENT },
+  nuit: { nom: 'Nuit', police: 'host-grotesk-latin', approche: -0.065, avances: HOST },
 };
 export const STYLE_DEFAUT = 'enseigne';
 

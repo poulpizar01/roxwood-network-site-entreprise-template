@@ -1,1 +1,291 @@
-/* VITRINE — style « Comptoir » (site.json : « style »). Chargé seul, après styles.css ; les autres styles ne partent jamais. */
+/* VITRINE — style « Comptoir » : un panneau toujours là (menu, boutons, horaires) à gauche, le contenu à droite en grands blocs arrondis
+   posés sur un fond teinté à la couleur du site. Palette neutre et formes du style : à changer ici, jamais plus bas. */
+@font-face{font-family:'Instrument Sans';font-style:normal;font-weight:400 700;font-display:swap;src:url('/assets/fonts/instrument-sans-latin.woff2') format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Instrument Sans';font-style:normal;font-weight:400 700;font-display:swap;src:url('/assets/fonts/instrument-sans-latin-ext.woff2') format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+:root{
+  --display:'Instrument Sans',Arial,sans-serif;--body:'Instrument Sans',system-ui,'Segoe UI',Arial,sans-serif;
+  --bg:#fff;--bg2:#fff;--bg3:#f3f4f6;--ink:#1c1f26;--ink2:#545a65;--line:#dcdfe5;--champ:#7d838d;
+  --radius:28px;--rayon-btn:14px;--rayon-carte:20px;
+  --marge:clamp(20px,2.6vw,44px);--largeur:none;
+  --panneau:292px;--joint:12px;                                /* largeur du panneau ; espace entre les blocs */
+  --fond-page:rgba(255,255,255,.88);--fond-teinte:rgba(255,255,255,.72);   /* voiles posés sur la couleur du site */
+  --sur-photo:#fff;--voile-photo:14,16,21;--case-sombre:rgba(255,255,255,.12);
+  --pilule:#fff;--pilule-texte:#1c1f26;                         /* étiquette posée sur une photo */
+}
+html{scroll-padding-top:var(--joint)}
+body{background:linear-gradient(var(--fond-page),var(--fond-page)),var(--accent)}
+h1,h2,h3{font-weight:600;letter-spacing:-.03em}
+.section__titre{font-size:clamp(32px,3.5vw,54px);line-height:1.02;letter-spacing:-.04em}
+.section{margin-bottom:var(--joint);padding:clamp(40px,5vw,84px) 0;border-radius:var(--radius)}
+
+/* ---------- le panneau : menu, boutons et horaires, toujours en vue ---------- */
+.marque{font-weight:650;letter-spacing:-.015em}
+.marque img{width:42px;height:42px}
+.entete__infos{display:none}
+@media (min-width:1121px){
+  body{display:grid;grid-template-columns:var(--panneau) minmax(0,1fr);grid-template-rows:auto auto 1fr}
+  body>*{grid-column:2}
+  .entete{grid-column:1;grid-row:1/4;align-self:start;position:sticky;top:0;height:100vh;overflow:auto;--def-piste:transparent;scrollbar-width:thin}
+  .entete__barre{width:auto;max-width:none;min-height:100%;margin:0;padding:28px 12px 28px 24px;flex-direction:column;align-items:stretch;justify-content:flex-start}
+  .marque{flex-direction:column;align-items:flex-start;gap:16px;font-size:22px}
+  .marque img{width:84px;height:84px}
+  .marque span{-webkit-line-clamp:4}
+  .menu{flex-direction:column;align-items:stretch;gap:2px;margin:auto 0}
+  .menu a:not(.btn){margin-left:-14px;padding:10px 14px;border-radius:12px;font-size:18px;font-weight:500}
+  .menu a:not(.btn):hover{background:rgba(255,255,255,.65);text-decoration:none}
+  .menu a[aria-current]:not(.btn){background:var(--bg2);font-weight:650;text-decoration:none}
+  .menu .btn{min-height:50px;margin-top:8px}
+  .menu a:not(.btn)+.btn{margin-top:18px}
+  .entete__infos{display:grid;font-size:15px}
+  .entete__infos b{font-weight:650}
+  main{padding:var(--joint) var(--joint) 0 0}
+  main.wrap{padding-inline:0}
+}
+/* écran peu haut : le panneau se resserre avant de défiler */
+@media (min-width:1121px) and (max-height:760px){.entete__barre{padding-block:18px;gap:14px}.marque{gap:10px;font-size:19px}.marque img{width:56px;height:56px}.marque span{-webkit-line-clamp:2}.menu a:not(.btn){padding-block:6px;font-size:17px}.menu .btn{min-height:44px}.menu a:not(.btn)+.btn{margin-top:10px}}
+
+/* ---------- ouverture : la photo, et une carte posée dessus où tout se lit quel que soit le cliché ---------- */
+.hero{--bord:clamp(12px,1.4vw,22px);--dans:clamp(22px,2.6vw,42px);position:relative;display:flex;align-items:flex-end;min-height:max(600px,calc(100vh - var(--joint)*2));margin-bottom:var(--joint);padding:var(--bord);border-radius:var(--radius);overflow:hidden}
+.hero--sans-photo{background:var(--accent)}
+.hero__photo{position:absolute;top:-1px;left:-1px;width:calc(100% + 2px);height:calc(100% + 2px);object-fit:cover;object-position:50% 30%}   /* aucun fond derrière la photo : il ferait un liseré */
+.hero .embleme{position:absolute;top:5%;right:4%;width:auto;height:62%;max-width:none}
+.hero__contenu{position:relative;z-index:1;width:min(680px,100%);padding:var(--dans);border-radius:var(--rayon-carte);background:var(--bg2)}
+.hero__titre{--nl:calc(min(680px,100vw - var(--panneau) - var(--joint) - var(--bord)*2 - 16px) - var(--dans)*2);--nh:26vh;padding-bottom:.09em;font-size:max(min(var(--nl)/var(--l1),var(--nh)/.92),min(var(--nl)/var(--l2),var(--nh)/1.84),min(var(--nl)/var(--l3),var(--nh)/2.76));font-weight:650;line-height:.92;letter-spacing:-.055em}
+.hero__slogan{margin-top:20px;font-size:clamp(20px,1.7vw,26px);font-weight:600;line-height:1.2;letter-spacing:-.02em;text-wrap:balance}
+.hero__desc{max-width:56ch;margin-top:8px;color:var(--ink2)}
+.hero__actions{gap:10px;margin-top:24px}
+.hero__infos{display:none}   /* déjà dans le panneau et la présentation */
+
+/* ---------- services : des tuiles qui remplissent toujours leur ligne, de 1 à 9 ---------- */
+#services{padding:clamp(40px,4.4vw,72px) 0 0}
+#services .wrap{width:auto}
+#services .section__titre{margin-bottom:28px;padding:0 var(--marge)}
+.cartes--services{display:flex;flex-wrap:wrap;gap:var(--joint)}
+.carte--service{flex:1 1 290px;min-width:0;height:340px;display:flex;flex-direction:column;justify-content:flex-end;padding:22px;border-radius:var(--radius);overflow:hidden;color:var(--sur-photo)}
+.carte--service:first-child{flex-basis:100%;height:min(56vh,480px)}
+.hero--sans-photo~#services .carte--service{height:250px}
+.carte--sans-photo{background:var(--accent);color:var(--on-accent)}
+.carte__photo{position:absolute;top:-1px;left:-1px;width:calc(100% + 2px);max-width:none;height:calc(100% + 2px);object-fit:cover;transition:transform .7s cubic-bezier(.2,.7,.1,1)}
+.carte--service:hover .carte__photo{transform:scale(1.04)}
+.carte--service:not(.carte--sans-photo)::before{content:"";position:absolute;z-index:1;inset:-1px;background:linear-gradient(rgba(var(--voile-photo),0) 34%,rgba(var(--voile-photo),.86) 82%)}
+.carte--service h3,.carte--service>p{position:relative;z-index:1}
+.carte--service h3{padding-right:44px;font-size:clamp(24px,2vw,30px);line-height:1.08}
+.carte--service:first-child h3{font-size:clamp(30px,3.6vw,56px);letter-spacing:-.04em}
+.carte--service>p:not(.etiquettes){max-width:52ch;margin-top:6px;padding-right:44px}
+.carte--service>.etiquettes{position:absolute;top:18px;left:18px;right:18px;gap:6px}
+.carte--service .etiquette,.fiche__corps .etiquette{padding:5px 13px;border-radius:99px;background:var(--pilule);color:var(--pilule-texte);font-size:14px;font-weight:600}
+.carte--service .btn{position:absolute;inset:0;z-index:2;max-width:none;align-items:flex-end;justify-content:flex-end;padding:22px;box-shadow:none;font-size:0}   /* il ne reste que la flèche ; le nom du bouton reste lu (aria-label) */
+.carte--service .btn:focus-visible::after{outline-offset:-7px}
+
+/* ---------- présentation ---------- */
+#entreprise{background:var(--bg2)}
+.qui{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(28px,4vw,64px)}
+.qui__texte{display:contents}
+.qui .section__titre{grid-column:1/-1;margin-bottom:-12px}
+.texte__une{font-size:clamp(23px,2vw,32px);font-weight:500;line-height:1.22;letter-spacing:-.025em;overflow-wrap:break-word}
+.texte--moyen .texte__une{font-size:clamp(20px,1.6vw,25px);line-height:1.32;letter-spacing:-.015em}
+.texte--long .texte__une{max-width:66ch;font-size:18px;font-weight:400;line-height:1.5;letter-spacing:0}
+.texte__suite{display:grid;gap:14px;max-width:66ch;margin-top:20px;color:var(--ink2)}
+.faits{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;align-content:start}
+.faits div{padding:14px 18px;border-radius:var(--rayon-btn);background:var(--bg3)}
+.faits dt{font-size:15px;color:var(--ink2)}
+.faits dd{font-weight:600;line-height:1.3;overflow-wrap:anywhere}
+
+/* ---------- tombolas ---------- */
+#tombolas{background:var(--ink);color:var(--bg);--anneau:var(--bg)}
+.tombolas{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:28px clamp(28px,4vw,64px);align-items:center;margin-top:28px}
+.tombola__vente{grid-area:1/2;display:grid;gap:14px;justify-items:start}
+.tombola__reste b{display:block;font-size:52px;font-weight:650;line-height:1;letter-spacing:-.05em}
+.trous{grid-template-columns:repeat(10,minmax(0,1fr));max-width:260px}
+.billet{--souche:170px;grid-area:1/1;position:relative;display:grid;grid-template-columns:minmax(0,1fr) var(--souche);border-radius:22px;background:var(--accent);color:var(--on-accent)}
+.billet::before,.billet::after{content:"";position:absolute;right:calc(var(--souche) - 15px);width:30px;height:30px;border-radius:50%;background:var(--ink)}
+.billet::before{top:-15px}.billet::after{bottom:-15px}
+.billet__corps{min-width:0;padding:28px 30px}
+.billet__marque{display:flex;align-items:center;gap:10px;font-weight:600;line-height:1.2}
+.billet__marque img{width:38px;height:38px;object-fit:contain}
+.billet h3{margin:22px 0 6px;font-size:clamp(28px,2.8vw,44px);font-weight:650;line-height:1;letter-spacing:-.045em;overflow-wrap:break-word}
+.billet__lots{margin-top:20px}
+.billet__lots li{display:grid;grid-template-columns:58px minmax(0,1fr);padding:7px 0}
+.billet__lots b{font-weight:650;overflow-wrap:anywhere}
+.billet__souche{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-left:2.5px dashed currentColor}
+.billet__prix{word-spacing:.1em;font-size:44px;font-weight:650;line-height:1.1;letter-spacing:-.05em;white-space:nowrap}
+.billet__prix--long{font-size:30px}
+.tombolas__autres{grid-column:1/-1;display:grid;gap:10px}
+.tombolas__autres li{display:grid;grid-template-columns:1.1fr 1.3fr 1fr auto;gap:4px 24px;align-items:baseline;padding:16px 20px;border-radius:var(--rayon-btn);background:var(--case-sombre)}
+.tombolas__autres h3{font-size:18px;overflow-wrap:break-word}
+.tombolas__autres div span{display:block;overflow-wrap:anywhere}
+.tombolas__autres b{font-weight:600}
+
+/* ---------- recrutement ---------- */
+#recrutement{background:linear-gradient(var(--fond-teinte),var(--fond-teinte)),var(--accent)}
+#recrutement .section__tete{align-items:center;margin-bottom:28px}
+#recrutement .section__tete .btn{box-shadow:inset 0 0 0 1.5px currentColor;background:none;color:inherit}   /* un seul bouton plein par carte : « Postuler » */
+.postes{display:flex;flex-wrap:wrap;gap:10px}
+.poste{flex:1 1 380px;min-width:0;min-height:80px;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:16px;align-items:center;padding:18px 18px 18px 22px;border-radius:18px;background:var(--bg2)}
+.poste strong{font-size:21px;font-weight:600;line-height:1.2;letter-spacing:-.02em}
+.poste__places{grid-area:2/1;color:var(--ink2)}
+.poste .btn{grid-area:1/2/3/3;min-height:44px;padding:0 16px;gap:8px;border-radius:12px;box-shadow:none;background:var(--accent);color:var(--on-accent)}
+.poste .fleche{width:20px}
+/* primes : une jauge qui avance de palier en palier */
+.primes{margin-top:var(--joint);padding:clamp(22px,2.8vw,44px);border-radius:22px;background:var(--bg2)}
+.primes__tete{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 40px;align-items:end;margin-bottom:34px}
+.primes h3{font-size:clamp(26px,2.4vw,38px);line-height:1.05;letter-spacing:-.035em}
+.primes__intro{max-width:50ch}
+.primes__paliers{display:flex;row-gap:28px}
+.primes__palier{flex:1 1 0;min-width:0;position:relative;display:flex;flex-direction:column;padding:42px 14px 0 0}
+.primes__palier::before{content:"";position:absolute;top:8px;left:0;right:0;height:10px;background:var(--accent)}
+.primes__palier:first-child::before{border-radius:9px 0 0 9px}
+.primes__palier:last-child::before{border-radius:0 9px 9px 0}
+.primes__palier::after{content:"";position:absolute;top:0;left:0;width:26px;height:26px;border-radius:50%;background:var(--bg2);box-shadow:inset 0 0 0 6px var(--ink)}
+.primes__palier b{word-spacing:.12em;font-size:clamp(25px,2.5vw,42px);font-weight:650;line-height:1.05;letter-spacing:-.05em;white-space:nowrap}
+.primes__palier span{margin-top:4px}
+.primes__palier span,.primes__palier small{color:var(--ink2);font-size:15px;line-height:1.35}
+.primes__palier em{margin-top:6px;font-size:15px;font-weight:650}
+.primes__note{margin-top:24px;padding-top:16px;border-top:1px solid var(--line);font-size:15px;color:var(--ink2)}
+/* cinq paliers et plus : des montants plus petits ; au-delà de huit, plusieurs rangées égales */
+.primes__palier:first-child:nth-last-child(n+5) b,.primes__palier:first-child:nth-last-child(n+5)~* b{font-size:clamp(18px,1.6vw,28px);letter-spacing:-.04em}
+.primes__paliers--nombreux{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
+
+/* ---------- avis ---------- */
+#avis{background:var(--bg2)}
+#avis .section__tete{align-items:center}
+.avis__pied{gap:10px}
+.avis-carte__auteur{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline;font-size:15px}
+.avis-carte--epingle{gap:clamp(18px,2vw,28px);margin-top:28px;padding:clamp(24px,3.4vw,54px);border-radius:22px;background:var(--accent);color:var(--on-accent)}
+.avis-carte--epingle .avis-carte__label{align-self:flex-start;padding:7px 15px;border-radius:99px;background:var(--on-accent);color:var(--accent-inverse);font-size:15px}
+.avis-carte--epingle .avis-carte__texte{font-size:clamp(28px,3.6vw,60px);font-weight:600;line-height:1.06;letter-spacing:-.045em;text-wrap:balance}
+.avis-carte--epingle.avis-carte--long .avis-carte__texte{font-size:clamp(23px,2.4vw,38px);line-height:1.14;letter-spacing:-.03em}
+.avis-carte--epingle.avis-carte--tres-long .avis-carte__texte{max-width:72ch;font-size:clamp(18px,1.4vw,22px);font-weight:500;line-height:1.42;letter-spacing:-.01em}
+.avis-carte--epingle .avis-carte__auteur{font-size:18px}
+.avis-carte--epingle .avis-carte__auteur span{color:inherit}
+.avis-carte--epingle .etoiles svg{width:28px;height:28px}
+.avis__suite{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr));gap:12px;margin-top:12px}
+.section__tete+.avis>.avis__suite:first-child{margin-top:28px}
+.avis__suite .avis-carte{padding:24px;border-radius:var(--rayon-carte);background:var(--bg3)}
+.avis__suite .avis-carte__texte{flex:1;font-size:19px;line-height:1.38}
+.avis__suite .avis-carte--tres-long .avis-carte__texte{font-size:16px;line-height:1.5}
+.avis__suite .avis-vide{max-width:30ch;font-size:clamp(24px,2.4vw,36px);font-weight:500;line-height:1.15;letter-spacing:-.03em;color:inherit}
+
+/* ---------- contact ---------- */
+#contact{background:var(--ink);color:var(--bg);--anneau:var(--bg)}
+#contact .section__titre{font-size:clamp(40px,5.4vw,84px);letter-spacing:-.05em}
+.contact__texte p{max-width:58ch;margin-top:16px;font-size:18px}
+.portes{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-top:36px}
+.porte{min-height:150px;flex-direction:column-reverse;align-items:flex-start;padding:22px;border-radius:var(--rayon-carte);background:var(--case-sombre);font-size:24px;font-weight:600;line-height:1.1;letter-spacing:-.025em}
+.porte:first-child,.porte[hidden]:first-child+.porte,.porte[hidden]:first-child+.porte[hidden]+.porte{background:var(--accent);color:var(--on-accent)}   /* la première porte affichée */
+.porte .fleche{align-self:flex-end;width:28px;height:28px}
+
+/* ---------- autres pages ---------- */
+.tete-page{padding:clamp(36px,4.6vw,76px) 0 26px}
+.tete-page h1,.page-vide h1{font-size:clamp(42px,5.8vw,92px);font-weight:650;line-height:.96;letter-spacing:-.055em}
+.page--etroite .tete-page h1{font-size:clamp(40px,5.2vw,76px)}
+.page--etroite{margin-inline:var(--marge) auto}
+.page-vide h1{font-size:clamp(34px,4vw,60px)}
+.page-vide__code{font-weight:650}
+.page-texte{max-width:860px;margin-bottom:60px;padding:clamp(24px,3.4vw,48px);border-radius:var(--radius);background:var(--bg2)}
+.page-texte>:first-child{margin-top:0}
+.page-texte p,.page-texte li{max-width:72ch}
+@media (min-width:761px){.bq-suivi{top:clamp(36px,4.6vw,76px)}}
+.bq-garanties{font-weight:500;color:var(--ink2)}
+.bq-garanties li::before{background:var(--ink)}
+.bq-fermee,.bq-vide,.mc-vide{background:var(--bg2);border-color:transparent}
+.bq-filtre{border-color:transparent;border-radius:99px;background:var(--bg2)}
+.bq-recherche{border-color:var(--champ)}
+.bq-produits{gap:12px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+.produit{border-radius:22px;background:var(--bg2);overflow:hidden}
+.produit__corps{padding:18px}
+.produit__corps h3{margin:2px 0 3px;font-size:20px;line-height:1.2;letter-spacing:-.02em}
+.produit__cat,.produit__corps p,.produit__poids,.indispo{color:var(--ink2)}
+.produit--sans-photo h3{margin:10px 0;font-size:clamp(24px,2vw,30px);line-height:1.02;letter-spacing:-.04em}
+.produit--indispo .produit__photo{filter:grayscale(1) opacity(.45)}
+.bq-grille>.panier{top:var(--joint);max-height:calc(100vh - var(--joint)*2);padding:24px;border-radius:22px;background:var(--bg2)}
+@media (min-width:1121px){.bq-grille{grid-template-columns:minmax(0,1fr) 320px;gap:24px}}
+@media (min-width:1121px) and (max-width:1279px){.bq-grille{grid-template-columns:minmax(0,1fr) 280px;gap:14px}.bq-produits{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}}
+.commande-encours,.connexion-requise{background:var(--bg2);--frise-fond:var(--bg2)}
+.message-equipe,.mc-annonce{background:var(--bg3)}
+.mc>.mc-annonce{background:var(--bg2)}
+.historique,.factures{border:0;border-radius:var(--rayon-carte);background:var(--bg2);overflow:hidden}
+.historique>li,.factures>li{padding-inline:22px}
+.historique>li:first-child,.factures>li:first-child{border-top:0}
+.donner{margin-top:12px;border-radius:22px;background:var(--accent);color:var(--on-accent);--btn-fond:var(--on-accent);--btn-texte:var(--accent-inverse);--anneau:var(--on-accent)}
+.avis-page{display:grid;align-content:start;gap:12px}
+.avis-page .avis-carte{padding:24px;border-radius:var(--rayon-carte);background:var(--bg2)}
+.avis-page .avis-carte__texte{max-width:68ch;font-size:19px;line-height:1.4}
+.avis-page .avis-carte--epingle{margin:0;background:var(--accent)}
+.avis-page .avis-carte--epingle .avis-carte__texte{max-width:none;font-size:clamp(25px,2.8vw,40px);line-height:1.1}
+.avis-page .avis-carte--epingle.avis-carte--long .avis-carte__texte{font-size:clamp(21px,2vw,28px);line-height:1.22}
+.avis-page .avis-carte--epingle.avis-carte--tres-long .avis-carte__texte{font-size:18px;line-height:1.45}
+.mc h2,.page-texte h2,.donner h2,.connexion-requise h2{font-size:28px}
+.encart{background:var(--bg3)}
+
+/* ---------- fiche d'un service : la photo en tête, les étiquettes posées dessus, les points inclus en tuiles ---------- */
+.fiche{width:min(820px,calc(100% - 24px));grid-template:clamp(180px,38vh,330px) auto minmax(0,1fr) auto/minmax(0,1fr)}
+.fiche__visuel{margin:12px 12px 0;border-radius:18px;overflow:hidden}
+.fiche__tete{padding:24px 32px 0}
+.fiche__tete h2{font-size:clamp(28px,3vw,42px);font-weight:650;line-height:1.02;letter-spacing:-.045em}
+.fiche__tete .fermer{position:absolute;z-index:2;top:24px;right:24px;border-radius:50%;background:var(--bg2)}
+.fiche__corps{padding:12px 32px 24px}
+.fiche__corps .etiquettes{position:absolute;z-index:2;top:26px;left:26px;right:80px;gap:6px;margin:0}
+.fiche__texte{max-width:62ch;color:var(--ink2)}
+.fiche__corps h3{margin:22px 0 10px}
+.fiche__inclus{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:8px}
+.fiche__inclus li{border:0;border-radius:var(--rayon-btn);background:var(--bg3);padding:12px 14px 12px 40px;line-height:1.35;overflow-wrap:anywhere}
+.fiche__inclus li::before{left:15px;top:17px}
+.fiche__pied{padding:16px 32px 20px}
+
+@media (max-width:1120px){
+  html{scroll-padding-top:74px}
+  .entete{position:sticky;top:0;z-index:30;background:var(--bg2)}
+  .entete__barre{height:66px}
+  .entete .menu{border-radius:0 0 22px 22px}
+  main:not(.wrap){padding:8px 8px 0}
+  :root{--joint:8px}
+  .hero{min-height:max(560px,calc(100vh - 82px))}
+  .hero__titre{--nl:calc(min(680px,100vw - 32px - var(--bord)*2) - var(--dans)*2)}
+}
+@media (max-width:760px){
+  :root{--radius:22px}
+  .hero{flex-direction:column;align-items:stretch;min-height:0;padding:0}
+  .hero__visuel{order:-1}
+  .hero__photo{position:static;width:100%;height:46vh}
+  .hero .embleme{position:static;width:100%;height:36vh;padding:24px;object-fit:contain}
+  .hero__contenu{width:auto;margin-top:-1px;padding:24px 20px 28px;border-radius:0}
+  .hero__titre{--nl:calc(100vw - 72px)}
+  .qui,.tombolas,.primes__tete{grid-template-columns:minmax(0,1fr)}
+  .carte--service{flex-basis:100%;height:230px;padding:18px}
+  .carte--service:first-child{height:300px}
+  #services .carte--sans-photo.carte--sans-photo{height:auto;min-height:150px;padding-top:58px}
+  .carte--service .btn{padding:18px}
+  .tombola__vente,.billet{grid-area:auto}
+  .billet{order:-1;grid-template-columns:minmax(0,1fr)}
+  .billet::before,.billet::after{display:none}
+  .billet__corps{padding:22px}
+  .billet__souche{flex-direction:row;align-items:baseline;gap:10px;padding:16px;border-left:0;border-top:2.5px dashed currentColor}
+  .tombolas__autres li{grid-template-columns:minmax(0,1fr)}
+  .poste{flex-basis:100%}
+  /* la jauge descend au lieu d'avancer */
+  .primes__paliers,.primes__paliers--nombreux{display:flex;flex-direction:column;row-gap:0}
+  .primes__palier{flex:none;padding:0 0 26px 46px}
+  .primes__palier:last-child{padding-bottom:0}
+  .primes__palier.primes__palier::before{top:0;bottom:0;left:8px;right:auto;width:10px;height:auto;border-radius:0}
+  .primes__palier.primes__palier:last-child::before{border-radius:0 0 9px 9px}
+  .primes__paliers .primes__palier.primes__palier b{font-size:30px}
+  .porte{min-height:0;flex-direction:row;align-items:center}
+  .porte .fleche{align-self:center}
+  .fiche{grid-template-rows:24vh auto minmax(0,1fr) auto}
+  .fiche__tete{padding:18px 20px 0}
+  .fiche__corps{padding:10px 20px 18px}
+  .fiche__pied{padding:12px 20px 14px}
+}
+/* boutique sur téléphone : un article par ligne, photo à gauche */
+@media (max-width:640px){
+  .bq-produits{grid-template-columns:minmax(0,1fr);gap:8px}
+  .produit{flex-direction:row}
+  .produit__photo{flex:none;align-self:stretch;width:100px;height:auto;min-height:100%;aspect-ratio:auto}
+  .produit__corps{min-width:0;padding:14px}
+  .produit__corps h3,.produit--sans-photo h3{margin:2px 0 3px;font-size:19px;line-height:1.2;letter-spacing:-.02em}
+  .produit__pied{min-height:0;padding-top:10px;gap:8px}
+  .produit__pied>:last-child{margin-left:auto}
+  .historique>li,.factures>li{padding-inline:16px}
+}
+@media (max-width:400px){.poste .fleche{display:none}}
