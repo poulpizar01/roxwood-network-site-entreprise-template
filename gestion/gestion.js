@@ -1378,7 +1378,6 @@ function ameliorerSelect(select, pastille, portee, rechercher) {
   }
   function positionner() {
     const r = select.getBoundingClientRect();
-    const hauteurEstimee = Math.min(select.options.length * 30 + 12 + (rechercher ? 50 : 0), 260);
     // toujours la largeur exacte du champ : jamais plus large (la liste débordait visiblement de son déclencheur
     // sur un select resserré, ex. « Partie » dans une grille à deux colonnes)
     const largeur = Math.round(r.width);
@@ -1389,16 +1388,20 @@ function ameliorerSelect(select, pastille, portee, rechercher) {
     if (gauche + largeur > visible - 8) gauche = Math.round(r.right) - largeur;
     flottant.style.left = Math.max(8, Math.min(gauche, visible - largeur - 8)) + 'px';
     flottant.style.width = largeur + 'px';
-    // près du bas de la fenêtre, la liste s'ouvre vers le haut
-    flottant.style.top = (r.bottom + hauteurEstimee > innerHeight && r.top > hauteurEstimee ? Math.round(r.top - hauteurEstimee - 6) : Math.round(r.bottom + 6)) + 'px';
+    // hauteur mesurée (liste affichée, largeur posée) ; près du bas elle s'ouvre vers le haut, et se réduit à la place libre
+    flottant.style.maxHeight = '';
+    const hauteur = flottant.offsetHeight, dessous = innerHeight - r.bottom - 14, dessus = r.top - 14;
+    const enHaut = hauteur > dessous && dessus > dessous, h = Math.min(hauteur, enHaut ? dessus : dessous);
+    flottant.style.maxHeight = h + 'px';
+    flottant.style.top = Math.round(enHaut ? r.top - h - 6 : r.bottom + 6) + 'px';
   }
   function ouvrir() {
     if (select.disabled) return;
     fermerSelectOuvert();
     if (champRecherche) champRecherche.value = '';
     rendreOptions();
-    positionner();
     flottant.classList.remove('cache');
+    positionner();
     enveloppe.classList.add('ouvert');
     SELECT_OUVERT = { select, flottant, enveloppe };
     if (champRecherche) champRecherche.focus();

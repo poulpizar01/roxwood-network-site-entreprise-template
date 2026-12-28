@@ -405,8 +405,10 @@ export async function purgerTombolas(): Promise<number> {
 const nombre = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0');
 // un long prix rapetisse pour tenir sur la souche (tombola.css)
 const taillePrix = (prix: number) => (prix >= 100_000 ? ' tk-prix--xl' : prix >= 1000 ? ' tk-prix--l' : prix >= 100 ? ' tk-prix--m' : '');
-const jourLong = (iso: string) => new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(versDate(iso));
-const jourMois = (d: Date) => new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(d);
+// Intl écrit « 1 février » : le premier du mois se dit « 1er »
+const premier = (date: string) => date.replace(/\b1(?= \D)/, '1er');
+const jourLong = (iso: string) => premier(new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(versDate(iso)));
+const jourMois = (d: Date) => premier(new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(d));
 const s = (n: number) => (n > 1 ? 's' : '');
 const rang = (i: number) => (i ? `${i + 1}e lot` : '1er lot');
 
@@ -414,9 +416,12 @@ const rang = (i: number) => (i ? `${i + 1}e lot` : '1er lot');
 function regle(t: VueTombola): string {
   const parts = [t.palierRun ? `par palier de ${nombre(t.palierRun)} unités vendues en run` : '', t.palierFacture ? `par palier de ${nombre(t.palierFacture)}\u00a0$ facturés` : ''].filter(Boolean);
   const debut = versDate(t.semaine!), fin = new Date(debut.getTime() + 6 * JOUR);
-  const du = debut.getUTCMonth() === fin.getUTCMonth() ? String(debut.getUTCDate()) : jourMois(debut);
+  const du = debut.getUTCMonth() === fin.getUTCMonth() ? (debut.getUTCDate() === 1 ? '1er' : String(debut.getUTCDate())) : jourMois(debut);
   return `Un ticket ${parts.join(' et ')}, du ${du} au ${jourMois(fin)}.`;
 }
+
+// plus un ticket à vendre : ni prix ni phrase de vente
+const complet = (t: VueTombola) => !!t.nbTickets && t.tickets >= t.nbTickets;
 
 function lotsHtml(t: VueTombola): string {
   const gagne = (i: number) => (t.gagnants?.[i] ? `Gagné par ${esc(t.gagnants[i]!)}` : '');
@@ -436,9 +441,9 @@ export function ticketHtml(t: VueTombola, { grand = false, vente = '' } = {}): s
   const date = tiree ? `Tirée le ${jourLong(t.tireeLe!)}` : `Tirage le ${jourLong(t.dateTirage)}`;
   const pied = tiree ? ''
     : !t.publique ? `<div class="tk-pied"><p>${esc(regle(t))}</p></div>`
-    : grand ? `<div class="tk-pied">${vente ? `<p>${esc(vente)}</p>` : ''}<a class="vt-btn" href="#entreprise">Nous trouver <svg aria-hidden="true" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6 6 6-6 6"/></svg></a></div>` : '';
+    : grand ? `<div class="tk-pied">${vente && !complet(t) ? `<p>${esc(vente)}</p>` : ''}<a class="vt-btn" href="#entreprise">Nous trouver <svg aria-hidden="true" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6 6 6-6 6"/></svg></a></div>` : '';
   const souche = tiree ? `<div class="tk-prix">${nombre(t.participants)}<span>participant${s(t.participants)}</span></div><div class="cp-t">Merci à tous</div>`
-    : t.publique ? `<div class="tk-prix${taillePrix(t.prix!)}">${nombre(t.prix!)}\u00a0$<span>le ticket</span></div>${t.nbTickets ? compteurHtml(t, grand) : ''}`
+    : t.publique ? `${complet(t) ? '<div class="tk-prix tk-prix--l">Complet</div>' : `<div class="tk-prix${taillePrix(t.prix!)}">${nombre(t.prix!)}\u00a0$<span>le ticket</span></div>`}${t.nbTickets ? compteurHtml(t, grand) : ''}`
     : `<div class="tk-prix">${nombre(t.tickets)}<span>ticket${s(t.tickets)}</span></div><div class="cp-t">${nombre(t.participants)} participant${s(t.participants)}</div>`;
   return `<article class="tk${grand ? '' : ' tk--petit'}${tiree ? ' tk--tiree' : ''}"><div class="tk-corps">${tiree ? '<span class="tk-tampon">Tirée</span>' : ''}<h3 class="tk-nom">${esc(t.nom)}</h3><p class="tk-date">${date}</p>${lotsHtml(t)}${pied}</div><div class="tk-souche">${souche}</div></article>`;
 }
@@ -473,9 +478,9 @@ function injecterBillets(html: string, liste: VueTombola[]): string {
   let contenu = '';
   if (t) {
     const restants = t.nbTickets ? Math.max(0, t.nbTickets - t.tickets) : 0, perces = t.nbTickets ? Math.floor((t.tickets * 20) / t.nbTickets) : 0;
-    contenu = `<div class="tombola__vente">${t.nbTickets ? `<p class="tombola__reste"><b>${nombre(restants)}</b> ticket${s(restants)} restant${s(restants)} sur ${nombre(t.nbTickets)}</p><div class="trous" aria-hidden="true">${Array.from({ length: 20 }, (_, i) => (i < perces ? '<i class="p"></i>' : '<i></i>')).join('')}</div>` : ''}${vente ? `<p>${vente}</p>` : ''}<a class="btn btn--ligne" href="#entreprise">Nous trouver</a></div>`
+    contenu = `<div class="tombola__vente">${t.nbTickets ? `<p class="tombola__reste"><b>${nombre(restants)}</b> ticket${s(restants)} restant${s(restants)} sur ${nombre(t.nbTickets)}</p><div class="trous" aria-hidden="true">${Array.from({ length: 20 }, (_, i) => (i < perces ? '<i class="p"></i>' : '<i></i>')).join('')}</div>` : ''}${vente && !complet(t) ? `<p>${vente}</p>` : ''}<a class="btn btn--ligne" href="#entreprise">Nous trouver</a></div>`
       + `<article class="billet"><div class="billet__corps"><p class="billet__marque"><img src="/assets/logo-mini.png" alt="" width="40" height="40">${esc(site.nom!)}</p><h3>${esc(t.nom)}</h3><p>Tirage le ${jourLong(t.dateTirage)}</p><ol class="billet__lots">${t.lots.map((_, i) => `<li><span>${rang(i)}</span><b>${lot(t, i)}</b></li>`).join('')}</ol></div>`
-      + `<div class="billet__souche"><b class="billet__prix${t.prix! >= 10_000 ? ' billet__prix--long' : ''}">${nombre(t.prix!)}\u00a0$</b><span>le ticket</span></div></article>`;
+      + `<div class="billet__souche">${complet(t) ? '<b class="billet__prix billet__prix--long">Complet</b>' : `<b class="billet__prix${t.prix! >= 10_000 ? ' billet__prix--long' : ''}">${nombre(t.prix!)}\u00a0$</b><span>le ticket</span>`}</div></article>`;
   }
   const autres = liste.filter(v => v !== t);
   // hors du grand billet : ce qui reste (rien sans plafond), et « Complet » à la place du prix quand tout est vendu

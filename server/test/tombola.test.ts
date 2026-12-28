@@ -85,6 +85,15 @@ test('tout public : limites, même personne sur une ligne, tirage définitif, ac
   assert.match(liste({ ...v, tickets: 10 }), /<b>Complet<\/b>/);
   assert.doesNotMatch(liste({ ...v, tickets: 10 }), /restant|le ticket/);
   assert.doesNotMatch(liste({ ...v, nbTickets: null }), /restant|Complet/);
+  // grand billet : plus de prix ni de phrase de vente une fois complet ; le premier du mois s'écrit « 1er »
+  const grand = (t: typeof v, place = '<div class="tombolas" id="tombolas-liste"></div>') => injecterTombolas(`<section id="tombolas" data-vente="En vente ici">${place}`, [t]).split('data-vente="En vente ici"')[1]!;
+  for (const place of [undefined, '<div id="tombolas-liste"></div>']) {
+    assert.match(grand({ ...v, tickets: 9 }, place), /En vente ici[\s\S]*le ticket/);
+    assert.match(grand({ ...v, tickets: 10 }, place), />Complet</);
+    assert.doesNotMatch(grand({ ...v, tickets: 10 }, place), /le ticket|En vente ici/);
+    assert.match(grand({ ...v, dateTirage: '2027-02-01' }, place), /Tirage le lundi 1er février/);
+    assert.match(grand({ ...v, dateTirage: '2027-02-11' }, place), /jeudi 11 février/);
+  }
 
   await tirerTombola(id);
   await assert.rejects(tirerTombola(id), /déjà tirée/);
