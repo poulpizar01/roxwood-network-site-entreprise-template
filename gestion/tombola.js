@@ -11,7 +11,7 @@ $t('tombola-retour').firstElementChild.insertAdjacentHTML('afterbegin', gestion.
 const nb = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 const pl = (n, mot) => `${nb(n)} ${mot}${n > 1 ? 's' : ''}`;
 const jour = iso => iso.split('-').reverse().join('/');
-const moisJour = iso => new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${iso}T00:00:00Z`)).replace(/^1 /, '1er ');
+const moisJour = iso => socle.premier(new Date(`${iso}T00:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' }));
 const ajouterJours = (iso, n) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const quoi = t => (t.palierRun && t.palierFacture ? 'Quota run et factures' : t.palierFacture ? 'Quota factures' : 'Quota run');
 const pastille = publique => (publique ? 'Tout public' : 'Employés');

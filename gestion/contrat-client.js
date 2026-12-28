@@ -15,7 +15,7 @@ let MODIFIABLE = false;
 
 // même comparaison que le serveur (cleNom) : sans casse, accents, ni tirets/espaces multiples
 const cle = v => String(v ?? '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[-\s]+/g, ' ');
-const jourFr = (iso, o = { weekday: 'long', day: 'numeric', month: 'long' }) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('fr-FR', { timeZone: 'UTC', ...o });
+const jourFr = (iso, o = { weekday: 'long', day: 'numeric', month: 'long' }) => socle.premier(new Date(`${iso}T00:00:00Z`).toLocaleDateString('fr-FR', { timeZone: 'UTC', ...o }));
 const texteModele = id => $c(id).content.textContent.trim();
 const personnes = n => `${n} ${n > 1 ? 'personnes' : 'personne'}`;
 

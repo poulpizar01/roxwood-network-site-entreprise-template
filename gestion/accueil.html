@@ -83,7 +83,7 @@
     const aujourdhui = jourParis(new Date());
     const dansUneSemaine = jourParis(new Date(Date.now() + 7 * 86400e3));
     const heureHM = d => new Intl.DateTimeFormat('fr-FR', { ...PARIS, hourCycle: 'h23', hour: '2-digit', minute: '2-digit' }).format(new Date(d));
-    const jourLisible = j => new Date(`${j}T12:00:00Z`).toLocaleDateString('fr-FR', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' });
+    const jourLisible = j => socle.premier(new Date(`${j}T12:00:00Z`).toLocaleDateString('fr-FR', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' }));
     const ligneVide = texte => `<li class="accueil-vide">${texte}</li>`;
     const SERVICE_VISIBLES = 8;
     const montant = n => `${Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} $`;
@@ -106,7 +106,7 @@
 
     gestion.coque('accueil').then(async moi => {
       document.getElementById('bonjour').textContent = `Bonjour, ${moi.nom || moi.pseudo}`;
-      const jour = new Date().toLocaleDateString('fr-FR', { ...PARIS, weekday: 'long', day: 'numeric', month: 'long' });
+      const jour = socle.premier(new Date().toLocaleDateString('fr-FR', { ...PARIS, weekday: 'long', day: 'numeric', month: 'long' }));
       document.getElementById('date-du-jour').textContent = jour.charAt(0).toUpperCase() + jour.slice(1);
 
       // chaque bloc se charge seul : une erreur dans l'un n'empêche pas d'afficher les autres

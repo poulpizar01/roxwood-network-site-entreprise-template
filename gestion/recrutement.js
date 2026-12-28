@@ -26,7 +26,7 @@ const COLONNES = [['recue', 'Reçues'], ['entretien', 'Entretien'], ['acceptee',
 const TRANSITIONS = { recue: ['entretien', 'acceptee', 'refusee'], entretien: ['acceptee', 'refusee'], refusee: ['entretien', 'acceptee'] };
 const peutGerer = () => !!MOI && socle.peut(MOI, 'rh-creer');
 const pluriel = (n, un, plusieurs) => `${n} ${n > 1 ? plusieurs : un}`;
-const dateHeureFr = iso => new Date(iso).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const dateHeureFr = iso => socle.premier(new Date(iso).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }));
 
 async function chargerCandidatures() {
   gestion.message('zone-message-candidatures', '');
@@ -222,7 +222,7 @@ let PRIME = null;   // { montant, semaine, choix } : de quoi remplir « Recruteu
 const dollars = n => `${Math.round(n).toLocaleString('fr-FR')}\u00a0$`;
 function aideRecruteur() {
   const choisi = PRIME.choix.find(f => String(f.id) === $r('entretien-recruteur').value);
-  const lundi = new Date(`${PRIME.semaine}T12:00:00Z`).toLocaleDateString('fr-FR', { timeZone: 'UTC', day: 'numeric', month: 'long' });
+  const lundi = socle.premier(new Date(`${PRIME.semaine}T12:00:00Z`).toLocaleDateString('fr-FR', { timeZone: 'UTC', day: 'numeric', month: 'long' }));
   $r('entretien-recruteur-aide').textContent = choisi
     ? `${dollars(PRIME.montant)} pour ${choisi.nom}, avec la paie de la semaine du ${lundi}.`
     : `Aucune prime pour l’instant : l’embauche restera « À traiter » jusqu’au choix d’un recruteur.`;

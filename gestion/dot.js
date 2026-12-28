@@ -46,14 +46,14 @@ let DOT_SEMAINE = DOT_SEMAINE_COURANTE;
 let PEUT_GERER_DOT = false;
 // semaine du relevé Tablettes affiché (chaque relevé appartient à une semaine) ; la semaine en cours par défaut
 let TABLETTE_SEMAINE = DOT_SEMAINE_COURANTE;
-const dateCourteDot = iso => new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" });
+const dateCourteDot = iso => socle.premier(new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" }));
 
 function majNavSemaineDot() {
   const courante = DOT_SEMAINE === DOT_SEMAINE_COURANTE;
   const debut = new Date(`${DOT_SEMAINE}T00:00:00Z`);
   const options = { day: "numeric", month: "short", timeZone: "UTC" };
   const bouton = document.getElementById("dot-aujourdhui");
-  bouton.textContent = courante ? "Cette semaine" : `Sem. du ${debut.toLocaleDateString("fr-FR", options)}`;
+  bouton.textContent = courante ? "Cette semaine" : `Sem. du ${socle.premier(debut.toLocaleDateString("fr-FR", options))}`;
   bouton.classList.toggle("sur-semaine-courante", courante);
   bouton.setAttribute("aria-label", courante ? "Cette semaine" : `${bouton.textContent} : revenir à cette semaine`);
   bouton.title = courante ? "Raccourci : touche T" : "Revenir à cette semaine (touche T)";
@@ -82,7 +82,7 @@ async function chargerDot() {
 const pourcent = t => `${Math.round((Number(t) || 0) * 1000) / 10} %`.replace(".", ",");
 const tranche = t => `${formaterArgentStats(t.seuilMin)} à ${formaterArgentStats(t.seuilMax)}`;
 // « 19 octobre 2026 » (jour AAAA-MM-JJ sans fuseau), « 1er » pour le premier du mois
-const dateLongue = jour => new Date(`${jour}T12:00:00Z`).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).replace(/^1 /, "1er ");
+const dateLongue = jour => socle.premier(new Date(`${jour}T12:00:00Z`).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }));
 
 // barèmes (lecture seule) : chargés une fois ; la tranche appliquée est surlignée après chaque résumé
 let BAREME_DOT = null;
@@ -144,7 +144,7 @@ function majEtatVerrouillage(r) {
   } else if (r.enAttenteVerrouillage) {
     // règle de decisionVerrouAuto : au plus tard le mercredi 23 h 59 (heure de Paris) de la semaine SUIVANTE (lundi + 9 jours)
     const lundi = new Date(`${r.semaine}T12:00:00Z`), mercredi = new Date(lundi.getTime() + 9 * 86400000);
-    const jour = (d, opt) => d.toLocaleDateString("fr-FR", { ...opt, timeZone: "UTC" }).replace(/\b1 /, "1er "); // \b : « mercredi 1 déc. » aussi
+    const jour = (d, opt) => socle.premier(d.toLocaleDateString("fr-FR", { ...opt, timeZone: "UTC" }));
     bandeau.innerHTML = `${gestion.ico("sync")} Semaine du ${jour(lundi, { day: "numeric", month: "short" })} non validée : elle sera verrouillée automatiquement au plus tard le ${jour(mercredi, { weekday: "long", day: "numeric", month: "short" })} à 23 h 59, telle qu’elle sera à ce moment-là.`;
   }
   bandeau.classList.toggle("cache", !verrouillee && !r.enAttenteVerrouillage);
@@ -683,7 +683,7 @@ function formaterDateHeureCompta(brut) {
   const d = new Date(iso);
   if (isNaN(d.getTime())) return "";
   return (
-    d.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) +
+    socle.premier(d.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })) +
     " à " +
     d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })
   );

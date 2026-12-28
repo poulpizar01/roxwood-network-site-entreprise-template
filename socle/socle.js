@@ -69,10 +69,12 @@
     try { await api('/auth/logout', { method: 'POST' }); } finally { location.href = '/gestion/'; }
   }
 
+  // le navigateur écrit « 1 février » : le premier du mois se dit « 1er » (toute date dont le mois est en lettres, ou son jour seul)
+  const premier = texte => String(texte).replace(/\b1(?= \p{L}|$)/u, '1er');
   // dates lisibles, heure de Paris (celle du serveur)
-  const date = (d, avecHeure = false) => new Date(d).toLocaleString('fr-FR', {
+  const date = (d, avecHeure = false) => premier(new Date(d).toLocaleString('fr-FR', {
     timeZone: 'Europe/Paris', day: 'numeric', month: 'short', year: 'numeric', ...(avecHeure && { hour: '2-digit', minute: '2-digit' }),
-  });
+  }));
 
   // Liens réglés dans la gestion (Paramètres, déclarés « public » : GET /api/liens). Tout élément <a data-lien="cle">
   // de la page reçoit son adresse au chargement ; un lien non réglé masque l'élément (l'écrire avec l'attribut hidden
@@ -92,5 +94,5 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => appliquerLiens());
   else appliquerLiens();
 
-  window.socle = Object.freeze({ nomSite, esc, api, moi, peut, deconnexion, date, liens, appliquerLiens });
+  window.socle = Object.freeze({ nomSite, esc, api, moi, peut, deconnexion, date, premier, liens, appliquerLiens });
 })();

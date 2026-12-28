@@ -110,7 +110,7 @@ function majNavSemaineFactures() {
   const fin = new Date(debut); fin.setUTCDate(fin.getUTCDate() + 6);
   const options = { day: "numeric", month: "short", timeZone: "UTC" };
   const bouton = document.getElementById("factures-semaine-aujourdhui");
-  bouton.textContent = courante ? "Cette semaine" : `Sem. du ${debut.toLocaleDateString("fr-FR", options)}`;
+  bouton.textContent = courante ? "Cette semaine" : `Sem. du ${socle.premier(debut.toLocaleDateString("fr-FR", options))}`;
   bouton.classList.toggle("sur-semaine-courante", courante);
   bouton.setAttribute("aria-label", courante ? "Cette semaine" : `${bouton.textContent} : revenir à cette semaine`);
   bouton.title = courante ? "Raccourci : touche T" : "Revenir à cette semaine (touche T)";
@@ -869,14 +869,14 @@ function etatSignatureFacture(f) {
       : `Issue du devis ${echapper(numeroDocument(f))}, transformé en facture par l’équipe (accord donné hors du site).${lienDemande(`Voir la demande de ${f.demandeNom}`)}`;
   } else if (f?.demandeId && f.demandeNom) {
     html = `Établie pour la demande de ${echapper(f.demandeNom)}.${lienDemande("Voir la demande")}`;
-  } else if (s?.signeeLe) html = `Lecture confirmée par ${echapper(s.signeePar || "le client")} (Discord) le ${new Date(s.signeeLe).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long", year: "numeric" })}. Le site garde une copie figée de la facture telle qu’elle a été lue.`;
+  } else if (s?.signeeLe) html = `Lecture confirmée par ${echapper(s.signeePar || "le client")} (Discord) le ${socle.premier(new Date(s.signeeLe).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long", year: "numeric" }))}. Le site garde une copie figée de la facture telle qu’elle a été lue.`;
   else if (s?.lienEnvoye) html = "Lien de confirmation envoyé au client : en attente de sa lecture (valable 7 jours).";
   p.innerHTML = html;
   p.classList.toggle("cache", !html);
 }
 
 // facture d'un contrat (créée depuis son échéancier) : la note dit quelles périodes elle couvre
-const jourCourtFacture = iso => new Date(`${iso}T00:00:00Z`).toLocaleDateString("fr-FR", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
+const jourCourtFacture = iso => socle.premier(new Date(`${iso}T00:00:00Z`).toLocaleDateString("fr-FR", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" }));
 function noteContratFacture(p) {
   const note = document.getElementById("facture-note-contrat");
   note.textContent = p?.debut ? `Facture de contrat : périodes du ${jourCourtFacture(p.debut)} au ${jourCourtFacture(p.fin)}.` : "";

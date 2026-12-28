@@ -33,8 +33,8 @@ function formaterPlageSemaine(iso) {
   const debut = new Date(`${iso}T00:00:00Z`);
   const fin = new Date(debut); fin.setUTCDate(fin.getUTCDate() + 6);
   const memeMois = debut.getUTCMonth() === fin.getUTCMonth() && debut.getUTCFullYear() === fin.getUTCFullYear();
-  const debutTexte = debut.toLocaleDateString('fr-FR', memeMois ? { day: 'numeric', timeZone: 'UTC' } : { day: 'numeric', month: 'short', timeZone: 'UTC' });
-  const finTexte = fin.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  const debutTexte = socle.premier(debut.toLocaleDateString('fr-FR', memeMois ? { day: 'numeric', timeZone: 'UTC' } : { day: 'numeric', month: 'short', timeZone: 'UTC' }));
+  const finTexte = socle.premier(fin.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }));
   return `${debutTexte} – ${finTexte}`;
 }
 const SIM_SEMAINE_COURANTE = lundiDe(jourParisISO(new Date()));
