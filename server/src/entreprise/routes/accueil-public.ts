@@ -52,9 +52,9 @@ async function menuVitrine(courante: string): Promise<string> {
     if (recrutementSiteActif() || postes.length > 0) liens.push(['/#recrutement', 'Recrutement']);
   }
   liens.push(['/#entreprise', "L'entreprise"]);
-  if (moduleActif('boutique')) liens.push(['/boutique.html', 'Boutique']);
+  if (moduleActif('boutique')) liens.push(['/boutique.html', 'Boutique'], ['/mes-commandes.html', 'Mes commandes']);
   if (moduleActif('avis')) liens.push(['/avis.html', 'Avis']);
-  // avec les demandes, le bouton « Demander un devis » mène au contact (fenêtre sur l'accueil) ; « Mes commandes » est au pied de page
+  // avec les demandes, le bouton « Demander un devis » mène au contact (fenêtre sur l'accueil)
   const devis = moduleActif('demandes');
   if (!devis) liens.push(['/#contact', 'Contact']);
   const boutons = (devis ? '<a class="btn btn--accent" href="/#contact" data-ouvrir-demande="devis">Demander un devis</a>\n        ' : '')

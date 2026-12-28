@@ -20,10 +20,11 @@ h1,h2,h3{font-family:var(--display);line-height:1.1;margin:0 0 .5em}
 
 /* ---------- en-tête et menu ---------- */
 .entete{position:sticky;top:0;z-index:20;background:var(--bg-voile);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
-.entete__barre{display:flex;align-items:center;gap:24px;min-height:68px}
+.entete__barre{display:flex;align-items:center;gap:24px;min-height:68px;max-width:1320px}
 .marque{display:flex;align-items:center;gap:10px;font-family:var(--display);font-weight:700;font-size:18px;text-decoration:none;margin-right:auto;min-width:0}
 .marque span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.menu{display:flex;align-items:center;gap:22px}
+.menu{display:flex;align-items:center;gap:18px}
+.menu a{white-space:nowrap}
 .menu a:not(.btn){text-decoration:none;color:var(--ink2);font-weight:500}
 .menu a:not(.btn):hover{color:var(--ink)}
 .burger{display:none;width:44px;height:44px;border:1px solid var(--line);border-radius:10px;background:none;cursor:pointer;position:relative}
@@ -33,13 +34,16 @@ h1,h2,h3{font-family:var(--display);line-height:1.1;margin:0 0 .5em}
 .burger[aria-expanded="true"] span::before{transform:translateY(6px) rotate(45deg)}
 .burger[aria-expanded="true"] span::after{transform:translateY(-6px) rotate(-45deg)}
 /* menu burger tant que le nom de l'entreprise, les liens et les deux boutons ne tiennent pas sur une ligne */
-@media (max-width:1080px){
+@media (max-width:1120px){
   .burger{display:block}
   .menu{position:absolute;top:100%;left:0;right:0;flex-direction:column;align-items:stretch;gap:0;padding:8px 24px 20px;background:var(--bg2);border-bottom:1px solid var(--line);box-shadow:var(--shadow);display:none}
   .menu.is-open{display:flex;max-height:calc(100vh - 76px);max-height:calc(100svh - 76px);overflow-y:auto}
   .menu a:not(.btn){padding:12px 0;border-bottom:1px solid var(--line)}
   .menu .btn{margin-top:14px}
 }
+
+/* juste au-dessus du seuil : liens et boutons se resserrent plutôt que de couper le nom */
+@media (min-width:1121px) and (max-width:1300px){.menu{gap:13px}.menu .btn{padding:0 13px}}
 
 /* ---------- hero ---------- */
 .hero{padding:88px 0 72px}

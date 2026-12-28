@@ -1,5 +1,6 @@
 // ENTREPRISE — ce que ce site branche sur le socle (contrat : src/socle/contrat.ts).
 // Tout src/entreprise/ est libre : ajouter des routes (routes/), des modules métier, des tâches planifiées.
+import './style.js';   // d'abord : complète site.json avant tout rendu
 import { Router } from 'express';
 import type { Entreprise } from '../socle/contrat.js';
 import { prisma } from '../socle/db.js';

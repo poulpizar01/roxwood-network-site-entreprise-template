@@ -24,12 +24,14 @@
   --ink:#16181d;
   --ink2:#5d6068;
   --line:rgba(22,24,29,.12);
-  /* accent (site.json) et ses nuances ; --on-accent : texte posé sur l'accent (à assombrir si l'accent est clair) */
+  /* accent (site.json) et ses nuances ; --on-accent : texte posé sur l'accent, calculé pour rester lisible (entreprise/style.ts) ;
+     --accent-inverse : texte d'un bouton posé sur un aplat de l'accent */
   --accent:{{couleur}};
   /* dérivées calculées par le site (site.ts) : pas de color-mix(), inconnu du navigateur en jeu */
   --accent-dark:{{couleur_sombre}};
   --accent-soft:rgba({{couleur_rvb}},.12);
-  --on-accent:#fff;
+  --on-accent:{{sur_accent}};
+  --accent-inverse:{{inverse_accent}};
   /* états (formulaires, badges, messages) */
   --ok:#166b39;   /* thème sombre : ajouter --ok-texte, un vert éclairci pour le texte des pastilles (gestion.css) */
   --alerte:#8a5200;
