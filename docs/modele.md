@@ -99,6 +99,7 @@ Avec une couleur claire, le texte posé sur elle passe du blanc au noir, gestion
    --ticket-tiree:{{couleur_sombre}};  /* souche d’un ticket tiré */
    --on-accent:{{sur_accent}};         /* texte posé sur la couleur du site */
    ```
+   Puis, aux deux endroits où l’ancienne nuance servait de fond au survol, mettre `var(--ticket-tiree)` à la place de `var(--accent-dark)` : `.btn--accent:hover` dans `assets/css/styles.css` et `.cm-etapes [aria-pressed=true]:hover` dans `gestion/gestion.css`. Sinon, avec une couleur claire, ces boutons deviennent illisibles au survol. Dans une feuille propre au site, faire de même partout où `var(--accent-dark)` est un fond.
 5. Régler les conflits restants (`git status`), committer. Dans `server/test/accueil-style.test.ts`, retirer le test « index.html porte les conteneurs » : il décrit l’accueil du modèle.
 
 Sur une ancienne vitrine, la photo d’accueil (Paramètres, onglet Images) n’a aucun effet. Les primes arrivent avec un nouveau balisage, sans style : habiller `.primes__tete`, `.primes__palier` (`b`, `span`, `small`, `em`) et `.primes__note`. Une page ajoutée par le site ne change pas.

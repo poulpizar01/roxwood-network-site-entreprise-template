@@ -62,7 +62,7 @@
     .note { min-height: 1.6em; margin: 12px 0 0; font-size: var(--fs-4); font-weight: 600; }
     .projet fieldset[inert] { opacity: .55; }
     .projet .champ { scroll-margin-top: 16px; }
-    .champ [aria-invalid="true"] { border-color: var(--erreur); box-shadow: 0 0 0 1px var(--erreur); }
+    .projet .champ [aria-invalid="true"], .projet .champ [aria-invalid="true"]:focus { border-color: var(--erreur); box-shadow: 0 0 0 1px var(--erreur); }
     .reprise p.erreur { color: var(--erreur); font-weight: 600; }
     .barre { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin-top: 36px; padding: 16px 0; background: var(--bg); border-top: 1px solid var(--border); }
     .barre p { flex: 1 1 300px; margin: 0; font-size: var(--fs-4); }

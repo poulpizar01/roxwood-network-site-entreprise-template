@@ -7,7 +7,7 @@ import { reglage } from '../socle/reglages.js';
 import { idsParametre, parametre } from '../socle/parametres.js';
 import { moduleActif } from '../socle/site.js';
 
-// Onglets de la page Paramètres : Discord (Apparence : propre à la page). Les aides parlent à la direction, pas à un
+// Onglets de la page Paramètres : Discord (Images : propre à la page). Les aides parlent à la direction, pas à un
 // administrateur : ni .env ni jargon ; un réglage Discord se choisit par son nom (discord).
 export const PARAMETRES: GroupeParametres[] = [
   { onglet: 'Discord', titre: 'Site public', intro: 'Un lien vide masque son bouton.', reglages: [
