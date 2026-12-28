@@ -298,13 +298,13 @@
     }
     function remplirPhoto(sv) {
       // la fiche n'affiche la photo qu'en petit (168 et ~340 px) : la miniature suffit, pas la pleine taille
-      const url = sv ? sv.photo.apercuMini : apercuEnAttente;   // sans photo : aucune image, ni dans la fiche ni dans l'aperçu
+      const url = sv ? sv.photo.apercuMini : apercuEnAttente;   // sans photo : aucune image ici, la fiche montre le logo
       const img = $('service-photo-apercu'); if (url) img.src = url; else img.removeAttribute('src'); img.hidden = !url;
       $('service-photo-etat').textContent = !sv ? (!vitrine.stockage ? 'Le stockage des images n’est pas configuré : demandez-le à la personne qui s’occupe du site.'
           : photoEnAttente ? `« ${photoEnAttente.name} » sera enregistrée avec le service.` : 'Facultative : vous pouvez aussi l’ajouter plus tard. Format conseillé : paysage, 1 600 × 1 000 environ.')
         : !vitrine.stockage ? 'Le stockage des images n’est pas configuré : la photo actuelle reste en place. Demandez-le à la personne qui s’occupe du site.'
         : sv.photo.personnalisee ? 'Photo envoyée, enregistrée dès l’envoi. Format conseillé : paysage, 1 600 × 1 000 environ.'
-        : 'Aucune photo : le service s’affiche sans image. Format conseillé : paysage, 1 600 × 1 000 environ.';
+        : 'Aucune photo : la fiche du service montre le logo du site. Format conseillé : paysage, 1 600 × 1 000 environ.';
       $('service-photo-remplacer').disabled = !vitrine.stockage || !PEUT_GERER_SERVICES;
       $('service-photo-remplacer').textContent = sv?.photo.personnalisee || photoEnAttente ? 'Remplacer la photo' : 'Choisir une photo';
       $('service-photo-retirer').classList.toggle('cache', sv ? !sv.photo.personnalisee : !photoEnAttente);
@@ -361,11 +361,16 @@
     // la vraie fiche de la vitrine (assets/js/vitrine.js), ouverte dans un cadre au style du site
     const ficheApercu = window.creerFicheService();
     ficheApercu.dialogue.setAttribute('open', '');
+    // la fiche publique entière, à la hauteur de son contenu. Les hauteurs en vh deviennent fixes : en vh, elles grandiraient avec le cadre qui les suit.
+    const CSS_APERCU_FICHE = 'html,body{height:auto;min-height:0}body{display:block;overflow:hidden;margin:0;padding:0}::-webkit-scrollbar{width:0}'
+      + 'dialog.fiche{position:relative;width:100%;height:auto;max-width:none;max-height:none;grid-template-rows:none;margin:0;border-radius:0;box-shadow:none;animation:none}'
+      + 'dialog .fiche__visuel{min-height:180px}'
+      + '[data-style="nuit"] dialog .fiche__tete{padding-top:180px}[data-style="nuit"] dialog .fiche__visuel--logo img{top:24px;height:110px}';
     function majApercu() {
       ficheApercu.remplir({ nom: $('service-nom').value.trim() || 'Nom du service', resume: $('service-resume').value.trim(), description: $('service-description').value.trim(),
         inclus: pointsSaisis().map(p => p.trim()).filter(Boolean), urlPhoto: $('service-photo-apercu').getAttribute('src'),
         etiquettes: (vitrine.etiquettes || []).filter(et => etiquettesChoisies.includes(et.id)) });
-      gestion.apercuVitrine($('service-apercu'), ficheApercu.dialogue, { titre: 'Aperçu de la fiche du service', css: 'dialog.fiche{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border-radius:0;box-shadow:none;animation:none}::-webkit-scrollbar{width:0}' });
+      gestion.apercuVitrine($('service-apercu'), ficheApercu.dialogue, { titre: 'Aperçu de la fiche du service', suivre: true, css: CSS_APERCU_FICHE });
       $('service-description-compteur').textContent = `${$('service-description').value.length} / ${DESCRIPTION_MAX}`;
       $('service-resume-compteur').textContent = `${$('service-resume').value.length} / ${RESUME_MAX}`;
     }
@@ -447,7 +452,7 @@
     });
     $('service-photo-retirer').addEventListener('click', async () => {
       if (!fiche) { definirPhotoEnAttente(null); remplirPhoto(null); return; }
-      if (!await gestion.confirmer('Le service s’affichera sans image en attendant une autre photo.', 'Retirer la photo ?', 'Retirer la photo', { danger: true })) return;
+      if (!await gestion.confirmer('La fiche du service montrera le logo du site en attendant une autre photo.', 'Retirer la photo ?', 'Retirer la photo', { danger: true })) return;
       try { await socle.api(`/api/vitrine/services/${fiche.id}/photo`, { method: 'DELETE' }); gestion.notifier('Photo retirée ✓'); chargerVitrine(); }
       catch (err) { gestion.message('zone-message-service', err.message); }
     });

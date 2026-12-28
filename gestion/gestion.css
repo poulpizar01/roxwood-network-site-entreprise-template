@@ -2926,9 +2926,8 @@ ol.vitrine-grille { margin: 0; padding: 0; list-style: none; }
 .presentation-pied { display: flex; justify-content: flex-end; margin-top: 8px; }
 @media (max-width: 560px) { .presentation-info { grid-template-columns: auto minmax(0, 1fr) auto; } .presentation-info [data-champ="valeur"] { grid-column: 2; grid-row: 2; } }
 /* aperçu : la vitrine elle-même dans un cadre, au style du site (gestion.apercuVitrine) */
-.service-apercu { position: sticky; top: 0; }
 .apercu-vitrine { display: block; width: 100%; min-height: 160px; border: 0; border-radius: var(--radius); box-shadow: 0 0 0 1px var(--border); }
-#service-apercu .apercu-vitrine { max-width: 420px; height: clamp(400px, 56vh, 600px); }
+#service-apercu .apercu-vitrine, #prestation-apercu .apercu-vitrine { max-width: 420px; }
 /* étiquettes : pastilles à bascule, une par étiquette du catalogue (modale « Gérer les étiquettes ») */
 .service-etiquettes-choix { display: flex; flex-wrap: wrap; gap: 8px; }
 .service-etiquette-choix {
@@ -2944,7 +2943,6 @@ ol.vitrine-grille { margin: 0; padding: 0; list-style: none; }
 .service-fiche-pied .btn-or { flex: 1 1 200px; }   /* le bouton principal prend la place, comme .modale-boutons */
 @media (max-width: 860px) {
   .service-fiche-corps { grid-template-columns: minmax(0, 1fr); padding: 16px 18px 8px; }
-  .service-apercu { position: static; }
   .modale-service > .modale-entete { padding: 18px 18px 12px; }
   .service-fiche-pied { padding: 12px 18px 16px; }
 }

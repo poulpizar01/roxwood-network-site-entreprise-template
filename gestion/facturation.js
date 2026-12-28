@@ -1130,7 +1130,7 @@ function photoPrestation() {
   $c("prestation-vignette").innerHTML = photo ? `<img src="${echapper(photo)}" alt="">` : "Pas de photo";
   $c("prestation-photo-etat").textContent = !CATALOGUE_INFO.stockage ? "Le stockage des images n’est pas configuré : demandez-le à la personne qui s’occupe du site."
     : PHOTO_EN_ATTENTE ? `« ${PHOTO_EN_ATTENTE.name} » sera enregistrée avec la prestation.`
-    : p?.photo ? "Photo envoyée, réencodée en WebP." : "PNG, JPEG ou WebP, 10 Mo au plus. Sans photo, la carte garde un fond uni.";
+    : p?.photo ? "Photo envoyée, réencodée en WebP." : "PNG, JPEG ou WebP, 10 Mo au plus. Sans photo, la carte montre le logo du site.";
   $c("prestation-photo-choisir").disabled = !CATALOGUE_INFO.stockage;
   $c("prestation-photo-choisir").textContent = photo ? "Remplacer la photo" : "Choisir une photo";
   $c("prestation-photo-retirer").classList.toggle("cache", !photo);
@@ -1177,7 +1177,7 @@ $c("prestation-photo-fichier").addEventListener("change", async e => {
 });
 $c("prestation-photo-retirer").addEventListener("click", async () => {
   if (!PRESTATION) { PHOTO_EN_ATTENTE = null; photoPrestation(); return; }
-  if (!await gestion.confirmer("La carte de la boutique gardera un fond uni en attendant une autre photo.", "Retirer la photo ?", "Retirer la photo")) return;
+  if (!await gestion.confirmer("La carte de la boutique montrera le logo du site en attendant une autre photo.", "Retirer la photo ?", "Retirer la photo")) return;
   try { await socle.api(`/api/compta/catalogue/${PRESTATION.id}/photo`, { method: "DELETE" }); gestion.notifier("Photo retirée ✓"); await chargerCatalogue(); }
   catch (err) { gestion.message("zone-message-prestation", err.message); }
 });

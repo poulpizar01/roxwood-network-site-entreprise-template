@@ -701,6 +701,7 @@ window.gestion = {
         const liens = [...new DOMParser().parseFromString(texte, 'text/html').head.querySelectorAll('link[rel="stylesheet"], link[rel="preload"]')].map(l => l.outerHTML).join('');
         cadre.addEventListener('load', () => {
           const corps = cadre.contentDocument.body;
+          corps.dataset.style = /style-(\w+)\.css/.exec(liens)?.[1] || '';   // pour une retouche `css` propre à un style (sans :has)
           if (suivre) new ResizeObserver(() => { cadre.style.height = `${Math.ceil(corps.getBoundingClientRect().height)}px`; }).observe(corps);
           ok(corps);
         }, { once: true });
