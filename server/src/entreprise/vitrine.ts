@@ -169,6 +169,7 @@ export function primesHtml(p: PrimesPubliques): string {
 // Fonds alternés de l'accueil, posés sur les sections réellement affichées (`<section class="section"` sans `hidden`) :
 // une section masquée (module éteint, rien à montrer) ne laisse pas deux fonds identiques se suivre. Appelée en dernier,
 // une fois chaque section montrée ou laissée cachée. Une section écrite avec d'autres classes n'est ni touchée ni comptée.
+// Gardée pour les vitrines d'avant les trois styles : aucune feuille du modèle ne lit plus « section--alt ».
 export function alternerFonds(html: string): string {
   let rang = 0;
   return html.replace(/<section class="section"([^>]*)>/g, (balise, attributs: string) =>

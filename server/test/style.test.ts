@@ -21,6 +21,18 @@ test('palette : textes et états lisibles sur leur fond, quelles que soient les 
   }
 });
 
+test('palette : --accent-dark se lit comme texte sur les fonds de la gestion, inchangé quand il se lisait déjà', () => {
+  const theme = readFileSync(join(config.root, 'theme.css'), 'utf8');
+  const fonds = ['bg2', 'bg', 'bg3'].map(v => new RegExp(`--${v}:(#[0-9a-f]{6})`).exec(theme)![1]!);
+  // teinte la plus forte posée sous ce texte : l'accent à 25 % sur le fond le plus sombre
+  const teinte = (a: string) => '#' + [1, 3, 5].map(i => Math.round(parseInt(fonds[2]!.slice(i, i + 2), 16) * 0.75 + parseInt(a.slice(i, i + 2), 16) * 0.25).toString(16).padStart(2, '0')).join('');
+  for (const a of ['#ffee00', '#7dd3fc', '#fdfdfd', '#050505', '#2563eb']) {
+    const lu = palette('enseigne', a).accent_lisible!;
+    for (const fond of [...fonds, teinte(a)]) assert.ok(contraste(lu, fond) >= 4.5, `${a} : ${lu} sur ${fond}`);
+  }
+  assert.equal(palette('nuit', '#2563eb').accent_lisible, '#1a45a5');
+});
+
 test('palette : couleurs facultatives vides ou fausses, la principale sert partout', () => {
   const nu = valeursStyle({ couleur: '#2563eb' });
   assert.equal(nu.seconde, '#2563eb'); assert.equal(nu.teinte, '#2563eb'); assert.equal(nu.fond_page, '#ffffff'); assert.equal(nu.bouton_accent, '#ffffff');
@@ -32,9 +44,9 @@ test('palette : couleurs facultatives vides ou fausses, la principale sert parto
 test('palette : les neutres de style.ts sont ceux des feuilles', () => {
   const feuille = (s: string) => readFileSync(join(config.root, `assets/css/style-${s}.css`), 'utf8');
   assert.match(feuille('comptoir'), /--bg3:#f3f4f6/); assert.match(feuille('nuit'), /--bg2:#191d26/);
-  for (const [s, base, page, fort] of [['comptoir', '255,255,255', '.88', '.72'], ['nuit', '10,12,17', '.88', null]] as const) {
+  for (const [s, base, page, fort] of [['comptoir', '255,255,255', '.88', '.72'], ['nuit', '10,12,17', '.88', '.76']] as const) {
     assert.ok(feuille(s).includes(`--fond-page:rgba(${base},${page})`), s);
-    if (fort) assert.ok(feuille(s).includes(`--fond-teinte:rgba(${base},${fort})`), s);
+    assert.ok(feuille(s).includes(`--fond-teinte:rgba(${base},${fort})`), s);
   }
 });
 

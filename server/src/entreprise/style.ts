@@ -53,6 +53,9 @@ const NEUTRES: Record<string, Neutres> = {
 };
 const HEX = /^#[0-9a-f]{6}$/i;
 
+// fonds clairs de la gestion (--bg2, --bg et --bg3 de theme.css) ; --accent-dark y sert de texte, parfois sur une teinte de l'accent
+const FONDS_GESTION = ['#ffffff', '#f7f6f3', '#eeece7'], TEINTE_MAX = 0.25;
+
 // Toutes les couleurs déduites des trois choisies (principale, et facultatives : secondaire, teinte du fond), lues par theme.css.
 // Pure : l'écran de paramétrage s'en sert aussi pour son aperçu.
 export function palette(style: string, couleur: string, secondaire = '', fond = ''): Record<string, string> {
@@ -64,6 +67,7 @@ export function palette(style: string, couleur: string, secondaire = '', fond = 
   const detache = !!secondaire && distance(secondaire, couleur) >= 0.25;
   const confondu = distance(seconde, n.danger) < 0.15;   // boutons rouges : « Annuler » se distingue alors par son contour
   return {
+    accent_lisible: lisibleSur(nuances(couleur).couleur_sombre, [...FONDS_GESTION, voiler(FONDS_GESTION[2]!, couleur, TEINTE_MAX)], 4.5, '#000000'),
     sur_accent: sur, inverse_accent: sur === '#ffffff' ? couleur : '#ffffff',
     seconde, sur_seconde: texteSur(seconde), trait_seconde: contraste(seconde, page) < 1.6 ? n.discret : 'transparent',
     bouton_accent: detache ? secondaire : sur, texte_bouton_accent: detache ? texteSur(secondaire) : sur === '#ffffff' ? couleur : '#ffffff',
@@ -93,6 +97,9 @@ export function valeursStyle(s: Record<string, string>): Record<string, string> 
   const style = s.style && Object.hasOwn(STYLES, s.style) ? s.style : STYLE_DEFAUT;
   // insérées telles quelles dans les feuilles : jamais autre chose qu'une couleur
   const [secondaire, fond] = ['couleur_secondaire', 'couleur_fond'].map(c => { if (s[c] && !HEX.test(s[c]!)) console.warn(`site.json : « ${c} » doit être une couleur du type #3e7bfa, ignorée`); return HEX.test(s[c] ?? '') ? s[c]! : ''; });
-  return { style, police_style: STYLES[style]!.police, largeur_nom: largeurNom(s.nom ?? '', STYLES[style]!), ...palette(style, s.couleur!, secondaire, fond) };
+  const valeurs = { style, police_style: STYLES[style]!.police, largeur_nom: largeurNom(s.nom ?? '', STYLES[style]!), ...palette(style, s.couleur!, secondaire, fond) };
+  const ecrasees = Object.keys(valeurs).filter(c => c !== 'style' && Object.hasOwn(s, c));   // « style » est le choix du site, pas une valeur calculée
+  if (ecrasees.length) console.warn(`site.json : ${ecrasees.join(', ')} : clé réservée (calculée par le site), valeur remplacée`);
+  return valeurs;
 }
 Object.assign(site, valeursStyle(site));

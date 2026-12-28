@@ -63,7 +63,7 @@
       <div class="panier__pied"><div class="panier__total"><span>Sous-total</span><span class="prix">${dollars(sousTotal())}</span></div>
       ${poids ? `<div class="panier__poids"><span>Poids total</span><span>${poids}</span></div>` : ''}
       <p class="panier__note">${noteLivraison()} À régler à la réception${B.facturation ? ', sur facture' : ''}\u00a0: rien n’est débité maintenant.</p>
-      <button type="button" class="btn btn--accent btn--grand" data-commander${B.ouverte ? '' : ' disabled'}>${B.ouverte ? 'Commander' : 'Boutique fermée'}</button></div>`;
+      <button type="button" class="btn btn--accent" data-commander${B.ouverte ? '' : ' disabled'}>${B.ouverte ? 'Commander' : 'Boutique fermée'}</button></div>`;
   }
 
   function rendre() {
@@ -92,7 +92,7 @@
         <div class="encart"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></svg><p>Votre panier est gardé pendant la connexion.</p></div>
         <p class="champ-aide seulement-en-jeu">La connexion Discord ne fonctionne pas dans l’ordinateur du jeu : ouvrez ce site dans un navigateur pour commander.</p>
         <p class="avis-etat" role="alert" id="erreur-discord" hidden>La connexion avec Discord a échoué. Réessayez.</p>`;
-      pied.innerHTML = `<a class="btn btn--grand bouton-discord" data-hors-jeu href="${esc(lien)}">${discordIco}Se connecter avec Discord</a>`;
+      pied.innerHTML = `<a class="btn bouton-discord" data-hors-jeu href="${esc(lien)}">${discordIco}Se connecter avec Discord</a>`;
     } else if (e === 'infos') {
       const lignes = [...panier].map(([id, q]) => `<li><span>${q} × ${esc(article(id).nom)}</span><span class="prix">${dollars(article(id).prix * q)}</span></li>`).join('');
       c.innerHTML = `${frise}<div class="identite"><span class="avatar" aria-hidden="true">${esc((identite.pseudo || '?').charAt(0).toUpperCase())}</span><p>Connecté avec Discord<small>${esc(identite.pseudo)}</small></p><button type="button" class="lien" data-deconnecter>Se déconnecter</button></div>

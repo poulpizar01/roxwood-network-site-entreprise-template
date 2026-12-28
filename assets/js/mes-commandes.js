@@ -142,7 +142,7 @@
       const lien = `/api/discord/connecter?next=${encodeURIComponent('/mes-commandes.html')}`;
       contenu.innerHTML = `${tete()}<div class="connexion-requise"><h2>Retrouvez vos commandes</h2>
         <p>Connectez-vous avec le compte Discord qui a passé la commande : vous verrez où elle en est et vos factures.</p>
-        <a class="btn btn--grand bouton-discord" data-hors-jeu href="${esc(lien)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Se connecter avec Discord</a>
+        <a class="btn bouton-discord" data-hors-jeu href="${esc(lien)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Se connecter avec Discord</a>
         <p class="champ-aide seulement-en-jeu">La connexion Discord ne fonctionne pas dans l’ordinateur du jeu : ouvrez ce site dans un navigateur.</p></div>`;
       return;
     }
