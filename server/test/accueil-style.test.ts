@@ -41,7 +41,9 @@ test('Nuit : quatre vitres au plus, reliées à leur service, nom échappé ; sa
   assert.deepEqual([...html.matchAll(/data-service="(\d)"/g)].map(m => m[1]), ['1', '2', '3', '4']);
   assert.match(html, /id="contact-fond"><img src="\/z\.webp"/);
   assert.match(habillerAccueil(PAGE, 'nuit', [s('<i>', null)], null), /<b>&lt;i&gt;<\/b>/);
-  assert.doesNotMatch(habillerAccueil(PAGE, 'nuit', [], null), /data-service/);
+  const vide = habillerAccueil(PAGE, 'nuit', [], null);
+  assert.doesNotMatch(vide, /data-service/);
+  assert.equal(vide.match(/class="vitre[ "]/g)?.length, 4);
 });
 
 test('une page sans ces conteneurs n’est pas touchée', () => {

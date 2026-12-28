@@ -13,11 +13,11 @@ export function habillerAccueil(html: string, style: string, services: Pick<Serv
   const derniere = avecPhoto[avecPhoto.length - 1]?.urlPhoto ?? null;
   const photo = accueil ?? derniere;
   if (style === 'nuit') {
-    // vitres : les services à photo, sinon les premiers services, teintés à la couleur du site
+    // vitres : les services à photo, sinon les premiers services, teintés à la couleur du site ; aucun service : la devanture seule, sans texte
     const vitres = (avecPhoto.length ? avecPhoto : services.map((s, i) => ({ ...s, i }))).slice(0, VITRES_MAX);
     html = html.replace('<div class="hero__visuel" id="hero-visuel"></div>', () => vitres.length
       ? `<div class="hero__visuel vitres" id="hero-visuel">${vitres.map((s, k) => `<button type="button" class="vitre${k ? '' : ' actif'}" data-service="${s.i}">${s.urlPhoto ? `<img src="${esc(s.urlPhoto)}" alt=""${k ? '' : ' fetchpriority="high"'}><img class="teinte" src="${esc(s.urlPhoto)}" alt="">` : EMBLEME}<span><b>${esc(s.nom)}</b><small>${esc(s.resume)}</small></span></button>`).join('')}</div>`
-      : `<div class="hero__visuel vitres" id="hero-visuel"><div class="vitre actif">${EMBLEME}</div></div>`)
+      : `<div class="hero__visuel vitres vitres--vides" id="hero-visuel">${'<div class="vitre"></div>'.repeat(3)}<div class="vitre actif">${EMBLEME}</div></div>`)
       .replace('<div class="contact__fond" id="contact-fond"></div>', () => (derniere ? `<div class="contact__fond" id="contact-fond"><img src="${esc(derniere)}" alt="" loading="lazy"></div>` : ''));
     return avecPhoto.length ? html : html.replace('<section class="hero">', '<section class="hero hero--sans-photo">');
   }

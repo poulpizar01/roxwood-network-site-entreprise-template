@@ -9,7 +9,7 @@ export class ProjetRefuse extends Error {}
 export const NOM_MODELE = 'Nom de l\'entreprise';
 export const CHAMPS: Record<string, { max: number; vide?: string }> = {
   nom: { max: 50, vide: 'Donnez le nom de l’entreprise.' },
-  slogan: { max: 90 }, secteur: { max: 60 }, serveur: { max: 60 }, telephone: { max: 30 }, adresse: { max: 90 }, horaires: { max: 90 },
+  slogan: { max: 90 }, secteur: { max: 60 }, telephone: { max: 30 }, adresse: { max: 90 }, horaires: { max: 90 },
   description: { max: 300, vide: 'Écrivez une présentation courte : les moteurs de recherche et les aperçus de lien la reprennent.' },
 };
 

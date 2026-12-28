@@ -65,8 +65,7 @@
           <div class="champ"><label for="nom">Nom de l’entreprise</label><input type="text" id="nom" maxlength="50" autocomplete="off" required placeholder="Ex. Garage du Port"></div>
           <div class="champ"><label for="slogan">Slogan <small>facultatif</small></label><input type="text" id="slogan" maxlength="90" autocomplete="off" placeholder="Une phrase courte"></div>
           <div class="champ"><label for="secteur">Secteur d’activité <small>facultatif</small></label><input type="text" id="secteur" maxlength="60" autocomplete="off" placeholder="Ex. Garage automobile"></div>
-          <div class="champ"><label for="serveur">Serveur de jeu <small>facultatif</small></label><input type="text" id="serveur" maxlength="60" autocomplete="off"></div>
-          <div class="champ"><label for="telephone">Téléphone en jeu <small>facultatif</small></label><input type="text" id="telephone" maxlength="30" autocomplete="off" placeholder="Ex. 555-0100"></div>
+          <div class="champ"><label for="telephone">Téléphone <small>facultatif</small></label><input type="text" id="telephone" maxlength="30" autocomplete="off" placeholder="Ex. 555-0100"></div>
           <div class="champ"><label for="adresse">Adresse en ville <small>facultatif</small></label><input type="text" id="adresse" maxlength="90" autocomplete="off"></div>
           <div class="champ"><label for="horaires">Horaires <small>facultatif</small></label><input type="text" id="horaires" maxlength="90" autocomplete="off" placeholder="Ex. Tous les jours, 18 h – 2 h"></div>
           <div class="champ large"><label for="description">Présentation courte</label><textarea id="description" rows="2" maxlength="300" required aria-describedby="aide-description"></textarea><p class="champ-aide" id="aide-description">Reprise par les moteurs de recherche et les aperçus de lien.</p></div>
@@ -111,7 +110,7 @@
     </form>
   </main>
   <script>
-    const $ = id => document.getElementById(id), CHAMPS = ['nom', 'slogan', 'secteur', 'serveur', 'telephone', 'adresse', 'horaires', 'description'];
+    const $ = id => document.getElementById(id), CHAMPS = ['nom', 'slogan', 'secteur', 'telephone', 'adresse', 'horaires', 'description'];
     const modules = [...document.querySelectorAll('.module')], styles = [...document.querySelectorAll('[name="style"]')];
     const allume = m => m.getAttribute('aria-pressed') === 'true', nomDe = cle => modules.find(m => m.dataset.module === cle).querySelector('b').textContent;
     const regler = (cle, oui) => modules.find(m => m.dataset.module === cle).setAttribute('aria-pressed', String(oui));

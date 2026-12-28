@@ -172,14 +172,11 @@ h1,h2,h3{font-weight:560;letter-spacing:-.03em}
 .page-vide h1{font-size:clamp(36px,5vw,72px)}
 .bq-garanties{font-weight:500;color:var(--ink2)}
 .bq-garanties li::before{background:var(--accent);box-shadow:0 0 0 1px var(--ink)}
-.bq-produits{gap:calc(var(--gouttiere)*1.4) var(--gouttiere);grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.bq-produits{gap:var(--gouttiere);grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
 .bq-filtre{border-color:transparent;background:var(--bg3)}
 .produit__photo{aspect-ratio:1}
-.produit__corps{padding-top:14px}
 .produit__corps h3{margin:2px 0 3px;font-size:19px;line-height:1.2;letter-spacing:-.015em}
 .produit__cat,.produit__corps p,.produit__poids,.indispo{color:var(--ink2)}
-.produit--sans-photo .produit__corps{padding:18px;background:var(--bg3)}
-.produit--sans-photo h3{margin:10px 0;font-size:clamp(26px,2.2vw,34px);line-height:1;letter-spacing:-.035em}
 .produit--indispo .produit__photo{filter:grayscale(1) opacity(.45)}
 .bq-grille>.panier{top:calc(var(--barre) + var(--marge));max-height:calc(100vh - var(--barre) - var(--marge)*2);padding:24px;background:var(--bg3);--def-piste:var(--bg3)}
 .panier__ligne{border-color:#cdd1d8}

@@ -64,6 +64,8 @@ button.vitre{cursor:pointer}
 .hero--sans-photo .vitre:not(.actif)::before{mix-blend-mode:normal;background:var(--noir);opacity:.78}
 .vitre .embleme{position:absolute;right:26px;top:19%;width:auto;max-width:none;height:min(34%,42vw);opacity:0;transition:opacity .5s}
 .vitre.actif .embleme{opacity:1}
+.vitres--vides .vitre::after{background:linear-gradient(rgba(var(--nuit),.7),rgba(var(--nuit),0) 190px)}   /* aucun titre à porter : seul le menu a besoin d'ombre */
+.hero--sans-photo~#contact{min-height:0}   /* pas de photo derrière : pas de hauteur vide à lui laisser */
 /* le nom, sur toute la largeur ; seuls les boutons arrêtent la souris, les vitres restent en dessous */
 .hero__contenu{position:absolute;z-index:3;left:0;right:0;bottom:0;display:flex;flex-direction:column-reverse;gap:22px;padding:0 var(--marge) calc(var(--marge)*.8);pointer-events:none}
 .hero__contenu::before{content:"";position:absolute;z-index:-1;inset:-90px 0 0;background:linear-gradient(rgba(var(--nuit),0),rgba(var(--nuit),.62) 86px,rgba(var(--nuit),.9) 92%)}
@@ -206,14 +208,12 @@ button.vitre{cursor:pointer}
 @media (min-width:761px){.bq-suivi{top:clamp(28px,4vw,64px)}}
 .bq-garanties{font-weight:450;color:var(--ink2)}
 .bq-fermee{border-radius:var(--rayon-champ)}
-.bq-produits{gap:32px 18px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.bq-produits{gap:18px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
 .produit__photo{aspect-ratio:4/5}
-.produit__corps{padding-top:14px}
+.produit__photo--vide{background:var(--bg3)}
 .produit__corps h3{margin:2px 0 3px;font-size:20px;font-weight:500;line-height:1.2;letter-spacing:-.02em}
 .prix{font-weight:550}
 .produit__cat,.produit__corps p,.produit__poids,.indispo{color:var(--ink2)}
-.produit--sans-photo .produit__corps{padding:18px;background:var(--bg3)}
-.produit--sans-photo h3{margin:12px 0;font-size:clamp(28px,2.4vw,38px);font-weight:450;line-height:1;letter-spacing:-.05em}
 .produit--indispo .produit__photo{filter:grayscale(1) opacity(.45)}
 .bq-grille>.panier{top:calc(var(--barre) + 16px);max-height:calc(100vh - var(--barre) - 32px);padding:26px;background:var(--bg3);--def-piste:transparent}
 .commande-encours{--frise-fond:#20263a}
@@ -299,8 +299,7 @@ button.vitre{cursor:pointer}
   .fiche__pied{padding:14px 20px 20px}
 }
 @media (max-width:640px){
-  .bq-produits{grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 12px}
+  .bq-produits{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .produit__corps{padding:14px}
   .produit__pied{align-items:flex-start;flex-direction:column}
-  .produit--sans-photo h3{font-size:24px}
-  .produit--sans-photo .produit__corps{padding:14px}
 }
