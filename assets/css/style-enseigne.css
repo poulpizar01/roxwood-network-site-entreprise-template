@@ -6,6 +6,7 @@
   --marge:clamp(18px,2.2vw,36px);--largeur:none;
   --coupe:42fr 58fr;--barre:72px;--gouttiere:clamp(16px,1.7vw,28px);
   --papier:#fff;--sur-photo:#fff;--voile-photo:12,13,16;   /* billet ; texte et voile sur une photo */
+  --billet-ombre:rgba(10,12,18,.3);--billet-trait:#d3d6db;--billet-pointille:#9da2ab;--panier-trait:#cdd1d8;
 }
 html{scroll-padding-top:var(--barre)}
 h1,h2,h3{font-weight:560;letter-spacing:-.03em}
@@ -20,13 +21,15 @@ h1,h2,h3{font-weight:560;letter-spacing:-.03em}
 .marque{max-width:260px;letter-spacing:-.01em}
 
 /* ---------- ouverture ---------- */
-.hero{position:relative;display:grid;grid-template-columns:var(--coupe);height:calc(100vh - var(--barre));min-height:600px;max-height:940px;overflow:hidden}
+/* le nom occupe sa propre rangée : un slogan ou une description longs agrandissent la section au lieu de passer dessous. Le dégradé
+   prolonge l'aplat sous le nom, jamais derrière la photo */
+.hero{position:relative;display:grid;grid-template-columns:var(--coupe);grid-template-rows:1fr auto;min-height:max(600px,min(100vh - var(--barre),940px));overflow:hidden;background:linear-gradient(90deg,var(--accent) 42%,transparent 42%)}
 .hero__contenu{display:contents}
 .hero__texte{grid-area:1/1;display:flex;flex-direction:column;align-items:flex-start;padding:var(--marge);background:var(--accent);color:var(--on-accent);--btn-fond:var(--bouton-accent);--btn-texte:var(--bouton-accent-texte);--trait-seconde:transparent;--anneau:var(--on-accent)}
 .hero__slogan{max-width:15ch;font-size:clamp(26px,2.6vw,42px);font-weight:520;line-height:1.06;letter-spacing:-.025em;text-wrap:balance}
 .hero__desc{max-width:44ch;margin-top:20px}
 .hero__actions{gap:10px;margin-top:26px}
-.hero__visuel{grid-area:1/2;position:relative;overflow:hidden}   /* aucun fond derrière la photo : il ferait un liseré */
+.hero__visuel{grid-area:1/2/3/3;position:relative;overflow:hidden}   /* aucun fond derrière la photo : il ferait un liseré */
 .hero__photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 40%;animation:recul 1.6s cubic-bezier(.2,.7,.1,1) backwards}
 @keyframes recul{from{transform:scale(1.08)}}
 .hero__visuel::after{content:"";position:absolute;inset:-1px;background:linear-gradient(rgba(var(--voile-photo),.78),rgba(var(--voile-photo),.1) 30%,rgba(var(--voile-photo),0) 46%,rgba(var(--voile-photo),.72))}
@@ -38,7 +41,7 @@ h1,h2,h3{font-weight:560;letter-spacing:-.03em}
 .hero__infos dd{font-weight:550}
 /* le même nom deux fois, découpé à la frontière : chaque moitié prend la teinte lisible sur son fond. La taille est la plus grande des trois
    compositions (1, 2 ou 3 lignes) qui tient en largeur (--nl) et en hauteur (--nh) */
-.hero__titre{--nl:calc(100vw - var(--marge)*2 - 16px);--nh:36vh;position:absolute;z-index:3;left:var(--marge);right:var(--marge);bottom:calc(var(--marge)*.55);font-size:max(min(var(--nl)/var(--l1),var(--nh)/.9),min(var(--nl)/var(--l2),var(--nh)/1.8),min(var(--nl)/var(--l3),var(--nh)/2.7));font-weight:620;line-height:.9;letter-spacing:-.05em;color:var(--on-accent);pointer-events:none}
+.hero__titre{--nl:calc(100vw - var(--marge)*2 - 16px);--nh:36vh;grid-area:2/1/3/3;position:relative;z-index:3;margin:0 var(--marge) calc(var(--marge)*.55);font-size:max(min(var(--nl)/var(--l1),var(--nh)/.9),min(var(--nl)/var(--l2),var(--nh)/1.8),min(var(--nl)/var(--l3),var(--nh)/2.7));font-weight:620;line-height:.9;letter-spacing:-.05em;color:var(--on-accent);pointer-events:none}
 .hero__titre span{display:block;clip-path:inset(-20% calc(58% + var(--marge)*.16) -20% -5%)}
 .hero__titre::after{content:attr(data-nom);position:absolute;inset:0;color:var(--sur-photo);clip-path:inset(-20% -5% -20% calc(42% - var(--marge)*.16))}
 
@@ -62,7 +65,9 @@ h1,h2,h3{font-weight:560;letter-spacing:-.03em}
 .carte--service .etiquette{font-size:15px}
 .carte--service .btn{grid-column:3;grid-row:1/span 2;min-height:0;padding:0;box-shadow:none;font-size:0;filter:none;opacity:0;transition:opacity .2s}   /* il ne reste que la flèche ; le nom du bouton reste lu (aria-label) */
 .carte--service.actif .btn{opacity:1}
+@media (hover:none){.carte--service .btn{opacity:1}}   /* sans survol, chaque ligne montre qu'elle s'ouvre */
 .carte__photo{display:none}
+.carte--service .btn:focus-visible::after{outline-offset:6px}   /* à l'écart du texte, qui touche les bords */
 
 /* ---------- présentation ---------- */
 #entreprise .wrap{display:grid;grid-template-columns:var(--coupe);row-gap:clamp(40px,5vw,80px);padding:clamp(64px,8vw,130px) 0 clamp(56px,7vw,110px)}
@@ -89,19 +94,19 @@ h1,h2,h3{font-weight:560;letter-spacing:-.03em}
 .tombola__reste b{margin-right:4px;font-size:30px;font-weight:600;letter-spacing:-.02em}
 .trous+p{margin-top:20px}
 .tombola__vente .btn{margin-top:30px}
-.billet{--souche:190px;grid-area:1/2/3/3;justify-self:center;align-self:center;position:relative;display:grid;grid-template-columns:minmax(0,1fr) var(--souche);width:100%;max-width:780px;color:#14161a;transform:rotate(-4deg);transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+.billet{--souche:190px;grid-area:1/2/3/3;justify-self:center;align-self:center;position:relative;display:grid;grid-template-columns:minmax(0,1fr) var(--souche);width:100%;max-width:780px;color:var(--ink);transform:rotate(-4deg);transition:transform .5s cubic-bezier(.2,.8,.2,1)}
 .billet:hover{transform:rotate(-1.5deg)}
 /* vrais trous à la découpe : le fond et l'ombre se voient au travers. Une ombre ne se dessine pas sous sa propre boîte : celle-ci est
    posée par une boîte hors de vue, 3 000 px plus haut */
-.billet::before{content:"";position:absolute;z-index:-1;top:-3000px;bottom:3000px;left:0;right:0;box-shadow:0 3026px 44px rgba(10,12,18,.3)}
+.billet::before{content:"";position:absolute;z-index:-1;top:-3000px;bottom:3000px;left:0;right:0;box-shadow:0 3026px 44px var(--billet-ombre)}
 .billet__corps{padding:30px 34px 32px;min-width:0;background:var(--papier);-webkit-mask:radial-gradient(circle 14px at 100% 0,#0000 98%,#000) top/100% 51% no-repeat,radial-gradient(circle 14px at 100% 100%,#0000 98%,#000) bottom/100% 51% no-repeat;mask:radial-gradient(circle 14px at 100% 0,#0000 98%,#000) top/100% 51% no-repeat,radial-gradient(circle 14px at 100% 100%,#0000 98%,#000) bottom/100% 51% no-repeat}
 .billet__marque{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:550;line-height:1.2}
 .billet__marque img{width:36px;height:36px;object-fit:contain}
 .billet h3{margin:26px 0 6px;font-size:clamp(28px,3vw,44px);font-weight:600;line-height:1;letter-spacing:-.035em;overflow-wrap:break-word}
 .billet__lots{margin-top:24px}
-.billet__lots li{display:grid;grid-template-columns:64px minmax(0,1fr);padding:9px 0;border-top:1px solid #d3d6db}
+.billet__lots li{display:grid;grid-template-columns:64px minmax(0,1fr);padding:9px 0;border-top:1px solid var(--billet-trait)}
 .billet__lots b{font-weight:600;overflow-wrap:anywhere}
-.billet__souche{writing-mode:vertical-rl;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:var(--billet-souche);color:var(--billet-souche-texte);border-left:2px dashed #9da2ab;-webkit-mask:radial-gradient(circle 14px at 0 0,#0000 98%,#000) top/100% 51% no-repeat,radial-gradient(circle 14px at 0 100%,#0000 98%,#000) bottom/100% 51% no-repeat;mask:radial-gradient(circle 14px at 0 0,#0000 98%,#000) top/100% 51% no-repeat,radial-gradient(circle 14px at 0 100%,#0000 98%,#000) bottom/100% 51% no-repeat}
+.billet__souche{writing-mode:vertical-rl;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:var(--billet-souche);color:var(--billet-souche-texte);border-left:2px dashed var(--billet-pointille);-webkit-mask:radial-gradient(circle 14px at 0 0,#0000 98%,#000) top/100% 51% no-repeat,radial-gradient(circle 14px at 0 100%,#0000 98%,#000) bottom/100% 51% no-repeat;mask:radial-gradient(circle 14px at 0 0,#0000 98%,#000) top/100% 51% no-repeat,radial-gradient(circle 14px at 0 100%,#0000 98%,#000) bottom/100% 51% no-repeat}
 .billet__prix{font-size:76px;font-weight:620;line-height:1;letter-spacing:-.05em;white-space:nowrap}
 .billet__prix--long{font-size:48px}
 .tombolas__autres{grid-column:1/-1}
@@ -125,7 +130,7 @@ h1,h2,h3{font-weight:560;letter-spacing:-.03em}
 .primes__intro{max-width:52ch;font-size:18px}
 /* une marche par palier : le montant et la condition se lisent dedans */
 .primes__paliers{display:flex;align-items:flex-end;gap:4px}
-.primes__palier{flex:1 1 0;min-width:0;min-height:calc(132px + var(--r)*190px);display:flex;flex-direction:column;padding:18px 20px;background:var(--seconde);color:var(--on-seconde)}
+.primes__palier{flex:1 1 0;min-height:calc(132px + var(--r)*190px);display:flex;flex-direction:column;padding:18px 20px;background:var(--seconde);color:var(--on-seconde)}
 .primes__palier b{word-spacing:.06em;font-size:clamp(28px,3.5vw,58px);font-weight:600;line-height:1;letter-spacing:-.045em;white-space:nowrap}
 .primes__palier span{margin-top:8px}
 .primes__palier small{font-size:14px}
@@ -134,8 +139,13 @@ h1,h2,h3{font-weight:560;letter-spacing:-.03em}
 /* cinq paliers et plus : des montants plus petits ; au-delà de huit, plusieurs rangées égales */
 .primes__palier:first-child:nth-last-child(n+5),.primes__palier:first-child:nth-last-child(n+5)~*{padding:16px 14px}
 .primes__palier:first-child:nth-last-child(n+5) b,.primes__palier:first-child:nth-last-child(n+5)~* b{font-size:clamp(20px,2.1vw,34px)}
-.primes__paliers--nombreux{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));align-items:stretch}
+.primes__paliers--nombreux{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));align-items:stretch}
 .primes__paliers--nombreux .primes__palier{min-height:120px}
+/* côte à côte : une carte ne descend jamais sous la largeur de son montant (elle passe à la rangée suivante) ; sept et huit paliers sur deux rangées */
+@media (min-width:861px){
+  .primes__paliers{flex-wrap:wrap}
+  .primes__palier:first-child:nth-last-child(n+7),.primes__palier:first-child:nth-last-child(n+7)~*{flex-basis:21%}
+}
 
 /* ---------- avis : l'avis mis en avant occupe un panneau à lui ---------- */
 #avis{background:var(--bg3)}
@@ -180,7 +190,7 @@ h1,h2,h3{font-weight:560;letter-spacing:-.03em}
 .produit__cat,.produit__corps p,.produit__poids,.indispo{color:var(--ink2)}
 .produit--indispo .produit__photo{filter:grayscale(1) opacity(.45)}
 .bq-grille>.panier{top:calc(var(--barre) + var(--marge));max-height:calc(100vh - var(--barre) - var(--marge)*2);padding:24px;background:var(--bg3);--def-piste:var(--bg3)}
-.panier__ligne{border-color:#cdd1d8}
+.panier__ligne{border-color:var(--panier-trait)}
 .avis-page .avis-carte{padding:26px 0;border-top:1px solid var(--line)}
 .avis-page .avis-carte__texte{max-width:62ch;font-size:20px;line-height:1.4}
 .avis-page .avis-carte--epingle{margin:0 0 12px;padding:clamp(24px,3.4vw,40px);border:0}
@@ -204,11 +214,11 @@ h1,h2,h3{font-weight:560;letter-spacing:-.03em}
   :root{--barre:64px}
   .marque{font-size:15px}
   /* photo en haut, couleur en dessous, le nom à cheval sur les deux */
-  .hero{display:flex;flex-direction:column;height:auto;max-height:none;min-height:0;background:var(--accent)}
+  .hero{display:flex;flex-direction:column;min-height:0;background:var(--accent)}
   .hero__visuel{order:-2;height:54vh;min-height:340px}
   .hero__infos{position:absolute;top:0;left:0;right:0;gap:4px 24px}
   .hero__infos div:first-child:not(:last-child){display:none}
-  .hero__titre{--nh:26vh;order:-1;position:relative;left:auto;right:auto;bottom:auto;margin:-.5em var(--marge) 0;line-height:.94}
+  .hero__titre{--nh:26vh;order:-1;margin:-.5em var(--marge) 0;line-height:.94}
   .hero__titre span{clip-path:inset(.5em -5% -20% -5%)}
   .hero__titre::after{clip-path:inset(-20% -5% calc(100% - .5em) -5%)}
   .hero__texte{padding:26px var(--marge) 36px}
