@@ -19,7 +19,7 @@
 
 .champ-date-panneau {
   position: fixed; z-index: 100100; /* au-dessus des modales (100000) */ width: 272px; max-width: calc(100vw - 16px);
-  background: var(--bg2); border: 1px solid var(--accent); border-radius: var(--radius-sm, max(2px, calc(var(--radius) - 4px)));
+  background: var(--bg2); border: 1px solid var(--accent); border-radius: var(--rayon-champ, var(--radius-sm, max(2px, calc(var(--radius) - 4px))));
   box-shadow: var(--shadow); padding: 12px; max-height: calc(100vh - 16px); overflow: auto;
 }
 .champ-date-entete { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }

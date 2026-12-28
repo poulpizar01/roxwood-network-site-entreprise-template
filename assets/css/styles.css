@@ -4,7 +4,8 @@
 :root{
   --marge:clamp(18px,2.4vw,36px);   /* bord de page */
   --largeur:1320px;                 /* largeur du contenu */
-  --rayon-btn:var(--radius);        /* boutons, champs, petites cases */
+  --rayon-btn:var(--radius);        /* boutons, petites cases */
+  --rayon-champ:var(--rayon-btn);   /* champs, et la liste ou le calendrier qu'ils ouvrent */
   --erreur:var(--etat-erreur);--ink2:var(--texte-discret);--accent-dark:var(--accent-texte);
   --champ:var(--ink2);              /* contour d'un champ : 3:1 au moins sur son fond */
   --voile:rgba(9,12,20,.62);        /* derrière une fenêtre */
@@ -127,8 +128,9 @@ svg.fleche{flex:none;width:24px;height:24px;fill:none;stroke:currentColor;stroke
 .champ label,.champ legend{padding:0;font-weight:600}
 .champ legend{margin-bottom:6px}
 .champ small{font-weight:400;font-size:15px;color:var(--ink2)}
-.champ input:not([type=radio]):not([type=checkbox]),.champ select,.champ textarea{width:100%;min-height:48px;padding:11px 14px;font:16px/1.4 var(--body);color:var(--ink);background:var(--bg2);border:1.5px solid var(--champ);border-radius:var(--rayon-btn)}
+.champ input:not([type=radio]):not([type=checkbox]),.champ select,.champ textarea{width:100%;min-height:48px;padding:11px 14px;font:16px/1.4 var(--body);color:var(--ink);background:var(--bg2);border:1.5px solid var(--champ);border-radius:var(--rayon-champ)}
 .champ textarea{resize:vertical}
+.champ input::file-selector-button{margin:0 12px 0 0;padding:2px 12px;border:0;border-radius:var(--radius-sm,0);background:var(--bg3);color:inherit;font:inherit;font-weight:600;cursor:pointer}
 ::placeholder{color:var(--ink2);opacity:1}
 .champ input:focus-visible,.champ select:focus-visible,.champ textarea:focus-visible{outline-offset:2px}
 .champ-aide{font-size:15px;color:var(--ink2)}

@@ -9,7 +9,7 @@
   --accent-dark:#f4f5f7;--accent-soft:rgba(255,255,255,.1);   /* nuances de l'accent : illisibles telles quelles sur un fond sombre */
   --ok:#5fd08f;--alerte:#f0b45a;
   --anneau-point:rgba(255,255,255,.55);--voile:rgba(4,6,10,.74);
-  --radius:0px;--rayon-btn:99px;--rayon-fen:22px;--rayon-champ:14px;
+  --radius:0px;--rayon-btn:99px;--rayon-fen:22px;--rayon-champ:14px;--radius-sm:9px;
   --marge:clamp(18px,2.6vw,44px);--largeur:none;--barre:76px;
   --nuit:8,10,14;--noir:#0a0c11;--lumiere:#fff;--sur-lumiere:#0d1016;   /* voile d'une photo ; vitre éteinte ; bouton clair et son texte */
   --def-piste:var(--bg);
@@ -224,8 +224,8 @@ html.en-jeu .hero:not(.hero--sans-photo) .vitre:not(.actif)::before{mix-blend-mo
 .avis-page .avis-carte--epingle .avis-carte__texte{max-width:none;font-size:clamp(28px,3.6vw,54px);line-height:1.04}
 .avis-page .avis-carte--epingle.avis-carte--long .avis-carte__texte{font-size:clamp(23px,2.4vw,34px);line-height:1.18}
 .avis-page .avis-carte--epingle.avis-carte--tres-long .avis-carte__texte{font-size:19px;line-height:1.45}
-/* champs, encarts, fenêtres : un arrondi doux (une pastille de 99 px y serait trop) */
-.champ textarea,.encart,.message-equipe,.mc-annonce,.avis-etat[role=alert],.choix label{border-radius:var(--rayon-champ)}
+/* encarts, fenêtres : l'arrondi doux des champs (une pastille de 99 px y serait trop) */
+.encart,.message-equipe,.mc-annonce,.avis-etat[role=alert],.choix label{border-radius:var(--rayon-champ)}
 .message-equipe{background:rgba(255,255,255,.08)}
 .fiche-service,.fenetre{border-radius:var(--rayon-fen);box-shadow:0 0 0 1px rgba(255,255,255,.22)}
 .reussite__icone,.bouton-discord,.choix .est-choisi,.avatar{box-shadow:inset 0 0 0 1px rgba(255,255,255,.34)}

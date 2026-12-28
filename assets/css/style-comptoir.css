@@ -5,7 +5,7 @@
 :root{
   --display:'Instrument Sans',Arial,sans-serif;--body:'Instrument Sans',system-ui,'Segoe UI',Arial,sans-serif;
   --bg:#fff;--bg2:#fff;--bg3:#f3f4f6;--ink:#1c1f26;--line:#dcdfe5;--champ:#7d838d;
-  --radius:28px;--rayon-btn:14px;--rayon-carte:20px;
+  --radius:28px;--rayon-btn:14px;--radius-sm:9px;--rayon-carte:20px;
   --marge:clamp(20px,2.6vw,44px);--largeur:none;
   --panneau:292px;--joint:12px;                                /* largeur du panneau ; espace entre les blocs */
   --fond-page:rgba(255,255,255,.88);--fond-teinte:rgba(255,255,255,.72);   /* voiles posés sur la teinte du fond ; parts reprises dans style.ts (NEUTRES) */
