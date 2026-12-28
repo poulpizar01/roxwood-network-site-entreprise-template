@@ -692,7 +692,7 @@ window.gestion = {
 
   // Aperçu de la vitrine : un cadre qui charge les feuilles de la vraie page publique, donc le style choisi pour ce site. Seul son
   // contenu change ensuite (texte HTML ou élément) : rien ne se recharge à la frappe. `suivre` : la hauteur suit le contenu.
-  apercuVitrine(zone, contenu, { titre, page = '/', css = '', suivre = false }) {
+  apercuVitrine(zone, contenu, { titre, page = '/index.html', css = '', suivre = false }) {
     let cadre = zone.querySelector('iframe');
     if (!cadre) {
       cadre = Object.assign(document.createElement('iframe'), { className: 'apercu-vitrine', title: titre, tabIndex: -1 });

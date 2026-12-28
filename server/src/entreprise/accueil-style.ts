@@ -38,4 +38,4 @@ export function habillerAccueil(html: string, style: string, services: Pick<Serv
 export const mesurerPresentation = (html: string): string => html.replace(/<div class="texte">\s*<p>([\s\S]*?)<\/p>([\s\S]*?)<\/div>/, (_t, une: string, suite: string) =>
   `<div class="texte${une.length > 420 ? ' texte--long' : une.length > 190 ? ' texte--moyen' : ''}"><p class="texte__une">${une}</p>${suite.trim() ? `<div class="texte__suite">${suite}</div>` : ''}</div>`);
 // une valeur laissée vide dans site.json n'affiche ni libellé seul ni ligne vide ; au pied de page seulement (le bouton du menu est dessiné par un <span> vide)
-export const sansLignesVides = (html: string): string => html.replace(/\s*<div><dt>[^<]*<\/dt><dd>\s*<\/dd><\/div>/g, '').replace(/<p class="pied__ligne">[\s\S]*?<\/p>/g, p => p.replace(/<span>(?:Téléphone : )?<\/span>/g, ''));
+export const sansLignesVides = (html: string): string => html.replace(/ — <\/title>/, '</title>').replace(/\s*<div><dt>[^<]*<\/dt><dd>\s*<\/dd><\/div>/g, '').replace(/<p class="pied__ligne">[\s\S]*?<\/p>/g, p => p.replace(/<span>(?:Téléphone : )?<\/span>/g, ''));

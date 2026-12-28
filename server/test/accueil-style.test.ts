@@ -59,6 +59,7 @@ test('présentation : premier paragraphe à part, taille selon sa longueur', () 
 
 test('valeur vide de site.json : ni libellé seul, ni ligne vide', () => {
   assert.equal(sansLignesVides('<dl>\n<div><dt>Adresse</dt><dd></dd></div><div><dt>Ouvert</dt><dd>18 h</dd></div></dl><p class="pied__ligne"><span>Téléphone : </span><span></span><span>x</span></p>'), '<dl><div><dt>Ouvert</dt><dd>18 h</dd></div></dl><p class="pied__ligne"><span>x</span></p>');
+  assert.equal(sansLignesVides('<title>Marlow — </title>'), '<title>Marlow</title>', 'sans slogan');
   assert.equal(sansLignesVides('<button class="burger"><span></span></button>'), '<button class="burger"><span></span></button>', 'l’icône du menu reste dessinée');
 });
 

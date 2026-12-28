@@ -9,6 +9,7 @@
 import crypto from 'node:crypto';
 import { Router, type Request, type Response } from 'express';
 import { config } from '../config.js';
+import { requeteLocale } from '../http.js';
 import { ID_DISCORD } from '../discord.js';
 
 const DISCORD_API = 'https://discord.com/api/v10';
@@ -31,10 +32,6 @@ function lireCookie(cookieHeader: string | undefined, nom: string): string | nul
   }
   return null;
 }
-
-// même critère que la connexion de dev de routes/auth.ts : arrivée directement sur la machine, sans proxy
-const requeteLocale = (req: Request) =>
-  /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host ?? '') && !req.headers['x-forwarded-for'] && !req.headers['x-forwarded-host'];
 
 // chemin du site seulement, jamais une autre origine (« //hote » et la barre oblique inverse en seraient une)
 const RE_RETOUR = /^\/(?![/\\])[A-Za-z0-9\-._~/?=&%]{0,300}$/;

@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="application-name" content="{{nom}}">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" type="image/png" href="/assets/favicon.png">
+  <link rel="preload" href="/assets/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/theme.css">
+  <link rel="stylesheet" href="/gestion/gestion.css">
+  <script src="/socle/socle.js"></script>
+  <title>Paramétrage du projet</title>
+  <style>
+    .projet { max-width: 1120px; margin: 0 auto; padding: clamp(28px, 5vw, 64px) clamp(16px, 4vw, 40px) 32px; }
+    .projet > h1 { margin: 0 0 8px; font-size: clamp(2rem, 4vw, 3rem); }
+    .projet > p { max-width: 68ch; margin: 0; color: var(--text-faint); }
+    .projet fieldset { min-width: 0; margin: clamp(36px, 5vw, 56px) 0 0; padding: 0; border: 0; }
+    .projet legend { padding: 0; margin-bottom: 18px; font-family: var(--display); font-size: var(--fs-8); font-weight: 600; line-height: 1.2; }
+    .projet h3 { margin: 24px 0 10px; font-size: var(--fs-5); font-weight: 600; }
+    .champs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; }
+    .champs .large { grid-column: 1 / -1; }
+    .champ label small { font-size: var(--fs-2); font-weight: 400; color: var(--text-faint); }
+    .champ .champ-aide { font-size: var(--fs-3); }
+    .ligne-couleur, .ligne-logo { display: flex; align-items: center; gap: 14px; }
+    .champ .ligne-couleur input { flex: none; width: 84px; height: 48px; padding: 4px; cursor: pointer; }
+    .ligne-logo img { flex: none; width: 64px; height: 64px; object-fit: contain; }
+    .styles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+    .style { position: relative; display: block; margin: 0; padding: 0; color: var(--text); font-weight: 400; letter-spacing: 0; text-transform: none; line-height: 1.5; border-radius: var(--radius); background: var(--bg-card); cursor: pointer; overflow: hidden; box-shadow: 0 0 0 1px var(--border); }
+    .style input { position: absolute; opacity: 0; }
+    .style:focus-within { outline: 2px solid var(--accent-dark); outline-offset: 5px; }
+    .style.pris { box-shadow: 0 0 0 3px var(--text); }
+    .style img { display: block; width: 100%; height: auto; aspect-ratio: 1440 / 860; }
+    .style > span { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; padding: 14px 16px 16px; }
+    .style b { font-size: var(--fs-6); }
+    .style small { flex-basis: 100%; order: 3; font-size: var(--fs-4); color: var(--text-faint); }
+    .style i { font-style: normal; font-size: var(--fs-3); font-weight: 600; line-height: 1.9; visibility: hidden; }
+    .style.pris i { visibility: visible; }
+    .modules { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .module { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 76px; padding: 12px 16px; border: 1px solid var(--contour-champ); border-radius: var(--radius); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+    .module b, .module small { display: block; line-height: 1.35; }
+    .module small { margin-top: 2px; font-size: var(--fs-3); color: var(--text-faint); }
+    .module[aria-pressed="true"] { background: var(--bg-card); border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
+    .module .piste { flex: none; width: 42px; height: 24px; border-radius: 99px; background: var(--contour-champ); position: relative; }
+    .module .piste::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .16s; }
+    .module[aria-pressed="true"] .piste { background: var(--text); }
+    .module[aria-pressed="true"] .piste::after { transform: translateX(18px); }
+    .note { min-height: 1.6em; margin: 12px 0 0; font-size: var(--fs-4); font-weight: 600; }
+    .barre { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin-top: 36px; padding: 16px 0; background: var(--bg); border-top: 1px solid var(--border); }
+    .barre p { flex: 1 1 300px; margin: 0; font-size: var(--fs-4); }
+    .barre p.erreur { color: var(--erreur); font-weight: 600; }
+    .barre a { color: inherit; font-weight: 600; }
+    @media (max-width: 860px) { .modules { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 640px) { .champs, .styles, .modules { grid-template-columns: minmax(0, 1fr); } .barre .btn { flex: 1 1 100%; } }
+  </style>
+</head>
+<body class="page-gestion">
+  <main class="projet">
+    <h1>Paramétrage du projet</h1>
+    <p>Visible seulement sur votre poste, pendant le développement. Une fois le site en ligne, cet écran n’existe pas. Vous pouvez y revenir quand vous voulez.</p>
+    <form id="projet" novalidate>
+      <fieldset>
+        <legend>Identité</legend>
+        <div class="champs">
+          <div class="champ"><label for="nom">Nom de l’entreprise</label><input type="text" id="nom" maxlength="50" autocomplete="off" required placeholder="Ex. Garage du Port"></div>
+          <div class="champ"><label for="slogan">Slogan <small>facultatif</small></label><input type="text" id="slogan" maxlength="90" autocomplete="off" placeholder="Une phrase courte"></div>
+          <div class="champ"><label for="secteur">Secteur d’activité <small>facultatif</small></label><input type="text" id="secteur" maxlength="60" autocomplete="off" placeholder="Ex. Garage automobile"></div>
+          <div class="champ"><label for="serveur">Serveur de jeu <small>facultatif</small></label><input type="text" id="serveur" maxlength="60" autocomplete="off"></div>
+          <div class="champ"><label for="telephone">Téléphone en jeu <small>facultatif</small></label><input type="text" id="telephone" maxlength="30" autocomplete="off" placeholder="Ex. 555-0100"></div>
+          <div class="champ"><label for="adresse">Adresse en ville <small>facultatif</small></label><input type="text" id="adresse" maxlength="90" autocomplete="off"></div>
+          <div class="champ"><label for="horaires">Horaires <small>facultatif</small></label><input type="text" id="horaires" maxlength="90" autocomplete="off" placeholder="Ex. Tous les jours, 18 h – 2 h"></div>
+          <div class="champ large"><label for="description">Présentation courte</label><textarea id="description" rows="2" maxlength="300" required aria-describedby="aide-description"></textarea><p class="champ-aide" id="aide-description">Reprise par les moteurs de recherche et les aperçus de lien.</p></div>
+          <div class="champ"><label for="couleur">Couleur de l’entreprise</label><div class="ligne-couleur"><input type="color" id="couleur"><output id="hexa" for="couleur"></output></div><p class="champ-aide">Le texte posé dessus passe seul en blanc ou en noir pour rester lisible.</p></div>
+          <div class="champ"><label for="logo">Logo <small>facultatif</small></label><div class="ligne-logo"><img id="logo-vu" src="/assets/logo.png" alt=""><input type="file" id="logo" accept="image/png,image/webp,image/jpeg" aria-describedby="aide-logo"></div><p class="champ-aide" id="aide-logo">Carré, sur fond transparent. 512 × 512 au moins.</p></div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Style de la vitrine</legend>
+        <div class="styles">
+          <label class="style"><input type="radio" name="style" value="enseigne"><img src="/projet/enseigne.webp" alt="" width="1440" height="860"><span><b>Enseigne</b><i aria-hidden="true">Choisi</i><small>Clair et graphique, le nom en très grand.</small></span></label>
+          <label class="style"><input type="radio" name="style" value="comptoir"><img src="/projet/comptoir.webp" alt="" width="1440" height="860"><span><b>Comptoir</b><i aria-hidden="true">Choisi</i><small>Clair et arrondi, menu fixe sur le côté.</small></span></label>
+          <label class="style"><input type="radio" name="style" value="nuit"><img src="/projet/nuit.webp" alt="" width="1440" height="860"><span><b>Nuit</b><i aria-hidden="true">Choisi</i><small>Sombre, les photos en pleine page.</small></span></label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Modules</legend>
+        <p>Cliquez pour activer ou désactiver. Un module désactivé disparaît du site, du menu et des droits ; ses données sont gardées et reviennent avec lui.</p>
+        <h3>Sur le site public</h3>
+        <div class="modules">
+          <button type="button" class="module" data-module="vitrine"><span><b>Vitrine</b><small>Services et postes ouverts</small></span><span class="piste" aria-hidden="true"></span></button>
+          <button type="button" class="module" data-module="avis"><span><b>Avis</b><small>Avis des clients, relus avant parution</small></span><span class="piste" aria-hidden="true"></span></button>
+          <button type="button" class="module" data-module="demandes"><span><b>Demandes</b><small>Demandes de devis et messages</small></span><span class="piste" aria-hidden="true"></span></button>
+          <button type="button" class="module" data-module="recrutement"><span><b>Recrutement</b><small>Candidatures envoyées depuis le site</small></span><span class="piste" aria-hidden="true"></span></button>
+          <button type="button" class="module" data-module="boutique"><span><b>Boutique</b><small>Commandes en ligne et leur suivi</small></span><span class="piste" aria-hidden="true"></span></button>
+          <button type="button" class="module" data-module="tombola"><span><b>Tombola</b><small>Tickets, participants et tirage</small></span><span class="piste" aria-hidden="true"></span></button>
+        </div>
+        <h3>Dans la gestion seulement</h3>
+        <div class="modules">
+          <button type="button" class="module" data-module="facturation"><span><b>Facturation</b><small>Factures, devis et échéanciers</small></span><span class="piste" aria-hidden="true"></span></button>
+          <button type="button" class="module" data-module="contrats"><span><b>Contrats</b><small>Clients et fournisseurs. Active aussi Facturation</small></span><span class="piste" aria-hidden="true"></span></button>
+          <button type="button" class="module" data-module="quota"><span><b>Quota</b><small>Objectifs de la semaine et classements</small></span><span class="piste" aria-hidden="true"></span></button>
+          <button type="button" class="module" data-module="dot"><span><b>DOT</b><small>Déclaration et fiches de paie</small></span><span class="piste" aria-hidden="true"></span></button>
+          <button type="button" class="module" data-module="stock"><span><b>Stock</b><small>Contenu des coffres</small></span><span class="piste" aria-hidden="true"></span></button>
+        </div>
+        <p class="note" id="note" role="status"></p>
+      </fieldset>
+
+      <div class="barre"><button type="submit" class="btn btn-or" id="enregistrer" disabled>Enregistrer</button><p id="etat" role="status">Chargement…</p></div>
+    </form>
+  </main>
+  <script>
+    const $ = id => document.getElementById(id), CHAMPS = ['nom', 'slogan', 'secteur', 'serveur', 'telephone', 'adresse', 'horaires', 'description'];
+    const modules = [...document.querySelectorAll('.module')], styles = [...document.querySelectorAll('[name="style"]')];
+    const allume = m => m.getAttribute('aria-pressed') === 'true', nomDe = cle => modules.find(m => m.dataset.module === cle).querySelector('b').textContent;
+    const regler = (cle, oui) => modules.find(m => m.dataset.module === cle).setAttribute('aria-pressed', String(oui));
+    let requiert = {}, demarrage = 0;
+
+    const dire = (texte, erreur = false) => { $('etat').textContent = texte; $('etat').classList.toggle('erreur', erreur); };
+    const marquerStyle = () => styles.forEach(r => r.closest('.style').classList.toggle('pris', r.checked));
+    const marquerCouleur = () => { $('hexa').textContent = $('couleur').value; };
+
+    // dépendances (modules.ts) : allumer un module allume ce qu'il exige, éteindre celui-ci éteint ceux qui en dépendent
+    function basculer(cle) {
+      const oui = !allume(modules.find(m => m.dataset.module === cle));
+      const suite = oui ? requiert[cle].filter(r => !allume(modules.find(m => m.dataset.module === r)))
+        : Object.keys(requiert).filter(m => requiert[m].includes(cle) && allume(modules.find(b => b.dataset.module === m)));
+      regler(cle, oui); suite.forEach(m => regler(m, oui));
+      $('note').textContent = suite.length ? `${nomDe(oui ? cle : suite[0])} a besoin de ${nomDe(oui ? suite[0] : cle)} : module ${suite.map(nomDe).join(', ')} ${oui ? 'activé' : 'désactivé'} aussi.` : '';
+    }
+
+    $('projet').addEventListener('input', () => { marquerStyle(); marquerCouleur(); dire('Choix non enregistrés.'); });
+    $('projet').addEventListener('click', e => { const m = e.target.closest('.module'); if (m) { basculer(m.dataset.module); dire('Choix non enregistrés.'); } });
+    let vue = null;
+    $('logo').addEventListener('change', () => {
+      if (vue) URL.revokeObjectURL(vue);
+      const f = $('logo').files[0]; vue = f ? URL.createObjectURL(f) : null;
+      $('logo-vu').src = vue || '/assets/logo.png';
+    });
+
+    // le serveur s'arrête puis revient (docker) : l'heure de démarrage change quand les nouveaux choix sont en place
+    async function attendreRetour() {
+      for (let i = 0; i < 80; i++) {
+        await new Promise(r => setTimeout(r, 1500));
+        try { const r = await fetch('/api/projet', { cache: 'no-store' }); if (r.ok && (await r.json()).demarrage !== demarrage) return true; } catch { /* pas encore revenu */ }
+      }
+      return false;
+    }
+    $('projet').addEventListener('submit', async e => {
+      e.preventDefault();
+      const manque = ['nom', 'description'].find(c => !$(c).value.trim());
+      if (manque) { $(manque).focus(); dire(manque === 'nom' ? 'Donnez le nom de l’entreprise.' : 'Écrivez une présentation courte.', true); return; }
+      $('enregistrer').disabled = true;
+      let avertissement = '';
+      try {
+        const f = $('logo').files[0];
+        if (f) {
+          dire('Envoi du logo…');
+          const corps = new FormData(); corps.append('image', f);
+          const r = await fetch('/api/projet/logo', { method: 'POST', body: corps }), d = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(d.error || 'Le logo n’a pas pu être envoyé. Réessayez.');
+          avertissement = d.avertissement || '';
+        }
+        await socle.api('/api/projet', { method: 'PUT', body: { ...Object.fromEntries(CHAMPS.map(c => [c, $(c).value])), couleur: $('couleur').value,
+          style: styles.find(r => r.checked).value, modules: modules.filter(allume).map(m => m.dataset.module) } });
+      } catch (err) { dire(err.message, true); $('enregistrer').disabled = false; return; }
+      dire('Enregistré. Le site redémarre avec vos choix, cela prend moins d’une minute…');
+      if (!await attendreRetour()) { dire('Vos choix sont enregistrés, mais le site ne répond pas encore. S’il ne revient pas, lancez « docker compose up » puis rechargez cette page.', true); $('enregistrer').disabled = false; return; }
+      demarrage = 0; $('logo').value = '';
+      await charger();
+      $('etat').innerHTML = 'C’est en place. <a href="/index.html">Voir le site</a> ou <a href="/gestion/">ouvrir la gestion</a>. Pensez à commiter : la mise en ligne reprendra ces choix.';
+      if (avertissement) $('etat').append(` ${avertissement}`);
+    });
+
+    async function charger() {
+      const d = await socle.api('/api/projet');
+      requiert = d.requiert; demarrage = d.demarrage;
+      CHAMPS.forEach(c => { $(c).value = d.valeurs[c]; });
+      $('couleur').value = d.valeurs.couleur;
+      styles.forEach(r => { r.checked = r.value === d.valeurs.style; });
+      modules.forEach(m => m.setAttribute('aria-pressed', String(d.valeurs.modules.includes(m.dataset.module))));
+      marquerStyle(); marquerCouleur(); $('enregistrer').disabled = false; dire('');
+    }
+    charger().catch(e => dire(`Le projet n’a pas pu être lu (${e.message}). Rechargez la page.`, true));
+  </script>
+</body>
+</html>
