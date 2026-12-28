@@ -50,6 +50,7 @@ button.vitre{cursor:pointer}
 .vitre .teinte{filter:grayscale(1) contrast(1.05) brightness(.62);transition:opacity .7s}
 .vitre::before{content:"";position:absolute;inset:0;z-index:1;background:var(--accent);mix-blend-mode:color;transition:opacity .7s}
 .vitre.actif::before,.vitre.actif .teinte{opacity:0}
+html.en-jeu .hero:not(.hero--sans-photo) .vitre:not(.actif)::before{mix-blend-mode:normal;opacity:.5}   /* sans carte graphique, le mélange saute 30 % des images : simple voile en jeu */
 /* voiles calés sur le texte, en px : .6 au moins sous chaque ligne, lisible même sur une photo blanche et un écran peu haut */
 .vitre::after{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(rgba(var(--nuit),.82),rgba(var(--nuit),.62) 215px,rgba(var(--nuit),0) 330px)}
 .vitre>span{position:absolute;z-index:2;top:100px;left:18px;right:16px;text-shadow:0 1px 14px rgba(var(--nuit),.7)}

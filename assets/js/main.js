@@ -8,14 +8,17 @@ if (burger && menu) {
   addEventListener('keydown', e => { if (e.key === 'Escape' && menu.classList.contains('is-open')) { e.preventDefault(); basculer(false); burger.focus(); } });   // le focus revient au bouton, pas sur la page
 }
 
-// repère du menu : la section lue est soulignée ; « defile » : la page a quitté le haut (en-tête posé sur une photo : style Nuit)
-const ancres = [...document.querySelectorAll('.menu a[href^="/#"]:not(.btn)')].map(a => ({ a, section: document.getElementById(a.hash.slice(1)) })).filter(x => x.section);
+// repère du menu : le lien de la section lue est marqué, Avis compris (son lien mène à la page des avis) ; aucun si la section n'en a pas.
+// « defile » : la page a quitté le haut (en-tête posé sur une photo : style Nuit)
+const liens = menu ? [...menu.querySelectorAll('a:not(.btn)')] : [];
+const sections = [...document.querySelectorAll('main > section')].filter(s => s.offsetHeight).map(s => ({ s, a: liens.find(a => a.getAttribute('href') === `/#${s.id}` || (s.id === 'avis' && a.pathname === '/avis.html')) }));
 let prevu = false;
 const situer = () => {
   prevu = false;
   document.body.classList.toggle('defile', scrollY > 60);
-  const lue = ancres.filter(x => x.section.getBoundingClientRect().top < innerHeight * .45).sort((x, y) => y.section.offsetTop - x.section.offsetTop)[0];
-  ancres.forEach(x => (x === lue ? x.a.setAttribute('aria-current', 'true') : x.a.removeAttribute('aria-current')));
+  if (!sections.some(x => x.a)) return;   // autre page que l'accueil : le serveur a déjà marqué son lien
+  const lue = sections.filter(x => x.s.getBoundingClientRect().top < innerHeight * .45).sort((x, y) => y.s.offsetTop - x.s.offsetTop)[0]?.a;
+  liens.forEach(l => (l === lue ? l.setAttribute('aria-current', 'true') : l.removeAttribute('aria-current')));
 };
 addEventListener('scroll', () => { if (!prevu) { prevu = true; requestAnimationFrame(situer); } }, { passive: true });
 situer();

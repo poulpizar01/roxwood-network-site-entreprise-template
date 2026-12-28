@@ -72,6 +72,9 @@ svg.fleche{flex:none;width:24px;height:24px;fill:none;stroke:currentColor;stroke
 .carte--service,.vitre{position:relative}
 .carte--service .btn::after{content:"";position:absolute;inset:0;z-index:2}   /* toute la carte ouvre la fiche ; un seul bouton au clavier */
 .carte--service .btn:focus-visible{outline:0}
+/* jamais de filtre ni de transformation sur ce bouton : il deviendrait le cadre de son ::after, qui ne couvrirait plus la carte ; la souris en
+   sortirait et y rentrerait sans fin (clignotement) */
+.carte--service .btn:not([disabled]):hover{filter:none}
 .carte--service .btn:focus-visible::after{outline:3px solid var(--anneau,currentColor);outline-offset:-3px;border-radius:var(--radius)}
 .carte--service h3,.poste strong,.porte,.primes__palier em{overflow-wrap:break-word;min-width:0}
 .carte--service:hover .fleche,.poste .btn:hover .fleche,.porte:hover .fleche{transform:translateX(5px)}
