@@ -39,7 +39,7 @@
   --ok-soft:rgba(23,112,60,.12);
   --alerte-soft:rgba(138,82,0,.12);
   --erreur-soft:rgba(198,40,40,.1);
-  --bg-voile:rgba(247,246,243,.88);   /* en-tête de la vitrine au-dessus du contenu qui défile */
+  --bg-voile:rgba(247,246,243,.88);   /* en-tête des vitrines d’avant les trois styles (28/12/2026) ; les styles du modèle ne la lisent pas */
   /* polices : titres, texte courant, petits libellés */
   --display:'Archivo','Arial Narrow',sans-serif;
   --body:'Archivo',system-ui,-apple-system,'Segoe UI',sans-serif;

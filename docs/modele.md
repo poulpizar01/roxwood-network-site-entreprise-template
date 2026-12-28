@@ -21,15 +21,16 @@ Ce que le socle apporte, prêt à l'emploi :
 - **Exploitation** : Docker (site, base, sauvegardes quotidiennes), nginx + HTTPS, plusieurs sites sur un même VPS, contrôle de santé, arrêt propre ;
 - **Règles et outils** pour Claude Code : [CLAUDE.md](../CLAUDE.md), commandes `/audit` et `/conception`.
 
-Et un **point de départ** côté entreprise, à transformer : une vitrine sobre, une gestion avec connexion, accueil, mon compte, comptes, grades, un agenda complet (événements personnels, d’équipe et par grade, types et droits exacts dans la fiche des grades), et un exemple complet de modules métier (RH, sanctions, prises de service, quota, factures, échéanciers, DOT, paie, contrats, contrats de travail, et les modules facultatifs de `site.json` : vitrine, avis, demandes, recrutement, boutique, stock, tombola) — détail de cet exemple dans [ENTREPRISE.md](../ENTREPRISE.md).
+Et un **point de départ** côté entreprise, à transformer : une vitrine en trois styles au choix (Enseigne, Comptoir, Nuit), une gestion avec connexion, accueil, mon compte, comptes, grades, un agenda complet (événements personnels, d’équipe et par grade, types et droits exacts dans la fiche des grades), et un exemple complet de modules métier (RH, sanctions, prises de service, quota, factures, échéanciers, DOT, paie, contrats, contrats de travail, et les modules facultatifs de `site.json` : vitrine, avis, demandes, recrutement, boutique, stock, tombola) — détail de cet exemple dans [ENTREPRISE.md](../ENTREPRISE.md).
 
 En bas de chaque vitrine : la signature **« Développé par Roxwood Network »** (à garder, style dans `socle/signature.css`).
 
 ## Créer un nouveau site
 1. **Nouveau dépôt** : sur GitHub, bouton **Use this template** → nom du dépôt du site. Le cloner sur le poste.
-2. **Identité** : remplir [`site.json`](../site.json). `nom` et `description` sont obligatoires, `couleur` (accent, `#rrggbb`) facultative ; `modules` : ne garder que les modules voulus (`vitrine avis demandes recrutement boutique quota stock tombola facturation contrats dot` ; `contrats` a besoin de `facturation`. Sans `facturation`, la boutique suit le paiement sur la commande et le quota ne garde que le run ; sans `dot`, ni paie à l’heure ni fiches de paie ; les données d’un module éteint restent en base.) — un module allumé publie ses pages et collecte des identités Discord ; le lien d’invitation au Discord de l’entreprise ne s’écrit pas ici : il se règle dans la gestion, Paramètres → Discord ; toute autre clé texte est libre (`slogan`, `secteur`, `adresse`, `horaires`…). Dans une page, `{{cle}}` insère la valeur, `{{Cle}}` la même avec une majuscule, `{{url}}` l'adresse du site (`BASE_URL`).
-3. **Direction artistique** : [`theme.css`](../theme.css) (couleurs, polices dans `assets/fonts/`, formes), chargé par toutes les pages. Puis la vitrine ([`index.html`](../index.html), [`assets/css/styles.css`](../assets/css/styles.css)) et la gestion ([`gestion/`](../gestion/)) : libres.
-4. **Visuels** (dans `assets/`) : `logo.png` (carré, fond transparent), `favicon.png`, `og-image.jpg` (1200 × 630). Ne pas toucher à `roxwood.png`.
+2. **Paramétrage** : `docker compose up`, puis ouvrir http://localhost:3000 : un projet neuf arrive sur l’écran `/projet`. Il règle l’identité, la couleur, le logo, le style de la vitrine et les modules, les enregistre dans [`site.json`](../site.json) (et `assets/` pour le logo) et relance le site. Il ne reste qu’à **commiter**. On y revient quand on veut ; en ligne, l’adresse n’existe pas (404).
+   Ce que contient `site.json`, pour qui le modifie à la main : `nom` et `description` sont obligatoires, `couleur` (accent, `#rrggbb`) facultative ; `style` : `enseigne` (défaut), `comptoir` ou `nuit` ; `modules` : ne garder que les modules voulus (`vitrine avis demandes recrutement boutique quota stock tombola facturation contrats dot` ; `contrats` a besoin de `facturation`. Sans `facturation`, la boutique suit le paiement sur la commande et le quota ne garde que le run ; sans `dot`, ni paie à l’heure ni fiches de paie ; les données d’un module éteint restent en base.) — un module allumé publie ses pages et collecte des identités Discord ; le lien d’invitation au Discord de l’entreprise ne s’écrit pas ici : il se règle dans la gestion, Paramètres → Discord ; toute autre clé texte est libre (`slogan`, `secteur`, `adresse`, `horaires`…). Dans une page, `{{cle}}` insère la valeur, `{{Cle}}` la même avec une majuscule, `{{url}}` l'adresse du site (`BASE_URL`).
+3. **Direction artistique**, pour aller plus loin que le style choisi : [`theme.css`](../theme.css) (couleurs, polices dans `assets/fonts/`, formes) est chargé par toutes les pages, gestion et factures en image comprises. La vitrine a une seule page d’accueil ([`index.html`](../index.html)), une feuille commune ([`assets/css/styles.css`](../assets/css/styles.css)) et une feuille par style (`assets/css/style-<style>.css`), dont une seule est chargée ; ses couleurs neutres et ses formes sont des variables en tête de cette feuille. La gestion ([`gestion/`](../gestion/)) est libre.
+4. **Visuels** : le logo se règle dans `/projet` ; restent dans `assets/` `og-image.jpg` (1200 × 630). La grande photo d’accueil des styles Enseigne et Comptoir se règle dans la gestion (Paramètres → Apparence) ; sans elle, le dernier service illustré donne la sienne, sinon la couleur et le logo. Le style Nuit montre les photos des services. Ne pas toucher à `roxwood.png`.
 5. **Métier** : déclarer les permissions dans [`server/src/entreprise/permissions.ts`](../server/src/entreprise/permissions.ts), les tables dans [`entreprise.prisma`](../server/prisma/schema/entreprise.prisma), les routes dans `server/src/entreprise/routes/`, et brancher le tout dans [`server/src/entreprise/index.ts`](../server/src/entreprise/index.ts) (niveau d'accès des pages, routes, webhooks, liens et réglages de la page Paramètres).
 6. **Notes** : réécrire [`README.md`](../README.md) (présentation du site, pour qui ouvre le dépôt) et [`ENTREPRISE.md`](../ENTREPRISE.md) (ce que fait le site, ses tables, ses pièges) et compléter [`confidentialite.html`](../confidentialite.html) avec ce que le site enregistre (un passage propre à un module s’écrit entre `<!--si module-->…<!--/si-->`, son remplaçant quand le module est éteint entre `<!--sans module-->…<!--/sans-->`).
 7. **Déployer** : [server/README.md](../server/README.md).
@@ -77,6 +78,13 @@ Les conflits éventuels ne portent que sur les fichiers personnalisables (`site.
 | Contrats de travail : documents propres au site | [docs/contrats-travail.md](contrats-travail.md) |
 | Cahier des charges de l'opérateur pour l'ordinateur en jeu (fait foi) | [docs/guide-dev-fbfa.md](guide-dev-fbfa.md) |
 
+**Note du 2026-12-28 (trois styles de vitrine).** À lire avant de fusionner cette mise à jour dans un site créé avant cette date.
+- La vitrine a été réécrite : `index.html`, les autres pages publiques, `assets/css/styles.css`, `boutique.css` et `assets/js/`. Un site qui a **sa propre** vitrine garde ses fichiers lors des conflits : le serveur sait toujours écrire l’ancien balisage de l’accueil.
+- Un site qui veut un des trois styles prend les fichiers du modèle, puis choisit dans `/projet`. Sans `style` dans `site.json`, c’est Enseigne.
+- Le texte posé sur la couleur du site (`--on-accent`, `theme.css`) est désormais calculé : sur une couleur claire, les boutons de la gestion passent du blanc au noir.
+- Les aperçus de la gestion (service, article, primes) chargent les feuilles des vraies pages publiques et partagent `assets/js/vitrine.js` et `assets/js/carte-article.js`. Un site qui garde son ancien `vitrine.js` garde aussi son `gestion/vitrine.html` ; de même `boutique.js` avec `gestion/facturation.js` et `facturation.html`.
+- Sur l’accueil, la section Avis montre jusqu’à neuf avis avec le style Nuit, quatre avec les autres.
+
 ## Développement
 Prérequis : Docker Desktop.
 ```bash
@@ -84,13 +92,14 @@ docker compose up          # http://localhost:3000  ·  gestion : http://localho
 ```
 - Créer un `.env` à la racine (ignoré par git) contenant au moins `SITE_ID=<nom du site>` : sans lui, le projet Docker s'appelle `site`, et deux sites en dev partageraient la même base. Ne pas copier `.env.example` (sa ligne `COMPOSE_FILE` désactive les réglages de dev).
 - Connexion sans Discord (bouton de connexion → compte « Dev local », propriétaire, tous les droits). Pour essayer un autre niveau d'accès : `http://localhost:3000/auth/discord?compte=<ID Discord>` ouvre la session d'un compte existant (dev uniquement).
-- Pages, CSS, JS et `site.json` : rafraîchir le navigateur suffit. Serveur (`server/src`) : `docker compose restart app`.
+- Paramétrage du projet (identité, style, modules) : http://localhost:3000/projet.
+- Pages, CSS et JS : rafraîchir le navigateur suffit. Serveur (`server/src`) et `site.json` modifié à la main : `docker compose restart app`.
 - Base : après une modification de `server/prisma/schema/entreprise.prisma`, `docker compose exec app npx prisma migrate dev --name <description>`, et **committer le dossier de migration créé**. `docker compose down -v` remet la base à zéro.
 - Tests : `docker compose exec -w /app/server app npm test` (`server/test/` : `socle-*.test.ts` pour le socle, le reste pour le site).
 - Tester les webhooks du bot en local : voir [docs/webhooks.md](webhooks.md#tester-en-local).
 
 ## Organisation
-- `README.md` — présentation du site ; `site.json` — identité ; `theme.css` — couleurs et polices ; `ENTREPRISE.md` — notes du site
+- `README.md` — présentation du site ; `site.json` — identité, style et modules (écran `/projet`) ; `theme.css` — couleurs et polices ; `ENTREPRISE.md` — notes du site
 - `tombola.css` — ticket de tombola imprimé
 - `index.html`, `404.html`, `confidentialite.html`, `robots.txt`, `sitemap.xml` — pages de la vitrine (plus `avis.html`, `boutique.html`, `mes-commandes.html` si leur module est allumé) (toujours à la racine : seul niveau servi)
 - `gestion/` — espace employés (pages libres ; `index`, `attente`, `refuse`, `accueil` : noms imposés)
