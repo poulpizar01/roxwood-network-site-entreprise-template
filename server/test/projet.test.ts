@@ -51,7 +51,10 @@ test('projet : seulement une requête arrivée directement sur le poste', async 
   try {
     assert.equal(await statut('/projet'), 200);
     const proxy = { 'X-Forwarded-For': '203.0.113.9' };
-    for (const chemin of ['/projet', '/projet/nuit.webp', '/api/projet']) assert.equal(await statut(chemin, { headers: proxy }), 404, chemin);
+    for (const chemin of ['/projet', '/projet/nuit.webp', '/api/projet', '/api/projet/palette?style=nuit&couleur=%232563eb']) assert.equal(await statut(chemin, { headers: proxy }), 404, chemin);
+    assert.equal(await statut('/api/projet/logo/couleurs', { method: 'POST', headers: proxy }), 404);
+    assert.equal(await statut('/api/projet/palette?style=nuit&couleur=%232563eb'), 200);
+    for (const piege of ['style=neon&couleur=%232563eb', 'style=nuit&couleur=red', 'style=nuit&couleur=%232563eb&couleur_fond=%7D*']) assert.equal(await statut(`/api/projet/palette?${piege}`), 400, piege);
     assert.equal(await statut('/api/projet', { method: 'PUT', headers: { ...proxy, 'Content-Type': 'application/json' }, body: JSON.stringify(bon) }), 404);
     assert.equal(await statut('/api/projet/logo', { method: 'POST', headers: proxy }), 404);
   } finally { srv.close(); }

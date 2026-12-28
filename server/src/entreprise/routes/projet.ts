@@ -9,13 +9,19 @@ import { config } from '../../socle/config.js';
 import { prisma } from '../../socle/db.js';
 import { body, requeteLocale } from '../../socle/http.js';
 import { recevoirImage } from '../../socle/images.js';
-import { renderFile, site, withNonce } from '../../socle/site.js';
+import { nuances, renderFile, site, withNonce } from '../../socle/site.js';
+import { couleursLogo } from '../couleurs-logo.js';
 import { MODULES } from '../modules.js';
 import { CHAMPS, lireProjet, NOM_MODELE, ProjetRefuse } from '../projet.js';
+import { palette, STYLES } from '../style.js';
 
 const DOSSIER = join(config.root, 'server/src/entreprise/projet'), FICHIER = join(config.root, 'site.json');
 const lire = () => JSON.parse(readFileSync(FICHIER, 'utf8')) as Record<string, unknown>;
 const demarrage = Date.now();   // change au redémarrage : la page sait que ses choix sont en place
+
+// 160 px suffisent à compter les couleurs ; une image illisible est refusée comme à l'enregistrement
+const lireCouleurs = async (image: Buffer | string) => couleursLogo(await sharp(image, { limitInputPixels: 25_000_000 }).resize(160, 160, { fit: 'inside', withoutEnlargement: true }).toColourspace('srgb').ensureAlpha().raw().toBuffer());
+const ILLISIBLE = 'Cette image est illisible. Essayez un autre fichier PNG, JPEG ou WebP.';
 
 const local: RequestHandler = (req, _res, next) => { if (requeteLocale(req)) next(); else next('router'); };
 
@@ -27,12 +33,27 @@ if (site.nom === NOM_MODELE) projet.get('/', local, (_req, res) => { res.redirec
 projet.get('/projet', local, (_req, res) => { res.set('Cache-Control', 'no-store').type('html').send(withNonce(renderFile(join(DOSSIER, 'projet.html')), res)); });
 projet.get(/^\/projet\/(enseigne|comptoir|nuit)\.webp$/, local, (req, res) => { res.sendFile(join(DOSSIER, `${req.params[0]}.webp`)); });
 
-projet.get('/api/projet', local, (_req, res) => {
+projet.get('/api/projet', local, async (_req, res) => {
   const s = lire(), neuf = s.nom === NOM_MODELE;
   // projet neuf : les textes d'exemple du modèle ne sont pas des réponses, les champs s'ouvrent vides
   const valeurs = Object.fromEntries(Object.keys(CHAMPS).map(c => [c, neuf ? '' : s[c] ?? '']));
-  res.json({ demarrage, valeurs: { ...valeurs, couleur: site.couleur, style: site.style, modules: String(s.modules ?? '').split(' ').filter(Boolean) },
+  res.json({ demarrage, neuf, logo: await lireCouleurs(join(config.root, 'assets/logo.png')).catch(() => couleursLogo(new Uint8Array())),
+    valeurs: { ...valeurs, couleur: site.couleur, couleur_secondaire: s.couleur_secondaire ?? '', couleur_fond: s.couleur_fond ?? '', style: site.style, modules: String(s.modules ?? '').split(' ').filter(Boolean) },
     requiert: Object.fromEntries(Object.entries(MODULES).map(([m, d]) => [m, d.requiert ?? []])) });
+});
+
+// couleurs d'un logo pas encore enregistré
+projet.post('/api/projet/logo/couleurs', local, ...recevoirImage, async (req, res) => {
+  try { res.json(await lireCouleurs(req.file!.buffer)); } catch { res.status(400).json({ error: ILLISIBLE }); }
+});
+
+// aperçu : les variables de theme.css qui dépendent des couleurs, recalculées pour des choix pas encore enregistrés
+projet.get('/api/projet/palette', local, (req, res) => {
+  const lu = (c: string) => String(req.query[c] ?? ''), style = lu('style'), [couleur, seconde, fond] = ['couleur', 'couleur_secondaire', 'couleur_fond'].map(lu) as [string, string, string];
+  if (!Object.hasOwn(STYLES, style) || !couleur || ![couleur, seconde, fond].every(c => /^(#[0-9a-f]{6})?$/i.test(c))) { res.status(400).json({ error: 'Couleurs invalides.' }); return; }
+  const valeurs: Record<string, string> = { couleur, ...nuances(couleur), ...palette(style, couleur, seconde, fond) };
+  const lignes = readFileSync(join(config.root, 'theme.css'), 'utf8').matchAll(/(--[\w-]+):([^;{}]*\{\{(\w+)\}\}[^;]*);/g);
+  res.json({ css: `:root{${[...lignes].filter(l => l[3]! in valeurs).map(l => `${l[1]}:${l[2]!.replace(`{{${l[3]}}}`, valeurs[l[3]!]!)}`).join(';')}}` });
 });
 
 // logo : les trois tailles livrées avec le site (en-têtes, icône d'onglet)
@@ -41,7 +62,7 @@ projet.post('/api/projet/logo', local, ...recevoirImage, async (req, res) => {
   let tailles: Buffer[];
   try {
     tailles = await Promise.all([512, 128, 64].map(t => sharp(req.file!.buffer, { limitInputPixels: 25_000_000 }).rotate().resize(t, t, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer()));
-  } catch { res.status(400).json({ error: 'Cette image est illisible. Essayez un autre fichier PNG, JPEG ou WebP.' }); return; }
+  } catch { res.status(400).json({ error: ILLISIBLE }); return; }
   for (const [i, f] of ['logo.png', 'logo-mini.png', 'favicon.png'].entries()) writeFileSync(join(config.root, 'assets', f), tailles[i]!);
   // un logo réglé dans la gestion l'emporte sur le fichier du site
   const masque = await prisma.apparenceImage.count({ where: { cle: 'logo' } });

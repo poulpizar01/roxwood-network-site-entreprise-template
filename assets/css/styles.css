@@ -130,7 +130,7 @@ svg.fleche{flex:none;width:24px;height:24px;fill:none;stroke:currentColor;stroke
 .champ input:focus-visible,.champ select:focus-visible,.champ textarea:focus-visible{outline-offset:2px}
 .champ-aide{font-size:15px;color:var(--ink2)}
 .champ-erreur{font-size:15px;color:var(--erreur)}
-.champ input.champ-invalide{border-color:var(--erreur)}
+.champ .champ-invalide:not([type=radio]):not([type=checkbox]){border-color:var(--erreur)}
 .avis-etat[role=alert]{padding:12px 16px;border:2px solid var(--erreur);border-radius:var(--rayon-btn);font-weight:600}
 .seulement-en-jeu{display:none}
 html.en-jeu .seulement-en-jeu{display:block}

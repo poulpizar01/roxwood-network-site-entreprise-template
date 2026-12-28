@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="/theme.css">
   <link rel="stylesheet" href="/gestion/gestion.css">
   <script src="/socle/socle.js"></script>
+  <script src="/gestion/gestion.js"></script>
   <title>Paramétrage du projet</title>
   <style>
     .projet { max-width: 1120px; margin: 0 auto; padding: clamp(28px, 5vw, 64px) clamp(16px, 4vw, 40px) 32px; }
@@ -23,6 +24,19 @@
     .champ label small { font-size: var(--fs-2); font-weight: 400; color: var(--text-faint); }
     .champ .champ-aide { font-size: var(--fs-3); }
     .ligne-couleur, .ligne-logo { display: flex; align-items: center; gap: 14px; }
+    .couleurs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 24px; margin-top: 8px; }
+    .ligne-couleur { flex-wrap: wrap; gap: 6px 14px; }
+    .ligne-couleur output { font-size: var(--fs-4); }
+    .lien-retirer { min-height: 32px; padding: 0 4px; border: 0; background: none; color: inherit; font: inherit; font-size: var(--fs-3); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+    .pastilles { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .pastilles + .champ-aide { margin-top: 12px; }
+    .pastilles:empty { display: none; }
+    .pastilles button { width: 36px; height: 36px; padding: 0; border: 1px solid var(--contour-champ); border-radius: 50%; cursor: pointer; }
+    .pastilles button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--text); }
+    .reprise { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; min-height: 48px; margin-bottom: 14px; }
+    .reprise p { margin: 0; font-size: var(--fs-4); }
+    #apercu { min-height: 420px; }
+    #apercu iframe { display: block; }
     .champ .ligne-couleur input { flex: none; width: 84px; height: 48px; padding: 4px; cursor: pointer; }
     .ligne-logo img { flex: none; width: 64px; height: 64px; object-fit: contain; }
     .styles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
@@ -51,7 +65,7 @@
     .barre p.erreur { color: var(--erreur); font-weight: 600; }
     .barre a { color: inherit; font-weight: 600; }
     @media (max-width: 860px) { .modules { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-    @media (max-width: 640px) { .champs, .styles, .modules { grid-template-columns: minmax(0, 1fr); } .barre .btn { flex: 1 1 100%; } }
+    @media (max-width: 640px) { .champs, .styles, .modules, .couleurs { grid-template-columns: minmax(0, 1fr); } .barre .btn { flex: 1 1 100%; } }
   </style>
 </head>
 <body class="page-gestion">
@@ -69,8 +83,6 @@
           <div class="champ"><label for="adresse">Adresse en ville <small>facultatif</small></label><input type="text" id="adresse" maxlength="90" autocomplete="off"></div>
           <div class="champ"><label for="horaires">Horaires <small>facultatif</small></label><input type="text" id="horaires" maxlength="90" autocomplete="off" placeholder="Ex. Tous les jours, 18 h – 2 h"></div>
           <div class="champ large"><label for="description">Présentation courte</label><textarea id="description" rows="2" maxlength="300" required aria-describedby="aide-description"></textarea><p class="champ-aide" id="aide-description">Reprise par les moteurs de recherche et les aperçus de lien.</p></div>
-          <div class="champ"><label for="couleur">Couleur de l’entreprise</label><div class="ligne-couleur"><input type="color" id="couleur"><output id="hexa" for="couleur"></output></div><p class="champ-aide">Le texte posé dessus passe seul en blanc ou en noir pour rester lisible.</p></div>
-          <div class="champ"><label for="logo">Logo <small>facultatif</small></label><div class="ligne-logo"><img id="logo-vu" src="/assets/logo.png" alt=""><input type="file" id="logo" accept="image/png,image/webp,image/jpeg" aria-describedby="aide-logo"></div><p class="champ-aide" id="aide-logo">Carré, sur fond transparent. 512 × 512 au moins.</p></div>
         </div>
       </fieldset>
 
@@ -81,6 +93,20 @@
           <label class="style"><input type="radio" name="style" value="comptoir"><img src="/projet/comptoir.webp" alt="" width="1440" height="860"><span><b>Comptoir</b><i aria-hidden="true">Choisi</i><small>Clair et arrondi, menu fixe sur le côté.</small></span></label>
           <label class="style"><input type="radio" name="style" value="nuit"><img src="/projet/nuit.webp" alt="" width="1440" height="860"><span><b>Nuit</b><i aria-hidden="true">Choisi</i><small>Sombre, les photos en pleine page.</small></span></label>
         </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Logo et couleurs</legend>
+        <div class="champ"><label for="logo">Logo <small>facultatif</small></label><div class="ligne-logo"><img id="logo-vu" src="/assets/logo.png" alt=""><input type="file" id="logo" accept="image/png,image/webp,image/jpeg" aria-describedby="aide-logo"></div><p class="champ-aide" id="aide-logo">Carré, sur fond transparent, 512 × 512 au moins. Ses couleurs sont proposées ci-dessous.</p></div>
+        <div class="reprise"><button type="button" class="btn btn-fantome" id="reprendre" hidden>Reprendre les couleurs du logo</button><p id="etat-logo" role="status"></p></div>
+        <div class="couleurs">
+          <div class="champ" data-role="couleur"><label for="couleur">Principale</label><div class="ligne-couleur"><input type="color" id="couleur" aria-describedby="aide-couleur"><output for="couleur"></output></div><div class="pastilles" role="group" aria-label="Couleurs du logo, pour la principale"></div><p class="champ-aide" id="aide-couleur">Grands aplats de la vitrine, boutons de la gestion, factures.</p></div>
+          <div class="champ" data-role="couleur_secondaire"><label for="couleur_secondaire">Secondaire <small>facultatif</small></label><div class="ligne-couleur"><input type="color" id="couleur_secondaire" aria-describedby="aide-secondaire"><output for="couleur_secondaire"></output><button type="button" class="lien-retirer" aria-label="Retirer la couleur secondaire">Retirer</button></div><div class="pastilles" role="group" aria-label="Couleurs du logo, pour la secondaire"></div><p class="champ-aide" id="aide-secondaire">Boutons, tickets de tombola et primes de la vitrine.</p></div>
+          <div class="champ" data-role="couleur_fond"><label for="couleur_fond">Teinte du fond <small>facultatif</small></label><div class="ligne-couleur"><input type="color" id="couleur_fond" aria-describedby="aide-fond"><output for="couleur_fond"></output><button type="button" class="lien-retirer" aria-label="Retirer la teinte du fond">Retirer</button></div><div class="pastilles" role="group" aria-label="Couleurs du logo, pour le fond"></div><p class="champ-aide" id="aide-fond">Le site en tire un fond très clair, ou très sombre avec Nuit.</p></div>
+        </div>
+        <h3 id="titre-apercu">Aperçu sur la vitrine</h3>
+        <div id="apercu" role="group" aria-labelledby="titre-apercu"></div>
+        <p class="champ-aide">Textes, boutons et états se règlent seuls pour rester lisibles.</p>
       </fieldset>
 
       <fieldset>
@@ -118,7 +144,65 @@
 
     const dire = (texte, erreur = false) => { $('etat').textContent = texte; $('etat').classList.toggle('erreur', erreur); };
     const marquerStyle = () => styles.forEach(r => r.closest('.style').classList.toggle('pris', r.checked));
-    const marquerCouleur = () => { $('hexa').textContent = $('couleur').value; };
+    const styleChoisi = () => styles.find(r => r.checked)?.value ?? 'enseigne';
+
+    // les trois couleurs ; vide : la facultative n'est pas choisie, son champ montre alors la principale
+    const ROLES = ['couleur', 'couleur_secondaire', 'couleur_fond'], choix = { couleur: '#3e7bfa', couleur_secondaire: '', couleur_fond: '' };
+    const bloc = role => document.querySelector(`[data-role="${role}"]`);
+    let logo = { couleurs: [], principale: '', secondaire: '' }, aLaMain = true;
+    const VIDE = { couleur_secondaire: () => 'Comme la principale', couleur_fond: () => (styleChoisi() === 'enseigne' ? 'Blanc' : 'Comme la principale') };
+    function marquerCouleurs() {
+      ROLES.forEach(role => {
+        const b = bloc(role), v = choix[role];
+        $(role).value = v || choix.couleur;
+        b.querySelector('output').textContent = v || VIDE[role]();
+        const retirer = b.querySelector('.lien-retirer'); if (retirer) retirer.hidden = !v;
+        b.querySelectorAll('.pastilles button').forEach(p => p.setAttribute('aria-pressed', String(p.dataset.hex === v)));
+      });
+      apercu();
+    }
+    function montrerLogo(nouveau) {
+      logo = nouveau;
+      ROLES.forEach(role => bloc(role).querySelector('.pastilles').replaceChildren(...logo.couleurs.map(hex => {
+        const p = document.createElement('button'); p.type = 'button'; p.dataset.hex = hex; p.style.background = hex; p.title = hex; p.setAttribute('aria-label', `Prendre ${hex}`); return p;
+      })));
+      $('reprendre').hidden = !logo.principale;
+      $('etat-logo').textContent = logo.principale ? '' : 'Ce logo est noir, blanc ou gris : aucune couleur à y reprendre. Choisissez-les ci-dessous.';
+    }
+    const reprendre = () => { Object.assign(choix, { couleur: logo.principale, couleur_secondaire: logo.secondaire, couleur_fond: logo.principale }); marquerCouleurs(); };
+
+    // aperçu : les vraies feuilles de la vitrine, au style et aux couleurs choisis (palette calculée par le serveur, la même qu'en ligne)
+    const PLANCHE = nom => `<main class="planche"><section class="bandeau"><h2>${socle.esc(nom)}</h2><p>La couleur principale en grand aplat.</p><div class="boutons"><span class="btn btn--accent">Demander un devis</span><span class="btn btn--ligne">Commander en ligne</span></div></section>
+      <section><h3>Ce que nous proposons</h3><p>Le texte courant se lit sur le fond de la page.</p><p class="discret">Le texte secondaire aussi : dates, précisions, aides.</p><div class="boutons"><span class="btn btn--accent">Donner votre avis</span><span class="btn btn--ligne">Voir tous les avis</span><span class="btn btn--danger">Annuler la commande</span></div></section>
+      <section class="bloc"><h3>Commandes</h3><p class="etats"><span class="pastille pastille--recue">Reçue</span><span class="pastille pastille--prete">Prête</span><span class="pastille pastille--annulee">Annulée</span></p><div class="champ"><label>Votre ID Unique<input class="champ-invalide" value="12" tabindex="-1" readonly></label><span class="champ-erreur">Cet ID est trop court.</span></div></section>
+      <section class="prime"><h3>+ 1 500 $</h3><p>Primes et tickets : la couleur secondaire.</p></section></main>`;
+    const CSS_PLANCHE = `body{display:block!important;overflow:hidden;padding:clamp(14px,2.4vw,28px)}.planche{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(14px,2vw,24px)}
+      .planche section{padding:clamp(16px,2.4vw,30px);border-radius:var(--radius);margin:0}.planche h2{font-size:clamp(30px,4.4vw,54px);overflow-wrap:anywhere}.planche h3{margin-bottom:8px;font-size:24px}.planche .boutons{margin-top:20px}.planche .discret{color:var(--ink2)}
+      .bandeau{background:var(--accent);color:var(--on-accent);--btn-fond:var(--bouton-accent);--btn-texte:var(--bouton-accent-texte);--trait-seconde:transparent}.bandeau p{margin-top:10px}
+      .bloc{background:var(--bg3)}.etats{display:flex;flex-wrap:wrap;gap:6px 20px;margin-bottom:18px}.planche .champ{margin:0}.champ label{display:grid;gap:6px}
+      .prime{background:var(--seconde);color:var(--on-seconde)}.planche .prime h3{font-size:clamp(30px,4vw,48px)}
+      @media (max-width:640px){.planche{grid-template-columns:minmax(0,1fr)}}`;
+    let demande = 0, attente = 0;
+    function apercu() {
+      clearTimeout(attente);
+      attente = setTimeout(async () => {
+        const moi = ++demande, style = styleChoisi();
+        try {
+          gestion.apercuVitrine($('apercu'), PLANCHE($('nom').value.trim() || 'Votre entreprise'), { titre: 'Aperçu des couleurs et des boutons', css: CSS_PLANCHE, suivre: true });
+          const cadre = $('apercu').querySelector('iframe');
+          const [{ css }] = await Promise.all([socle.api(`/api/projet/palette?${new URLSearchParams({ style, ...choix })}`), cadre.pret]);
+          if (moi !== demande) return;
+          const doc = cadre.contentDocument, theme = doc.querySelector('link[href^="/theme.css"]');
+          if (!doc.getElementById('palette')) {
+            theme.insertAdjacentHTML('afterend', '<style id="palette"></style>');
+            doc.querySelector('link[href^="/assets/css/styles.css"]').insertAdjacentHTML('afterend', '<link rel="stylesheet" href="/assets/css/boutique.css">');
+          }
+          doc.getElementById('palette').textContent = css;
+          const feuille = doc.querySelector('link[rel="stylesheet"][href^="/assets/css/style-"]');
+          if (!feuille.getAttribute('href').startsWith(`/assets/css/style-${style}.css`)) feuille.setAttribute('href', `/assets/css/style-${style}.css`);
+        } catch { /* serveur en train de redémarrer : le prochain changement redessine */ }
+      }, 120);
+    }
 
     // dépendances (modules.ts) : allumer un module allume ce qu'il exige, éteindre celui-ci éteint ceux qui en dépendent
     function basculer(cle) {
@@ -129,13 +213,39 @@
       $('note').textContent = suite.length ? `${nomDe(oui ? cle : suite[0])} a besoin de ${nomDe(oui ? suite[0] : cle)} : module ${suite.map(nomDe).join(', ')} ${oui ? 'activé' : 'désactivé'} aussi.` : '';
     }
 
-    $('projet').addEventListener('input', () => { marquerStyle(); marquerCouleur(); dire('Choix non enregistrés.'); });
-    $('projet').addEventListener('click', e => { const m = e.target.closest('.module'); if (m) { basculer(m.dataset.module); dire('Choix non enregistrés.'); } });
-    let vue = null;
-    $('logo').addEventListener('change', () => {
+    const change = () => dire('Choix non enregistrés.');
+    $('projet').addEventListener('input', e => {
+      if (ROLES.includes(e.target.id)) { choix[e.target.id] = e.target.value; aLaMain = true; }
+      marquerStyle(); marquerCouleurs(); change();
+    });
+    $('projet').addEventListener('click', e => {
+      const m = e.target.closest('.module'), p = e.target.closest('.pastilles button'), r = e.target.closest('.lien-retirer');
+      if (m) { basculer(m.dataset.module); change(); return; }
+      if (!p && !r) return;
+      const role = e.target.closest('[data-role]').dataset.role;
+      choix[role] = p ? p.dataset.hex : ''; aLaMain = true; marquerCouleurs(); change();
+      if (r) $(role).focus();   // le bouton vient de disparaître
+    });
+    $('reprendre').addEventListener('click', () => { reprendre(); change(); });
+    async function envoyerLogo(adresse, f) {
+      const corps = new FormData(); corps.append('image', f);
+      const r = await fetch(adresse, { method: 'POST', body: corps }), d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || 'Le logo n’a pas pu être envoyé. Réessayez.');
+      return d;
+    }
+    let vue = null, logoEnPlace = logo;
+    $('logo').addEventListener('change', async () => {
       if (vue) URL.revokeObjectURL(vue);
       const f = $('logo').files[0]; vue = f ? URL.createObjectURL(f) : null;
       $('logo-vu').src = vue || '/assets/logo.png';
+      if (!f) { montrerLogo(logoEnPlace); return; }
+      $('etat-logo').textContent = 'Lecture des couleurs du logo…';
+      try {
+        const lu = await envoyerLogo('/api/projet/logo/couleurs', f);
+        if ($('logo').files[0] !== f) return;
+        montrerLogo(lu);
+        if (lu.principale && !aLaMain) { reprendre(); $('etat-logo').textContent = 'Couleurs reprises du logo. Changez-les si besoin.'; }
+      } catch (err) { $('etat-logo').textContent = err.message; }
     });
 
     // le serveur s'arrête puis revient (docker) : l'heure de démarrage change quand les nouveaux choix sont en place
@@ -156,13 +266,10 @@
         const f = $('logo').files[0];
         if (f) {
           dire('Envoi du logo…');
-          const corps = new FormData(); corps.append('image', f);
-          const r = await fetch('/api/projet/logo', { method: 'POST', body: corps }), d = await r.json().catch(() => ({}));
-          if (!r.ok) throw new Error(d.error || 'Le logo n’a pas pu être envoyé. Réessayez.');
-          avertissement = d.avertissement || '';
+          avertissement = (await envoyerLogo('/api/projet/logo', f)).avertissement || '';
         }
-        await socle.api('/api/projet', { method: 'PUT', body: { ...Object.fromEntries(CHAMPS.map(c => [c, $(c).value])), couleur: $('couleur').value,
-          style: styles.find(r => r.checked).value, modules: modules.filter(allume).map(m => m.dataset.module) } });
+        await socle.api('/api/projet', { method: 'PUT', body: { ...Object.fromEntries(CHAMPS.map(c => [c, $(c).value])), ...choix,
+          style: styleChoisi(), modules: modules.filter(allume).map(m => m.dataset.module) } });
       } catch (err) { dire(err.message, true); $('enregistrer').disabled = false; return; }
       dire('Enregistré. Le site redémarre avec vos choix, cela prend moins d’une minute…');
       if (!await attendreRetour()) { dire('Vos choix sont enregistrés, mais le site ne répond pas encore. S’il ne revient pas, lancez « docker compose up » puis rechargez cette page.', true); $('enregistrer').disabled = false; return; }
@@ -176,10 +283,11 @@
       const d = await socle.api('/api/projet');
       requiert = d.requiert; demarrage = d.demarrage;
       CHAMPS.forEach(c => { $(c).value = d.valeurs[c]; });
-      $('couleur').value = d.valeurs.couleur;
+      ROLES.forEach(r => { choix[r] = d.valeurs[r]; });
+      aLaMain = !d.neuf; logoEnPlace = d.logo; montrerLogo(d.logo);   // projet neuf : le premier logo choisit les couleurs ; ensuite, seulement sur demande
       styles.forEach(r => { r.checked = r.value === d.valeurs.style; });
       modules.forEach(m => m.setAttribute('aria-pressed', String(d.valeurs.modules.includes(m.dataset.module))));
-      marquerStyle(); marquerCouleur(); $('enregistrer').disabled = false; dire('');
+      marquerStyle(); marquerCouleurs(); $('enregistrer').disabled = false; dire('');
     }
     charger().catch(e => dire(`Le projet n’a pas pu être lu (${e.message}). Rechargez la page.`, true));
   </script>
