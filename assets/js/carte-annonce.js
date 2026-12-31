@@ -1,4 +1,4 @@
-/* VITRINE (module « annonces ») — ce qui se lit d'une annonce : valeurs, prix, vignette. Le même fichier sert à la gestion (aperçus),
+/* VITRINE (module « annonces ») — ce qui se lit d'une annonce (valeurs, prix, vignette) et les filtres du catalogue. Le même fichier sert à la gestion (aperçus),
    au catalogue public et au serveur, qui l'écrit dans la page (entreprise/annonces.ts le charge avec require) : rien d'autre que
    du texte, ni DOM ni socle.
    R : réglages { location, rubriques: [{ id, nom }], details: [{ id, nom, type, unite, choix, rubriqueIds, surVignette }] }
@@ -30,6 +30,16 @@
   const caracs = (R, a) => R.details.filter(d => d.surVignette && concerne(d, a)).map(d => court(d, a)).filter(Boolean).map(t => `<span>${esc(t)}</span>`).join('');
   const photo = a => (a.photo ? `<div class="an-photo"><img src="${esc(a.photo)}" alt="" loading="lazy">` : '<div class="an-photo an-photo--vide"><img src="/assets/logo-mini.png" alt="">') + (a.reservee ? '<span class="an-etat">Réservé</span>' : '') + '</div>';
   const vignette = (R, a) => `<article class="an-carte${a.reservee ? ' an-carte--reservee' : ''}">${photo(a)}<div class="an-corps"><h3>${a.lien ? `<a href="${esc(a.lien)}">${esc(a.titre)}</a>` : esc(a.titre)}</h3><p class="an-carac">${caracs(R, a)}</p>${prixHtml(R, a)}</div></article>`;
-  const carteAnnonce = { esc, milliers, dollars, concerne, reponses, valeur, prix, prixHtml, caracs, photo, vignette };
+  // filtres : les rubriques d'abord, puis les critères alignés (repliés sur téléphone), puis le nombre d'annonces et l'ordre.
+  // rubriques : [{ v, nom, actif }] ; criteres : [{ cle, nom, v, options: [[v, texte]] }], sans options pour un oui / non (à la suite des listes)
+  const choix = (cle, options, v) => `<select class="an-choix" data-filtre="${cle}">${options.map(([k, t]) => `<option value="${esc(k)}"${k === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+  function outils({ rubriques, criteres, total, tri }) {
+    const actifs = criteres.filter(c => c.v).length, oui = v => (v ? 'true' : 'false');
+    const critere = c => (c.options ? `<label class="an-critere"><span>${esc(c.nom)}</span>${choix(c.cle, [['', 'Peu importe'], ...c.options], c.v)}</label>`
+      : `<button type="button" class="an-bascule" data-filtre="${c.cle}" data-bascule value="1" aria-pressed="${oui(c.v)}">${esc(c.nom)}</button>`);
+    return `<div class="an-outils">${rubriques.length ? `<div class="an-rubriques" role="group" aria-label="Rubriques">${rubriques.map(r => `<button type="button" class="an-rubrique" data-filtre="rubrique" value="${esc(r.v)}" aria-pressed="${oui(r.actif)}">${esc(r.nom)}</button>`).join('')}</div>` : ''}${criteres.length ? `<button type="button" class="an-plier" data-plier aria-expanded="false" aria-controls="an-criteres">Filtres${actifs ? `\u00a0(${actifs})` : ''}<svg class="fleche" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="an-criteres" id="an-criteres" role="group" aria-label="Filtres">${[...criteres.filter(c => c.options), ...criteres.filter(c => !c.options)].map(critere).join('')}</div>` : ''}
+      <div class="an-bilan"><strong id="an-compte">${total} annonce${total > 1 ? 's' : ''}</strong>${actifs || rubriques.some(r => r.v && r.actif) ? '<button type="button" class="lien" data-vider>Effacer les filtres</button>' : ''}<label class="an-tri"><span>Trier par</span>${choix('tri', [['', 'Les plus récentes'], ['prix', 'Prix croissant']], tri)}</label></div></div>`;
+  }
+  const carteAnnonce = { esc, milliers, dollars, concerne, reponses, valeur, prix, prixHtml, caracs, photo, vignette, outils };
   if (typeof module !== 'undefined') module.exports = carteAnnonce; else racine.carteAnnonce = carteAnnonce;
 })(globalThis);

@@ -10,7 +10,7 @@ export type Catalogue = ReglagesLus & { titre: string; phrase: string };
 type Filtres = Record<string, unknown>;
 
 const fleche = (d: string) => `<svg class="fleche" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
-const RETOUR = fleche('M19 12H5M11 6l-6 6 6 6');
+const RETOUR = fleche('M19 12H5M11 6l-6 6 6 6'), AGRANDIR = fleche('M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7');
 // loyers ramenés au jour pour se comparer ; sans filtre « À louer », le prix de vente d'abord ; prix sur demande en dernier
 const JOURS: Record<string, number> = { jour: 1, semaine: 7, mois: 30 };
 const montant = (a: AnnoncePublique, location: boolean) => (location || a.offre === 'location' ? a.prixLoyer && a.prixLoyer / JOURS[a.periode]! : a.prixVente) || Infinity;
@@ -33,18 +33,20 @@ export function filtrer(liste: AnnoncePublique[], f: FiltresLus): AnnoncePubliqu
   return l.sort((x, y) => { const p = m.get(x)!, q = m.get(y)!; return p === q ? 0 : p - q; });   // Infinity - Infinity vaut NaN
 }
 
-const liste = (nom: string, titre: string, tous: string, options: [string, string][], v: string) => `<select class="an-choix" data-filtre="${nom}" aria-label="${esc(titre)}"><option value="">${esc(tous)}</option>${options.map(([k, t]) => `<option value="${esc(k)}"${k === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
 function outils(R: Catalogue, annonces: AnnoncePublique[], f: FiltresLus, total: number): string {
-  const rubriques = R.rubriques.length ? `<div class="bq-filtres" role="group" aria-label="Rubriques">${[{ id: null, nom: 'Tout' }, ...R.rubriques].map(r => `<button type="button" class="bq-filtre" data-filtre="rubrique" value="${r.id ?? ''}" aria-pressed="${f.rubrique === r.id}">${esc(r.nom)}</button>`).join('')}</div>` : '';
-  const details = f.details.map(({ d, v }) => {
-    const nom = `d${d.id}`;
-    if (d.type === 'ouinon') return `<button type="button" class="bq-filtre" data-filtre="${nom}" data-bascule value="1" aria-pressed="${!!v}">${esc(d.nom)}</button>`;
+  const details = f.details.flatMap(({ d, v }) => {
+    const c = { cle: `d${d.id}`, nom: d.nom, v };
+    if (d.type === 'ouinon') return [c];
     // un nombre se choisit parmi ceux des annonces en ligne ; celui de l'adresse reste proposé même si l'annonce a disparu
     const nombres = d.type === 'nombre' ? [...new Set([...annonces.filter(a => concerne(d, a)).map(a => a.valeurs[d.id]).filter((n): n is number => typeof n === 'number' && n > 0), ...(v ? [Number(v)] : [])])].sort((x, y) => x - y) : [];
-    const options: [string, string][] = d.type === 'choix' ? d.choix.map(c => [c, c]) : nombres.map(n => [String(n), `${carteAnnonce.milliers(n)}${d.unite ? ` ${d.unite}` : ''} ou plus`]);
-    return options.length ? liste(nom, d.nom, d.nom, options, v) : '';
-  }).join('');
-  return `<div class="an-outils">${rubriques}${R.location ? liste('offre', 'Vente ou location', 'Vente ou location', [['vente', 'À vendre'], ['location', 'À louer']], f.offre) : ''}${details}${liste('tri', 'Ordre', 'Les plus récentes', [['prix', 'Prix croissant']], f.tri)}<span class="an-compte" id="an-compte">${total} annonce${total > 1 ? 's' : ''}</span></div>`;
+    const options: [string, string][] = d.type === 'choix' ? d.choix.map(x => [x, x]) : nombres.map(n => [String(n), `${carteAnnonce.milliers(n)}${d.unite ? ` ${d.unite}` : ''} ou plus`]);
+    return options.length ? [{ ...c, options }] : [];
+  });
+  return carteAnnonce.outils({
+    rubriques: R.rubriques.length ? [{ v: '', nom: 'Tout', actif: f.rubrique === null }, ...R.rubriques.map(r => ({ v: String(r.id), nom: r.nom, actif: f.rubrique === r.id }))] : [],
+    criteres: [...(R.location ? [{ cle: 'offre', nom: 'Vente ou location', v: f.offre, options: [['vente', 'À vendre'], ['location', 'À louer']] as [string, string][] }] : []), ...details],
+    total, tri: f.tri,
+  });
 }
 const uneHtml = (R: ReglagesLus, a: AnnoncePublique, titre: 'h2' | 'h3') => `<article class="an-une">${carteAnnonce.photo({ ...a, photo: a.photoGrande ?? a.photo })}<div class="an-corps"><p>À la une</p><${titre}>${esc(a.titre)}</${titre}><p class="an-carac">${caracs(R, a)}</p>${prixHtml(R, a)}<a class="btn btn--accent" href="${esc(a.lien)}" aria-label="Voir l’annonce : ${esc(a.titre)}">Voir l’annonce</a></div></article>`;
 
@@ -64,7 +66,7 @@ export function ficheHtml(R: Catalogue, a: AnnoncePublique & { texte: string; ph
   const details = ligne('Rubrique', rubrique ?? '') + ligne('Décorateur', a.decorateur ?? '') + R.details.filter(d => concerne(d, a)).map(d => ligne(d.nom, valeur(d, a))).join('');
   return `<a class="an-retour" href="/annonces.html" data-retour>${RETOUR}${esc(R.titre)}</a>
     <div class="an-fiche"><div class="an-galerie">
-      <div class="an-photo${couverture ? '' : ' an-photo--vide'}" id="an-grande">${couverture ? `<img src="${esc(couverture.url)}" alt="${esc(a.titre)}" fetchpriority="high">` : '<img src="/assets/logo-mini.png" alt="">'}${a.reservee ? '<span class="an-etat">Réservé</span>' : ''}</div>
+      <div class="an-photo${couverture ? '' : ' an-photo--vide'}" id="an-grande">${couverture ? `<button type="button" class="an-agrandir" data-agrandir aria-label="Voir la photo en grand"><img src="${esc(couverture.url)}" alt="${esc(a.titre)}" fetchpriority="high">${AGRANDIR}</button>` : '<img src="/assets/logo-mini.png" alt="">'}${a.reservee ? '<span class="an-etat">Réservé</span>' : ''}</div>
       ${a.photos.length > 1 ? `<div class="an-vues" role="group" aria-label="Photos">${a.photos.map((p, i) => `<button type="button" data-vue="${esc(p.url)}" aria-pressed="${!i}" aria-label="Photo ${i + 1} sur ${a.photos.length}"><img src="${esc(p.urlMini)}" alt=""></button>`).join('')}</div>` : ''}</div>
     <aside class="an-cote"><h1>${esc(a.titre)}</h1>${prixHtml(R, a)}${details ? `<dl class="an-dl">${details}</dl>` : ''}<div class="an-contact">${contact}<button type="button" class="btn btn--ligne" data-copier>Copier le lien</button></div></aside>
     ${a.texte ? `<div class="an-texte">${a.texte.split(/\n{2,}/).map(p => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('')}</div>` : ''}</div>

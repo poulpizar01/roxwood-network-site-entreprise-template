@@ -69,6 +69,8 @@ test('catalogue public : à la une hors filtres, pages, textes échappés', () =
   const html = catalogueHtml(C, L, {});
   assert.match(html, /class="an-une"/); assert.equal(html.match(/<article class="an-carte/g)!.length, 3); assert.match(html, /4 annonces/);
   assert.doesNotMatch(catalogueHtml(C, L, { rubrique: '1' }), /class="an-une"/);
+  assert.ok(html.indexOf('data-filtre="d12"') > html.indexOf('data-filtre="d13"'), 'un oui / non suit les listes'); assert.doesNotMatch(html, /data-vider/);
+  assert.match(catalogueHtml(C, L, { d12: '1', tri: 'prix' }), /Filtres\u00a0\(1\)[^]*data-vider/, 'le tri ne compte pas comme un filtre');
   assert.match(catalogueHtml(C, L, { d10: '400' }), /Aucune annonce ne correspond/); assert.match(catalogueHtml(C, [], {}), /pour le moment/);
   const beaucoup = Array.from({ length: 50 }, (_, i) => A(i + 1)), page = (q: Record<string, unknown>) => catalogueHtml(C, beaucoup, q);
   assert.equal(page({}).match(/<article/g)!.length, 24); assert.equal(page({ page: '3' }).match(/<article/g)!.length, 2); assert.match(page({ page: '99' }), /Page 3 sur 3/); assert.match(page({ page: '-1' }), /Page 1 sur 3/);
@@ -93,7 +95,7 @@ test('réglages : départ, enregistrement, suppression sans perdre d’annonce, 
   type R = { titre: string; phrase: string; location: boolean; rubriques: { id: number; nom: string; annonces: number }[]; details: { id: number; nom: string; type: string; unite: string; choix: string[]; rubriqueIds: number[] }[] };
   const lire = async () => await reglagesAnnonces() as unknown as R;
   const corps = (r: R) => ({ titre: r.titre, phrase: r.phrase, rubriques: r.rubriques.map(x => ({ cle: String(x.id), nom: x.nom })), details: r.details.map(d => ({ ...d, cle: String(d.id), rubriques: d.rubriqueIds.map(String) })), supprimes: { rubriques: [] as number[], details: [] as number[] } });
-  await assert.rejects(enregistrerReglages(bon), /point de départ/);
+  await assert.rejects(enregistrerReglages(bon), /type de catalogue/);
   await poserDepart('decoration');
   assert.equal((await lire()).location, false);
   await poserDepart('immobilier');

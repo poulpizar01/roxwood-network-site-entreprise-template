@@ -1,10 +1,10 @@
-/* GESTION — page Annonces, onglet Réglages (annonces-parametrer) : point de départ, puis titre, rubriques et détails du catalogue,
+/* GESTION — page Annonces, onglet Réglages (annonces-parametrer) : type de catalogue, puis titre, rubriques et détails du catalogue,
    gardés dans E jusqu'à « Enregistrer » (un seul envoi). cle : identifiant en base, ou « n1 » pour une ligne pas encore enregistrée.
    Chargé après annonces.js. Serveur : entreprise/annonces.ts. */
 let E = null, ouvert = null, neuf = 0;   // réglages à l'écran, détail en cours de modification, compteur des nouvelles lignes
 const TYPES = [['nombre', 'Un nombre'], ['choix', 'Une liste de choix'], ['ouinon', 'Oui ou non'], ['texte', 'Un texte court']];
 const NOMS = { rubriques: 'la rubrique', details: 'le détail' };
-const DEPARTS = { immobilier: 'Des biens à vendre ou à louer.', decoration: 'Des décorations à vendre.' };
+const DEPARTS = { immobilier: 'Des biens, à vendre ou à louer', decoration: 'Des décorations, à vendre' };
 
 // ---- dessin ----
 const modifie = oui => { $('modifie').hidden = !oui; };
@@ -42,9 +42,13 @@ function vignette(i) {
   return carteAnnonce.vignette({ location: E.location, details }, { titre: `${['Première', 'Deuxième', 'Troisième'][i]} annonce`, rubriqueId: E.rubriques[i % (E.rubriques.length || 1)]?.cle, ...EXEMPLES[i], valeurs: Object.fromEntries(details.map(d => [d.id, valeurExemple(d, i)])) });
 }
 function apercu() {
-  const filtre = (texte, actif = false) => `<button type="button" class="bq-filtre" aria-pressed="${actif}">${esc(texte)}</button>`, liste = texte => `<span class="liste-enveloppe"><select class="an-choix" tabindex="-1" aria-label="${esc(texte)}"><option>${esc(texte)}</option></select></span>`;
-  const html = `<div class="an-outils">${E.rubriques.length ? `<div class="bq-filtres">${filtre('Tout', true)}${E.rubriques.map(r => filtre(r.nom || 'Sans nom')).join('')}</div>` : ''}${E.location ? liste('Vente ou location') : ''}${E.details.filter(d => d.dansFiltres).map(d => (d.type === 'ouinon' ? filtre(d.nom) : liste(d.nom))).join('')}</div><div class="an-grille">${[0, 1, 2].map(vignette).join('')}</div>`;
-  gestion.apercuVitrine($('apercu'), html, { titre: 'Aperçu des filtres et des vignettes du catalogue', page: '/annonces.html', suivre: true, css: 'html{overflow:hidden}body{padding:16px;min-height:0}select{pointer-events:none}' });
+  const outils = carteAnnonce.outils({
+    rubriques: E.rubriques.length ? [{ v: '', nom: 'Tout', actif: true }, ...E.rubriques.map(r => ({ v: r.cle, nom: r.nom || 'Sans nom' }))] : [],
+    criteres: [...(E.location ? [{ cle: 'offre', nom: 'Vente ou location', options: [] }] : []), ...E.details.filter(d => d.dansFiltres).map(d => ({ cle: d.cle, nom: d.nom || 'Sans nom', options: d.type === 'ouinon' ? undefined : [] }))],
+    total: 3, tri: '',
+  }).replace(/<select[^]*?<\/select>/g, '<span class="liste-enveloppe">$&</span>');   // sur le site, posé par liste-deroulante.js
+  const html = `${outils}<div class="an-grille">${[0, 1, 2].map(vignette).join('')}</div>`;
+  gestion.apercuVitrine($('apercu'), html, { titre: 'Aperçu des filtres et des vignettes du catalogue', page: '/annonces.html', suivre: true, css: 'html{overflow:hidden}body{padding:16px;min-height:0}select,button{pointer-events:none}' });
 }
 
 // ---- réglages reçus du serveur ----
@@ -57,14 +61,15 @@ function appliquer(r) {
   if (!r.depart) { E = null; return; }
   E = { ...r, rubriques: r.rubriques.map(x => ({ ...x, cle: String(x.id) })), details: r.details.map(({ rubriqueIds, ...d }) => ({ ...d, cle: String(d.id), rubriques: rubriqueIds.map(String) })), supprimes: { rubriques: [], details: [] } };
   $('r-titre').value = r.titre; $('r-phrase').value = r.phrase;
-  $('bloc-depart').classList.toggle('cache', r.annonces > 0);
-  $('depart-actuel').textContent = `${DEPARTS[r.depart]} Se change tant qu’aucune annonce n’est créée.`;
+  $('depart-changer').classList.toggle('cache', r.annonces > 0);
+  $('depart-actuel').textContent = DEPARTS[r.depart];
+  $('depart-aide').textContent = r.annonces ? 'Le type ne se change plus : le catalogue contient déjà des annonces.' : 'Le type se change tant qu’aucune annonce n’est créée.';
   dessiner();
 }
 
-// ---- point de départ ----
+// ---- type de catalogue ----
 document.querySelectorAll('[data-depart]').forEach(b => b.addEventListener('click', async () => {
-  if (E && !await gestion.confirmer('Le titre, les rubriques et les détails actuels seront remplacés par ceux de ce point de départ.', 'Changer de point de départ ?', 'Remplacer les réglages', { danger: true })) return;
+  if (E && !await gestion.confirmer('Le titre, les rubriques et les détails actuels seront remplacés par ceux de ce type de catalogue.', 'Changer de type de catalogue ?', 'Remplacer les réglages', { danger: true })) return;
   try { appliquer(await socle.api('/api/annonces/depart', { method: 'POST', body: { depart: b.dataset.depart } })); reglagesChanges(); $('r-titre').focus(); gestion.notifier('Catalogue préparé ✓'); }
   catch (e) { gestion.notifier(e.message, 'erreur'); }
 }));

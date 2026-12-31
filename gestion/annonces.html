@@ -23,7 +23,7 @@
     <button type="button" class="btn btn-or reserve-cachee" id="nouvelle" data-exige="annonces"><svg class="ico" aria-hidden="true"><use href="#ico-plus"></use></svg> Nouvelle annonce</button></div>
   <div class="compta-sous-onglets" role="tablist" aria-label="Rubriques des annonces">
     <button type="button" class="compta-sous-onglet actif" role="tab" aria-selected="true" id="o-liste" aria-controls="p-liste" data-onglet="liste"><svg class="ico" aria-hidden="true"><use href="#ico-grid"></use></svg> Annonces</button>
-    <button type="button" class="compta-sous-onglet" role="tab" aria-selected="false" id="o-reglages" aria-controls="p-reglages" data-onglet="reglages" data-exige="annonces-parametrer"><svg class="ico" aria-hidden="true"><use href="#ico-gear"></use></svg> Réglages</button>
+    <button type="button" class="compta-sous-onglet" role="tab" aria-selected="false" id="o-reglages" aria-controls="p-reglages" data-onglet="reglages" data-exige="annonces-parametrer" style="margin-left:auto;"><svg class="ico" aria-hidden="true"><use href="#ico-gear"></use></svg> Réglages</button>
   </div>
   <div id="zone-message" role="status"></div>
 
@@ -47,6 +47,10 @@
     </div>
 
     <form class="an-reglages cache" id="reglages" novalidate>
+      <section class="an-bloc" aria-labelledby="t-depart">
+        <h2 id="t-depart">Type de catalogue</h2><p><strong id="depart-actuel"></strong></p><p class="champ-aide" id="depart-aide"></p>
+        <button type="button" class="btn btn-fantome btn-petit" id="depart-changer">Changer de type de catalogue</button>
+      </section>
       <section class="an-bloc" aria-labelledby="t-titre">
         <h2 id="t-titre">Titre de la page</h2><p class="champ-aide">Affiché dans le menu du site et en haut du catalogue.</p>
         <div class="champ-deux">
@@ -63,10 +67,6 @@
         <h2 id="t-details">Détails d’une annonce</h2><p class="champ-aide">En plus du nom, des photos, du prix et de la description, que faut-il préciser ? L’équipe remplit ces cases, le visiteur les lit sur l’annonce.</p>
         <ol class="an-lignes" id="details"></ol>
         <button type="button" class="btn btn-fantome btn-petit" data-ajouter="details">Ajouter un détail</button>
-      </section>
-      <section class="an-bloc cache" id="bloc-depart" aria-labelledby="t-depart">
-        <h2 id="t-depart">Point de départ</h2><p class="champ-aide" id="depart-actuel"></p>
-        <button type="button" class="btn btn-fantome btn-petit" id="depart-changer">Changer de point de départ</button>
       </section>
       <section aria-labelledby="t-apercu">
         <h2 id="t-apercu">Aperçu sur le site</h2><p class="champ-aide">Mis à jour pendant que vous réglez, avec des annonces d’exemple.</p>

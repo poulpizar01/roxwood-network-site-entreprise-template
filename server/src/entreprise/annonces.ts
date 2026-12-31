@@ -125,7 +125,7 @@ export async function poserDepart(depart: unknown): Promise<void> {
   if (!estDepart(depart)) throw new Refus('Choisissez l’un des deux points de départ.');
   const d = DEPARTS[depart];
   await ecrire(async tx => {
-    if (await tx.annonce.count()) throw new Refus('Des annonces existent déjà : le point de départ ne se change plus. Modifiez les rubriques et les détails.', 409);
+    if (await tx.annonce.count()) throw new Refus('Des annonces existent déjà : le type de catalogue ne se change plus. Modifiez les rubriques et les détails.', 409);
     await tx.detailAnnonce.deleteMany(); await tx.rubriqueAnnonce.deleteMany();
     const creees = await tx.rubriqueAnnonce.createManyAndReturn({ data: d.rubriques.map((nom, position) => ({ nom, position })) });
     await creerDetails(tx, d.details, new Map(creees.map(r => [r.nom, r.id])));
@@ -138,7 +138,7 @@ export async function enregistrerReglages(b: Record<string, unknown>): Promise<v
   await ecrire(async tx => {
     const page = await tx.reglage.findUnique({ where: { cle: CLE } });
     const depart = page && JSON.parse(page.valeur).depart;
-    if (!estDepart(depart)) throw new Refus('Choisissez d’abord un point de départ.', 409);
+    if (!estDepart(depart)) throw new Refus('Choisissez d’abord un type de catalogue.', 409);
     // chaque ligne en base doit être gardée ou supprimée exprès : sinon, un réglage ajouté entre-temps par quelqu'un d'autre disparaîtrait
     const enBase = { rubriques: await tx.rubriqueAnnonce.findMany({ select: { id: true } }), details: await tx.detailAnnonce.findMany({ select: { id: true } }) };
     for (const l of ['rubriques', 'details'] as const) {
@@ -172,6 +172,7 @@ export type AnnonceLue = { titre: string; rubriqueId: number | null; offre: stri
 export const carteAnnonce = createRequire(import.meta.url)(join(config.root, 'assets/js/carte-annonce.js')) as {
   esc(s: unknown): string; milliers(n: number): string; dollars(n: number): string; concerne(d: DetailLu, a: AnnonceLue): boolean; reponses(d: DetailLu, a: AnnonceLue): string[]; valeur(d: DetailLu, a: AnnonceLue): string;
   prix(R: ReglagesLus, a: AnnonceLue): { nom: string; texte: string }[]; prixHtml(R: ReglagesLus, a: AnnonceLue): string; caracs(R: ReglagesLus, a: AnnonceLue): string; photo(a: AnnonceLue): string; vignette(R: ReglagesLus, a: AnnonceLue): string;
+  outils(c: { rubriques: { v: string; nom: string; actif: boolean }[]; criteres: { cle: string; nom: string; v: string; options?: [string, string][] }[]; total: number; tri: string }): string;
 };
 export const PHOTOS_MAX = 12, PHOTO_MAX_MO = 3;
 const ANNONCES_MAX = 500, TITRE_ANNONCE_MAX = 90, TEXTE_MAX = 3000, VALEUR_MAX = 80, NOMBRE_MAX = 2_000_000_000;
@@ -258,7 +259,7 @@ export async function definirReservee(id: number, reservee: unknown): Promise<vo
 }
 function reglagesPresents() {
   const page = pageAnnonces();
-  if (!page) throw new Refus('Le catalogue n’est pas encore réglé : choisissez d’abord un point de départ dans Réglages.', 409);
+  if (!page) throw new Refus('Le catalogue n’est pas encore réglé : choisissez d’abord un type de catalogue dans Réglages.', 409);
   return DEPARTS[page.depart];
 }
 

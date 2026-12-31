@@ -336,3 +336,4 @@ html.en-jeu .hero:not(.hero--sans-photo) .vitre:not(.actif)::before{mix-blend-mo
 .an-carte h3,.an-une :is(h2,h3),.an-cote h1,.an-autres>h2{font-weight:470}
 .an-galerie .an-photo,.an-une,.an-vide{border-radius:var(--rayon-fen)}.an-vues button{border-radius:12px}
 .an-carte .an-etat,.an-galerie .an-etat,.an-une .an-etat{left:12px;bottom:12px;border-radius:99px}
+.an-rubrique{font-weight:450}.an-criteres{border-radius:var(--rayon-fen)}

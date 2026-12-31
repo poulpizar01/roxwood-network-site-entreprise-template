@@ -8,10 +8,10 @@ if (burger && menu) {
   addEventListener('keydown', e => { if (e.key === 'Escape' && menu.classList.contains('is-open')) { e.preventDefault(); basculer(false); burger.focus(); } });   // le focus revient au bouton, pas sur la page
 }
 
-// repère du menu : le lien de la section lue est marqué, Avis compris (son lien mène à la page des avis) ; aucun si la section n'en a pas.
+// repère du menu : le lien de la section lue est marqué, Avis et annonces compris (leur lien mène à une autre page) ; aucun si la section n'en a pas.
 // « defile » : la page a quitté le haut (en-tête posé sur une photo : style Nuit)
 const liens = menu ? [...menu.querySelectorAll('a:not(.btn)')] : [];
-const sections = [...document.querySelectorAll('main > section')].filter(s => s.offsetHeight).map(s => ({ s, a: liens.find(a => a.getAttribute('href') === `/#${s.id}` || (s.id === 'avis' && a.pathname === '/avis.html')) }));
+const sections = [...document.querySelectorAll('main > section')].filter(s => s.offsetHeight).map(s => ({ s, a: liens.find(a => a.getAttribute('href') === `/#${s.id}` || (['avis', 'annonces'].includes(s.id) && a.pathname === `/${s.id}.html`)) }));
 let prevu = false;
 const situer = () => {
   prevu = false;
