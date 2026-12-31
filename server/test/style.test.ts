@@ -41,12 +41,17 @@ test('palette : couleurs facultatives vides ou fausses, la principale sert parto
   assert.equal(palette('enseigne', '#2563eb').danger_fond, '#b92525');
 });
 
-test('palette : les neutres de style.ts sont ceux des feuilles', () => {
-  const feuille = (s: string) => readFileSync(join(config.root, `assets/css/style-${s}.css`), 'utf8');
-  assert.match(feuille('comptoir'), /--bg3:#f3f4f6/); assert.match(feuille('nuit'), /--bg2:#191d26/);
-  for (const [s, base, page, fort] of [['comptoir', '255,255,255', '.88', '.72'], ['nuit', '10,12,17', '.88', '.76']] as const) {
-    assert.ok(feuille(s).includes(`--fond-page:rgba(${base},${page})`), s);
-    assert.ok(feuille(s).includes(`--fond-teinte:rgba(${base},${fort})`), s);
+test('palette : cartes, textes et sections sombres suivent la teinte du fond, et restent lisibles', () => {
+  const chaud = (hex: string) => parseInt(hex.slice(1, 3), 16) - parseInt(hex.slice(5, 7), 16);   // rouge moins bleu
+  for (const style of Object.keys(STYLES)) for (const teinte of ['#c79927', '#633c03', '#2563eb', '#00ff00', '#000000', '#ffffff', '#808080']) {
+    const p = palette(style, '#2563eb', '', teinte);
+    for (const f of ['fond_page', 'fond_marque', 'surface', 'creux']) { assert.match(p[f]!, /^#[0-9a-f]{6}$/); assert.ok(contraste(p.encre!, p[f]!) >= 7, `${style} ${teinte} : ${f}`); }
+    assert.ok(contraste(style === 'nuit' ? p.encre! : p.surface!, p.bloc!) >= 7, `${style} ${teinte} : bloc`);
+    for (const f of ['fond_page', 'surface']) assert.ok(contraste(p.contour_champ!, p[f]!) >= 3, `${style} ${teinte} : champ`);
+    for (const c of ['fond_page', 'fond_marque', 'surface', 'creux', 'encre', 'bloc', 'trait']) {
+      if (teinte === '#c79927' || teinte === '#633c03') assert.ok(chaud(p[c]!) > 0, `${style} : ${c} doit être chaud`);
+      if (teinte === '#808080') assert.equal(chaud(p[c]!), 0, `${style} : ${c} doit rester gris`);
+    }
   }
 });
 

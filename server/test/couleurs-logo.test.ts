@@ -13,6 +13,13 @@ test('logo à deux couleurs : reprises telles quelles, blanc, gris et transparen
 test('logo d’une couleur : liseré et nuance voisine ne font pas une secondaire', () => {
   assert.deepEqual(couleursLogo(image(['#2563eb', 500], ['#2f6af0', 60], ['#dc2626', 8])), { couleurs: ['#2563eb'], principale: '#2563eb', secondaire: '' });
 });
+test('logo doré en relief : l’or franc en principale, pas l’ombre qui couvre le plus de place', () => {
+  const r = couleursLogo(image(['#633c03', 400], ['#87590a', 220], ['#f7d867', 170], ['#c79927', 120], ['#a77816', 100]));
+  assert.equal(r.principale, '#c79927'); assert.equal(r.secondaire, '#633c03');
+});
+test('logo bleu nuit et orange : le bleu nuit, seul de sa teinte, n’est pas éclairci', () => {
+  assert.deepEqual(couleursLogo(image(['#0b1f3a', 900], ['#f97316', 100])).couleurs, ['#0b1f3a', '#f97316']);
+});
 test('logo noir, blanc ou gris, ou vide : rien à reprendre', () => {
   for (const p of [image(['#000000', 50], ['#ffffff', 50], ['#7c7f86', 50]), new Uint8Array()]) assert.deepEqual(couleursLogo(p), { couleurs: [], principale: '', secondaire: '' });
 });

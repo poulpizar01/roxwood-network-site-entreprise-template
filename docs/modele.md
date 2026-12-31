@@ -104,6 +104,11 @@ Avec une couleur claire, le texte posé sur elle passe du blanc au noir, gestion
 
 Sur une ancienne vitrine, la photo d’accueil (Paramètres, onglet Images) n’a aucun effet. Les primes arrivent avec un nouveau balisage, sans style : habiller `.primes__tete`, `.primes__palier` (`b`, `span`, `small`, `em`) et `.primes__note`. Une page ajoutée par le site ne change pas.
 
+**Note du 2026-12-31 (couleurs de la vitrine).** Les cartes, textes, traits et sections sombres des trois styles prennent la teinte du fond au lieu de gris fixes. Un site qui a personnalisé `theme.css` garde les anciens gris tant qu’il n’ajoute pas dans `:root` :
+```css
+--surface:{{surface}};--creux:{{creux}};--encre:{{encre}};--trait:{{trait}};--contour-champ:{{contour_champ}};--bloc:{{bloc}};--bloc-rvb:{{bloc_rvb}};
+```
+
 ## Documentation
 | Sujet | Où |
 |---|---|

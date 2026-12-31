@@ -42,14 +42,27 @@ function lisibleSur(couleur: string, fonds: string[], mini: number, vers: string
   return vers;
 }
 
-// Les neutres de chaque style (mêmes valeurs qu'en tête de sa feuille) : voile posé sur la teinte du fond, texte secondaire, états.
-// voiles : part du voile sur le fond de page, puis sur le fond le plus coloré ; surfaces : cartes et champs, jamais teintés
-type Neutres = { voile: string; voiles: [number, number]; surfaces: string[]; extreme: string; discret: string; erreur: string; danger: string; attente: string; ok: string; non: string };
-const CLAIR = { voile: '#ffffff', surfaces: ['#ffffff', '#f3f4f6'], extreme: '#000000', erreur: '#b92525', danger: '#b92525', attente: '#e08a00', ok: '#1f9d57', non: '#d6453b' };
-const NEUTRES: Record<string, Neutres> = {
-  enseigne: { ...CLAIR, voiles: [0.93, 0.86], discret: '#5f646e' },
-  comptoir: { ...CLAIR, voiles: [0.88, 0.72], discret: '#545a65' },
-  nuit: { voile: '#0a0c11', voiles: [0.88, 0.76], surfaces: ['#191d26'], extreme: '#ffffff', discret: '#c0c6d0', erreur: '#ff9c92', danger: '#c4362c', attente: '#f0a02c', ok: '#3dbd78', non: '#f0665b' },
+// teinte de `couleur` à la clarté `l` et à la vivacité `c` au plus (OKLCH) : une couleur grise reste grise, une vive ne devient pas criarde.
+// Mêler la couleur à du blanc donnerait un gris sale dès qu'elle est foncée.
+export function nuance(couleur: string, l: number, c: number): string {
+  const [, a, b] = oklab(composantes(couleur)), vive = Math.hypot(a, b), dose = vive < 0.01 ? 0 : Math.min(c, vive * 0.6) / vive;
+  for (let k = dose; ; k -= dose / 20) {   // hors de ce qu'un écran affiche : on retire de la vivacité, jamais de la clarté
+    const [x, y] = k > 0 ? [a * k, b * k] : [0, 0];
+    const L = (l + 0.3963377774 * x + 0.2158037573 * y) ** 3, M = (l - 0.1055613458 * x - 0.0638541728 * y) ** 3, S = (l - 0.0894841775 * x - 1.291485548 * y) ** 3;
+    const rvb = [4.0767416621 * L - 3.3077115913 * M + 0.2309699292 * S, -1.2684380046 * L + 2.6097574011 * M - 0.3413193965 * S, -0.0041960863 * L - 0.7034186147 * M + 1.707614701 * S];
+    if (k <= 0 || rvb.every(v => v >= -0.0005 && v <= 1.0005)) return '#' + rvb.map(v => { const s = Math.min(1, Math.max(0, v)); return Math.round((s <= 0.0031308 ? s * 12.92 : 1.055 * s ** (1 / 2.4) - 0.055) * 255).toString(16).padStart(2, '0'); }).join('');
+  }
+}
+
+// Ce que chaque style tire de la teinte du fond : [clarté, vivacité au plus]. page et marque : fonds de page ; surface : cartes et champs ;
+// creux : cases posées sur une carte ; bloc : grande section sombre. Puis les états, ajustés plus bas pour se lire dessus.
+type Ton = [number, number];
+type Tons = { page: Ton; marque: Ton; surface: Ton; creux: Ton; encre: Ton; discret: Ton; trait: Ton; champ: Ton; bloc: Ton; extreme: string; erreur: string; danger: string; attente: string; ok: string; non: string };
+const CLAIR = { surface: [0.988, 0.012], creux: [0.955, 0.03], encre: [0.23, 0.045], discret: [0.46, 0.045], trait: [0.86, 0.04], champ: [0.58, 0.05], bloc: [0.28, 0.07], extreme: '#000000', erreur: '#b92525', danger: '#b92525', attente: '#e08a00', ok: '#1f9d57', non: '#d6453b' } satisfies Partial<Tons>;
+const TONS: Record<string, Tons> = {
+  enseigne: { ...CLAIR, page: [0.965, 0.03], marque: [0.92, 0.055] },
+  comptoir: { ...CLAIR, page: [0.925, 0.055], marque: [0.875, 0.08] },
+  nuit: { page: [0.18, 0.035], marque: [0.225, 0.055], surface: [0.25, 0.04], creux: [0.3, 0.045], encre: [0.97, 0.012], discret: [0.83, 0.03], trait: [0.42, 0.045], champ: [0.6, 0.045], bloc: [0.13, 0.03], extreme: '#ffffff', erreur: '#ff9c92', danger: '#c4362c', attente: '#f0a02c', ok: '#3dbd78', non: '#f0665b' },
 };
 const HEX = /^#[0-9a-f]{6}$/i;
 
@@ -59,20 +72,22 @@ const FONDS_GESTION = ['#ffffff', '#f7f6f3', '#eeece7'], TEINTE_MAX = 0.25;
 // Toutes les couleurs déduites des trois choisies (principale, et facultatives : secondaire, teinte du fond), lues par theme.css.
 // Pure : l'écran de paramétrage s'en sert aussi pour son aperçu.
 export function palette(style: string, couleur: string, secondaire = '', fond = ''): Record<string, string> {
-  const n = NEUTRES[style]!, sur = texteSur(couleur), seconde = secondaire || couleur, teinte = fond || couleur;
+  const n = TONS[style]!, sur = texteSur(couleur), seconde = secondaire || couleur, teinte = fond || couleur;
   // Enseigne reste blanc tant qu'aucune teinte n'est choisie ; les deux autres styles teintent leur fond avec la principale
-  const blanc = style === 'enseigne' && !fond, page = blanc ? '#ffffff' : voiler(teinte, n.voile, n.voiles[0]), marque = blanc ? '#f1f2f4' : voiler(teinte, n.voile, n.voiles[1]);
-  const fonds = [page, ...n.surfaces], erreur = lisibleSur(n.erreur, fonds, 4.5, n.extreme);
+  const blanc = style === 'enseigne' && !fond, ton = (t: Ton) => nuance(teinte, ...t);
+  const page = blanc ? '#ffffff' : ton(n.page), marque = blanc ? ton(n.creux) : ton(n.marque), surface = ton(n.surface), creux = ton(n.creux);
+  const fonds = [page, surface, creux], discret = lisibleSur(ton(n.discret), [...fonds, marque], 4.5, n.extreme), erreur = lisibleSur(n.erreur, fonds, 4.5, n.extreme);
   // sur un aplat de la principale, le bouton prend la secondaire si elle s'en détache, sinon le blanc ou l'encre du texte
   const detache = !!secondaire && distance(secondaire, couleur) >= 0.25;
   const confondu = distance(seconde, n.danger) < 0.15;   // boutons rouges : « Annuler » se distingue alors par son contour
   return {
     accent_lisible: lisibleSur(nuances(couleur).couleur_sombre, [...FONDS_GESTION, voiler(FONDS_GESTION[2]!, couleur, TEINTE_MAX)], 4.5, '#000000'),
     sur_accent: sur, inverse_accent: sur === '#ffffff' ? couleur : '#ffffff',
-    seconde, sur_seconde: texteSur(seconde), trait_seconde: contraste(seconde, page) < 1.6 ? n.discret : 'transparent',
+    seconde, sur_seconde: texteSur(seconde), trait_seconde: contraste(seconde, page) < 1.6 ? discret : 'transparent',
     bouton_accent: detache ? secondaire : sur, texte_bouton_accent: detache ? texteSur(secondaire) : sur === '#ffffff' ? couleur : '#ffffff',
     souche: secondaire || '#ffffff', texte_souche: secondaire ? texteSur(secondaire) : '#14161a',
-    teinte, fond_page: page, fond_marque: marque, accent_texte: lisibleSur(nuances(couleur).couleur_sombre, [...fonds, marque], 4.5, n.extreme), texte_discret: lisibleSur(n.discret, [...fonds, marque], 4.5, n.extreme),
+    teinte, fond_page: page, fond_marque: marque, accent_texte: lisibleSur(nuances(couleur).couleur_sombre, [...fonds, marque], 4.5, n.extreme), texte_discret: discret,
+    surface, creux, encre: ton(n.encre), trait: ton(n.trait), contour_champ: lisibleSur(ton(n.champ), fonds, 3, n.extreme), bloc: ton(n.bloc), bloc_rvb: composantes(ton(n.bloc)).join(','),
     etat_erreur: erreur, danger_fond: confondu ? 'transparent' : n.danger, danger_texte: confondu ? erreur : '#ffffff', danger_trait: confondu ? erreur : 'transparent',
     point_attente: lisibleSur(n.attente, fonds, 3, n.extreme), point_ok: lisibleSur(n.ok, fonds, 3, n.extreme), point_non: lisibleSur(n.non, fonds, 3, n.extreme),
   };

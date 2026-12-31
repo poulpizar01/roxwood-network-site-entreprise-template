@@ -41,6 +41,8 @@
   --bouton-accent:{{bouton_accent}};--bouton-accent-texte:{{texte_bouton_accent}};
   --billet-souche:{{souche}};--billet-souche-texte:{{texte_souche}};
   --teinte:{{teinte}};--fond-calcule:{{fond_page}};--fond-calcule-marque:{{fond_marque}};--texte-discret:{{texte_discret}};--accent-texte:{{accent_texte}};
+  /* cartes et champs, cases posées dessus, texte, traits, contour d'un champ, grande section sombre : la teinte du fond, à chaque clarté */
+  --surface:{{surface}};--creux:{{creux}};--encre:{{encre}};--trait:{{trait}};--contour-champ:{{contour_champ}};--bloc:{{bloc}};--bloc-rvb:{{bloc_rvb}};
   /* états de la vitrine : même sens partout, nuance ajustée pour se lire sur le fond */
   --etat-erreur:{{etat_erreur}};--danger-fond:{{danger_fond}};--danger-texte:{{danger_texte}};--danger-trait:{{danger_trait}};
   --etat-attente:{{point_attente}};--etat-ok:{{point_ok}};--etat-non:{{point_non}};
