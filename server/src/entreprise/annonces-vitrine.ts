@@ -61,7 +61,7 @@ export function catalogueHtml(R: Catalogue, annonces: AnnoncePublique[], q: Filt
     + (pages > 1 ? `<nav class="pagination" aria-label="Pages du catalogue">${page > 1 ? `<a class="btn btn--ligne" href="${vers(page - 1)}">Page précédente</a>` : ''}<span class="pagination__page">Page ${page} sur ${pages}</span>${page < pages ? `<a class="btn btn--ligne" href="${vers(page + 1)}">Page suivante</a>` : ''}</nav>` : '');
 }
 
-// contact : bouton ou texte de la colonne, d'après les modules (routes/accueil-public.ts)
+// contact : bouton ou texte de la colonne, d'après les modules (routes/accueil-public.ts) ; rien si l'annonce est réservée
 export function ficheHtml(R: Catalogue, a: AnnoncePublique & { texte: string; photos: { url: string; urlMini: string }[]; decorateur: string | null }, autres: AnnoncePublique[], contact: string): string {
   const [couverture] = a.photos, rubrique = R.rubriques.find(r => r.id === a.rubriqueId)?.nom, ligne = (nom: string, v: string) => (v ? `<div><dt>${esc(nom)}</dt><dd>${esc(v)}</dd></div>` : '');
   const details = ligne('Rubrique', rubrique ?? '') + ligne('Décorateur', a.decorateur ?? '') + R.details.filter(d => concerne(d, a)).map(d => ligne(d.nom, valeur(d, a))).join('');
@@ -69,7 +69,7 @@ export function ficheHtml(R: Catalogue, a: AnnoncePublique & { texte: string; ph
     <div class="an-fiche"><div class="an-galerie">
       <div class="an-photo${couverture ? '' : ' an-photo--vide'}" id="an-grande">${couverture ? `<button type="button" class="an-agrandir" data-agrandir aria-label="Voir la photo en grand"><img src="${esc(couverture.url)}" alt="${esc(a.titre)}" fetchpriority="high">${AGRANDIR}</button>` : '<img src="/assets/logo-mini.png" alt="">'}${a.reservee ? '<span class="an-etat">Réservé</span>' : ''}</div>
       ${a.photos.length > 1 ? `<div class="an-vues" role="group" aria-label="Photos">${a.photos.map((p, i) => `<button type="button" data-vue="${esc(p.url)}" aria-pressed="${!i}" aria-label="Photo ${i + 1} sur ${a.photos.length}"><img src="${esc(p.urlMini)}" alt=""></button>`).join('')}</div>` : ''}</div>
-    <aside class="an-cote"><h1>${esc(a.titre)}</h1>${prixHtml(R, a)}${details ? `<dl class="an-dl">${details}</dl>` : ''}<div class="an-contact">${contact}<button type="button" class="btn btn--ligne" data-copier>Copier le lien</button></div></aside>
+    <aside class="an-cote"><h1>${esc(a.titre)}</h1>${prixHtml(R, a)}${details ? `<dl class="an-dl">${details}</dl>` : ''}<div class="an-contact">${a.reservee ? '' : contact}<button type="button" class="btn btn--ligne" data-copier>Copier le lien</button></div></aside>
     ${a.texte ? `<div class="an-texte">${a.texte.split(/\n{2,}/).map(p => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('')}</div>` : ''}</div>
     ${autres.length ? `<section class="an-autres"><h2>À voir aussi</h2><div class="an-grille an-grille--trois">${autres.map(x => vignette(R, x)).join('')}</div></section>` : ''}`;
 }

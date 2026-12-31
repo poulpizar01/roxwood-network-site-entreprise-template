@@ -114,7 +114,8 @@
     (form.hidden ? lien : nom).focus();
   }
   ouvrants.forEach(b => b.addEventListener('click', e => { if (b.tagName === 'A') e.preventDefault(); ouvrir(b, b.dataset.ouvrirDemande, b.dataset.prestation); }));   // lien du menu : la fenêtre s'ouvre sans quitter la page
-  if (retour) ouvrir(document.querySelector(`[data-ouvrir-demande="${typeRetour}"]`) || ouvrants[0], typeRetour, serviceRetour);
+  const bouton = retour && document.querySelector(`[data-ouvrir-demande="${typeRetour}"]`);
+  if (retour && (bouton || typeRetour !== 'annonce')) ouvrir(bouton || ouvrants[0], typeRetour, serviceRetour);   // annonce réservée entre-temps : plus de bouton, rien à rouvrir
   dialogue.addEventListener('click', e => { if (e.target === dialogue) dialogue.close(); });   // clic sur le fond
   dialogue.addEventListener('close', () => declencheur?.focus());
   dialogue.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); dialogue.close(); } });   // preventDefault : sinon le SDK du jeu ferme aussi la tablette (guide FBFA, B5)

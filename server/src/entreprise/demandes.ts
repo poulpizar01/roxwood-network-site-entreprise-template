@@ -71,6 +71,7 @@ export async function creerDemande(b: Record<string, unknown>, identite: Identit
   // titre relu en base et gardé : la demande se lit encore quand l'annonce est supprimée
   const annonce = champs.type === 'annonce' ? await annonceEnLigne(Number(b.annonceId)) : null;
   if (champs.type === 'annonce' && !annonce) throw new Refus('Cette annonce n’est plus en ligne.', 409);
+  if (annonce?.reservee) throw new Refus('Cette annonce est réservée : elle n’accepte plus de demande.', 409);   // réservée pendant la saisie
   // plusieurs demandes ouvertes permises (plusieurs annonces l'intéressent, elles partagent son salon), mais une seule envoyée par
   // heure et par personne ; compte et création sous un verrou : des envois simultanés ne passent pas tous
   const demande = await prisma.$transaction(async tx => {

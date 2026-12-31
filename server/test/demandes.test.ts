@@ -100,6 +100,8 @@ test('demande partie d’une annonce : titre gardé, prix repris pour le devis, 
     await definirReservee(a.id, true);
     await assert.rejects(definirReservee(a.id, 'oui'), /Disponible/);
     assert.equal((await listerDemandes()).find(d => d.id === id)!.annonce!.reservee, true);
+    await heurePassee();
+    await assert.rejects(creerDemande(b, identite), /réservée/);
     await changerStatutDemande(id, 'en_cours', 1);
     const c = await convertirEnContrat(id, { montant: 900, periodicite: 'mensuel', dateDebut: '2026-01-05' }, 1);
     assert.equal(c.notes, 'Annonce : zz-test Villa');

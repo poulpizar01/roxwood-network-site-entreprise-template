@@ -82,6 +82,7 @@ test('catalogue public : à la une hors filtres, pages, textes échappés', () =
 test('page d’une annonce : détails, décorateur, paragraphes, annonces proches', () => {
   const html = ficheHtml(C, { ...L[0]!, texte: 'Un\n<b>\n\nDeux', photos: [{ url: '/a', urlMini: '/am' }, { url: '/b', urlMini: '/bm' }], decorateur: 'Zoé' }, aVoirAussi(L, L[0]!), 'CONTACT');
   assert.match(html, /<p>Un<br>&#60;b&#62;<\/p><p>Deux<\/p>/); assert.match(html, /Photo 2 sur 2/); assert.match(html, /<dt>Décorateur<\/dt><dd>Zoé/); assert.match(html, /<dt>Meublé<\/dt><dd>Oui/); assert.match(html, /CONTACT/);
+  assert.doesNotMatch(ficheHtml(C, { ...L[0]!, reservee: true, texte: '', photos: [], decorateur: null }, [], 'CONTACT'), /CONTACT/, 'réservée : plus de contact');
   assert.deepEqual(aVoirAussi(L, L[2]!).map(a => a.id), [1, 2, 4]); assert.deepEqual(aVoirAussi(L, L[0]!).map(a => a.id), [2, 4, 3]);
   assert.match(annonceAbsenteHtml(C), /Nos &#60;biens&#62;/);
 });
