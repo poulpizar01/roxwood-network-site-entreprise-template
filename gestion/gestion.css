@@ -2371,6 +2371,7 @@ button.ligne-liste:focus-visible { background: rgba({{accent_rvb}}, 0.07); outli
 .tiroir-facture .tiroir-pied-fin:only-child { flex: 1 1 100%; }
 .tiroir-facture .tiroir-pied-fin:only-child > .btn:only-child { flex: 1 1 100%; justify-content: center; min-height: 52px; font-size: var(--fs-5); }
 .tiroir-section { padding: 18px 0 0; margin-top: 18px; border-top: 1px solid var(--border); }
+.tiroir-corps > .tiroir-section:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
 .tiroir-section h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: var(--fs-4); }
 .tiroir-compte { min-width: 24px; padding: 1px 8px; border-radius: 999px; background: var(--bg3); color: var(--text-muted); font-size: var(--fs-2); font-weight: 500; text-align: center; font-variant-numeric: tabular-nums; }
 .tiroir-section .champ-aide { margin: 10px 0 0; }
@@ -2830,6 +2831,7 @@ body.sans-devis [data-exige="devis"] { display: none !important; }
 body.sans-devis-voir [data-exige="devis-voir"] { display: none !important; }
 body.sans-catalogue [data-exige="catalogue"] { display: none !important; }
 body.sans-contrats [data-exige="contrats"] { display: none !important; }
+body.sans-demandes-gerer [data-exige="demandes-gerer"] { display: none !important; }
 body.sans-commandes [data-exige="commandes"] { display: none !important; }
 body.sans-commandes-parametrer [data-exige="commandes-parametrer"] { display: none !important; }
 body.sans-compta [data-exige="compta"] { display: none !important; }
@@ -2988,7 +2990,13 @@ ol.vitrine-grille { margin: 0; padding: 0; list-style: none; }
 .avis-fiche-auteur span { display: block; font-weight: 400; color: var(--text-faint); }
 .avis-fiche-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
 
-/* ---- Demandes (demandes.html) : colonnes de la liste (demandeur, type, service, suivi par, statut, reçue le) ---- */
+/* ---- Demandes (demandes.html) : colonnes de la liste (demandeur, type, objet, suivi par, statut, reçue le) ---- */
+.annonce-citee { display: flex; gap: 16px; align-items: center; }
+.annonce-citee img { flex: none; width: 128px; aspect-ratio: 3 / 2; object-fit: cover; border-radius: var(--radius-sm); }
+.annonce-citee div { min-width: 0; overflow-wrap: anywhere; }
+.annonce-citee strong, .annonce-citee span { display: block; }
+.annonce-citee span { color: var(--ink2); font-variant-numeric: tabular-nums; }
+.annonce-citee-pied { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; }
 .liste-demandes { --cols: minmax(0, 1.6fr) minmax(70px, 0.5fr) minmax(0, 1fr) minmax(0, 0.9fr) minmax(90px, 0.6fr) minmax(70px, 0.5fr) 20px; }
 
 /* ---- Recrutement (onglet Candidatures de rh.html) : cartes des colonnes, vote de l'équipe, pièce d'identité ---- */

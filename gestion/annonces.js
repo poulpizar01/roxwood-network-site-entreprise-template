@@ -207,5 +207,7 @@ gestion.coque('annonces').then(async moi => {
     if (regle && location.hash === '#reglages') onglet('reglages');
     await charger();
     if (regle) appliquer(R);   // annonces-reglages.js
+    const citee = ANNONCES.find(a => a.id === Number(new URLSearchParams(location.search).get('annonce')));   // « Ouvrir l'annonce » d'une demande
+    if (citee) ouvrirAnnonce(citee);
   } catch (e) { $('attente').classList.add('cache'); $('liste').replaceChildren(); gestion.message('zone-message', e.message); }
 });

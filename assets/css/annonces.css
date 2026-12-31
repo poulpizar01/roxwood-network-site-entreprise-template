@@ -54,6 +54,9 @@
 .an-cote h1{font-size:clamp(30px,2.9vw,44px);line-height:1.05;letter-spacing:-.035em;overflow-wrap:anywhere}
 .an-cote .an-prix{margin:0;padding:0;border:0;gap:6px}.an-cote .an-prix dd{font-size:27px}
 .an-contact{display:grid;gap:10px}.an-contact .btn{width:100%}.an-contact p{color:var(--ink2);font-size:15px}
+.an-ferme{padding:14px 16px;border-radius:var(--rayon-champ);background:var(--bg3)}.an-contact .an-ferme{color:var(--ink)}.an-ferme strong,.contact__ferme strong{display:block}
+.an-citee{display:flex;gap:14px;align-items:center;width:100%;padding:10px;border-radius:var(--rayon-champ);background:var(--bg3)}
+.an-citee[hidden]{display:none}.an-citee img{flex:none;width:104px;aspect-ratio:3/2;object-fit:cover}.an-citee div{min-width:0;overflow-wrap:anywhere}.an-citee span{display:block;color:var(--ink2)}
 .an-dl{margin:0;border-bottom:1px solid var(--line)}
 .an-dl div{display:flex;justify-content:space-between;gap:16px;padding:11px 0;border-top:1px solid var(--line)}
 .an-dl dt{color:var(--ink2)}.an-dl dd{margin:0;font-weight:600;text-align:right;overflow-wrap:anywhere}

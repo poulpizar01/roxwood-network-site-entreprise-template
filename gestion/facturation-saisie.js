@@ -227,7 +227,8 @@ function ouvrirSaisie(f, creation) {
   ndSupplement("reduction", Number(nd("facture-reduction").value) > 0);
   nd("nd-article").value = "";
   dessinerClient();
-  ndRemplirLignes(source?.details?.articles);
+  // demande partie d'une annonce : son nom et son prix, en ligne libre
+  ndRemplirLignes(source?.details?.articles ?? (demande?.article && [{ name: demande.article.nom, unitPrice: demande.article.prix ?? 0, quantity: 1 }]));
   ndValidite();
 }
 const accordDirect = () => !!(ND_CLIENT?.ref || ND_CLIENT?.discordId || CREATION.demande);

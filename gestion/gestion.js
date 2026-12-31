@@ -138,7 +138,7 @@ const memoCoque = {
 
 // Permissions « agir » dont les commandes se masquent pour qui n'a que la lecture (data-exige, voir dessiner())
 // et les lectures qui ouvrent un onglet d'une page partagée (Facturation : factures-voir, devis-voir)
-const DROITS_ECRITURE = ['factures', 'factures-voir', 'devis', 'devis-voir', 'catalogue', 'facturation-parametrer', 'contrats', 'contrats-parametrer', 'compta', 'paie', 'commandes', 'commandes-parametrer', 'ventes', 'quota-parametrer', 'stock', 'annonces', 'annonces-supprimer', 'annonces-parametrer'];
+const DROITS_ECRITURE = ['factures', 'factures-voir', 'devis', 'devis-voir', 'catalogue', 'facturation-parametrer', 'contrats', 'contrats-parametrer', 'compta', 'paie', 'commandes', 'commandes-parametrer', 'demandes-gerer', 'ventes', 'quota-parametrer', 'stock', 'annonces', 'annonces-supprimer', 'annonces-parametrer'];
 
 // « En service » : un indicateur (bas du menu sur écran large, barre du haut sur téléphone) qui ouvre la liste dans un
 // panneau. Pas dans le menu lui-même : une liste qui bouge seule n'a rien à faire dans la navigation (et l'Accueil a
@@ -979,15 +979,17 @@ window.gestion = {
 
   // Confirmation dans la page (aucune boîte de dialogue du navigateur : l'ordinateur en jeu ne les affiche pas).
   // libelle : le bouton dit l'action (« Supprimer le grade »), jamais « Confirmer » ; danger = false pour une action
-  // qui ne détruit rien (bouton plein). Le focus reste dans la fenêtre, Échap annule, puis le focus revient où il était.
-  confirmer(texte, titre = 'Confirmer', libelle = 'Confirmer', { danger = true } = {}) {
+  // qui ne détruit rien (bouton plein) ; champ { libelle, exemple, max } : une saisie facultative, son texte est alors la réponse
+  // (« Annuler » répond false). Le focus reste dans la fenêtre, Échap annule, puis le focus revient où il était.
+  confirmer(texte, titre = 'Confirmer', libelle = 'Confirmer', { danger = true, champ } = {}) {
     return new Promise(resolve => {
       const avant = document.activeElement;
       const fond = document.createElement('div');
       fond.className = 'modale-fond modale-compacte';
       fond.innerHTML = `<div class="modale modale-compacte" style="max-width:420px;" role="alertdialog" aria-modal="true" aria-labelledby="confirmer-titre" aria-describedby="confirmer-texte">
         <div class="modale-entete"><h2 class="modale-titre" id="confirmer-titre"></h2></div>
-        <p style="margin-bottom:26px;" id="confirmer-texte"></p>
+        <p style="margin-bottom:${champ ? 14 : 26}px;" id="confirmer-texte"></p>
+        ${champ ? `<div class="champ"><label for="confirmer-saisie">${socle.esc(champ.libelle)} <small>facultatif</small></label><input id="confirmer-saisie" autocomplete="off" maxlength="${champ.max}" placeholder="${socle.esc(champ.exemple)}"></div>` : ''}
         <div class="confirmer-boutons">
           <button type="button" class="btn btn-danger" data-non>Annuler</button>
           <button type="button" class="btn ${danger ? 'btn-danger' : 'btn-or'}" data-oui></button>
@@ -995,11 +997,12 @@ window.gestion = {
       fond.querySelector('h2').textContent = titre;
       fond.querySelector('p').textContent = texte;
       fond.querySelector('[data-oui]').textContent = libelle;
-      const boutons = [...fond.querySelectorAll('button')];
-      const fin = ok => { document.removeEventListener('keydown', clavier, true); fond.remove(); avant?.focus?.(); resolve(ok); };
+      const saisie = fond.querySelector('input'), boutons = [...fond.querySelectorAll('input, button')];
+      const fin = ok => { document.removeEventListener('keydown', clavier, true); fond.remove(); avant?.focus?.(); resolve(ok && saisie ? saisie.value.trim() : ok); };
       const clavier = e => {
         if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fin(false); }
-        else if (e.key === 'Tab') {   // le focus boucle entre les deux boutons : la page derrière reste hors d'atteinte
+        else if (e.key === 'Enter' && e.target === saisie) { e.preventDefault(); fin(true); }
+        else if (e.key === 'Tab') {   // le focus boucle dans la fenêtre : la page derrière reste hors d'atteinte
           e.preventDefault();
           const i = boutons.indexOf(document.activeElement);
           boutons[(i + (e.shiftKey ? -1 : 1) + boutons.length) % boutons.length].focus();

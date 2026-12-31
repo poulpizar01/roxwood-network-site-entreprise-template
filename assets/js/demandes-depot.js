@@ -1,4 +1,5 @@
-/* VITRINE (module « demandes ») — fenêtre d'envoi d'une demande, ouverte par tout bouton [data-ouvrir-demande="contact|devis"].
+/* VITRINE (module « demandes ») — fenêtre d'envoi d'une demande, ouverte par tout bouton [data-ouvrir-demande="contact|devis|annonce"]. Depuis une annonce
+   (« Contacter l'agence »), la fenêtre cite l'annonce : numéro, titre et photo lus sur le bouton.
    Envoyer exige une connexion Discord (vérification légère du socle, /api/discord/…) : sans elle, la fenêtre propose de se
    connecter ; au retour de Discord (?discord=ok&demande=<type>), elle se rouvre d'elle-même sur le formulaire. Un devis choisit
    un service de la vitrine (module « vitrine ») ; sans eux, le service se saisit en texte. Tout texte arrive par textContent. */
@@ -16,7 +17,7 @@
   const saisie = (type = 'text', max = 200, auto) => { const i = el('input'); i.type = type; i.maxLength = max; if (auto) i.autocomplete = auto; return i; };
 
   const params = new URLSearchParams(location.search);
-  const typeRetour = ['devis', 'contact'].includes(params.get('demande')) ? params.get('demande') : null, retour = typeRetour ? params.get('discord') : null, serviceRetour = params.get('service');   // le marqueur « demande » distingue ce retour de celui des avis
+  const typeRetour = ['devis', 'contact', 'annonce'].includes(params.get('demande')) ? params.get('demande') : null, retour = typeRetour ? params.get('discord') : null, serviceRetour = params.get('service');   // le marqueur « demande » distingue ce retour de celui des avis
   if (retour) {   // l'adresse redevient propre ; la fenêtre se rouvre plus bas
     params.delete('discord'); params.delete('demande'); params.delete('service');
     history.replaceState(null, '', location.pathname + (params.toString() ? `?${params}` : '') + location.hash);
@@ -41,6 +42,8 @@
   const qui = el('p', 'avis-etat'); const pseudo = el('strong');
   const changer = el('button', 'lien', 'Se déconnecter'); changer.type = 'button';
   qui.append('Connecté en tant que ', pseudo, '. ', changer);
+  const citee = el('div', 'an-citee'), citeePhoto = el('img'), citeeTitre = el('strong'), citeePrix = el('span'), citeeTexte = el('div');
+  citeePhoto.alt = ''; citeeTexte.append(citeeTitre, citeePrix); citee.append(citeePhoto, citeeTexte);
   const nom = saisie('text', 100, 'name'); nom.required = true;
   const entreprise = saisie('text', 100, 'organization');
   const blocDevis = el('div', 'avis-form'); blocDevis.hidden = true;
@@ -56,7 +59,8 @@
   zoneService.append(libelleService, service);
   blocDevis.append(zoneService, champ('dm-date', 'Date souhaitée', dateSouhaitee, true), champ('dm-budget', 'Budget', budget, true));
   if (typeof champDateFr === 'function') champDateFr(dateSouhaitee);
-  formCorps.append(qui, champ('dm-nom', 'Nom', nom), champ('dm-entreprise', 'Entreprise', entreprise, true), blocDevis, champ('dm-message', 'Votre message', message), erreur);
+  const blocEntreprise = champ('dm-entreprise', 'Entreprise', entreprise, true);
+  formCorps.append(citee, qui, champ('dm-nom', 'Nom', nom), blocEntreprise, blocDevis, champ('dm-message', 'Votre message', message), erreur);
   form.append(formCorps, formPied);
 
   // étape 3 : merci
@@ -82,19 +86,27 @@
     } catch { /* module « vitrine » éteint : le champ texte suffit */ }
   }
 
-  let type = 'contact', declencheur = null;
+  let type = 'contact', declencheur = null, annonce = '';
   const afficher = discord => {
     bloc.hidden = !!discord || !merci.hidden; form.hidden = !discord || !merci.hidden;
     if (discord) { pseudo.textContent = discord.pseudo; if (!nom.value) nom.value = discord.pseudo; }
   };
   // prestation : service déjà choisi (fiche d'un service, vitrine.js) ; il suit l'aller-retour par Discord
   async function ouvrir(depuis, t, prestation) {
-    declencheur = depuis || declencheur; type = t === 'devis' ? 'devis' : 'contact';
-    titre.textContent = type === 'devis' ? 'Demander un devis' : 'Nous écrire';
+    declencheur = depuis || declencheur; type = ['devis', 'annonce'].includes(t) ? t : 'contact';
+    titre.textContent = { devis: 'Demander un devis', annonce: 'Contacter l’agence', contact: 'Nous écrire' }[type];
+    const source = type === 'annonce' ? document.querySelector('[data-ouvrir-demande="annonce"]') : null;
+    annonce = source?.dataset.annonce || ''; citee.hidden = !source; blocEntreprise.hidden = !!source;
+    message.placeholder = source ? 'Une question, une visite, une offre…' : '';
+    if (source) {
+      citeeTitre.textContent = source.dataset.titre; citeePhoto.hidden = !source.dataset.photo;
+      if (source.dataset.photo) citeePhoto.src = source.dataset.photo;
+      citeePrix.textContent = [...document.querySelectorAll('.an-cote .an-prix dd')].map(x => x.textContent).join(' ou ');
+    }
     blocDevis.hidden = type !== 'devis';
     // ' ( ) ! * encodés aussi : l'adresse de retour du serveur les refuse tels quels
     const encoder = v => encodeURIComponent(v).replace(/[!'()*]/g, c => `%${c.charCodeAt(0).toString(16)}`);
-    lien.href = `/api/discord/connecter?next=${encodeURIComponent(`${location.pathname}?demande=${type}${prestation ? `&service=${encoder(prestation)}` : ''}`)}`;
+    lien.href = `/api/discord/connecter?next=${encodeURIComponent(`${location.pathname}?demande=${type}${annonce ? `&id=${annonce}` : ''}${prestation ? `&service=${encoder(prestation)}` : ''}`)}`;
     merci.hidden = true; erreur.hidden = true;
     if (type === 'devis') { await chargerServices(); if (prestation) service.value = prestation; }
     try { afficher((await (await fetch('/api/discord/moi', { credentials: 'same-origin' })).json()).discord); } catch { afficher(null); }
@@ -121,7 +133,7 @@
     envoyer.disabled = true;
     try {
       const r = await fetch('/api/demandes', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
-        type, nom: nom.value.trim(), entrepriseNom: entreprise.value.trim(), prestation: service.value.trim(), dateSouhaitee: dateSouhaitee.value.trim(), budget: budget.value.trim(), message: message.value.trim() }) });
+        type, annonceId: annonce ? Number(annonce) : undefined, nom: nom.value.trim(), entrepriseNom: entreprise.value.trim(), prestation: service.value.trim(), dateSouhaitee: dateSouhaitee.value.trim(), budget: budget.value.trim(), message: message.value.trim() }) });
       if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'L’envoi a échoué. Réessayez dans un instant.');
       form.hidden = true; merci.hidden = false; message.value = ''; msgMerci.focus();
     } catch (err) { dire(err.message); }

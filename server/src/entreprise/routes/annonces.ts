@@ -3,7 +3,7 @@
 import { Router } from 'express';
 import { body, intParam, permission } from '../../socle/http.js';
 import { avecImagesRecues, recevoirImagesLimitees } from '../../socle/images.js';
-import { ajouterPhotos, decorateurs, enregistrerAnnonce, enregistrerReglages, listerAnnonces, PHOTO_MAX_MO, PHOTOS_MAX, poserDepart, reglagesAnnonces, supprimerAnnonce } from '../annonces.js';
+import { ajouterPhotos, decorateurs, definirReservee, enregistrerAnnonce, enregistrerReglages, listerAnnonces, PHOTO_MAX_MO, PHOTOS_MAX, poserDepart, reglagesAnnonces, supprimerAnnonce } from '../annonces.js';
 import { viderCacheAccueil } from '../cache-accueil.js';
 import { traiter } from '../refus.js';
 
@@ -24,6 +24,7 @@ annonces.post('/api/annonces/depart', ...regler, traiter(async (req, res) => { a
 
 // déclarées après /reglages et /depart, que « :id » prendrait sinon
 annonces.put('/api/annonces/:id', ...gerer, traiter(async (req, res) => { await enregistrerAnnonce(intParam(req, 'id'), body(req)); res.json({ ok: true }); }));
+annonces.patch('/api/annonces/:id', ...gerer, traiter(async (req, res) => { await definirReservee(intParam(req, 'id'), body(req).reservee); res.json({ ok: true }); }));   // depuis une demande
 annonces.delete('/api/annonces/:id', ...permission('annonces-supprimer'), traiter(async (req, res) => { await supprimerAnnonce(intParam(req, 'id')); res.json({ ok: true }); }));
 // plusieurs photos par envoi : la page les a réduites avant (une limite d'envois par compte vaut pour tout le site)
 annonces.post('/api/annonces/:id/photos', ...gerer, ...recevoirImagesLimitees(PHOTO_MAX_MO, PHOTOS_MAX), traiter(avecImagesRecues(async (req, res) => {

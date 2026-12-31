@@ -132,6 +132,7 @@ svg.fleche{flex:none;width:24px;height:24px;fill:none;stroke:currentColor;stroke
 .page-vide__code{font:800 clamp(120px,26vw,340px)/.8 var(--display);letter-spacing:-.05em}
 
 /* ---------- champs ---------- */
+.portes:not(:has(>:not([hidden]))){display:none}   /* contacts fermés et aucun Discord réglé : pas de trait seul */
 .champ{display:flex;flex-direction:column;gap:6px;margin:0 0 20px;padding:0;border:0;min-width:0}
 .champ label,.champ legend{padding:0;font-weight:600}
 .champ legend{margin-bottom:6px}

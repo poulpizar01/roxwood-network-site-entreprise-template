@@ -12,6 +12,7 @@ import { annonceAbsenteHtml, aVoirAussi, catalogueHtml, ficheHtml, injecterAnnon
 import { habillerAccueil, mesurerPresentation, sansLignesVides } from '../accueil-style.js';
 import { carteAvisHtml, injecterAvis, listerAvisAccueil, listerAvisPublics } from '../avis.js';
 import { reglagesBoutique } from '../boutique.js';
+import { CONTACTS_FERMES, contactsSite } from '../demandes.js';
 import { cacheAccueil, DUREE_CACHE_ACCUEIL_MS } from '../cache-accueil.js';
 import { MODULES, moduleActif, pagesPubliquesInactives, selonModules } from '../modules.js';
 import { recrutementSiteActif } from '../recrutement-mode.js';
@@ -69,8 +70,8 @@ async function menuVitrine(courante: string): Promise<string> {
   }
   if (moduleActif('avis')) liens.push(['/avis.html', 'Avis']);
   if (moduleActif('boutique')) liens.push(['/boutique.html', 'Boutique'], ['/mes-commandes.html', 'Mes commandes']);
-  // avec les demandes, le bouton « Demander un devis » mène au contact (fenêtre sur l'accueil)
-  const devis = moduleActif('demandes');
+  // avec les demandes (contacts ouverts), le bouton « Demander un devis » mène au contact (fenêtre sur l'accueil)
+  const devis = moduleActif('demandes') && contactsSite().ouverts;
   if (!devis) liens.push(['/#contact', 'Contact']);
   const boutons = (devis ? '<a class="btn btn--accent" href="/#contact" data-ouvrir-demande="devis">Demander un devis</a>\n        ' : '')
     + `<a class="btn ${devis ? 'btn--ligne' : 'btn--accent'}" href="/gestion/">Espace employés</a>`;
@@ -153,11 +154,18 @@ accueilPublic.get(['/annonces.html', '/annonce.html'], async (req, res, next) =>
     if (!a || !plus) { res.status(404); await envoyer(titrer(page('annonce'), 'Annonce introuvable').replace(...corps(annonceAbsenteHtml(R)))); return; }
     const image = plus.photos[0]?.url, resume = [carteAnnonce.prix(R, a).map(p => `${p.nom} : ${p.texte}`).join(', '), plus.texte.replace(/\s+/g, ' ')].filter(Boolean).join('. ').slice(0, 200);
     const html = metas(titrer(page('annonce'), a.titre), { description: resume, 'og:title': `${a.titre} — ${site.nom}`, 'og:description': resume, ...(image && { 'og:image': new URL(image, config.baseUrl).href }) });
-    await envoyer(html.replace(...corps(ficheHtml(R, { ...a, ...plus }, aVoirAussi(annonces, a), CONTACT_DISCORD))));
+    await envoyer(html.replace(...corps(ficheHtml(R, { ...a, ...plus }, aVoirAussi(annonces, a), moduleActif('demandes') ? contacterAgence(a) : CONTACT_DISCORD))));
   } catch (e) { next(e); }
 });
 // sans le module « demandes » : le Discord de l'entreprise (lien des Paramètres, posé par avecMenu), masqué s'il n'est pas réglé
 const CONTACT_DISCORD = '<a class="btn btn--accent" data-lien="discord_entreprise" data-hors-jeu rel="noopener" data-nouvel-onglet hidden>Nous contacter sur Discord</a>';
+
+// contacts fermés (page Demandes) : ce que lisent les visiteurs à la place des boutons
+const contactsFermes = () => `<strong>${CONTACTS_FERMES}</strong>${esc(contactsSite().message)}`;
+// la fenêtre d'envoi (assets/js/demandes-depot.js) cite l'annonce d'après les attributs du bouton
+const contacterAgence = (a: { id: number; titre: string; photo?: string | null }) => (contactsSite().ouverts
+  ? `<button type="button" class="btn btn--accent" data-ouvrir-demande="annonce" data-annonce="${a.id}" data-titre="${esc(a.titre)}" data-photo="${esc(a.photo ?? '')}">Contacter l’agence</button>`
+  : `<p class="an-ferme">${contactsFermes()}</p>`);
 
 // confidentialité : ne décrit que les collectes des modules allumés, et ce qui reste des autres
 accueilPublic.get('/confidentialite.html', async (_req, res, next) => {
@@ -198,7 +206,10 @@ accueilPublic.get(['/', '/index.html'], async (_req, res, next) => {
       html = html.replace(/ data-si-recrutement hidden/g, '').replace(/(<section[^>]*id="recrutement")[^>]*>/, '$1>');
     }
     // boutons « Demander un devis » / « Nous écrire », et leur texte à la place de celui qui renvoie à Discord
-    if (moduleActif('demandes')) html = html.replace(/ data-si-demandes hidden/g, '').replace(/\s*<(p|a)\b[^>]* data-sans-demandes[^>]*>[\s\S]*?<\/\1>/g, '');
+    if (moduleActif('demandes') && !contactsSite().ouverts) {
+      html = html.replace(/<p data-si-demandes hidden>[\s\S]*?<\/p>/, () => `<p class="contact__ferme">${contactsFermes()}</p>`)
+        .replace(/\s*<button\b[^>]* data-si-demandes hidden>[\s\S]*?<\/button>|\s*<p data-sans-demandes>[\s\S]*?<\/p>/g, '');
+    } else if (moduleActif('demandes')) html = html.replace(/ data-si-demandes hidden/g, '').replace(/\s*<(p|a)\b[^>]* data-sans-demandes[^>]*>[\s\S]*?<\/\1>/g, '');
     html = alternerFonds(html, site.style === 'nuit' ? 'entreprise' : '');   // en dernier : chaque section est montrée ou laissée cachée
     res.type('text/html').send(withNonce(await avecMenu(html, '/'), res));
   } catch (e) { next(e); }

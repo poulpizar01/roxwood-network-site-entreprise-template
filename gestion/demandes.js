@@ -7,7 +7,7 @@ let CACHE_DEMANDES = [];
 let FILTRE_STATUT = '';
 let MOI = null;
 
-const LIBELLES_TYPE = { contact: 'Contact', devis: 'Devis' };
+const LIBELLES_TYPE = { contact: 'Contact', devis: 'Devis', annonce: 'Annonce' };
 const LIBELLES_STATUT = { nouvelle: 'Nouvelle', en_cours: 'En cours', traitee: 'Traitée', refusee: 'Refusée' };
 const PUCE_STATUT_DEMANDE = { nouvelle: 'puce-or', en_cours: 'puce-alerte', traitee: 'puce-ok', refusee: 'puce-off' };
 const badgeStatutDemande = s => `<span class="puce ${PUCE_STATUT_DEMANDE[s] || ''}">${echapper(LIBELLES_STATUT[s] || s)}</span>`;
@@ -17,11 +17,36 @@ const dateHeureFr = iso => socle.premier(new Date(iso).toLocaleString('fr-FR', {
 async function chargerDemandes() {
   gestion.message('zone-message-demandes', '');
   try {
-    CACHE_DEMANDES = (await socle.api('/api/demandes')).demandes || [];
+    const { demandes, contacts } = await socle.api('/api/demandes');
+    CACHE_DEMANDES = demandes || [];
+    afficherContacts(contacts);
     afficherDemandes();
     if (DEMANDE_OUVERTE) gestion.conserverSaisies('tiroir-demande', dessinerTiroir);
   } catch (e) { gestion.message('zone-message-demandes', `Impossible de charger les demandes : ${String(e.message).replace(/[.]+$/, "")}. Rechargez la page ; si le problème continue, prévenez la personne qui s’occupe du site.`); }
 }
+
+// ---- contacts ouverts : fermés, plus aucun message ni devis ne part du site ----
+function afficherContacts({ ouverts, message }) {
+  $d('contacts').checked = ouverts;
+  $d('interrupteur-contacts').classList.remove('reserve-cachee');
+  $d('contacts-fermes').classList.toggle('cache', ouverts);
+  $d('contacts-message').textContent = message ? ` ${message}` : '';
+}
+async function definirContacts(ouverts, message = '') {
+  try {
+    afficherContacts((await socle.api('/api/demandes/contacts', { method: 'PUT', body: { ouverts, message } })).contacts);
+    gestion.notifier(ouverts ? 'Contacts ouverts ✓' : 'Contacts fermés ✓');
+  } catch (e) { $d('contacts').checked = !ouverts; gestion.message('zone-message-demandes', e.message); }
+  $d('contacts').focus();
+}
+$d('contacts').addEventListener('change', async e => {
+  if (e.target.checked) { definirContacts(true); return; }
+  e.target.checked = true;   // jusqu'à la confirmation
+  const message = await gestion.confirmer('Plus personne ne pourra écrire ni demander un devis depuis le site. Les demandes déjà reçues ne changent pas.', 'Fermer les contacts ?', 'Fermer les contacts',
+    { danger: false, champ: { libelle: 'Message aux visiteurs', exemple: 'Ex. Nous répondons de nouveau lundi.', max: 200 } });
+  if (message !== false) definirContacts(false, message);
+});
+$d('rouvrir-contacts').addEventListener('click', () => definirContacts(true));
 
 function ligneDemande(d) {
   return `<button type="button" class="ligne-liste" data-ouvrir-demande="${d.id}" aria-label="Ouvrir la demande de ${echapper(d.nom)}">
@@ -30,7 +55,7 @@ function ligneDemande(d) {
       <span class="ligne-nom"><strong>${echapper(d.nom)}</strong>${d.entrepriseNom ? `<small>${echapper(d.entrepriseNom)}</small>` : ''}</span>
     </span>
     <span class="ligne-cellule" data-libelle="Type">${socle.esc(LIBELLES_TYPE[d.type] || d.type)}</span>
-    <span class="ligne-cellule" data-libelle="Service">${d.prestation ? echapper(d.prestation) : '—'}</span>
+    <span class="ligne-cellule" data-libelle="Objet">${echapper(d.annonceTitre || d.prestation || '—')}</span>
     <span class="ligne-cellule" data-libelle="Suivi par">${d.prisEnChargeParNom ? echapper(d.prisEnChargeParNom) : '—'}</span>
     <span class="ligne-cellule" data-libelle="Statut">${badgeStatutDemande(d.statut)}</span>
     <span class="ligne-cellule" data-libelle="Reçue le" title="${dateHeureFr(d.creeLe)}">${jourCourtFr(d.creeLe)}</span>
@@ -44,7 +69,7 @@ function afficherDemandes() {
   const vide = !CACHE_DEMANDES.length ? 'Aucune demande reçue pour le moment. Elles arrivent ici dès qu’un visiteur en envoie une depuis le site.'
     : !filtres.length ? 'Aucune demande ne correspond à ces critères.' : '';
   $d('demandes-liste').innerHTML = filtres.length
-    ? `<div class="liste-entete"><span>Demandeur</span><span>Type</span><span>Service</span><span>Suivi par</span><span>Statut</span><span>Reçue le</span><span></span></div>${filtres.map(ligneDemande).join('')}`
+    ? `<div class="liste-entete"><span>Demandeur</span><span>Type</span><span>Objet</span><span>Suivi par</span><span>Statut</span><span>Reçue le</span><span></span></div>${filtres.map(ligneDemande).join('')}`
     : `<p class="comptes-vide">${vide}</p>`;
 }
 $d('recherche-demandes').addEventListener('input', afficherDemandes);
@@ -67,6 +92,20 @@ const peutConvertir = () => peutGerer() && socle.peut(MOI, 'contrats');
 // répondre par un devis ou une facture : la permission de ce document, en plus de gérer les demandes
 const peutDocument = cle => peutGerer() && socle.peut(MOI, cle);
 
+// annonce d'où part le message : telle qu'elle est aujourd'hui, ou son seul titre si elle a été supprimée
+function sectionAnnonce(d) {
+  if (d.type !== 'annonce') return '';
+  const a = d.annonce, etat = (reservee, texte) => `<button type="button" class="segment-mode-bouton${a.reservee === reservee ? ' actif' : ''}" aria-pressed="${a.reservee === reservee}" data-annonce-reservee="${reservee}">${texte}</button>`;
+  return `<section class="tiroir-section" aria-labelledby="titre-annonce-demande"><h3 id="titre-annonce-demande">Annonce concernée</h3>${a ? `
+    <div class="annonce-citee">${a.photo ? `<img src="${echapper(a.photo)}" alt="">` : ''}<div><strong>${echapper(a.titre)}</strong>${a.prix.map(p => `<span>${a.location ? `${echapper(p.nom)} : ` : ''}${echapper(p.texte.replace(/ /g, '\u00a0'))}</span>`).join('')}</div></div>
+    <div class="annonce-citee-pied">${socle.peut(MOI, 'annonces') ? `<div class="segment-mode" role="group" aria-label="État de l’annonce">${etat(false, 'Disponible')}${etat(true, 'Réservé')}</div>` : a.reservee ? '<span class="puce puce-alerte">Réservé</span>' : ''}
+    ${socle.peut(MOI, 'annonces-voir') ? `<a class="btn btn-fantome" href="/gestion/annonces.html?annonce=${a.id}">Ouvrir l’annonce</a>` : ''}</div>`
+    : `<p class="contrat-notes">${echapper(d.annonceTitre)}${MOI.modules?.includes('annonces') ? ' (annonce supprimée)' : ''}</p>`}</section>`;
+}
+async function changerEtatAnnonce(d, reservee) {
+  await agir(() => socle.api(`/api/annonces/${d.annonce.id}`, { method: 'PATCH', body: { reservee } }), reservee ? 'Annonce réservée ✓' : 'Annonce disponible ✓');
+  document.querySelector(`[data-annonce-reservee="${reservee}"]`)?.focus();
+}
 function sectionDetail(d) {
   return `<dl class="contrat-resume">
     ${d.entrepriseNom ? `<div><dt>Entreprise</dt><dd>${echapper(d.entrepriseNom)}</dd></div>` : ''}
@@ -128,7 +167,7 @@ function dessinerTiroir() {
   $d('tiroir-demande-avatar').textContent = initiales(d.nom);
   $d('tiroir-demande-titre').textContent = d.nom;
   $d('tiroir-demande-sous-titre').innerHTML = `${badgeStatutDemande(d.statut)}<span>${LIBELLES_TYPE[d.type]}</span>`;
-  $d('tiroir-demande-corps').innerHTML = sectionDetail(d) + sectionSalon(d) + sectionDocuments(d) + sectionNotes(d);
+  $d('tiroir-demande-corps').innerHTML = sectionAnnonce(d) + sectionDetail(d) + sectionSalon(d) + sectionDocuments(d) + sectionNotes(d);
   // pied comme celui d'une facture : actions à gauche (icône + libellé), Supprimer puis Enregistrer à droite — un seul bouton
   // d'enregistrement pour le salon et les notes (pas d'Annuler : le ✕ ferme)
   const actions = [];
@@ -143,7 +182,7 @@ function dessinerTiroir() {
       // suivie par quelqu'un d'autre (absent, parti…) : on peut la reprendre, avec confirmation
       if (d.prisEnChargeParId !== MOI.id) actions.push(action('data-reprendre', 'sync', 'Reprendre le suivi'));
       actions.push(action('data-statut="traitee"', 'check', 'Marquer traitée'));
-      if (peutConvertir()) actions.push(action('data-convertir-contrat', 'archive', 'Convertir en contrat'));
+      if (peutConvertir() && d.annonce?.location !== false) actions.push(action('data-convertir-contrat', 'archive', 'Convertir en contrat'));
     }
     else if (d.statut === 'refusee') actions.push(action('data-statut="en_cours"', 'sync', 'Rouvrir'));
   }
@@ -171,6 +210,8 @@ $d('tiroir-demande').addEventListener('click', async e => {
   if (!d) return;
   const boutonStatut = e.target.closest('[data-statut]');
   if (boutonStatut) { await changerStatut(d, boutonStatut.dataset.statut); return; }
+  const etatAnnonce = e.target.closest('[data-annonce-reservee]');
+  if (etatAnnonce) { await changerEtatAnnonce(d, etatAnnonce.dataset.annonceReservee === 'true'); return; }
   if (e.target.closest('[data-enregistrer]')) { await enregistrer(d); return; }
   if (e.target.closest('[data-supprimer]')) { await supprimer(d); return; }
   if (e.target.closest('[data-creer-salon]')) { await creerSalon(d); return; }
@@ -216,9 +257,11 @@ $d('contrat-demande-periodicite').addEventListener('change', e => {
 function ouvrirModaleContrat(d) {
   gestion.message('zone-message-modale-contrat-demande', '');
   $d('contrat-demande-partenaire').value = d.entrepriseNom || d.nom;
-  $d('contrat-demande-montant').value = '';
-  $d('contrat-demande-montant-libelle').textContent = LIBELLES_MONTANT.hebdomadaire;   // la périodicité cochée par défaut
-  document.querySelector('[name="contrat-demande-periodicite"][value="hebdomadaire"]').checked = true;
+  // location : loyer et rythme de l'annonce ; prix sur demande, montant à saisir
+  const rythme = d.annonce && d.annonce.offre !== 'vente' ? { jour: 'journalier', semaine: 'hebdomadaire', mois: 'mensuel' }[d.annonce.periode] : 'hebdomadaire';
+  $d('contrat-demande-montant').value = d.annonce?.prixLoyer ?? '';
+  $d('contrat-demande-montant-libelle').textContent = LIBELLES_MONTANT[rythme];
+  document.querySelector(`[name="contrat-demande-periodicite"][value="${rythme}"]`).checked = true;
   $d('contrat-demande-debut').value = '';
   $d('contrat-demande-fin').value = '';
   OUVREUR_MODALE_CONTRAT = document.activeElement;

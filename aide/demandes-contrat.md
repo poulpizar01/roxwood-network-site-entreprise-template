@@ -14,4 +14,8 @@ Une demande « En cours » peut devenir un contrat client. Le salon Discord d
 **Cliquez sur** [Ajouter]
 :::
 
+::: si module:annonces
+Pour une demande sur une annonce à louer, le loyer et le rythme sont déjà remplis, et le nom de l'annonce est noté dans le contrat. Un catalogue de décorations ne propose pas cette action.
+:::
+
 Le contrat se complète ensuite depuis {chemin:Contrats}. La fiche de la demande garde un lien vers lui dans **Suite donnée**.

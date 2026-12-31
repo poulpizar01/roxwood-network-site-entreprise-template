@@ -921,7 +921,11 @@ COQUE.then(async moi => {
     try {
       const demande = await lectureDemande;
       choisirOnglet(nouveau === "devis" ? "devis" : "factures");
-      ouvrirFactureForm(null, { nature: nouveau, demande });
+      await ouvrirFactureForm(null, { nature: nouveau, demande });
+      if (demande.article && demande.article.prix === null) {
+        gestion.message("zone-message-modale-facture", "Indiquez le prix : l’annonce affiche « Prix sur demande ».");
+        document.querySelector("#nd-lignes .nd-prix").select();
+      }
     } catch (e) { gestion.message("zone-message-factures", "Impossible d’ouvrir le formulaire : " + e.message); }
   }
 });

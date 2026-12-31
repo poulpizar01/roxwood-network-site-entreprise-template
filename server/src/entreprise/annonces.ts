@@ -7,6 +7,7 @@ import { config } from '../socle/config.js';
 import { prisma } from '../socle/db.js';
 import { confirmerEnvoi, enregistrerImage, type ImageEnregistree } from '../socle/images.js';
 import { chargerReglages, reglage } from '../socle/reglages.js';
+import { moduleActif } from '../socle/site.js';
 import { Refus } from './refus.js';
 
 export const TYPES_DETAIL = ['nombre', 'choix', 'ouinon', 'texte'] as const;
@@ -240,6 +241,20 @@ export async function complementAnnonce(id: number) {
   if (!a) return null;
   const e = a.decorateurId === null ? null : await prisma.employe.findFirst({ where: { id: a.decorateurId, statut: 'actif' }, select: { prenom: true, nom: true } });
   return { texte: a.texte, photos: a.photos, decorateur: e ? `${e.prenom} ${e.nom}`.trim() : null };
+}
+// page Demandes : l'annonce d'où part un message (demandes.ts) ; rien si le module est éteint
+export const annonceEnLigne = async (id: number) => (moduleActif('annonces') && Number.isInteger(id) ? prisma.annonce.findFirst({ where: { id, masquee: false }, select: { id: true, titre: true } }) : null);
+export async function annoncesCitees(numeros: number[]) {
+  const page = pageAnnonces(), location = !!page && DEPARTS[page.depart].location, R: ReglagesLus = { location, rubriques: [], details: [] };
+  const lues = page && moduleActif('annonces') && numeros.length ? await prisma.annonce.findMany({ where: { id: { in: [...new Set(numeros)] } }, include: { photos: { ...AVEC_PHOTOS.photos, take: 1 } } }) : [];
+  return new Map(lues.map(a => [a.id, {
+    id: a.id, titre: a.titre, reservee: a.reservee, photo: a.photos[0]?.urlMini ?? null, location, offre: a.offre, periode: a.periode, prixVente: a.prixVente, prixLoyer: a.prixLoyer,
+    prix: carteAnnonce.prix(R, { ...a, valeurs: {} }),
+  }]));
+}
+export async function definirReservee(id: number, reservee: unknown): Promise<void> {
+  if (typeof reservee !== 'boolean') throw new Refus('Choisissez Disponible ou Réservé.');
+  if (!(await prisma.annonce.updateMany({ where: { id }, data: { reservee } })).count) throw new Refus('Cette annonce a été supprimée entre-temps.', 404);
 }
 function reglagesPresents() {
   const page = pageAnnonces();

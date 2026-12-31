@@ -7,7 +7,7 @@ voir-aussi: annonces, annonces-creer
 ---
 Ouvrez l'annonce depuis {chemin:Annonces}, faites le changement en bas de la fiche, puis cliquez sur [Enregistrer].
 
-- **Réservé** : l'annonce reste sur le site, avec la mention « Réservé ». **Disponible** la retire.
+- **Réservé** : l'annonce reste sur le site, avec la mention « Réservé ». **Disponible** la retire. On peut toujours vous contacter à son sujet.
 - **À la une** : l'annonce passe en grand en haut du catalogue. Elle remplace celle qui y était.
 - **Visible sur le site** : éteignez-le pour retirer l'annonce du site sans rien perdre. C'est le bon geste pour un bien vendu ou loué que vous pourriez remettre en ligne.
 
