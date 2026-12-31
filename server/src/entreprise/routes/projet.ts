@@ -13,7 +13,7 @@ import { nuances, renderFile, site, withNonce } from '../../socle/site.js';
 import { couleursLogo } from '../couleurs-logo.js';
 import { MODULES } from '../modules.js';
 import { CHAMPS, lireProjet, NOM_MODELE, ProjetRefuse } from '../projet.js';
-import { palette, STYLES } from '../style.js';
+import { palette, PALETTE_DEFAUT, PALETTES, STYLES } from '../style.js';
 
 const DOSSIER = join(config.root, 'server/src/entreprise/projet'), FICHIER = join(config.root, 'site.json');
 const lire = () => JSON.parse(readFileSync(FICHIER, 'utf8')) as Record<string, unknown>;
@@ -43,7 +43,7 @@ projet.get('/api/projet', local, async (_req, res) => {
   // projet neuf : les textes d'exemple du modèle ne sont pas des réponses, les champs s'ouvrent vides
   const valeurs = Object.fromEntries(Object.keys(CHAMPS).map(c => [c, neuf ? '' : s[c] ?? '']));
   res.json({ demarrage, neuf, logo: await lireCouleurs(join(config.root, 'assets/logo.png')).catch(() => couleursLogo(new Uint8Array())),
-    valeurs: { ...valeurs, couleur: site.couleur, couleur_secondaire: s.couleur_secondaire ?? '', couleur_fond: s.couleur_fond ?? '', style: site.style, modules: String(s.modules ?? '').split(' ').filter(Boolean) },
+    valeurs: { ...valeurs, couleur: site.couleur, couleur_secondaire: s.couleur_secondaire ?? '', couleur_fond: s.couleur_fond ?? '', style: site.style, palette: site.palette, modules: String(s.modules ?? '').split(' ').filter(Boolean) },
     requiert: Object.fromEntries(Object.entries(MODULES).map(([m, d]) => [m, d.requiert ?? []])) });
 });
 
@@ -56,9 +56,12 @@ projet.post('/api/projet/logo/couleurs', local, ...recevoirImage, async (req, re
 projet.get('/api/projet/palette', local, (req, res) => {
   const lu = (c: string) => String(req.query[c] ?? ''), style = lu('style'), [couleur, seconde, fond] = ['couleur', 'couleur_secondaire', 'couleur_fond'].map(lu) as [string, string, string];
   if (!Object.hasOwn(STYLES, style) || !couleur || ![couleur, seconde, fond].every(c => /^(#[0-9a-f]{6})?$/i.test(c))) { res.status(400).json({ error: 'Couleurs invalides.' }); return; }
-  const valeurs: Record<string, string> = { couleur, ...nuances(couleur), ...palette(style, couleur, seconde, fond) };
+  const choisie = Object.hasOwn(PALETTES, lu('palette')) ? lu('palette') : PALETTE_DEFAUT;
+  // les quatre, pour les cartes où l'on choisit ; la choisie, pour le grand aperçu
+  const palettes = Object.fromEntries(Object.keys(PALETTES).map(p => [p, palette(style, couleur, seconde, fond, p)]));
+  const valeurs: Record<string, string> = { couleur, ...nuances(couleur), ...palettes[choisie] };
   const lignes = readFileSync(join(config.root, 'theme.css'), 'utf8').matchAll(/(--[\w-]+):([^;{}]*\{\{(\w+)\}\}[^;]*);/g);
-  res.json({ css: `:root{${[...lignes].filter(l => l[3]! in valeurs).map(l => `${l[1]}:${l[2]!.replace(`{{${l[3]}}}`, valeurs[l[3]!]!)}`).join(';')}}` });
+  res.json({ palettes, css: `:root{${[...lignes].filter(l => l[3]! in valeurs).map(l => `${l[1]}:${l[2]!.replace(`{{${l[3]}}}`, valeurs[l[3]!]!)}`).join(';')}}` });
 });
 
 // logo : les trois tailles livrées avec le site (en-têtes, icône d'onglet)

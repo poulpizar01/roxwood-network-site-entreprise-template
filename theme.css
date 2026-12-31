@@ -19,13 +19,16 @@
 :root{
   color-scheme:light;
   /* fonds, du plus clair au plus marqué */
-  --bg:#f7f6f3;
-  --bg2:#ffffff;
-  --bg3:#eeece7;
+  --bg:{{g_page}};
+  --bg2:{{g_surface}};
+  --bg3:{{g_creux}};
   /* textes : principal, secondaire */
-  --ink:#16181d;
-  --ink2:#5d6068;
-  --line:rgba(22,24,29,.12);
+  --ink:{{g_encre}};
+  --ink2:{{g_discret}};
+  --line:{{g_trait}};
+  /* menu de la gestion et sa rubrique en cours */
+  --menu-fond:{{menu_fond}};--menu-texte:{{menu_texte}};--menu-discret:{{menu_discret}};--menu-creux:{{menu_creux}};--menu-trait:{{menu_trait}};
+  --menu-ok:{{menu_ok}};--menu-actif:{{menu_actif}};--menu-actif-texte:{{menu_actif_texte}};
   /* accent (site.json) et ses nuances ; --on-accent : texte posé sur l'accent, calculé pour rester lisible (entreprise/style.ts) ;
      --accent-inverse : texte d'un bouton posé sur un aplat de l'accent */
   --accent:{{couleur}};
@@ -35,10 +38,11 @@
   --accent-soft:rgba({{couleur_rvb}},.12);
   --on-accent:{{sur_accent}};
   --accent-inverse:{{inverse_accent}};
-  /* palette de la vitrine, calculée d'après les trois couleurs de site.json et le style (entreprise/style.ts, palette) ; la gestion n'en lit rien.
-     Secondaire : boutons, tickets, primes (la principale si elle est vide) ; --bouton-accent : bouton posé sur un aplat de la principale */
+  /* palette de la vitrine, calculée d'après les couleurs, la palette et le style de site.json (entreprise/style.ts, palette) ; la gestion n'en lit rien.
+     Secondaire : boutons, tickets, primes (la principale si elle est vide) ; --bouton-accent : bouton posé sur un aplat, --bouton-bloc : sur une section sombre */
+  --aplat:{{aplat}};--sur-aplat:{{sur_aplat}};   /* grandes surfaces de couleur : la principale, sa version profonde ou pastel, selon la palette */
   --seconde:{{seconde}};--on-seconde:{{sur_seconde}};--trait-seconde:{{trait_seconde}};
-  --bouton-accent:{{bouton_accent}};--bouton-accent-texte:{{texte_bouton_accent}};
+  --bouton-accent:{{bouton_accent}};--bouton-accent-texte:{{texte_bouton_accent}};--bouton-bloc:{{bouton_bloc}};--bouton-bloc-texte:{{texte_bouton_bloc}};
   --billet-souche:{{souche}};--billet-souche-texte:{{texte_souche}};
   --teinte:{{teinte}};--fond-calcule:{{fond_page}};--fond-calcule-marque:{{fond_marque}};--texte-discret:{{texte_discret}};--accent-texte:{{accent_texte}};
   /* cartes et champs, cases posées dessus, texte, traits, contour d'un champ, grande section sombre : la teinte du fond, à chaque clarté */
@@ -47,9 +51,9 @@
   --etat-erreur:{{etat_erreur}};--danger-fond:{{danger_fond}};--danger-texte:{{danger_texte}};--danger-trait:{{danger_trait}};
   --etat-attente:{{point_attente}};--etat-ok:{{point_ok}};--etat-non:{{point_non}};
   /* états (formulaires, badges, messages) */
-  --ok:#166b39;   /* thème sombre : ajouter --ok-texte, un vert éclairci pour le texte des pastilles (gestion.css) */
-  --alerte:#8a5200;
-  --erreur:#b92525;
+  --ok:{{g_ok}};   /* thème sombre : ajouter --ok-texte, un vert éclairci pour le texte des pastilles (gestion.css) */
+  --alerte:{{g_alerte}};
+  --erreur:{{g_erreur}};
   --ok-soft:rgba(23,112,60,.12);
   --alerte-soft:rgba(138,82,0,.12);
   --erreur-soft:rgba(198,40,40,.1);

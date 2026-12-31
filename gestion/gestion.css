@@ -2052,6 +2052,24 @@ html.en-jeu .squelette, html.en-jeu .quota-service-point { animation: none; }
 .admin-barre-laterale .admin-compte-lien.actif { background: var(--accent-soft); }
 .admin-barre-laterale .admin-compte-lien.actif strong { color: var(--accent-dark); }
 
+/* ---- menu aux couleurs de la palette (theme.css, --menu-*) : les mêmes règles que plus haut, avec d'autres variables. Un theme.css d'avant
+   ces variables garde le menu clair. Les fenêtres qu'il ouvre sont posées sur la page, pas dans le menu : elles gardent ses couleurs. ---- */
+.admin-barre-laterale, .admin-barre-haut {
+  --bg-elevated: var(--menu-fond, var(--bg2)); --bg-card: var(--menu-creux, var(--bg2)); --bg3: var(--menu-creux, #eeece7);
+  --text: var(--menu-texte, var(--ink)); --text-muted: var(--menu-texte, var(--ink)); --text-faint: var(--menu-discret, var(--ink2));
+  --accent-soft: var(--menu-creux, rgba({{couleur_rvb}}, 0.12)); --border: var(--menu-trait, var(--line));
+  --accent-dark: var(--menu-texte, {{accent_lisible}}); --ok: var(--menu-ok, #166b39);
+  background: var(--menu-fond, var(--bg2)); color: var(--text); border-color: var(--border);
+}
+.admin-barre-laterale .admin-nav-groupe, .admin-barre-laterale .admin-compte-grade { color: var(--text-faint); }
+.admin-barre-laterale .admin-nav a.lien-onglet.actif, .admin-barre-laterale a.lien-onglet.actif .ico {
+  background: var(--menu-actif, var(--accent-soft)); color: var(--menu-actif-texte, var(--accent-dark)); box-shadow: none; font-weight: 600;
+}
+.admin-barre-laterale a.lien-onglet.actif .ico { background: none; }
+/* un logo peut être de la couleur du menu : il se pose sur une pastille claire */
+.admin-marque img { padding: 3px; border-radius: 8px; background: #fff; object-fit: contain; }
+.admin-barre-laterale .admin-avatar, .admin-barre-haut .admin-avatar { background: var(--menu-actif, var(--accent)); color: var(--menu-actif-texte, var(--on-accent)); }
+
 /* Fenêtre à un seul formulaire (Sanctions, Prises de service, Contrats, Accès client…) : composant partagé — bandeau
    fixe, corps défilant, pleine largeur de l'écran sur téléphone (comme les fenêtres plus longues : modale-grade,
    modale-fiche-rh…) — pour qu'une nouvelle fenêtre de ce type obtienne la règle sans la redéfinir. Sélecteurs

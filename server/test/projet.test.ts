@@ -11,10 +11,10 @@ import { config } from '../src/socle/config.js';
 import '../src/entreprise/index.js';
 import { projet } from '../src/entreprise/routes/projet.js';
 import { MODULES } from '../src/entreprise/modules.js';
-import { STYLES } from '../src/entreprise/style.js';
+import { PALETTES, STYLES } from '../src/entreprise/style.js';
 import { lireProjet, ProjetRefuse } from '../src/entreprise/projet.js';
 
-const bon = { nom: ' Garage  du\nPort ', slogan: '', description: 'Réparation.', horaires: '18\u00a0h', couleur: '#C2410C', couleur_secondaire: '#0B1F3A', style: 'nuit', modules: ['contrats', 'facturation', 'avis'] };
+const bon = { nom: ' Garage  du\nPort ', slogan: '', description: 'Réparation.', horaires: '18\u00a0h', couleur: '#C2410C', couleur_secondaire: '#0B1F3A', style: 'nuit', palette: 'duo', modules: ['contrats', 'facturation', 'avis'] };
 
 test('projet : valeurs nettoyées, clés du site gardées, modules dans l’ordre du registre', () => {
   const s = lireProjet(bon, { nom: 'x', devise: 'gardée' });
@@ -24,6 +24,7 @@ test('projet : valeurs nettoyées, clés du site gardées, modules dans l’ordr
   assert.equal(s.couleur, '#c2410c');
   assert.equal(s.couleur_secondaire, '#0b1f3a');
   assert.equal(s.couleur_fond, '');
+  assert.equal(s.palette, 'duo');
   assert.equal(s.devise, 'gardée');
   assert.equal(s.modules, 'avis facturation contrats');
   assert.ok(Object.values(s).every(v => typeof v === 'string'), 'site.json n’accepte que du texte');
@@ -33,7 +34,7 @@ test('projet : valeurs nettoyées, clés du site gardées, modules dans l’ordr
 test('projet : refuse ce qui empêcherait le site de démarrer', () => {
   for (const [cas, change] of Object.entries({
     'nom vide': { nom: '  ' }, 'nom absent': { nom: undefined }, 'nom trop long': { nom: 'a'.repeat(51) }, 'description vide': { description: '' },
-    'couleur': { couleur: 'red' }, 'couleur piégée': { couleur: '#fff;}body{' }, 'secondaire piégée': { couleur_secondaire: '#fff;}body{' }, 'fond non texte': { couleur_fond: 1 }, 'style': { style: 'neon' }, 'style hérité': { style: 'constructor' },
+    'couleur': { couleur: 'red' }, 'couleur piégée': { couleur: '#fff;}body{' }, 'secondaire piégée': { couleur_secondaire: '#fff;}body{' }, 'fond non texte': { couleur_fond: 1 }, 'style': { style: 'neon' }, 'style hérité': { style: 'constructor' }, 'palette': { palette: 'neon' }, 'palette absente': { palette: undefined }, 'palette héritée': { palette: 'constructor' },
     'module inconnu': { modules: ['avis', 'neon'] }, 'module hérité': { modules: ['toString'] }, 'module non texte': { modules: [1] }, 'dépendance': { modules: ['contrats'] },
   })) assert.throws(() => lireProjet({ ...bon, ...change }, {}), ProjetRefuse, cas);
 });
@@ -42,6 +43,7 @@ test('projet : l’écran montre chaque module et chaque style, avec son image',
   const page = readFileSync(join(config.root, 'server/src/entreprise/projet/projet.html'), 'utf8');
   assert.deepEqual([...page.matchAll(/data-module="(\w+)"/g)].map(m => m[1]).sort(), Object.keys(MODULES).sort());
   assert.deepEqual([...page.matchAll(/name="style" value="(\w+)"/g)].map(m => m[1]).sort(), Object.keys(STYLES).sort());
+  assert.deepEqual([...page.matchAll(/name="palette" value="(\w+)"/g)].map(m => m[1]).sort(), Object.keys(PALETTES).sort());
   for (const s of Object.keys(STYLES)) assert.ok(readFileSync(join(config.root, `server/src/entreprise/projet/${s}.webp`)).length);
 });
 

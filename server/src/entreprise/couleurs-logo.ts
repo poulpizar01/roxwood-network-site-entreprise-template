@@ -1,13 +1,13 @@
 // ENTREPRISE — couleurs reprises du logo sur l'écran de paramétrage (projet.ts) : les plus présentes, sans le transparent, le blanc, le
 // noir ni les gris, et celles proposées comme principale et secondaire. Fonction pure (testée) sur des pixels RVBA bruts.
-import { oklab } from './style.js';
+import { memeTeinte, oklab } from './style.js';
 
 type Couleur = { hex: string; lab: [number, number, number]; part: number };
 const ecart = (a: number[], b: number[]) => Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!);
 const vivacite = (lab: number[]) => Math.hypot(lab[1]!, lab[2]!);
 // vivacité, moins ce qui manque de clarté (ombre) ou en a trop (reflet)
 const franchise = (g: Couleur) => vivacite(g.lab) - Math.max(0, 0.5 - g.lab[0], g.lab[0] - 0.8) * 0.5;
-const memeTeinte = (a: Couleur, b: Couleur) => { const e = Math.abs(Math.atan2(a.lab[2], a.lab[1]) - Math.atan2(b.lab[2], b.lab[1])); return Math.min(e, 2 * Math.PI - e) < Math.PI / 6; };
+const teinte = (g: Couleur) => Math.atan2(g.lab[2], g.lab[1]) * 180 / Math.PI + 360;
 const GRIS = 0.045, PROCHE = 0.1, PART_MINI = 0.04, NOMBRE = 5;
 
 export function couleursLogo(pixels: Uint8Array): { couleurs: string[]; principale: string; secondaire: string } {
@@ -33,12 +33,12 @@ export function couleursLogo(pixels: Uint8Array): { couleurs: string[]; principa
   // plus étendue) ni le reflet. Un bleu nuit seul de sa teinte reste lui-même.
   const poids = (g: Couleur) => g.part * (0.35 + Math.min(vivacite(g.lab), 0.2) / 0.2);   // la plus présente, à vivacité égale
   const familles: Couleur[][] = [];
-  for (const g of [...gardees].sort((x, y) => poids(y) - poids(x))) { const f = familles.find(x => memeTeinte(x[0]!, g)); if (f) f.push(g); else familles.push([g]); }
+  for (const g of [...gardees].sort((x, y) => poids(y) - poids(x))) { const f = familles.find(x => memeTeinte(teinte(x[0]!), teinte(g))); if (f) f.push(g); else familles.push([g]); }
   const presence = (f: Couleur[]) => f.reduce((t, g) => t + poids(g), 0);
   const franche = (f: Couleur[]) => f.reduce((m, g) => (franchise(g) > franchise(m) + 0.01 ? g : m));
   familles.sort((x, y) => presence(y) - presence(x));
   const une = familles[0] && franche(familles[0]);
-  // une autre teinte d'abord, sinon une nuance nettement plus claire ou plus foncée de la même
-  const deux = une && [...familles.slice(1).map(franche), ...familles[0]!].find(g => ecart(g.lab, une.lab) >= 0.2);
+  // une autre teinte seulement : une nuance de la même ferait un site d'une seule couleur, les palettes (style.ts) en tirent de meilleures
+  const deux = une && familles.slice(1).map(franche).find(g => ecart(g.lab, une.lab) >= 0.2);
   return { couleurs: gardees.map(g => g.hex), principale: une?.hex ?? '', secondaire: deux?.hex ?? '' };
 }

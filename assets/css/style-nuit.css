@@ -167,7 +167,7 @@ html.en-jeu .hero:not(.hero--sans-photo) .vitre:not(.actif)::before{mix-blend-mo
 /* ---------- avis : l'avis mis en avant est le grand panneau allumé, les autres défilent dessous ---------- */
 #avis{overflow:hidden}
 .avis-carte__auteur{display:flex;flex-wrap:wrap;gap:3px 12px;align-items:baseline;font-size:15px;font-weight:550}
-.avis-carte--epingle{gap:clamp(20px,2.4vw,36px);margin-top:clamp(30px,3.4vw,54px);padding:clamp(26px,4.4vw,76px);background:var(--accent);color:var(--on-accent)}
+.avis-carte--epingle{gap:clamp(20px,2.4vw,36px);margin-top:clamp(30px,3.4vw,54px);padding:clamp(26px,4.4vw,76px);background:var(--aplat,var(--accent));color:var(--sur-aplat,var(--on-accent))}
 .avis-carte--epingle .avis-carte__texte{font-size:clamp(31px,5vw,88px);font-weight:460;line-height:1;letter-spacing:-.055em;text-wrap:balance}
 .avis-carte--epingle.avis-carte--long .avis-carte__texte{font-size:clamp(25px,3vw,50px);line-height:1.1;letter-spacing:-.04em}
 .avis-carte--epingle.avis-carte--tres-long .avis-carte__texte{max-width:72ch;font-size:clamp(19px,1.6vw,25px);line-height:1.4;letter-spacing:-.015em}

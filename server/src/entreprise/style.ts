@@ -42,54 +42,103 @@ function lisibleSur(couleur: string, fonds: string[], mini: number, vers: string
   return vers;
 }
 
-// teinte de `couleur` à la clarté `l` et à la vivacité `c` au plus (OKLCH) : une couleur grise reste grise, une vive ne devient pas criarde.
-// Mêler la couleur à du blanc donnerait un gris sale dès qu'elle est foncée.
-export function nuance(couleur: string, l: number, c: number): string {
-  const [, a, b] = oklab(composantes(couleur)), vive = Math.hypot(a, b), dose = vive < 0.01 ? 0 : Math.min(c, vive * 0.6) / vive;
-  for (let k = dose; ; k -= dose / 20) {   // hors de ce qu'un écran affiche : on retire de la vivacité, jamais de la clarté
+// Couleur donnée par sa clarté (0 à 1), sa vivacité et sa teinte en degrés (OKLCH) : à clarté égale, un jaune et un bleu pèsent pareil à l'œil.
+function ton(l: number, c: number, h: number): string {
+  const a = Math.cos(h * Math.PI / 180), b = Math.sin(h * Math.PI / 180);
+  for (let k = c; ; k -= 0.004) {   // hors de ce qu'un écran affiche : on retire de la vivacité, jamais de la clarté
     const [x, y] = k > 0 ? [a * k, b * k] : [0, 0];
     const L = (l + 0.3963377774 * x + 0.2158037573 * y) ** 3, M = (l - 0.1055613458 * x - 0.0638541728 * y) ** 3, S = (l - 0.0894841775 * x - 1.291485548 * y) ** 3;
     const rvb = [4.0767416621 * L - 3.3077115913 * M + 0.2309699292 * S, -1.2684380046 * L + 2.6097574011 * M - 0.3413193965 * S, -0.0041960863 * L - 0.7034186147 * M + 1.707614701 * S];
     if (k <= 0 || rvb.every(v => v >= -0.0005 && v <= 1.0005)) return '#' + rvb.map(v => { const s = Math.min(1, Math.max(0, v)); return Math.round((s <= 0.0031308 ? s * 12.92 : 1.055 * s ** (1 / 2.4) - 0.055) * 255).toString(16).padStart(2, '0'); }).join('');
   }
 }
+const polaire = (hex: string) => { const [l, a, b] = oklab(composantes(hex)); return { l, c: Math.hypot(a, b), h: (Math.atan2(b, a) * 180 / Math.PI + 360) % 360 }; };
+export const memeTeinte = (h1: number, h2: number) => { const e = Math.abs(h1 - h2) % 360; return Math.min(e, 360 - e) < 30; };
+// la teinte d'une couleur, à une autre clarté : une couleur grise reste grise, une couleur éteinte ne devient pas criarde. Un jaune ou un
+// orange assombri vire au kaki : sa teinte glisse vers le brun.
+export function nuance(couleur: string, l: number, c: number): string {
+  const p = polaire(couleur), kaki = l < 0.55 && p.h > 55 && p.h < 125;
+  return ton(l, p.c < 0.02 ? 0 : Math.min(c * (kaki && l < 0.4 ? 0.6 : 1), p.c * 0.8), kaki ? 55 : p.h);
+}
 
-// Ce que chaque style tire de la teinte du fond : [clarté, vivacité au plus]. page et marque : fonds de page ; surface : cartes et champs ;
-// creux : cases posées sur une carte ; bloc : grande section sombre. Puis les états, ajustés plus bas pour se lire dessus.
-type Ton = [number, number];
-type Tons = { page: Ton; marque: Ton; surface: Ton; creux: Ton; encre: Ton; discret: Ton; trait: Ton; champ: Ton; bloc: Ton; extreme: string; erreur: string; danger: string; attente: string; ok: string; non: string };
-const CLAIR = { surface: [0.988, 0.012], creux: [0.955, 0.03], encre: [0.23, 0.045], discret: [0.46, 0.045], trait: [0.86, 0.04], champ: [0.58, 0.05], bloc: [0.28, 0.07], extreme: '#000000', erreur: '#b92525', danger: '#b92525', attente: '#e08a00', ok: '#1f9d57', non: '#d6453b' } satisfies Partial<Tons>;
-const TONS: Record<string, Tons> = {
-  enseigne: { ...CLAIR, page: [0.965, 0.03], marque: [0.92, 0.055] },
-  comptoir: { ...CLAIR, page: [0.925, 0.055], marque: [0.875, 0.08] },
-  nuit: { page: [0.18, 0.035], marque: [0.225, 0.055], surface: [0.25, 0.04], creux: [0.3, 0.045], encre: [0.97, 0.012], discret: [0.83, 0.03], trait: [0.42, 0.045], champ: [0.6, 0.045], bloc: [0.13, 0.03], extreme: '#ffffff', erreur: '#ff9c92', danger: '#c4362c', attente: '#f0a02c', ok: '#3dbd78', non: '#f0665b' },
+// Les palettes : quatre façons de répartir la même couleur. Une seule choisie par projet (site.json, « palette »), pour la vitrine et la gestion.
+export const PALETTES: Record<string, string> = { contraste: 'Contraste', eclat: 'Éclat', duo: 'Duo', douceur: 'Douceur' };
+export const PALETTE_DEFAUT = 'contraste';
+type Choix = {
+  aplat: string;                // grandes surfaces de couleur de la vitrine
+  bouton: string;               // boutons, tickets, primes
+  bloc: string;                 // sections sombres
+  teinte: string;               // couleur dont les fonds et les textes gardent une trace…
+  dose: number;                 // … et combien (0 : gris neutre)
+  menu: string; actif: string;  // menu de la gestion, et sa rubrique en cours
 };
+const FRAIS = 262, AMBRE = 72;   // bleu nuit et ambre : les teintes qui accompagnent, l'une une couleur chaude, l'autre une couleur froide
+function repartir(palette: string, couleur: string, secondaire: string, nuit: boolean): Choix {
+  const profond = nuance(couleur, 0.27, 0.085), { c, h } = polaire(couleur);
+  if (palette === 'eclat') return { aplat: couleur, bouton: secondaire || (nuit ? nuance(couleur, 0.86, 0.1) : profond), bloc: profond, teinte: couleur, dose: nuit ? 0.06 : 0.004, menu: couleur, actif: texteSur(couleur) };
+  if (palette === 'duo') {
+    const chaude = c >= 0.045 && (h < 130 || h >= 330), autre = secondaire && !memeTeinte(polaire(secondaire).h, h) ? secondaire : '';
+    // une couleur chaude garde les boutons et reçoit un fond frais ; une froide devient le fond et reçoit des boutons chauds
+    const sombre = chaude ? (autre ? nuance(autre, 0.27, 0.075) : ton(0.27, 0.065, FRAIS)) : profond, vive = chaude ? couleur : autre || ton(0.78, 0.155, AMBRE);
+    return { aplat: nuit ? couleur : sombre, bouton: vive, bloc: sombre, teinte: sombre, dose: nuit ? 0.045 : 0.007, menu: sombre, actif: vive };
+  }
+  if (palette === 'douceur') return { aplat: nuit ? nuance(couleur, 0.42, 0.09) : nuance(couleur, 0.885, 0.075), bouton: secondaire || nuance(couleur, nuit ? 0.84 : 0.42, 0.11), bloc: nuance(couleur, 0.34, 0.075), teinte: couleur, dose: 0.02, menu: nuance(couleur, 0.9, 0.06), actif: nuance(couleur, 0.42, 0.11) };
+  return { aplat: nuit ? couleur : profond, bouton: secondaire || couleur, bloc: profond, teinte: couleur, dose: 0.006, menu: profond, actif: couleur };
+}
+
+// clarté de chaque surface selon le style ; la gestion a les siennes, les mêmes pour les trois
+type Clartes = { page: number; marque: number; surface: number; creux: number; encre: number; discret: number; trait: number; champ: number; extreme: string; erreur: string; danger: string; attente: string; ok: string; non: string };
+const CLAIR = { surface: 0.995, creux: 0.96, encre: 0.23, discret: 0.47, trait: 0.88, champ: 0.6, extreme: '#000000', erreur: '#b92525', danger: '#b92525', attente: '#e08a00', ok: '#1f9d57', non: '#d6453b' };
+const CLARTES: Record<string, Clartes> = {
+  enseigne: { ...CLAIR, page: 0.985, marque: 0.95 },
+  comptoir: { ...CLAIR, page: 0.95, marque: 0.915 },
+  nuit: { page: 0.18, marque: 0.225, surface: 0.25, creux: 0.3, encre: 0.97, discret: 0.83, trait: 0.42, champ: 0.6, extreme: '#ffffff', erreur: '#ff9c92', danger: '#c4362c', attente: '#f0a02c', ok: '#3dbd78', non: '#f0665b' },
+};
+const GESTION = { page: 0.968, surface: 0.998, creux: 0.94, encre: 0.22, discret: 0.46, trait: 0.885 };
 const HEX = /^#[0-9a-f]{6}$/i;
 
-// fonds clairs de la gestion (--bg2, --bg et --bg3 de theme.css) ; --accent-dark y sert de texte, parfois sur une teinte de l'accent
-const FONDS_GESTION = ['#ffffff', '#f7f6f3', '#eeece7'], TEINTE_MAX = 0.25;
+// Toutes les couleurs du site, déduites de celles choisies (principale, et facultatives : secondaire, teinte du fond) et de la palette, lues par
+// theme.css. Pure : l'écran de paramétrage s'en sert aussi pour son aperçu.
+export function palette(style: string, couleur: string, secondaire = '', fond = '', choisie = PALETTE_DEFAUT): Record<string, string> {
+  const nuit = style === 'nuit', n = CLARTES[style]!, r = repartir(choisie, couleur, secondaire, nuit);
+  const teinte = fond || r.teinte, dose = fond ? Math.max(r.dose, 0.022) : r.dose;
+  // plus une surface est éloignée du blanc (ou du noir), plus elle porte de teinte : sinon le fond paraît gris et la carte sale
+  const surf = (l: number, force = 1) => nuance(teinte, l, dose * force);
+  const page = surf(n.page), marque = surf(n.marque, 1.7), surface = surf(n.surface, 0.4), creux = surf(n.creux), fonds = [page, surface, creux];
+  const texte = (l: number, sur: string[], vers: string) => lisibleSur(surf(l, 2), sur, 4.5, vers);
+  const discret = texte(n.discret, [...fonds, marque], n.extreme), erreur = lisibleSur(n.erreur, fonds, 4.5, n.extreme);
+  // un bouton trop proche de la surface qui le porte : la même couleur éclaircie, sinon le blanc ou l'encre du texte
+  const surAplat = texteSur(r.aplat), visible = (c: string, f: string) => contraste(c, f) >= 2.2 && distance(c, f) >= 0.2;
+  const pose = (f: string, ...c: string[]) => [...c, ...c.map(x => nuance(x, 0.74, 0.15))].find(x => visible(x, f)) ?? texteSur(f);
+  const bouton = nuit ? pose(page, r.bouton) : r.bouton, surBouton = pose(r.aplat, r.bouton, couleur);
+  const confondu = distance(bouton, n.danger) < 0.15;   // boutons rouges : « Annuler » se distingue alors par son contour
+  const bloc = nuit ? surf(0.13) : r.bloc, surBloc = pose(bloc, r.bouton, couleur), sombre = nuances(couleur).couleur_sombre;
 
-// Toutes les couleurs déduites des trois choisies (principale, et facultatives : secondaire, teinte du fond), lues par theme.css.
-// Pure : l'écran de paramétrage s'en sert aussi pour son aperçu.
-export function palette(style: string, couleur: string, secondaire = '', fond = ''): Record<string, string> {
-  const n = TONS[style]!, sur = texteSur(couleur), seconde = secondaire || couleur, teinte = fond || couleur;
-  // Enseigne reste blanc tant qu'aucune teinte n'est choisie ; les deux autres styles teintent leur fond avec la principale
-  const blanc = style === 'enseigne' && !fond, ton = (t: Ton) => nuance(teinte, ...t);
-  const page = blanc ? '#ffffff' : ton(n.page), marque = blanc ? ton(n.creux) : ton(n.marque), surface = ton(n.surface), creux = ton(n.creux);
-  const fonds = [page, surface, creux], discret = lisibleSur(ton(n.discret), [...fonds, marque], 4.5, n.extreme), erreur = lisibleSur(n.erreur, fonds, 4.5, n.extreme);
-  // sur un aplat de la principale, le bouton prend la secondaire si elle s'en détache, sinon le blanc ou l'encre du texte
-  const detache = !!secondaire && distance(secondaire, couleur) >= 0.25;
-  const confondu = distance(seconde, n.danger) < 0.15;   // boutons rouges : « Annuler » se distingue alors par son contour
+  // on y travaille des heures : une teinte de fond plus légère qu'en vitrine
+  const g = GESTION, gDose = Math.min(1, 0.014 / (dose || 1)), gPage = surf(g.page, gDose), gSurface = surf(g.surface, gDose * 0.3), gCreux = surf(g.creux, gDose * 1.5), gFonds = [gPage, gSurface, gCreux];
+  const etat = (c: string) => lisibleSur(c, [...gFonds, ...gFonds.map(f => voiler(f, c, 0.12))], 4.5, '#000000');   // sur ces fonds, et sur sa propre teinte (--ok-soft…)
+  const menu = r.menu, menuTexte = texteSur(menu), actif = visible(r.actif, menu) ? r.actif : pose(menu, r.actif, r.bouton), 
+    // survol : vers le texte, sinon à l'opposé si la couleur, moyenne, n'en laisse pas la place
+    menuCreux = contraste(voiler(menu, menuTexte, 0.1), menuTexte) >= 5 ? voiler(menu, menuTexte, 0.1) : voiler(menu, menuTexte === '#ffffff' ? '#000000' : '#ffffff', 0.14);
+  // rubrique en cours sur un menu vif : le blanc ou l'encre porte la couleur du menu
+  const actifTexte = actif === menuTexte ? lisibleSur(menu, [actif], 4.5, menuTexte === '#ffffff' ? '#000000' : '#ffffff') : texteSur(actif);
   return {
-    accent_lisible: lisibleSur(nuances(couleur).couleur_sombre, [...FONDS_GESTION, voiler(FONDS_GESTION[2]!, couleur, TEINTE_MAX)], 4.5, '#000000'),
-    sur_accent: sur, inverse_accent: sur === '#ffffff' ? couleur : '#ffffff',
-    seconde, sur_seconde: texteSur(seconde), trait_seconde: contraste(seconde, page) < 1.6 ? discret : 'transparent',
-    bouton_accent: detache ? secondaire : sur, texte_bouton_accent: detache ? texteSur(secondaire) : sur === '#ffffff' ? couleur : '#ffffff',
-    souche: secondaire || '#ffffff', texte_souche: secondaire ? texteSur(secondaire) : '#14161a',
-    teinte, fond_page: page, fond_marque: marque, accent_texte: lisibleSur(nuances(couleur).couleur_sombre, [...fonds, marque], 4.5, n.extreme), texte_discret: discret,
-    surface, creux, encre: ton(n.encre), trait: ton(n.trait), contour_champ: lisibleSur(ton(n.champ), fonds, 3, n.extreme), bloc: ton(n.bloc), bloc_rvb: composantes(ton(n.bloc)).join(','),
+    palette: choisie,
+    // --accent-dark sert de texte dans la gestion, parfois sur une teinte de l'accent (25 % au plus)
+    accent_lisible: lisibleSur(sombre, [...gFonds, voiler(gCreux, couleur, 0.25)], 4.5, '#000000'),
+    sur_accent: texteSur(couleur), inverse_accent: texteSur(couleur) === '#ffffff' ? couleur : '#ffffff',
+    aplat: r.aplat, sur_aplat: surAplat,
+    seconde: bouton, sur_seconde: texteSur(bouton), trait_seconde: contraste(bouton, page) < 1.6 ? discret : 'transparent',
+    bouton_accent: surBouton, texte_bouton_accent: texteSur(surBouton), bouton_bloc: surBloc, texte_bouton_bloc: texteSur(surBloc),
+    souche: bouton, texte_souche: texteSur(bouton),
+    teinte, fond_page: page, fond_marque: marque, accent_texte: lisibleSur(sombre, [...fonds, marque], 4.5, n.extreme), texte_discret: discret,
+    surface, creux, encre: surf(n.encre, 2.5), trait: surf(n.trait, 1.5), contour_champ: lisibleSur(surf(n.champ, 2), fonds, 3, n.extreme), bloc, bloc_rvb: composantes(bloc).join(','),
     etat_erreur: erreur, danger_fond: confondu ? 'transparent' : n.danger, danger_texte: confondu ? erreur : '#ffffff', danger_trait: confondu ? erreur : 'transparent',
     point_attente: lisibleSur(n.attente, fonds, 3, n.extreme), point_ok: lisibleSur(n.ok, fonds, 3, n.extreme), point_non: lisibleSur(n.non, fonds, 3, n.extreme),
+    g_page: gPage, g_surface: gSurface, g_creux: gCreux, g_encre: surf(g.encre, 2.5), g_discret: texte(g.discret, gFonds, '#000000'), g_trait: surf(g.trait, 1.5),
+    g_ok: etat('#166b39'), g_alerte: etat('#8a5200'), g_erreur: etat('#b92525'),
+    menu_fond: menu, menu_texte: menuTexte, menu_discret: lisibleSur(voiler(menuTexte, menu, 0.28), [menu, menuCreux], 4.5, menuTexte), menu_creux: menuCreux, menu_trait: voiler(menu, menuTexte, 0.2),
+    menu_ok: lisibleSur('#3dbd78', [menu, menuCreux], 3, menuTexte), menu_actif: actif, menu_actif_texte: actifTexte,
   };
 }
 
@@ -112,8 +161,10 @@ export function valeursStyle(s: Record<string, string>): Record<string, string> 
   const style = s.style && Object.hasOwn(STYLES, s.style) ? s.style : STYLE_DEFAUT;
   // insérées telles quelles dans les feuilles : jamais autre chose qu'une couleur
   const [secondaire, fond] = ['couleur_secondaire', 'couleur_fond'].map(c => { if (s[c] && !HEX.test(s[c]!)) console.warn(`site.json : « ${c} » doit être une couleur du type #3e7bfa, ignorée`); return HEX.test(s[c] ?? '') ? s[c]! : ''; });
-  const valeurs = { style, police_style: STYLES[style]!.police, largeur_nom: largeurNom(s.nom ?? '', STYLES[style]!), ...palette(style, s.couleur!, secondaire, fond) };
-  const ecrasees = Object.keys(valeurs).filter(c => c !== 'style' && Object.hasOwn(s, c));   // « style » est le choix du site, pas une valeur calculée
+  const choisie = s.palette && Object.hasOwn(PALETTES, s.palette) ? s.palette : PALETTE_DEFAUT;
+  if (s.palette && s.palette !== choisie) console.warn(`site.json : palette inconnue « ${s.palette} » (connues : ${Object.keys(PALETTES).join(', ')}), ${PALETTE_DEFAUT} utilisée`);
+  const valeurs = { style, police_style: STYLES[style]!.police, largeur_nom: largeurNom(s.nom ?? '', STYLES[style]!), ...palette(style, s.couleur!, secondaire, fond, choisie) };
+  const ecrasees = Object.keys(valeurs).filter(c => c !== 'style' && c !== 'palette' && Object.hasOwn(s, c));   // deux choix du site, pas des valeurs calculées
   if (ecrasees.length) console.warn(`site.json : ${ecrasees.join(', ')} : clé réservée (calculée par le site), valeur remplacée`);
   return valeurs;
 }
