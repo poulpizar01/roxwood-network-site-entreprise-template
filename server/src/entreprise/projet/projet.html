@@ -135,7 +135,7 @@
       <fieldset>
         <legend>Logo et couleurs</legend>
         <div class="champ"><label for="logo">Logo <small>facultatif</small></label><div class="ligne-logo"><img id="logo-vu" src="/assets/logo.png" alt=""><input type="file" id="logo" accept="image/png,image/webp,image/jpeg" aria-describedby="aide-logo"></div><p class="champ-aide" id="aide-logo">Carré, sur fond transparent, 512 × 512 au moins. Ses couleurs sont proposées ci-dessous.</p></div>
-        <div class="reprise"><button type="button" class="btn btn-fantome" id="reprendre" hidden>Reprendre les couleurs du logo</button><p id="etat-logo" role="status"></p></div>
+        <div class="reprise"><button type="button" class="btn btn-fantome" id="reprendre" hidden>Reprendre les couleurs du logo</button><button type="button" class="btn btn-fantome" id="logo-base">Remettre le logo et les couleurs du modèle</button><p id="etat-logo" role="status"></p></div>
         <div class="couleurs">
           <div class="champ" data-role="couleur"><label for="couleur">Principale</label><div class="ligne-couleur"><input type="color" id="couleur" aria-describedby="aide-couleur"><output for="couleur"></output></div><div class="pastilles" role="group" aria-label="Couleurs du logo, pour la principale"></div><p class="champ-aide" id="aide-couleur">La couleur de l’entreprise : les palettes ci-dessous en partent.</p></div>
           <div class="champ" data-role="couleur_secondaire"><label for="couleur_secondaire">Secondaire <small>facultatif</small></label><div class="ligne-couleur"><input type="color" id="couleur_secondaire" aria-describedby="aide-secondaire"><output for="couleur_secondaire"></output><button type="button" class="lien-retirer" aria-label="Retirer la couleur secondaire">Retirer</button></div><div class="pastilles" role="group" aria-label="Couleurs du logo, pour la secondaire"></div><p class="champ-aide" id="aide-secondaire">Boutons, tickets et primes, si le logo a une autre couleur que la principale.</p></div>
@@ -302,6 +302,17 @@
       choix[role] = p ? p.dataset.hex : ''; aLaMain = true; marquerCouleurs(); change();
       if (r) $(role).focus();   // le bouton vient de disparaître
     });
+    // le logo d'origine passe par le même champ qu'un logo choisi : même aperçu, rien d'écrit avant « Enregistrer »
+    $('logo-base').addEventListener('click', async () => {
+      try {
+        const r = await fetch('/projet/logo-base.png'); if (!r.ok) throw new Error();
+        const d = new DataTransfer(); d.items.add(new File([await r.blob()], 'logo-du-modele.png', { type: 'image/png' }));
+        aLaMain = true; $('logo').files = d.files;
+        await choisirLogo();
+      } catch { direLogo('Le logo du modèle n’a pas pu être lu. Réessayez.', true); return; }
+      Object.assign(choix, { couleur: '#2563eb', couleur_secondaire: '', couleur_fond: '' }); cartes.forEach(c => { c.checked = c.value === 'claire'; });
+      marquerStyle(); marquerCouleurs(); change(); direLogo('Logo et couleurs du modèle remis. Enregistrez pour les garder.');
+    });
     $('reprendre').addEventListener('click', () => { reprendre(); change(); });
     async function envoyerLogo(adresse, f) {
       const corps = new FormData(); corps.append('image', f);
@@ -310,7 +321,7 @@
       return d;
     }
     let vue = null, logoEnPlace = logo;
-    $('logo').addEventListener('change', async () => {
+    async function choisirLogo() {
       if (vue) URL.revokeObjectURL(vue);
       const f = $('logo').files[0]; vue = f ? URL.createObjectURL(f) : null;
       $('logo-vu').src = vue || '/assets/logo.png';
@@ -327,7 +338,8 @@
         $('logo').value = ''; URL.revokeObjectURL(vue); vue = null; $('logo-vu').src = '/assets/logo.png';
         montrerLogo(logoEnPlace); direLogo(err.message, true);
       }
-    });
+    }
+    $('logo').addEventListener('change', choisirLogo);
 
     // le serveur s'arrête puis revient (docker) : l'heure de démarrage change quand les nouveaux choix sont en place
     async function attendreRetour() {

@@ -36,7 +36,7 @@ console.log(`Paramétrage du projet : ${config.baseUrl}/projet`);
 // premier lancement : l'adresse du site ouvre le paramétrage (la vitrine reste visible sur /index.html)
 if (site.nom === NOM_MODELE) projet.get('/', local, (_req, res) => { res.redirect('/projet'); });
 projet.get('/projet', local, (_req, res) => { res.set('Cache-Control', 'no-store').type('html').send(withNonce(renderFile(join(DOSSIER, 'projet.html')), res)); });
-projet.get(/^\/projet\/(enseigne|comptoir|nuit)\.webp$/, local, (req, res) => { res.sendFile(join(DOSSIER, `${req.params[0]}.webp`)); });
+projet.get(/^\/projet\/((?:enseigne|comptoir|nuit)\.webp|logo-base\.png)$/, local, (req, res) => { res.sendFile(join(DOSSIER, req.params[0]!)); });
 
 projet.get('/api/projet', local, async (_req, res) => {
   const s = lire(), neuf = s.nom === NOM_MODELE;

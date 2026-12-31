@@ -52,8 +52,9 @@ test('projet : seulement une requête arrivée directement sur le poste', async 
   const statut = async (chemin: string, options: RequestInit = {}) => (await fetch(`http://localhost:${port}${chemin}`, options)).status;
   try {
     assert.equal(await statut('/projet'), 200);
+    assert.equal(await statut('/projet/logo-base.png'), 200);   // « Remettre le logo et les couleurs du modèle »
     const proxy = { 'X-Forwarded-For': '203.0.113.9' };
-    for (const chemin of ['/projet', '/projet/nuit.webp', '/api/projet', '/api/projet/palette?style=nuit&couleur=%232563eb']) assert.equal(await statut(chemin, { headers: proxy }), 404, chemin);
+    for (const chemin of ['/projet', '/projet/nuit.webp', '/projet/logo-base.png', '/api/projet', '/api/projet/palette?style=nuit&couleur=%232563eb']) assert.equal(await statut(chemin, { headers: proxy }), 404, chemin);
     assert.equal(await statut('/api/projet/logo/couleurs', { method: 'POST', headers: proxy }), 404);
     assert.equal(await statut('/api/projet/palette?style=nuit&couleur=%232563eb'), 200);
     for (const piege of ['style=neon&couleur=%232563eb', 'style=nuit&couleur=red', 'style=nuit&couleur=%232563eb&couleur_fond=%7D*']) assert.equal(await statut(`/api/projet/palette?${piege}`), 400, piege);
