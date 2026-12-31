@@ -1,12 +1,13 @@
 /* VITRINE — style « Enseigne » : le nom de l'entreprise traverse la page, moitié sur la couleur du site, moitié sur la photo. Angles droits,
    grands aplats, une coupe 42 / 58 reprise partout. Palette neutre et formes du style : à changer ici, jamais plus bas. */
 :root{
-  --bg:var(--fond-calcule);--bg2:#fff;--bg3:var(--fond-calcule-marque);--ink:#14161a;--line:rgba(20,22,26,.16);--champ:#81868f;
+  color-scheme:var(--schema-vitrine,light);
+  --bg:var(--fond-calcule);--bg2:var(--surface,#fff);--bg3:var(--fond-calcule-marque);--ink:var(--encre,#14161a);--line:var(--trait,rgba(20,22,26,.16));--champ:var(--contour-champ,#81868f);
   --radius:0px;--rayon-btn:0px;--def-rayon:0;
   --marge:clamp(18px,2.2vw,36px);--largeur:none;
   --coupe:42fr 58fr;--barre:72px;--gouttiere:clamp(16px,1.7vw,28px);
-  --papier:#fff;--sur-photo:#fff;--voile-photo:12,13,16;   /* billet ; texte et voile sur une photo */
-  --billet-ombre:rgba(10,12,18,.3);--billet-trait:#d3d6db;--billet-pointille:#9da2ab;--panier-trait:#cdd1d8;
+  --papier:var(--bg2);--sur-photo:var(--clair,#fff);--voile-photo:12,13,16;   /* billet ; texte et voile sur une photo */
+  --billet-ombre:rgba(10,12,18,.3);--billet-trait:var(--line);--billet-pointille:#9da2ab;--panier-trait:var(--line);
 }
 html{scroll-padding-top:var(--barre)}
 h1,h2,h3{font-weight:560;letter-spacing:-.03em}
@@ -23,9 +24,9 @@ h1,h2,h3{font-weight:560;letter-spacing:-.03em}
 /* ---------- ouverture ---------- */
 /* le nom occupe sa propre rangée : un slogan ou une description longs agrandissent la section au lieu de passer dessous. Le dégradé
    prolonge l'aplat sous le nom, jamais derrière la photo */
-.hero{position:relative;display:grid;grid-template-columns:var(--coupe);grid-template-rows:1fr auto;min-height:max(600px,min(100vh - var(--barre),940px));overflow:hidden;background:linear-gradient(90deg,var(--accent) 42%,transparent 42%)}
+.hero{position:relative;display:grid;grid-template-columns:var(--coupe);grid-template-rows:1fr auto;min-height:max(600px,min(100vh - var(--barre),940px));overflow:hidden;background:linear-gradient(90deg,var(--aplat,var(--accent)) 42%,transparent 42%)}
 .hero__contenu{display:contents}
-.hero__texte{grid-area:1/1;display:flex;flex-direction:column;align-items:flex-start;padding:var(--marge);background:var(--accent);color:var(--on-accent);--btn-fond:var(--bouton-accent);--btn-texte:var(--bouton-accent-texte);--trait-seconde:transparent;--anneau:var(--on-accent)}
+.hero__texte{grid-area:1/1;display:flex;flex-direction:column;align-items:flex-start;padding:var(--marge);background:var(--aplat,var(--accent));color:var(--sur-aplat,var(--on-accent));--btn-fond:var(--bouton-accent);--btn-texte:var(--bouton-accent-texte);--trait-seconde:transparent;--anneau:var(--sur-aplat,var(--on-accent))}
 .hero__slogan{max-width:15ch;font-size:clamp(26px,2.6vw,42px);font-weight:520;line-height:1.06;letter-spacing:-.025em;text-wrap:balance}
 .hero__desc{max-width:44ch;margin-top:20px}
 .hero__actions{gap:10px;margin-top:26px}
@@ -33,15 +34,16 @@ h1,h2,h3{font-weight:560;letter-spacing:-.03em}
 .hero__photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 40%;animation:recul 1.6s cubic-bezier(.2,.7,.1,1) backwards}
 @keyframes recul{from{transform:scale(1.08)}}
 .hero__visuel::after{content:"";position:absolute;inset:-1px;background:linear-gradient(rgba(var(--voile-photo),.78),rgba(var(--voile-photo),.1) 30%,rgba(var(--voile-photo),0) 46%,rgba(var(--voile-photo),.72))}
-.hero--sans-photo .hero__visuel{background:var(--ink)}
-.hero--sans-photo .hero__visuel::after{background:linear-gradient(rgba(var(--voile-photo),.9),rgba(var(--voile-photo),.25) 30%,rgba(var(--voile-photo),.86) 84%)}
-.hero .embleme{position:absolute;right:-6%;top:4%;width:auto;height:104%;max-width:none;opacity:.92}
+.hero--sans-photo{background:linear-gradient(90deg,var(--aplat,var(--accent)) 42%,var(--bloc,var(--ink)) 42%)}   /* sinon la page se voit à la jointure des deux moitiés */
+.hero--sans-photo .hero__visuel{--voile-photo:var(--bloc-rvb,12,13,16);background:var(--bloc,var(--ink))}
+.hero--sans-photo .hero__visuel::after{content:none}
+.hero .embleme{position:absolute;right:var(--marge);top:13%;width:auto;height:min(44%,360px);max-width:none}   /* entier, au-dessus du nom */
 .hero__infos{grid-area:1/2;z-index:2;align-self:start;display:flex;flex-wrap:wrap;gap:12px 40px;padding:var(--marge);color:var(--sur-photo)}
 .hero__infos dt{font-size:14px;opacity:.9}
 .hero__infos dd{font-weight:550}
 /* le même nom deux fois, découpé à la frontière : chaque moitié prend la teinte lisible sur son fond. La taille est la plus grande des trois
    compositions (1, 2 ou 3 lignes) qui tient en largeur (--nl) et en hauteur (--nh) */
-.hero__titre{--nl:calc(100vw - var(--marge)*2 - 16px);--nh:36vh;grid-area:2/1/3/3;position:relative;z-index:3;margin:0 var(--marge) calc(var(--marge)*.55);font-size:max(min(var(--nl)/var(--l1),var(--nh)/.9),min(var(--nl)/var(--l2),var(--nh)/1.8),min(var(--nl)/var(--l3),var(--nh)/2.7));font-weight:620;line-height:.9;letter-spacing:-.05em;color:var(--on-accent);pointer-events:none}
+.hero__titre{--nl:calc(100vw - var(--marge)*2 - 16px);--nh:36vh;grid-area:2/1/3/3;position:relative;z-index:3;margin:0 var(--marge) calc(var(--marge)*.55);font-size:max(min(var(--nl)/var(--l1),var(--nh)/.9),min(var(--nl)/var(--l2),var(--nh)/1.8),min(var(--nl)/var(--l3),var(--nh)/2.7));font-weight:620;line-height:.9;letter-spacing:-.05em;color:var(--sur-aplat,var(--on-accent));pointer-events:none}
 .hero__titre span{display:block;clip-path:inset(-20% calc(58% + var(--marge)*.16) -20% -5%)}
 .hero__titre::after{content:attr(data-nom);position:absolute;inset:0;color:var(--sur-photo);clip-path:inset(-20% -5% -20% calc(42% - var(--marge)*.16))}
 
@@ -54,7 +56,7 @@ h1,h2,h3{font-weight:560;letter-spacing:-.03em}
 .vue{position:absolute;inset:0;display:grid;place-items:center;visibility:hidden;clip-path:inset(100% 0 0 0);transition:clip-path .55s cubic-bezier(.2,.8,.1,1),visibility 0s .55s}
 .vue.actif{z-index:2;visibility:visible;clip-path:inset(0);transition:clip-path .55s cubic-bezier(.2,.8,.1,1)}
 .vue img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.vue--logo{background:var(--accent)}
+.vue--logo{background:var(--aplat,var(--accent))}
 .vue .embleme{position:static;width:46%;height:auto;object-fit:contain}
 .carte--service{display:grid;grid-template-columns:minmax(0,1fr) auto 24px;align-items:center;gap:5px 28px;padding:20px 0;border-top:1px solid var(--line);color:var(--ink2);transition:color .2s}
 .carte--service.actif{color:var(--ink)}
@@ -84,7 +86,7 @@ h1,h2,h3{font-weight:560;letter-spacing:-.03em}
 .faits dd{font-weight:550;overflow-wrap:anywhere}
 
 /* ---------- tombolas : un vrai billet posé sur la couleur ---------- */
-#tombolas{background:var(--accent);color:var(--on-accent);--anneau:var(--on-accent);overflow:hidden}
+#tombolas{background:var(--aplat,var(--accent));color:var(--sur-aplat,var(--on-accent));--anneau:var(--sur-aplat,var(--on-accent));overflow:hidden}
 #tombolas .wrap{display:grid;grid-template-columns:var(--coupe);align-items:start;padding:clamp(64px,8vw,130px) 0}
 .tombolas{display:contents}
 #tombolas .section__titre{grid-area:1/1;align-self:end;font-size:clamp(38px,5vw,84px);line-height:.95;letter-spacing:-.045em}
@@ -130,7 +132,8 @@ h1,h2,h3{font-weight:560;letter-spacing:-.03em}
 .primes__intro{max-width:52ch;font-size:18px}
 /* une marche par palier : le montant et la condition se lisent dedans */
 .primes__paliers{display:flex;align-items:flex-end;gap:4px}
-.primes__palier{flex:1 1 0;min-height:calc(132px + var(--r)*190px);display:flex;flex-direction:column;padding:18px 20px;background:var(--seconde);color:var(--on-seconde)}
+.primes__palier{flex:1 1 0;min-height:calc(132px + var(--r)*190px);display:flex;flex-direction:column;padding:18px 20px;background:var(--aplat,var(--accent));color:var(--sur-aplat,var(--on-accent))}
+.primes__palier:last-child{background:var(--seconde);color:var(--on-seconde)}   /* la couleur franche au plus haut palier seulement */
 .primes__palier b{word-spacing:.06em;font-size:clamp(28px,3.5vw,58px);font-weight:600;line-height:1;letter-spacing:-.045em;white-space:nowrap}
 .primes__palier span{margin-top:8px}
 .primes__palier small{font-size:14px}
@@ -151,7 +154,7 @@ h1,h2,h3{font-weight:560;letter-spacing:-.03em}
 #avis{background:var(--bg3)}
 #avis .wrap{padding:clamp(64px,7.5vw,124px) 0}
 .avis-carte__auteur{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;font-size:15px}
-.avis-carte--epingle{gap:clamp(20px,2.4vw,36px);margin-top:34px;padding:clamp(26px,4vw,64px);background:var(--ink);color:var(--bg)}
+.avis-carte--epingle{gap:clamp(20px,2.4vw,36px);margin-top:34px;padding:clamp(26px,4vw,64px);background:var(--bloc,var(--ink));color:var(--sur-bloc,var(--bg))}
 .avis-carte--epingle .avis-carte__texte{font-size:clamp(30px,4.7vw,80px);font-weight:540;line-height:1;letter-spacing:-.045em;text-wrap:balance}
 .avis-carte--epingle.avis-carte--long .avis-carte__texte{font-size:clamp(24px,3vw,48px);line-height:1.1;letter-spacing:-.03em}
 .avis-carte--epingle.avis-carte--tres-long .avis-carte__texte{max-width:72ch;font-size:clamp(19px,1.6vw,24px);line-height:1.4;letter-spacing:-.01em}
@@ -165,7 +168,7 @@ h1,h2,h3{font-weight:560;letter-spacing:-.03em}
 .avis__suite .avis-vide{max-width:26ch;font-size:clamp(27px,3vw,46px);font-weight:520;line-height:1.08;letter-spacing:-.03em;color:inherit;text-wrap:balance}
 
 /* ---------- contact : des portes, pas des boutons ---------- */
-#contact{background:var(--accent);color:var(--on-accent);--anneau:var(--on-accent)}
+#contact{background:var(--aplat,var(--accent));color:var(--sur-aplat,var(--on-accent));--anneau:var(--sur-aplat,var(--on-accent))}
 .contact{display:grid;grid-template-columns:var(--coupe);padding:clamp(64px,7.5vw,124px) 0 clamp(72px,8vw,130px)}
 .contact__texte{padding-right:var(--marge)}
 .contact__texte p{max-width:42ch;margin-top:18px}
@@ -197,7 +200,7 @@ h1,h2,h3{font-weight:560;letter-spacing:-.03em}
 .avis-page .avis-carte--epingle .avis-carte__texte{max-width:none;font-size:clamp(27px,3.2vw,44px);line-height:1.08}
 .avis-page .avis-carte--epingle.avis-carte--long .avis-carte__texte{font-size:clamp(22px,2.2vw,30px);line-height:1.2}
 .avis-page .avis-carte--epingle.avis-carte--tres-long .avis-carte__texte{font-size:19px;line-height:1.45}
-.donner{background:var(--accent);color:var(--on-accent);--btn-fond:var(--bouton-accent);--btn-texte:var(--bouton-accent-texte);--trait-seconde:transparent;--anneau:var(--on-accent)}
+.donner{background:var(--aplat,var(--accent));color:var(--sur-aplat,var(--on-accent));--btn-fond:var(--bouton-accent);--btn-texte:var(--bouton-accent-texte);--trait-seconde:transparent;--anneau:var(--sur-aplat,var(--on-accent))}
 .mc h2,.page-texte h2,.donner h2,.connexion-requise h2{font-size:28px;letter-spacing:-.025em}
 .reussite__icone,.avatar{border-radius:0}
 
@@ -214,12 +217,12 @@ h1,h2,h3{font-weight:560;letter-spacing:-.03em}
   :root{--barre:64px}
   .marque{font-size:15px}
   /* photo en haut, couleur en dessous, le nom à cheval sur les deux */
-  .hero{display:flex;flex-direction:column;min-height:0;background:var(--accent)}
+  .hero{display:flex;flex-direction:column;min-height:0;background:var(--aplat,var(--accent))}
   .hero__visuel{order:-2;height:54vh;min-height:340px}
   .hero__infos{position:absolute;top:0;left:0;right:0;gap:4px 24px}
   .hero__infos div:first-child:not(:last-child){display:none}
   .hero__titre{--nh:26vh;order:-1;margin:-.5em var(--marge) 0;line-height:.94}
-  .hero__titre span{clip-path:inset(.5em -5% -20% -5%)}
+  .hero__titre span{clip-path:inset(calc(.5em - 1px) -5% -20% -5%)}   /* 1 px de recouvrement : sinon un filet coupe les lettres */
   .hero__titre::after{clip-path:inset(-20% -5% calc(100% - .5em) -5%)}
   .hero__texte{padding:26px var(--marge) 36px}
   #services,#entreprise .wrap,#tombolas .wrap,#recrutement .wrap,.contact{grid-template-columns:minmax(0,1fr)}

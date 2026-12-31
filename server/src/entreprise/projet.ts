@@ -1,7 +1,7 @@
 // ENTREPRISE — paramétrage du projet (localhost:3000/projet) : identité, couleur, style et modules, choisis à l'écran pendant le
 // développement et enregistrés dans site.json. Contrôle ici tout ce qui empêcherait le site de redémarrer (site.ts, modules.ts).
 import { MODULES } from './modules.js';
-import { STYLES } from './style.js';
+import { PALETTES, STYLES } from './style.js';
 
 export class ProjetRefuse extends Error {}
 
@@ -29,9 +29,10 @@ export function lireProjet(b: Record<string, unknown>, actuel: Record<string, un
     s[c] = v.toLowerCase();
   }
   if (typeof b.style !== 'string' || !Object.hasOwn(STYLES, b.style)) throw new ProjetRefuse('Choisissez un style de vitrine.');
+  if (typeof b.palette !== 'string' || !Object.hasOwn(PALETTES, b.palette)) throw new ProjetRefuse('Choisissez une palette.');
   const voulus = Array.isArray(b.modules) ? b.modules : [];
   const inconnu = voulus.find(m => typeof m !== 'string' || !Object.hasOwn(MODULES, m));
   if (inconnu !== undefined) throw new ProjetRefuse('Module inconnu : rechargez la page.');
   for (const m of voulus) for (const r of MODULES[m]!.requiert ?? []) if (!voulus.includes(r)) throw new ProjetRefuse(`Le module « ${m} » a besoin du module « ${r} ».`);
-  return { ...s, couleur: b.couleur.toLowerCase(), style: b.style, modules: Object.keys(MODULES).filter(m => voulus.includes(m)).join(' ') };
+  return { ...s, couleur: b.couleur.toLowerCase(), style: b.style, palette: b.palette, modules: Object.keys(MODULES).filter(m => voulus.includes(m)).join(' ') };
 }

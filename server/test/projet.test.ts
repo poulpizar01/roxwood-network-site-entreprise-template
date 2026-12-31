@@ -11,10 +11,10 @@ import { config } from '../src/socle/config.js';
 import '../src/entreprise/index.js';
 import { projet } from '../src/entreprise/routes/projet.js';
 import { MODULES } from '../src/entreprise/modules.js';
-import { STYLES } from '../src/entreprise/style.js';
-import { lireProjet, ProjetRefuse } from '../src/entreprise/projet.js';
+import { PALETTES, STYLES } from '../src/entreprise/style.js';
+import { lireProjet, NOM_MODELE, ProjetRefuse } from '../src/entreprise/projet.js';
 
-const bon = { nom: ' Garage  du\nPort ', slogan: '', description: 'Réparation.', horaires: '18\u00a0h', couleur: '#C2410C', couleur_secondaire: '#0B1F3A', style: 'nuit', modules: ['contrats', 'facturation', 'avis'] };
+const bon = { nom: ' Garage  du\nPort ', slogan: '', description: 'Réparation.', horaires: '18\u00a0h', couleur: '#C2410C', couleur_secondaire: '#0B1F3A', style: 'nuit', palette: 'sombre', modules: ['contrats', 'facturation', 'avis'] };
 
 test('projet : valeurs nettoyées, clés du site gardées, modules dans l’ordre du registre', () => {
   const s = lireProjet(bon, { nom: 'x', devise: 'gardée' });
@@ -24,6 +24,7 @@ test('projet : valeurs nettoyées, clés du site gardées, modules dans l’ordr
   assert.equal(s.couleur, '#c2410c');
   assert.equal(s.couleur_secondaire, '#0b1f3a');
   assert.equal(s.couleur_fond, '');
+  assert.equal(s.palette, 'sombre');
   assert.equal(s.devise, 'gardée');
   assert.equal(s.modules, 'avis facturation contrats');
   assert.ok(Object.values(s).every(v => typeof v === 'string'), 'site.json n’accepte que du texte');
@@ -33,7 +34,7 @@ test('projet : valeurs nettoyées, clés du site gardées, modules dans l’ordr
 test('projet : refuse ce qui empêcherait le site de démarrer', () => {
   for (const [cas, change] of Object.entries({
     'nom vide': { nom: '  ' }, 'nom absent': { nom: undefined }, 'nom trop long': { nom: 'a'.repeat(51) }, 'description vide': { description: '' },
-    'couleur': { couleur: 'red' }, 'couleur piégée': { couleur: '#fff;}body{' }, 'secondaire piégée': { couleur_secondaire: '#fff;}body{' }, 'fond non texte': { couleur_fond: 1 }, 'style': { style: 'neon' }, 'style hérité': { style: 'constructor' },
+    'couleur': { couleur: 'red' }, 'couleur piégée': { couleur: '#fff;}body{' }, 'secondaire piégée': { couleur_secondaire: '#fff;}body{' }, 'fond non texte': { couleur_fond: 1 }, 'style': { style: 'neon' }, 'style hérité': { style: 'constructor' }, 'palette': { palette: 'neon' }, 'palette absente': { palette: undefined }, 'palette héritée': { palette: 'constructor' },
     'module inconnu': { modules: ['avis', 'neon'] }, 'module hérité': { modules: ['toString'] }, 'module non texte': { modules: [1] }, 'dépendance': { modules: ['contrats'] },
   })) assert.throws(() => lireProjet({ ...bon, ...change }, {}), ProjetRefuse, cas);
 });
@@ -42,7 +43,17 @@ test('projet : l’écran montre chaque module et chaque style, avec son image',
   const page = readFileSync(join(config.root, 'server/src/entreprise/projet/projet.html'), 'utf8');
   assert.deepEqual([...page.matchAll(/data-module="(\w+)"/g)].map(m => m[1]).sort(), Object.keys(MODULES).sort());
   assert.deepEqual([...page.matchAll(/name="style" value="(\w+)"/g)].map(m => m[1]).sort(), Object.keys(STYLES).sort());
+  assert.deepEqual([...page.matchAll(/name="palette" value="(\w+)"/g)].map(m => m[1]).sort(), Object.keys(PALETTES).sort());
   for (const s of Object.keys(STYLES)) assert.ok(readFileSync(join(config.root, `server/src/entreprise/projet/${s}.webp`)).length);
+});
+
+test('projet : la remise à zéro rend les fichiers du modèle', () => {
+  const base = (f: string) => readFileSync(join(config.root, 'server/src/entreprise/projet/base', f)), lire = (b: Buffer) => JSON.parse(b.toString('utf8')) as Record<string, string>;
+  for (const f of ['logo.png', 'logo-mini.png', 'favicon.png']) assert.ok(base(f).length, f);
+  const modele = lire(base('site.json')), actuel = lire(readFileSync(join(config.root, 'site.json')));
+  assert.equal(modele.nom, NOM_MODELE);   // l'écran s'ouvre alors comme pour un projet neuf
+  assert.ok(modele.modules!.split(' ').every(m => Object.hasOwn(MODULES, m)));
+  if (actuel.nom === NOM_MODELE) assert.deepEqual(modele, actuel, 'site.json a changé dans le modèle : le recopier dans projet/base/');
 });
 
 test('projet : seulement une requête arrivée directement sur le poste', async () => {
@@ -56,7 +67,7 @@ test('projet : seulement une requête arrivée directement sur le poste', async 
     assert.equal(await statut('/api/projet/palette?style=nuit&couleur=%232563eb'), 200);
     for (const piege of ['style=neon&couleur=%232563eb', 'style=nuit&couleur=red', 'style=nuit&couleur=%232563eb&couleur_fond=%7D*']) assert.equal(await statut(`/api/projet/palette?${piege}`), 400, piege);
     assert.equal(await statut('/api/projet', { method: 'PUT', headers: { ...proxy, 'Content-Type': 'application/json' }, body: JSON.stringify(bon) }), 404);
-    assert.equal(await statut('/api/projet/logo', { method: 'POST', headers: proxy }), 404);
+    for (const chemin of ['/api/projet/logo', '/api/projet/reinitialiser']) assert.equal(await statut(chemin, { method: 'POST', headers: proxy }), 404, chemin);
   } finally { srv.close(); }
 });
 

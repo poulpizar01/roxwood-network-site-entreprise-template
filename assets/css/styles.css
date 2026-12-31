@@ -174,7 +174,7 @@ html.en-jeu .entete{backdrop-filter:none}   /* navigateur du jeu : ce qui coûte
 .fiche[open]{display:grid;opacity:.999}
 .fiche__visuel{position:relative;display:grid;place-items:center;opacity:.999}
 .fiche__visuel img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.fiche__visuel--logo{background:var(--accent)}
+.fiche__visuel--logo{background:var(--aplat,var(--accent))}
 .fiche__visuel--logo img{margin:auto;width:min(46%,240px);height:80%;object-fit:contain}
 .fiche__texte{font-size:18px}
 .fiche__corps h3{margin-bottom:4px;font-size:17px}

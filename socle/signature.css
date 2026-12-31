@@ -2,7 +2,6 @@
    <link rel="stylesheet" href="/socle/signature.css">, puis, après le pied de page :
    <div class="signature">
      <div class="sig-pastille">
-       <img src="/assets/roxwood.png" alt="" width="20" height="20" loading="lazy">
        <span class="sig-txt">Développé par <b>Roxwood Network</b></span>
        <span class="sig-trait" aria-hidden="true"></span>
        <span class="sig-actions">
@@ -20,8 +19,6 @@
 .sig-actions{display:inline-flex;align-items:center;gap:2px;margin-left:-3px}
 .signature a{color:var(--ink2);font-size:12px;letter-spacing:.06em;padding:4px 8px;border-radius:999px;white-space:nowrap;text-decoration:none;transition:color .18s,background .18s}
 .signature a:hover{color:var(--accent);background:var(--line)}
-.signature img{width:20px;height:20px;object-fit:contain;filter:saturate(.55) brightness(.9);transition:filter .25s}
-.sig-pastille:hover img{filter:none}
 /* dans l'ordinateur du jeu, un lien externe ouvrirait discord.com ou un autre site dans le cadre : refusé, page blanche */
 html.en-jeu .sig-actions,html.en-jeu .sig-trait{display:none}
 .signature b{font-weight:500;color:var(--accent-dark);transition:color .25s}

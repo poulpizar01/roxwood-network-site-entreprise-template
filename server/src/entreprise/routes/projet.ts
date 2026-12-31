@@ -1,9 +1,9 @@
 // ENTREPRISE — écran de paramétrage du projet, en développement seulement : index.ts ne monte ces routes qu'avec DEV_LOGIN (refusé en
 // production et hors de localhost, config.ts), et chacune n'accepte qu'une requête arrivée directement sur la machine. En ligne,
 // l'adresse répond 404 à tout le monde. La page et ses images restent dans server/, jamais servi : rien n'en part non plus.
-import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Router, type RequestHandler } from 'express';
+import { Router, type RequestHandler, type Response } from 'express';
 import sharp from 'sharp';
 import { config } from '../../socle/config.js';
 import { prisma } from '../../socle/db.js';
@@ -13,10 +13,11 @@ import { nuances, renderFile, site, withNonce } from '../../socle/site.js';
 import { couleursLogo } from '../couleurs-logo.js';
 import { MODULES } from '../modules.js';
 import { CHAMPS, lireProjet, NOM_MODELE, ProjetRefuse } from '../projet.js';
-import { palette, STYLES } from '../style.js';
+import { palette, PALETTE_DEFAUT, PALETTES, STYLES } from '../style.js';
 
 const DOSSIER = join(config.root, 'server/src/entreprise/projet'), FICHIER = join(config.root, 'site.json');
 const lire = () => JSON.parse(readFileSync(FICHIER, 'utf8')) as Record<string, unknown>;
+const LOGOS = ['logo.png', 'logo-mini.png', 'favicon.png'];
 const demarrage = Date.now();   // change au redémarrage : la page sait que ses choix sont en place
 
 // le type annoncé par le navigateur ne prouve rien : un SVG nommé .png passe recevoirImage, d'où la lecture du contenu
@@ -43,7 +44,7 @@ projet.get('/api/projet', local, async (_req, res) => {
   // projet neuf : les textes d'exemple du modèle ne sont pas des réponses, les champs s'ouvrent vides
   const valeurs = Object.fromEntries(Object.keys(CHAMPS).map(c => [c, neuf ? '' : s[c] ?? '']));
   res.json({ demarrage, neuf, logo: await lireCouleurs(join(config.root, 'assets/logo.png')).catch(() => couleursLogo(new Uint8Array())),
-    valeurs: { ...valeurs, couleur: site.couleur, couleur_secondaire: s.couleur_secondaire ?? '', couleur_fond: s.couleur_fond ?? '', style: site.style, modules: String(s.modules ?? '').split(' ').filter(Boolean) },
+    valeurs: { ...valeurs, couleur: site.couleur, couleur_secondaire: s.couleur_secondaire ?? '', couleur_fond: s.couleur_fond ?? '', style: site.style, palette: site.palette, modules: String(s.modules ?? '').split(' ').filter(Boolean) },
     requiert: Object.fromEntries(Object.entries(MODULES).map(([m, d]) => [m, d.requiert ?? []])) });
 });
 
@@ -56,9 +57,12 @@ projet.post('/api/projet/logo/couleurs', local, ...recevoirImage, async (req, re
 projet.get('/api/projet/palette', local, (req, res) => {
   const lu = (c: string) => String(req.query[c] ?? ''), style = lu('style'), [couleur, seconde, fond] = ['couleur', 'couleur_secondaire', 'couleur_fond'].map(lu) as [string, string, string];
   if (!Object.hasOwn(STYLES, style) || !couleur || ![couleur, seconde, fond].every(c => /^(#[0-9a-f]{6})?$/i.test(c))) { res.status(400).json({ error: 'Couleurs invalides.' }); return; }
-  const valeurs: Record<string, string> = { couleur, ...nuances(couleur), ...palette(style, couleur, seconde, fond) };
-  const lignes = readFileSync(join(config.root, 'theme.css'), 'utf8').matchAll(/(--[\w-]+):([^;{}]*\{\{(\w+)\}\}[^;]*);/g);
-  res.json({ css: `:root{${[...lignes].filter(l => l[3]! in valeurs).map(l => `${l[1]}:${l[2]!.replace(`{{${l[3]}}}`, valeurs[l[3]!]!)}`).join(';')}}` });
+  const choisie = Object.hasOwn(PALETTES, lu('palette')) ? lu('palette') : PALETTE_DEFAUT;
+  // les quatre, pour les cartes où l'on choisit ; la choisie, pour le grand aperçu
+  const palettes = Object.fromEntries(Object.keys(PALETTES).map(p => [p, palette(style, couleur, seconde, fond, p)]));
+  const valeurs: Record<string, string> = { couleur, ...nuances(couleur), ...palettes[choisie] };
+  const lignes = readFileSync(join(config.root, 'theme.css'), 'utf8').matchAll(/(--[\w-]+|color-scheme):([^;{}]*\{\{(\w+)\}\}[^;]*);/g);
+  res.json({ palettes, css: `:root{${[...lignes].filter(l => l[3]! in valeurs).map(l => `${l[1]}:${l[2]!.replace(`{{${l[3]}}}`, valeurs[l[3]!]!)}`).join(';')}}` });
 });
 
 // logo : les trois tailles livrées avec le site (en-têtes, icône d'onglet)
@@ -69,10 +73,24 @@ projet.post('/api/projet/logo', local, ...recevoirImage, async (req, res) => {
     await controlerFormat(req.file.buffer);
     tailles = await Promise.all([512, 128, 64].map(t => sharp(req.file!.buffer, { limitInputPixels: 25_000_000 }).rotate().resize(t, t, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer()));
   } catch { res.status(400).json({ error: ILLISIBLE }); return; }
-  for (const [i, f] of ['logo.png', 'logo-mini.png', 'favicon.png'].entries()) writeFileSync(join(config.root, 'assets', f), tailles[i]!);
+  for (const [i, f] of LOGOS.entries()) writeFileSync(join(config.root, 'assets', f), tailles[i]!);
   // un logo réglé dans la gestion l'emporte sur le fichier du site
   const masque = await prisma.apparenceImage.count({ where: { cle: 'logo' } });
   res.json({ avertissement: masque ? 'Un logo réglé dans la gestion (Paramètres, onglet Images) s’affiche à la place : retirez-le pour voir celui-ci.' : null });
+});
+
+// site.json se lit au démarrage : le serveur s'arrête proprement, Docker le relance (restart, compose.yaml)
+function redemarrer(res: Response) {
+  res.on('finish', () => setTimeout(() => process.kill(process.pid, 'SIGTERM'), 200));
+  res.json({ ok: true });
+}
+
+// remise à zéro : les fichiers du modèle, copiés tels quels (projet/base/) ; git n'y voit alors plus aucune modification
+projet.post('/api/projet/reinitialiser', local, (_req, res) => {
+  for (const f of LOGOS) copyFileSync(join(DOSSIER, 'base', f), join(config.root, 'assets', f));
+  copyFileSync(join(DOSSIER, 'base/site.json'), `${FICHIER}.tmp`);
+  renameSync(`${FICHIER}.tmp`, FICHIER);
+  redemarrer(res);
 });
 
 projet.put('/api/projet', local, (req, res) => {
@@ -86,7 +104,5 @@ projet.put('/api/projet', local, (req, res) => {
     if (!(e instanceof ProjetRefuse)) throw e;
     res.status(400).json({ error: e.message }); return;
   }
-  // site.json se lit au démarrage : le serveur s'arrête proprement, Docker le relance (restart, compose.yaml)
-  res.on('finish', () => setTimeout(() => process.kill(process.pid, 'SIGTERM'), 200));
-  res.json({ ok: true });
+  redemarrer(res);
 });

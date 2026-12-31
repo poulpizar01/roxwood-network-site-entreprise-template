@@ -5,8 +5,8 @@
  -webkit-mask:radial-gradient(circle at calc(100% - var(--cut)) 0,transparent 14px,#000 14.5px) top/100% 51% no-repeat,radial-gradient(circle at calc(100% - var(--cut)) 100%,transparent 14px,#000 14.5px) bottom/100% 51% no-repeat;
  mask:radial-gradient(circle at calc(100% - var(--cut)) 0,transparent 14px,#000 14.5px) top/100% 51% no-repeat,radial-gradient(circle at calc(100% - var(--cut)) 100%,transparent 14px,#000 14.5px) bottom/100% 51% no-repeat}
 .tk *{min-width:0}
-.tk-corps{position:relative;padding:30px 34px 28px;overflow-wrap:anywhere;background:repeating-linear-gradient(45deg,rgba({{couleur_rvb}},.055) 0 1px,transparent 1px 11px),repeating-linear-gradient(-45deg,rgba({{couleur_rvb}},.055) 0 1px,transparent 1px 11px),var(--ticket-fond,var(--bg2))}
-.tk-corps::before{content:'';position:absolute;top:9px;right:0;bottom:9px;left:9px;border:1px solid rgba({{couleur_rvb}},.32);border-right:0;border-radius:5px 0 0 5px;pointer-events:none}
+.tk-corps{position:relative;padding:30px 34px 28px;overflow-wrap:anywhere;background:repeating-linear-gradient(45deg,rgba({{accent_rvb}},.055) 0 1px,transparent 1px 11px),repeating-linear-gradient(-45deg,rgba({{accent_rvb}},.055) 0 1px,transparent 1px 11px),var(--ticket-fond,var(--bg2))}
+.tk-corps::before{content:'';position:absolute;top:9px;right:0;bottom:9px;left:9px;border:1px solid rgba({{accent_rvb}},.32);border-right:0;border-radius:5px 0 0 5px;pointer-events:none}
 .tk .tk-nom{font:400 clamp(40px,5vw,62px)/.92 var(--display);color:var(--accent-dark);margin:0 0 8px}
 .tk-date{font-size:16px;color:var(--ink);margin:0 0 22px}
 .tk-pied{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;color:var(--ink2);font-size:15px;max-width:620px}
@@ -43,7 +43,7 @@
 .tk .lt:last-child{margin-bottom:0}
 .lt li{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;padding:6px 0;font-size:16px;color:var(--ink)}
 .lt-k{min-width:52px}
-.lt-p{flex:1;min-width:24px;border-bottom:2px dotted rgba({{couleur_rvb}},.4);transform:translateY(-4px)}
+.lt-p{flex:1;min-width:24px;border-bottom:2px dotted rgba({{accent_rvb}},.4);transform:translateY(-4px)}
 .lt-v{font-weight:600}
 .lt .lt-g{flex-basis:100%;text-align:right;margin-top:0;font-size:14px}
 .cp{text-align:center}
@@ -58,7 +58,7 @@
 .tk--petit .trous i{width:8px;height:8px}
 @media (max-width:700px){
  .tk,.tk--petit{grid-template-columns:minmax(0,1fr);-webkit-mask:none;mask:none}
- .tk-corps::before{right:9px;bottom:0;border-right:1px solid rgba({{couleur_rvb}},.32);border-bottom:0;border-radius:5px 5px 0 0}
+ .tk-corps::before{right:9px;bottom:0;border-right:1px solid rgba({{accent_rvb}},.32);border-bottom:0;border-radius:5px 5px 0 0}
  .tk-souche{border-left:0;border-top:2px dashed rgba(0,0,0,.45);flex-direction:row;align-items:center;justify-content:space-between;text-align:left;padding:20px 24px}
  .tk-souche>div:last-child{flex:1;max-width:200px}
  .tk-prix{font-size:56px}
