@@ -12,9 +12,9 @@ import { logoReduit } from './routes/apparence.js';
 process.env.FONTCONFIG_FILE = join(config.root, 'server/src/entreprise/documents/polices/polices.conf');   // lu au premier texte dessiné
 const { default: sharp } = await import('sharp');
 
-// { nom: valeur } des variables de theme.css, var() suivis ; une variable absente ou d'une forme que le SVG ne lit pas prend le défaut
+// { nom: valeur } des variables de theme.css, var() suivis (commentaires retirés : « --x : … » y avalerait la variable suivante) ; une variable absente ou d'une forme que le SVG ne lit pas prend le défaut
 function couleursDuTheme() {
-  const variables = new Map([...renderFile(join(config.root, 'theme.css')).matchAll(/--([\w-]+)\s*:\s*([^;}]+)/g)].map(m => [m[1], m[2].trim()]));
+  const variables = new Map([...renderFile(join(config.root, 'theme.css')).replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/--([\w-]+)\s*:\s*([^;}]+)/g)].map(m => [m[1], m[2].trim()]));
   const lire = (nom: string, defaut: string, tours = 5): string => {
     const v = variables.get(nom) ?? '';
     const renvoi = /^var\(--([\w-]+)\)$/.exec(v);
@@ -24,7 +24,7 @@ function couleursDuTheme() {
   return {
     fond: lire('bg2', '#ffffff'), encre: lire('ink', '#16181d'), discret: lire('ink2', '#5d6068'), filet: lire('line', 'rgba(22,24,29,.12)'), accent: lire('accent', site.couleur),
     ok: [lire('ok-soft', 'rgba(23,112,60,.12)'), lire('ok-texte', lire('ok', '#17703c'))], off: [lire('erreur-soft', 'rgba(198,40,40,.1)'), lire('erreur', '#c62828')],
-    or: [`rgba(${site.couleur_rvb},.18)`, lire('accent-dark', site.couleur_sombre)], alerte: [lire('alerte-soft', 'rgba(138,82,0,.12)'), lire('alerte', '#8a5200')],
+    or: [lire('accent-soft', `rgba(${site.couleur_rvb},.18)`), lire('accent-dark', site.couleur_sombre)], alerte: [lire('alerte-soft', 'rgba(138,82,0,.12)'), lire('alerte', '#8a5200')],
   };
 }
 type Ton = 'ok' | 'off' | 'or' | 'alerte';

@@ -54,91 +54,82 @@ function ton(l: number, c: number, h: number): string {
 }
 const polaire = (hex: string) => { const [l, a, b] = oklab(composantes(hex)); return { l, c: Math.hypot(a, b), h: (Math.atan2(b, a) * 180 / Math.PI + 360) % 360 }; };
 export const memeTeinte = (h1: number, h2: number) => { const e = Math.abs(h1 - h2) % 360; return Math.min(e, 360 - e) < 30; };
-// la teinte d'une couleur, à une autre clarté : une couleur grise reste grise, une couleur éteinte ne devient pas criarde. Un jaune ou un
-// orange assombri vire au kaki : sa teinte glisse vers le brun.
+// la teinte d'une couleur, à une autre clarté : une couleur grise reste grise, une couleur éteinte ne devient pas criarde (un ton très
+// sombre porte peu de couleur : éclairci, il en reprend à proportion). Un jaune assombri
+// vire au kaki, éclairci au citron : sa teinte glisse vers le brun et vers le sable.
 export function nuance(couleur: string, l: number, c: number): string {
-  const p = polaire(couleur), kaki = l < 0.55 && p.h > 55 && p.h < 125;
-  return ton(l, p.c < 0.02 ? 0 : Math.min(c * (kaki && l < 0.4 ? 0.6 : 1), p.c * 0.8), kaki ? 55 : p.h);
+  const p = polaire(couleur), jaune = p.h > 70 && p.h < 125;
+  return ton(l, p.c < 0.02 ? 0 : Math.min(c, p.c * 0.8 * Math.max(1, l / p.l)), jaune ? (l < 0.55 ? 66 : 82) : p.h);
 }
 
-// Les palettes : quatre façons de répartir la même couleur. Une seule choisie par projet (site.json, « palette »), pour la vitrine et la gestion.
-export const PALETTES: Record<string, string> = { contraste: 'Contraste', eclat: 'Éclat', duo: 'Duo', douceur: 'Douceur' };
-export const PALETTE_DEFAUT = 'contraste';
-type Choix = {
-  aplat: string;                // grandes surfaces de couleur de la vitrine
-  bouton: string;               // boutons, tickets, primes
-  bloc: string;                 // sections sombres
-  teinte: string;               // couleur dont les fonds et les textes gardent une trace…
-  dose: number;                 // … et combien (0 : gris neutre)
-  menu: string; actif: string;  // menu de la gestion, et sa rubrique en cours
+// Les palettes : le fond du site vient du logo, la couleur franche ne sert qu'aux boutons et aux repères (60 % de fond, 30 % de cartes, 10 % de
+// couleur). Aucune teinte que le logo n'a pas ; du blanc seulement dans « Claire », pour un logo qui en porte. Une seule par projet
+// (site.json, « palette »), pour la vitrine et la gestion ; l'écran de paramétrage conseille celle qui va au logo (couleurs-logo.ts).
+export const PALETTES: Record<string, string> = { sombre: 'Sombre', teintee: 'Teintée', claire: 'Claire' };
+export const PALETTE_DEFAUT = 'claire';
+type Ton = [clarte: number, vivacite: number];
+type Tons = { sombre: boolean; page: Ton; marque: Ton; surface: Ton; creux: Ton; trait: Ton; champ: Ton; discret: Ton; encre: Ton };
+const TONS: Record<string, { vitrine: Tons; gestion: Tons; aplat: Ton; bloc: Ton; menu: Ton; clair: Ton }> = {
+  sombre: {
+    vitrine: { sombre: true, page: [0.185, 0.03], marque: [0.215, 0.036], surface: [0.24, 0.042], creux: [0.285, 0.048], trait: [0.37, 0.05], champ: [0.6, 0.05], discret: [0.79, 0.05], encre: [0.94, 0.04] },
+    gestion: { sombre: true, page: [0.19, 0.024], marque: [0.21, 0.028], surface: [0.232, 0.03], creux: [0.28, 0.036], trait: [0.345, 0.038], champ: [0.6, 0.04], discret: [0.77, 0.035], encre: [0.945, 0.025] },
+    aplat: [0.33, 0.078], bloc: [0.145, 0.026], menu: [0.15, 0.026], clair: [0.95, 0.045],
+  },
+  teintee: {
+    vitrine: { sombre: false, page: [0.9, 0.032], marque: [0.865, 0.042], surface: [0.945, 0.022], creux: [0.912, 0.03], trait: [0.8, 0.045], champ: [0.56, 0.05], discret: [0.42, 0.05], encre: [0.225, 0.04] },
+    gestion: { sombre: false, page: [0.922, 0.022], marque: [0.9, 0.026], surface: [0.958, 0.014], creux: [0.9, 0.026], trait: [0.835, 0.035], champ: [0.56, 0.04], discret: [0.42, 0.04], encre: [0.225, 0.035] },
+    aplat: [0.28, 0.07], bloc: [0.215, 0.05], menu: [0.215, 0.045], clair: [0.945, 0.035],
+  },
+  claire: {
+    vitrine: { sombre: false, page: [0.955, 0.005], marque: [0.925, 0.01], surface: [1, 0], creux: [0.962, 0.005], trait: [0.89, 0.01], champ: [0.6, 0.02], discret: [0.47, 0.018], encre: [0.225, 0.025] },
+    gestion: { sombre: false, page: [0.968, 0.004], marque: [0.95, 0.006], surface: [1, 0], creux: [0.945, 0.007], trait: [0.89, 0.01], champ: [0.6, 0.02], discret: [0.46, 0.018], encre: [0.22, 0.025] },
+    aplat: [0.27, 0.075], bloc: [0.215, 0.05], menu: [0.225, 0.055], clair: [1, 0],
+  },
 };
-const FRAIS = 262, AMBRE = 72;   // bleu nuit et ambre : les teintes qui accompagnent, l'une une couleur chaude, l'autre une couleur froide
-function repartir(palette: string, couleur: string, secondaire: string, nuit: boolean): Choix {
-  const profond = nuance(couleur, 0.27, 0.085), { c, h } = polaire(couleur);
-  if (palette === 'eclat') return { aplat: couleur, bouton: secondaire || (nuit ? nuance(couleur, 0.86, 0.1) : profond), bloc: profond, teinte: couleur, dose: nuit ? 0.06 : 0.004, menu: couleur, actif: texteSur(couleur) };
-  if (palette === 'duo') {
-    const chaude = c >= 0.045 && (h < 130 || h >= 330), autre = secondaire && !memeTeinte(polaire(secondaire).h, h) ? secondaire : '';
-    // une couleur chaude garde les boutons et reçoit un fond frais ; une froide devient le fond et reçoit des boutons chauds
-    const sombre = chaude ? (autre ? nuance(autre, 0.27, 0.075) : ton(0.27, 0.065, FRAIS)) : profond, vive = chaude ? couleur : autre || ton(0.78, 0.155, AMBRE);
-    return { aplat: nuit ? couleur : sombre, bouton: vive, bloc: sombre, teinte: sombre, dose: nuit ? 0.045 : 0.007, menu: sombre, actif: vive };
-  }
-  if (palette === 'douceur') return { aplat: nuit ? nuance(couleur, 0.42, 0.09) : nuance(couleur, 0.885, 0.075), bouton: secondaire || nuance(couleur, nuit ? 0.84 : 0.42, 0.11), bloc: nuance(couleur, 0.34, 0.075), teinte: couleur, dose: 0.02, menu: nuance(couleur, 0.9, 0.06), actif: nuance(couleur, 0.42, 0.11) };
-  return { aplat: nuit ? couleur : profond, bouton: secondaire || couleur, bloc: profond, teinte: couleur, dose: 0.006, menu: profond, actif: couleur };
-}
-
-// clarté de chaque surface selon le style ; la gestion a les siennes, les mêmes pour les trois
-type Clartes = { page: number; marque: number; surface: number; creux: number; encre: number; discret: number; trait: number; champ: number; extreme: string; erreur: string; danger: string; attente: string; ok: string; non: string };
-const CLAIR = { surface: 0.995, creux: 0.96, encre: 0.23, discret: 0.47, trait: 0.88, champ: 0.6, extreme: '#000000', erreur: '#b92525', danger: '#b92525', attente: '#e08a00', ok: '#1f9d57', non: '#d6453b' };
-const CLARTES: Record<string, Clartes> = {
-  enseigne: { ...CLAIR, page: 0.985, marque: 0.95 },
-  comptoir: { ...CLAIR, page: 0.95, marque: 0.915 },
-  nuit: { page: 0.18, marque: 0.225, surface: 0.25, creux: 0.3, encre: 0.97, discret: 0.83, trait: 0.42, champ: 0.6, extreme: '#ffffff', erreur: '#ff9c92', danger: '#c4362c', attente: '#f0a02c', ok: '#3dbd78', non: '#f0665b' },
-};
-const GESTION = { page: 0.968, surface: 0.998, creux: 0.94, encre: 0.22, discret: 0.46, trait: 0.885 };
+const ETATS = { clair: { erreur: '#b92525', danger: '#b92525', attente: '#e08a00', ok: '#1f9d57', non: '#d6453b' }, sombre: { erreur: '#ff9c92', danger: '#c4362c', attente: '#f0a02c', ok: '#3dbd78', non: '#f0665b' } };
 const HEX = /^#[0-9a-f]{6}$/i;
 
 // Toutes les couleurs du site, déduites de celles choisies (principale, et facultatives : secondaire, teinte du fond) et de la palette, lues par
 // theme.css. Pure : l'écran de paramétrage s'en sert aussi pour son aperçu.
 export function palette(style: string, couleur: string, secondaire = '', fond = '', choisie = PALETTE_DEFAUT): Record<string, string> {
-  const nuit = style === 'nuit', n = CLARTES[style]!, r = repartir(choisie, couleur, secondaire, nuit);
-  const teinte = fond || r.teinte, dose = fond ? Math.max(r.dose, 0.022) : r.dose;
-  // plus une surface est éloignée du blanc (ou du noir), plus elle porte de teinte : sinon le fond paraît gris et la carte sale
-  const surf = (l: number, force = 1) => nuance(teinte, l, dose * force);
-  const page = surf(n.page), marque = surf(n.marque, 1.7), surface = surf(n.surface, 0.4), creux = surf(n.creux), fonds = [page, surface, creux];
-  const texte = (l: number, sur: string[], vers: string) => lisibleSur(surf(l, 2), sur, 4.5, vers);
-  const discret = texte(n.discret, [...fonds, marque], n.extreme), erreur = lisibleSur(n.erreur, fonds, 4.5, n.extreme);
-  // un bouton trop proche de la surface qui le porte : la même couleur éclaircie, sinon le blanc ou l'encre du texte
-  const surAplat = texteSur(r.aplat), visible = (c: string, f: string) => contraste(c, f) >= 2.2 && distance(c, f) >= 0.2;
-  const pose = (f: string, ...c: string[]) => [...c, ...c.map(x => nuance(x, 0.74, 0.15))].find(x => visible(x, f)) ?? texteSur(f);
-  const bouton = nuit ? pose(page, r.bouton) : r.bouton, surBouton = pose(r.aplat, r.bouton, couleur);
-  const confondu = distance(bouton, n.danger) < 0.15;   // boutons rouges : « Annuler » se distingue alors par son contour
-  const bloc = nuit ? surf(0.13) : r.bloc, surBloc = pose(bloc, r.bouton, couleur), sombre = nuances(couleur).couleur_sombre;
-
-  // on y travaille des heures : une teinte de fond plus légère qu'en vitrine
-  const g = GESTION, gDose = Math.min(1, 0.014 / (dose || 1)), gPage = surf(g.page, gDose), gSurface = surf(g.surface, gDose * 0.3), gCreux = surf(g.creux, gDose * 1.5), gFonds = [gPage, gSurface, gCreux];
-  const etat = (c: string) => lisibleSur(c, [...gFonds, ...gFonds.map(f => voiler(f, c, 0.12))], 4.5, '#000000');   // sur ces fonds, et sur sa propre teinte (--ok-soft…)
-  const menu = r.menu, menuTexte = texteSur(menu), actif = visible(r.actif, menu) ? r.actif : pose(menu, r.actif, r.bouton), 
-    // survol : vers le texte, sinon à l'opposé si la couleur, moyenne, n'en laisse pas la place
-    menuCreux = contraste(voiler(menu, menuTexte, 0.1), menuTexte) >= 5 ? voiler(menu, menuTexte, 0.1) : voiler(menu, menuTexte === '#ffffff' ? '#000000' : '#ffffff', 0.14);
-  // rubrique en cours sur un menu vif : le blanc ou l'encre porte la couleur du menu
-  const actifTexte = actif === menuTexte ? lisibleSur(menu, [actif], 4.5, menuTexte === '#ffffff' ? '#000000' : '#ffffff') : texteSur(actif);
+  const t = TONS[choisie]!, terre = fond || couleur;   // la teinte des fonds : le ton sombre du logo quand il en a un
+  // le blanc et le noir du site : les deux bouts de la teinte, pas #fff et #000
+  const clair = nuance(couleur, ...t.clair), fonce = nuance(terre, 0.2, 0.035);
+  const texteDe = (f: string) => [clair, fonce].find(c => contraste(c, f) >= 4.5) ?? texteSur(f);
+  const visible = (c: string, f: string) => contraste(c, f) >= 2.2 && distance(c, f) >= 0.2;
+  // un bouton trop proche de ce qui le porte : une autre couleur du logo, sinon la même éclaircie, sinon celle du texte
+  const pose = (f: string, ...c: string[]) => [...c, ...c.map(x => nuance(x, 0.7, 0.15))].find(x => visible(x, f)) ?? texteDe(f);
+  const franche = secondaire || couleur;
+  const teindre = (n: Tons) => {
+    const extreme = n.sombre ? '#ffffff' : '#000000', de = ([l, c]: Ton) => nuance(terre, l, c);
+    const page = de(n.page), marque = de(n.marque), surface = de(n.surface), creux = de(n.creux), fonds = [page, marque, surface, creux];
+    // sur un fond sombre, la couleur franche porte les boutons et les repères : la principale s'y perdrait
+    const vive = n.sombre ? pose(page, franche, couleur) : couleur;
+    return { ...ETATS[n.sombre ? 'sombre' : 'clair'], extreme, vive, page, marque, surface, creux, fonds, trait: de(n.trait), champ: lisibleSur(de(n.champ), fonds, 3, extreme),
+      encre: lisibleSur(nuance(n.sombre ? couleur : terre, ...n.encre), fonds, 7, extreme), discret: lisibleSur(nuance(n.sombre ? couleur : terre, ...n.discret), fonds, 4.5, extreme),
+      // la principale en texte, y compris sur sa propre teinte (25 % au plus)
+      accent: lisibleSur(n.sombre ? vive : nuances(couleur).couleur_sombre, [...fonds, ...fonds.map(f => voiler(f, vive, 0.25))], 4.5, extreme) };
+  };
+  const v = teindre(style === 'nuit' ? TONS.sombre!.vitrine : t.vitrine), g = teindre(t.gestion), nuit = v.extreme === '#ffffff';
+  const aplat = nuance(terre, ...(nuit ? TONS.sombre!.aplat : t.aplat)), bloc = nuance(terre, ...(nuit ? TONS.sombre!.bloc : t.bloc)), menu = nuance(terre, ...t.menu);
+  const bouton = nuit ? v.vive : franche, surAplat = pose(aplat, franche, couleur), surBloc = pose(bloc, franche, couleur);
+  const confondu = distance(bouton, v.danger) < 0.15;   // boutons rouges : « Annuler » se distingue alors par son contour
+  const erreur = lisibleSur(v.erreur, v.fonds, 4.5, v.extreme), point = (c: string) => lisibleSur(c, v.fonds, 3, v.extreme);
+  const etat = (c: string) => lisibleSur(c, [...g.fonds, ...g.fonds.map(f => voiler(f, c, 0.12))], 4.5, g.extreme);   // aussi sur sa propre teinte (--ok-soft…)
+  const menuCreux = voiler(menu, clair, 0.1), repere = pose(menu, franche, couleur);
   return {
-    palette: choisie,
-    // --accent-dark sert de texte dans la gestion, parfois sur une teinte de l'accent (25 % au plus)
-    accent_lisible: lisibleSur(sombre, [...gFonds, voiler(gCreux, couleur, 0.25)], 4.5, '#000000'),
-    sur_accent: texteSur(couleur), inverse_accent: texteSur(couleur) === '#ffffff' ? couleur : '#ffffff',
-    aplat: r.aplat, sur_aplat: surAplat,
-    seconde: bouton, sur_seconde: texteSur(bouton), trait_seconde: contraste(bouton, page) < 1.6 ? discret : 'transparent',
-    bouton_accent: surBouton, texte_bouton_accent: texteSur(surBouton), bouton_bloc: surBloc, texte_bouton_bloc: texteSur(surBloc),
-    souche: bouton, texte_souche: texteSur(bouton),
-    teinte, fond_page: page, fond_marque: marque, accent_texte: lisibleSur(sombre, [...fonds, marque], 4.5, n.extreme), texte_discret: discret,
-    surface, creux, encre: surf(n.encre, 2.5), trait: surf(n.trait, 1.5), contour_champ: lisibleSur(surf(n.champ, 2), fonds, 3, n.extreme), bloc, bloc_rvb: composantes(bloc).join(','),
-    etat_erreur: erreur, danger_fond: confondu ? 'transparent' : n.danger, danger_texte: confondu ? erreur : '#ffffff', danger_trait: confondu ? erreur : 'transparent',
-    point_attente: lisibleSur(n.attente, fonds, 3, n.extreme), point_ok: lisibleSur(n.ok, fonds, 3, n.extreme), point_non: lisibleSur(n.non, fonds, 3, n.extreme),
-    g_page: gPage, g_surface: gSurface, g_creux: gCreux, g_encre: surf(g.encre, 2.5), g_discret: texte(g.discret, gFonds, '#000000'), g_trait: surf(g.trait, 1.5),
-    g_ok: etat('#166b39'), g_alerte: etat('#8a5200'), g_erreur: etat('#b92525'),
-    menu_fond: menu, menu_texte: menuTexte, menu_discret: lisibleSur(voiler(menuTexte, menu, 0.28), [menu, menuCreux], 4.5, menuTexte), menu_creux: menuCreux, menu_trait: voiler(menu, menuTexte, 0.2),
-    menu_ok: lisibleSur('#3dbd78', [menu, menuCreux], 3, menuTexte), menu_actif: actif, menu_actif_texte: actifTexte,
+    palette: choisie, schema: g.extreme === '#ffffff' ? 'dark' : 'light', schema_vitrine: nuit ? 'dark' : 'light', clair, clair_rvb: composantes(clair).join(','), fonce,
+    accent: g.vive, accent_rvb: composantes(g.vive).join(','), accent_sombre: nuances(g.vive).couleur_sombre, accent_lisible: g.accent, sur_accent: texteDe(g.vive), inverse_accent: texteDe(texteDe(g.vive)),
+    aplat, sur_aplat: texteDe(aplat), bloc, bloc_rvb: composantes(bloc).join(','), sur_bloc: texteDe(bloc),
+    seconde: bouton, sur_seconde: texteDe(bouton), trait_seconde: contraste(bouton, v.page) < 1.6 ? v.discret : 'transparent',
+    bouton_accent: surAplat, texte_bouton_accent: texteDe(surAplat), bouton_bloc: surBloc, texte_bouton_bloc: texteDe(surBloc), souche: bouton, texte_souche: texteDe(bouton),
+    teinte: terre, fond_page: v.page, fond_marque: v.marque, surface: v.surface, creux: v.creux, encre: v.encre, trait: v.trait, contour_champ: v.champ, texte_discret: v.discret, accent_texte: v.accent,
+    etat_erreur: erreur, danger_fond: confondu ? 'transparent' : v.danger, danger_texte: confondu ? erreur : '#ffffff', danger_trait: confondu ? erreur : 'transparent',
+    point_attente: point(v.attente), point_ok: point(v.ok), point_non: point(v.non),
+    g_page: g.page, g_surface: g.surface, g_creux: g.creux, g_encre: g.encre, g_discret: g.discret, g_trait: g.trait,
+    g_ok: etat(g.extreme === '#ffffff' ? '#6fcf97' : '#166b39'), g_alerte: etat(g.extreme === '#ffffff' ? '#e8b04a' : '#8a5200'), g_erreur: etat(g.erreur),
+    menu_fond: menu, menu_texte: clair, menu_discret: lisibleSur(voiler(clair, menu, 0.32), [menu, menuCreux], 4.5, clair), menu_creux: menuCreux, menu_trait: voiler(menu, clair, 0.16),
+    menu_ok: lisibleSur('#3dbd78', [menu, menuCreux], 3, clair), menu_repere: repere, menu_actif: voiler(menu, clair, 0.14), menu_actif_texte: lisibleSur(repere, [voiler(menu, clair, 0.14)], 4.5, clair),
   };
 }
 

@@ -10,8 +10,9 @@ const franchise = (g: Couleur) => vivacite(g.lab) - Math.max(0, 0.5 - g.lab[0], 
 const teinte = (g: Couleur) => Math.atan2(g.lab[2], g.lab[1]) * 180 / Math.PI + 360;
 const GRIS = 0.045, PROCHE = 0.1, PART_MINI = 0.04, NOMBRE = 5;
 
-export function couleursLogo(pixels: Uint8Array): { couleurs: string[]; principale: string; secondaire: string } {
+export function couleursLogo(pixels: Uint8Array): { couleurs: string[]; principale: string; secondaire: string; foncee: string; conseil: string } {
   // cases de 16 niveaux par composante : la moyenne d'une case redonne la couleur exacte d'un aplat
+  let opaques = 0, blancs = 0, lumineux = 0;
   const cases = new Map<number, [number, number, number, number]>();
   for (let i = 0; i + 3 < pixels.length; i += 4) {
     if (pixels[i + 3]! < 200) continue;
@@ -22,6 +23,7 @@ export function couleursLogo(pixels: Uint8Array): { couleurs: string[]; principa
   let total = 0;
   for (const [r, v, b, n] of [...cases.values()].sort((x, y) => y[3] - x[3])) {
     const rvb = [r, v, b].map(x => Math.round(x / n)), lab = oklab(rvb);
+    opaques += n; if (lab[0] >= 0.5) lumineux += n; if (lab[0] > 0.92 && vivacite(lab) < 0.03) blancs += n;
     if (vivacite(lab) < GRIS) continue;
     total += n;
     const g = groupes.find(x => ecart(x.lab, lab) < PROCHE);
@@ -40,5 +42,9 @@ export function couleursLogo(pixels: Uint8Array): { couleurs: string[]; principa
   const une = familles[0] && franche(familles[0]);
   // une autre teinte seulement : une nuance de la même ferait un site d'une seule couleur, les palettes (style.ts) en tirent de meilleures
   const deux = une && familles.slice(1).map(franche).find(g => ecart(g.lab, une.lab) >= 0.2);
-  return { couleurs: gardees.map(g => g.hex), principale: une?.hex ?? '', secondaire: deux?.hex ?? '' };
+  // le ton sombre du logo portera les fonds ; à défaut, la palette assombrit la principale
+  const sombre = gardees.filter(g => g.lab[0] < 0.5).sort((x, y) => x.lab[0] - y.lab[0])[0];
+  // du blanc dans le site seulement s'il y en a dans le logo ; un fond sombre seulement si le logo s'y détache
+  const conseil = !une || blancs / opaques >= 0.1 ? 'claire' : lumineux / opaques >= 0.45 ? 'sombre' : 'teintee';
+  return { couleurs: gardees.map(g => g.hex), principale: une?.hex ?? '', secondaire: deux?.hex ?? '', foncee: sombre && sombre !== une ? sombre.hex : '', conseil };
 }

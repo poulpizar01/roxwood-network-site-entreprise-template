@@ -17,7 +17,9 @@
 @font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:400 700;font-display:swap;src:url('assets/fonts/jetbrains-mono-latin-ext.woff2') format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
 
 :root{
-  color-scheme:light;
+  color-scheme:{{schema}};--schema-vitrine:{{schema_vitrine}};
+  /* le blanc et le noir du site, tirés de ses couleurs */
+  --clair:{{clair}};--clair-rvb:{{clair_rvb}};--fonce:{{fonce}};
   /* fonds, du plus clair au plus marqué */
   --bg:{{g_page}};
   --bg2:{{g_surface}};
@@ -28,14 +30,14 @@
   --line:{{g_trait}};
   /* menu de la gestion et sa rubrique en cours */
   --menu-fond:{{menu_fond}};--menu-texte:{{menu_texte}};--menu-discret:{{menu_discret}};--menu-creux:{{menu_creux}};--menu-trait:{{menu_trait}};
-  --menu-ok:{{menu_ok}};--menu-actif:{{menu_actif}};--menu-actif-texte:{{menu_actif_texte}};
+  --menu-ok:{{menu_ok}};--menu-actif:{{menu_actif}};--menu-actif-texte:{{menu_actif_texte}};--menu-repere:{{menu_repere}};
   /* accent (site.json) et ses nuances ; --on-accent : texte posé sur l'accent, calculé pour rester lisible (entreprise/style.ts) ;
      --accent-inverse : texte d'un bouton posé sur un aplat de l'accent */
-  --accent:{{couleur}};
+  --accent:{{accent}};
   /* dérivées calculées par le site (site.ts) : pas de color-mix(), inconnu du navigateur en jeu */
   --accent-dark:{{accent_lisible}};   /* 30 % plus sombre, davantage si elle ne se lit pas comme texte sur les fonds de la gestion */
-  --ticket-tiree:{{couleur_sombre}};   /* souche d'un ticket tiré (tombola.css) : un aplat sous --on-accent, pas un texte */
-  --accent-soft:rgba({{couleur_rvb}},.12);
+  --ticket-tiree:{{accent_sombre}};   /* souche d'un ticket tiré (tombola.css) : un aplat sous --on-accent, pas un texte */
+  --accent-soft:rgba({{accent_rvb}},.12);
   --on-accent:{{sur_accent}};
   --accent-inverse:{{inverse_accent}};
   /* palette de la vitrine, calculée d'après les couleurs, la palette et le style de site.json (entreprise/style.ts, palette) ; la gestion n'en lit rien.
@@ -46,7 +48,7 @@
   --billet-souche:{{souche}};--billet-souche-texte:{{texte_souche}};
   --teinte:{{teinte}};--fond-calcule:{{fond_page}};--fond-calcule-marque:{{fond_marque}};--texte-discret:{{texte_discret}};--accent-texte:{{accent_texte}};
   /* cartes et champs, cases posées dessus, texte, traits, contour d'un champ, grande section sombre : la teinte du fond, à chaque clarté */
-  --surface:{{surface}};--creux:{{creux}};--encre:{{encre}};--trait:{{trait}};--contour-champ:{{contour_champ}};--bloc:{{bloc}};--bloc-rvb:{{bloc_rvb}};
+  --surface:{{surface}};--creux:{{creux}};--encre:{{encre}};--trait:{{trait}};--contour-champ:{{contour_champ}};--bloc:{{bloc}};--bloc-rvb:{{bloc_rvb}};--sur-bloc:{{sur_bloc}};
   /* états de la vitrine : même sens partout, nuance ajustée pour se lire sur le fond */
   --etat-erreur:{{etat_erreur}};--danger-fond:{{danger_fond}};--danger-texte:{{danger_texte}};--danger-trait:{{danger_trait}};
   --etat-attente:{{point_attente}};--etat-ok:{{point_ok}};--etat-non:{{point_non}};

@@ -50,9 +50,10 @@
     .style small { flex-basis: 100%; order: 3; font-size: var(--fs-4); color: var(--text-faint); }
     .style i { font-style: normal; font-size: var(--fs-3); font-weight: 600; line-height: 1.9; visibility: hidden; }
     .style.pris i { visibility: visible; }
-    .palettes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .palette > span > em { flex-basis: 100%; order: 4; margin-top: 4px; font-style: normal; font-size: var(--fs-3); font-weight: 600; color: var(--accent-dark); }
+    .palette .mini img { width: 40px; height: 40px; margin: 0 0 auto auto; aspect-ratio: auto; object-fit: contain; }
     /* une palette en petit : la vitrine à gauche, la gestion à droite ; couleurs posées par marquerPalettes() */
-    .palette > .mini { display: grid; grid-template-columns: 1fr 1fr; flex-wrap: nowrap; gap: 0; padding: 0; height: 132px; }
+    .palette > .mini { display: grid; grid-template-columns: 1fr 1fr; flex-wrap: nowrap; gap: 0; padding: 0; height: 190px; }
     .mini span { display: flex; flex-direction: column; }
     .mini-site { gap: 7px; padding: 9px; background: var(--p-page); }
     .mini-aplat { flex: 1; justify-content: flex-end; gap: 6px; padding: 9px; border-radius: 6px; background: var(--p-aplat); }
@@ -64,15 +65,16 @@
     .mini .mini-gestion { flex-direction: row; background: var(--p-g-page); }
     .mini-menu { width: 38%; gap: 8px; padding: 12px 7px; background: var(--p-menu); }
     .mini-menu u { width: 80%; height: 5px; margin-left: 4px; background: var(--p-menu-discret); }
-    .mini-menu s { height: 14px; background: var(--p-menu-actif); }
+    .mini-menu s { height: 14px; background: var(--p-menu-actif); box-shadow: inset 3px 0 0 var(--p-menu-repere); }
     .mini-page { flex: 1; gap: 7px; padding: 9px; }
+    .mini .mini-page i { box-shadow: inset 0 0 0 1px var(--p-g-trait); background: var(--p-g-surface); }
     /* aperçu de la gestion : les mêmes variables que ses vraies pages */
     .vue-gestion { display: grid; grid-template-columns: 210px minmax(0, 1fr); min-height: 260px; border-radius: var(--radius); overflow: hidden; background: var(--p-g-page); color: var(--p-g-encre); box-shadow: 0 0 0 1px var(--p-g-trait); }
     .vue-menu { display: grid; align-content: start; gap: 2px; padding: 18px 12px; background: var(--p-menu); color: var(--p-menu-texte); }
     .vue-menu b { padding: 0 12px 12px; font-family: var(--display); overflow-wrap: anywhere; }
     .vue-menu span { padding: 7px 12px; border-radius: 6px; font-size: var(--fs-4); }
     .vue-menu .titre { color: var(--p-menu-discret); font-size: var(--fs-2); }
-    .vue-menu .ici { background: var(--p-menu-actif); color: var(--p-menu-actif-texte); font-weight: 600; }
+    .vue-menu .ici { background: var(--p-menu-actif); color: var(--p-menu-actif-texte); box-shadow: inset 3px 0 0 var(--p-menu-repere); font-weight: 600; }
     .vue-page { display: grid; align-content: start; gap: 14px; padding: 22px; }
     .vue-page strong { font-family: var(--display); font-size: var(--fs-8); font-weight: 600; line-height: 1.2; }
     .vue-page ul { border-radius: var(--radius); background: var(--p-g-surface); box-shadow: 0 0 0 1px var(--p-g-trait); }
@@ -99,7 +101,7 @@
     .barre p { flex: 1 1 300px; margin: 0; font-size: var(--fs-4); }
     .barre p.erreur { color: var(--erreur); font-weight: 600; }
     .barre a { color: inherit; font-weight: 600; }
-    @media (max-width: 860px) { .modules, .palettes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 860px) { .modules { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     @media (max-width: 640px) { .champs, .styles, .modules, .couleurs, .vue-gestion { grid-template-columns: minmax(0, 1fr); } .barre .btn { flex: 1 1 100%; } }
   </style>
 </head>
@@ -136,15 +138,14 @@
         <div class="reprise"><button type="button" class="btn btn-fantome" id="reprendre" hidden>Reprendre les couleurs du logo</button><p id="etat-logo" role="status"></p></div>
         <div class="couleurs">
           <div class="champ" data-role="couleur"><label for="couleur">Principale</label><div class="ligne-couleur"><input type="color" id="couleur" aria-describedby="aide-couleur"><output for="couleur"></output></div><div class="pastilles" role="group" aria-label="Couleurs du logo, pour la principale"></div><p class="champ-aide" id="aide-couleur">La couleur de l’entreprise : les palettes ci-dessous en partent.</p></div>
-          <div class="champ" data-role="couleur_secondaire"><label for="couleur_secondaire">Secondaire <small>facultatif</small></label><div class="ligne-couleur"><input type="color" id="couleur_secondaire" aria-describedby="aide-secondaire"><output for="couleur_secondaire"></output><button type="button" class="lien-retirer" aria-label="Retirer la couleur secondaire">Retirer</button></div><div class="pastilles" role="group" aria-label="Couleurs du logo, pour la secondaire"></div><p class="champ-aide" id="aide-secondaire">Boutons, tickets et primes de la vitrine. Avec la palette Duo, une couleur de teinte différente devient la seconde du site.</p></div>
-          <div class="champ" data-role="couleur_fond"><label for="couleur_fond">Teinte du fond <small>facultatif</small></label><div class="ligne-couleur"><input type="color" id="couleur_fond" aria-describedby="aide-fond"><output for="couleur_fond"></output><button type="button" class="lien-retirer" aria-label="Retirer la teinte du fond">Retirer</button></div><div class="pastilles" role="group" aria-label="Couleurs du logo, pour le fond"></div><p class="champ-aide" id="aide-fond">Colore légèrement les fonds. Vide : la palette s’en charge.</p></div>
+          <div class="champ" data-role="couleur_secondaire"><label for="couleur_secondaire">Secondaire <small>facultatif</small></label><div class="ligne-couleur"><input type="color" id="couleur_secondaire" aria-describedby="aide-secondaire"><output for="couleur_secondaire"></output><button type="button" class="lien-retirer" aria-label="Retirer la couleur secondaire">Retirer</button></div><div class="pastilles" role="group" aria-label="Couleurs du logo, pour la secondaire"></div><p class="champ-aide" id="aide-secondaire">Boutons, tickets et primes, si le logo a une autre couleur que la principale.</p></div>
+          <div class="champ" data-role="couleur_fond"><label for="couleur_fond">Teinte du fond <small>facultatif</small></label><div class="ligne-couleur"><input type="color" id="couleur_fond" aria-describedby="aide-fond"><output for="couleur_fond"></output><button type="button" class="lien-retirer" aria-label="Retirer la teinte du fond">Retirer</button></div><div class="pastilles" role="group" aria-label="Couleurs du logo, pour le fond"></div><p class="champ-aide" id="aide-fond">Le ton sombre du logo : les fonds en viennent. Vide : tirés de la principale.</p></div>
         </div>
         <h3>Palette</h3>
         <div class="styles palettes">
-          <label class="style palette" data-palette="contraste"><input type="radio" name="palette" value="contraste"><span class="mini" aria-hidden="true"><span class="mini-site"><span class="mini-aplat"><u></u><s></s></span><span class="mini-cartes"><i></i><i></i></span></span><span class="mini-gestion"><span class="mini-menu"><u></u><s></s><u></u><u></u></span><span class="mini-page"><i></i><i></i></span></span></span><span><b>Contraste</b><i aria-hidden="true">Choisi</i><small>Fonds neutres, grands blocs profonds, votre couleur sur les boutons.</small></span></label>
-          <label class="style palette" data-palette="eclat"><input type="radio" name="palette" value="eclat"><span class="mini" aria-hidden="true"><span class="mini-site"><span class="mini-aplat"><u></u><s></s></span><span class="mini-cartes"><i></i><i></i></span></span><span class="mini-gestion"><span class="mini-menu"><u></u><s></s><u></u><u></u></span><span class="mini-page"><i></i><i></i></span></span></span><span><b>Éclat</b><i aria-hidden="true">Choisi</i><small>Votre couleur en grand, sur la vitrine et le menu.</small></span></label>
-          <label class="style palette" data-palette="duo"><input type="radio" name="palette" value="duo"><span class="mini" aria-hidden="true"><span class="mini-site"><span class="mini-aplat"><u></u><s></s></span><span class="mini-cartes"><i></i><i></i></span></span><span class="mini-gestion"><span class="mini-menu"><u></u><s></s><u></u><u></u></span><span class="mini-page"><i></i><i></i></span></span></span><span><b>Duo</b><i aria-hidden="true">Choisi</i><small>Votre couleur et une seconde qui s’accorde avec elle.</small></span></label>
-          <label class="style palette" data-palette="douceur"><input type="radio" name="palette" value="douceur"><span class="mini" aria-hidden="true"><span class="mini-site"><span class="mini-aplat"><u></u><s></s></span><span class="mini-cartes"><i></i><i></i></span></span><span class="mini-gestion"><span class="mini-menu"><u></u><s></s><u></u><u></u></span><span class="mini-page"><i></i><i></i></span></span></span><span><b>Douceur</b><i aria-hidden="true">Choisi</i><small>Votre couleur en version claire, tout en légèreté.</small></span></label>
+          <label class="style palette" data-palette="sombre"><input type="radio" name="palette" value="sombre"><span class="mini" aria-hidden="true"><span class="mini-site"><span class="mini-aplat"><img src="/assets/logo.png" alt=""><u></u><s></s></span><span class="mini-cartes"><i></i><i></i></span></span><span class="mini-gestion"><span class="mini-menu"><u></u><s></s><u></u><u></u></span><span class="mini-page"><i></i><i></i></span></span></span><span><b>Sombre</b><i aria-hidden="true">Choisi</i><small>Le ton profond du logo en fond, sa couleur sur les boutons. Aucun blanc.</small><em hidden>Conseillée pour ce logo</em></span></label>
+          <label class="style palette" data-palette="teintee"><input type="radio" name="palette" value="teintee"><span class="mini" aria-hidden="true"><span class="mini-site"><span class="mini-aplat"><img src="/assets/logo.png" alt=""><u></u><s></s></span><span class="mini-cartes"><i></i><i></i></span></span><span class="mini-gestion"><span class="mini-menu"><u></u><s></s><u></u><u></u></span><span class="mini-page"><i></i><i></i></span></span></span><span><b>Teintée</b><i aria-hidden="true">Choisi</i><small>Un fond clair tiré du logo, sans blanc, et de grands blocs profonds.</small><em hidden>Conseillée pour ce logo</em></span></label>
+          <label class="style palette" data-palette="claire"><input type="radio" name="palette" value="claire"><span class="mini" aria-hidden="true"><span class="mini-site"><span class="mini-aplat"><img src="/assets/logo.png" alt=""><u></u><s></s></span><span class="mini-cartes"><i></i><i></i></span></span><span class="mini-gestion"><span class="mini-menu"><u></u><s></s><u></u><u></u></span><span class="mini-page"><i></i><i></i></span></span></span><span><b>Claire</b><i aria-hidden="true">Choisi</i><small>Fond blanc, pour un logo qui en contient.</small><em hidden>Conseillée pour ce logo</em></span></label>
         </div>
         <h3 id="titre-apercu">Aperçu sur la vitrine</h3>
         <div id="apercu" role="group" aria-labelledby="titre-apercu"></div>
@@ -195,15 +196,15 @@
     const direLogo = (texte, erreur = false) => { ecrire($('etat-logo'), texte); $('etat-logo').classList.toggle('erreur', erreur); };
     // la barre collée en bas ne doit pas recouvrir l'élément qui reçoit le focus ; sa hauteur suit son texte
     new ResizeObserver(([e]) => { document.documentElement.style.scrollPaddingBottom = `${e.target.offsetHeight + 8}px`; }).observe(document.querySelector('.barre'));
-    const cartes = [...document.querySelectorAll('input[name="palette"]')], paletteChoisie = () => cartes.find(r => r.checked)?.value ?? 'contraste';
+    const cartes = [...document.querySelectorAll('input[name="palette"]')], paletteChoisie = () => cartes.find(r => r.checked)?.value ?? 'claire';
     const marquerStyle = () => [...styles, ...cartes].forEach(r => r.closest('.style').classList.toggle('pris', r.checked));
     const styleChoisi = () => styles.find(r => r.checked)?.value ?? 'enseigne';
 
     // les trois couleurs ; vide : la facultative n'est pas choisie, son champ montre alors la principale
     const ROLES = ['couleur', 'couleur_secondaire', 'couleur_fond'], choix = { couleur: '#3e7bfa', couleur_secondaire: '', couleur_fond: '' };
     const bloc = role => document.querySelector(`[data-role="${role}"]`);
-    let logo = { couleurs: [], principale: '', secondaire: '' }, aLaMain = true;
-    const VIDE = { couleur_secondaire: () => 'Selon la palette', couleur_fond: () => 'Selon la palette' };
+    let logo = { couleurs: [], principale: '', secondaire: '', foncee: '', conseil: '' }, aLaMain = true;
+    const VIDE = { couleur_secondaire: () => 'Comme la principale', couleur_fond: () => 'Comme la principale' };
     function marquerCouleurs() {
       ROLES.forEach(role => {
         const b = bloc(role), v = choix[role];
@@ -222,7 +223,7 @@
       $('reprendre').hidden = !logo.principale;
       direLogo(logo.principale ? '' : 'Ce logo est noir, blanc ou gris : aucune couleur à y reprendre. Choisissez-les ci-dessous.');
     }
-    const reprendre = () => { Object.assign(choix, { couleur: logo.principale, couleur_secondaire: logo.secondaire, couleur_fond: '' }); marquerCouleurs(); };
+    const reprendre = () => { Object.assign(choix, { couleur: logo.principale, couleur_secondaire: logo.secondaire, couleur_fond: logo.foncee }); cartes.forEach(r => { r.checked = r.value === logo.conseil; }); marquerStyle(); marquerCouleurs(); };
 
     // aperçu : les vraies feuilles de la vitrine, au style et aux couleurs choisis (palette calculée par le serveur, la même qu'en ligne)
     const PLANCHE = nom => `<main class="planche"><section class="bandeau"><h2>${socle.esc(nom)}</h2><p>L’ouverture du site, sans photo.</p><div class="boutons"><span class="btn btn--accent">Demander un devis</span><span class="btn btn--ligne">Commander en ligne</span></div></section>
@@ -237,10 +238,12 @@
       @media (max-width:640px){.planche{grid-template-columns:minmax(0,1fr)}}`;
     // cartes de choix et aperçu de la gestion : --p-<nom> d'après les palettes calculées par le serveur
     const TEINTES = { page: 'fond_page', aplat: 'aplat', 'sur-aplat': 'sur_aplat', bouton: 'bouton_accent', carte: 'surface', trait: 'trait', accent: 'accent', 'sur-accent': 'sur_accent', 'g-page': 'g_page', 'g-surface': 'g_surface', 'g-encre': 'g_encre', 'g-discret': 'g_discret', 'g-trait': 'g_trait',
-      menu: 'menu_fond', 'menu-texte': 'menu_texte', 'menu-discret': 'menu_discret', 'menu-actif': 'menu_actif', 'menu-actif-texte': 'menu_actif_texte' };
-    const teinter = (el, p) => Object.entries(TEINTES).forEach(([nom, cle]) => el.style.setProperty(`--p-${nom}`, cle === 'accent' ? choix.couleur : p[cle]));
+      menu: 'menu_fond', 'menu-texte': 'menu_texte', 'menu-discret': 'menu_discret', 'menu-actif': 'menu_actif', 'menu-repere': 'menu_repere', 'menu-actif-texte': 'menu_actif_texte' };
+    const teinter = (el, p) => Object.entries(TEINTES).forEach(([nom, cle]) => el.style.setProperty(`--p-${nom}`, p[cle]));
     function marquerPalettes(palettes) {
       document.querySelectorAll('.palette').forEach(c => teinter(c, palettes[c.dataset.palette]));
+      document.querySelectorAll('.palette em').forEach(e => { e.hidden = e.closest('.palette').dataset.palette !== logo.conseil || !logo.principale; });
+      document.querySelectorAll('.palette img').forEach(i => { if (i.src !== $('logo-vu').src) i.src = $('logo-vu').src; });
       teinter($('vue-gestion'), palettes[paletteChoisie()]); $('vue-nom').textContent = $('nom').value.trim() || 'Votre entreprise';
     }
     let demande = 0, attente = 0;

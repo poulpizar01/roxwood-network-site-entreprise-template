@@ -14,7 +14,7 @@ import { MODULES } from '../src/entreprise/modules.js';
 import { PALETTES, STYLES } from '../src/entreprise/style.js';
 import { lireProjet, ProjetRefuse } from '../src/entreprise/projet.js';
 
-const bon = { nom: ' Garage  du\nPort ', slogan: '', description: 'Réparation.', horaires: '18\u00a0h', couleur: '#C2410C', couleur_secondaire: '#0B1F3A', style: 'nuit', palette: 'duo', modules: ['contrats', 'facturation', 'avis'] };
+const bon = { nom: ' Garage  du\nPort ', slogan: '', description: 'Réparation.', horaires: '18\u00a0h', couleur: '#C2410C', couleur_secondaire: '#0B1F3A', style: 'nuit', palette: 'sombre', modules: ['contrats', 'facturation', 'avis'] };
 
 test('projet : valeurs nettoyées, clés du site gardées, modules dans l’ordre du registre', () => {
   const s = lireProjet(bon, { nom: 'x', devise: 'gardée' });
@@ -24,7 +24,7 @@ test('projet : valeurs nettoyées, clés du site gardées, modules dans l’ordr
   assert.equal(s.couleur, '#c2410c');
   assert.equal(s.couleur_secondaire, '#0b1f3a');
   assert.equal(s.couleur_fond, '');
-  assert.equal(s.palette, 'duo');
+  assert.equal(s.palette, 'sombre');
   assert.equal(s.devise, 'gardée');
   assert.equal(s.modules, 'avis facturation contrats');
   assert.ok(Object.values(s).every(v => typeof v === 'string'), 'site.json n’accepte que du texte');

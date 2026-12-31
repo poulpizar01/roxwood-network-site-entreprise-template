@@ -5,16 +5,16 @@
 :root{
   color-scheme:dark;
   --display:'Host Grotesk',Arial,sans-serif;--body:'Host Grotesk',system-ui,'Segoe UI',Arial,sans-serif;
-  --bg:var(--fond-calcule);--bg2:var(--surface,#191d26);--bg3:rgba(255,255,255,.08);--ink:var(--encre,#f4f5f7);--line:rgba(255,255,255,.2);--champ:var(--contour-champ,#7d8492);
-  --accent-dark:var(--ink);--accent-soft:rgba(255,255,255,.1);   /* nuances de l'accent : illisibles telles quelles sur un fond sombre */
+  --bg:var(--fond-calcule);--bg2:var(--surface,#191d26);--bg3:rgba(var(--clair-rvb,255,255,255),.08);--ink:var(--encre,#f4f5f7);--line:rgba(var(--clair-rvb,255,255,255),.2);--champ:var(--contour-champ,#7d8492);
+  --accent-dark:var(--ink);--accent-soft:rgba(var(--clair-rvb,255,255,255),.1);   /* nuances de l'accent : illisibles telles quelles sur un fond sombre */
   --ok:#5fd08f;--alerte:#f0b45a;
-  --anneau-point:rgba(255,255,255,.55);--voile:rgba(4,6,10,.74);
+  --anneau-point:rgba(var(--clair-rvb,255,255,255),.55);--voile:rgba(4,6,10,.74);
   --radius:0px;--rayon-btn:99px;--rayon-fen:22px;--rayon-champ:14px;--radius-sm:9px;
   --marge:clamp(18px,2.6vw,44px);--largeur:none;--barre:76px;
-  --nuit:var(--bloc-rvb,8,10,14);--noir:var(--bloc,#0a0c11);--lumiere:#fff;--sur-lumiere:#0d1016;   /* voile d'une photo ; vitre éteinte ; bouton clair et son texte */
+  --nuit:var(--bloc-rvb,8,10,14);--noir:var(--bloc,#0a0c11);--lumiere:var(--clair,#fff);--sur-lumiere:var(--fonce,#0d1016);   /* voile d'une photo ; vitre éteinte ; bouton clair et son texte */
   --def-piste:var(--bg);
-  --lisere:rgba(255,255,255,.34);--trait-porte:rgba(255,255,255,.6);--trait-fenetre:rgba(255,255,255,.22);--trait-liste:rgba(255,255,255,.3);
-  --halo:rgba(255,255,255,.2);--halo-bord:rgba(255,255,255,0);--fond-tombola:var(--bloc,#06080b);--carte-avis:rgba(255,255,255,.09);--signature-texte:#b3b9c4;
+  --lisere:rgba(var(--clair-rvb,255,255,255),.34);--trait-porte:rgba(var(--clair-rvb,255,255,255),.6);--trait-fenetre:rgba(var(--clair-rvb,255,255,255),.22);--trait-liste:rgba(var(--clair-rvb,255,255,255),.3);
+  --halo:rgba(var(--clair-rvb,255,255,255),.2);--halo-bord:rgba(var(--clair-rvb,255,255,255),0);--fond-tombola:var(--bloc,#06080b);--carte-avis:rgba(var(--clair-rvb,255,255,255),.09);--signature-texte:var(--ink2);
 }
 html{scroll-padding-top:var(--barre)}
 body{background:var(--fond-calcule)}
@@ -33,7 +33,7 @@ h1,h2,h3{font-weight:480;letter-spacing:-.045em}
 .defile .entete{background:var(--bg)}
 .marque{max-width:270px;font-weight:550}
 .marque img{width:42px;height:42px}
-.menu .btn--accent{background:var(--lumiere);color:var(--sur-lumiere);box-shadow:none}
+.menu .btn--accent{background:var(--seconde);color:var(--on-seconde);box-shadow:none}
 .menu .btn--accent:not([disabled]):hover,.hero .btn--accent:not([disabled]):hover{filter:brightness(.88)}
 
 /* ---------- la devanture : des vitres bord à bord ---------- */
@@ -63,9 +63,9 @@ html.en-jeu .hero:not(.hero--sans-photo) .vitre:not(.actif)::before{mix-blend-mo
 .vitre:focus-visible{outline:0}
 .vitre:focus-visible::after{outline:3px solid var(--anneau,currentColor);outline-offset:-6px}
 /* sans photo : la vitre allumée prend la couleur du site, avec le logo */
-.hero--sans-photo .vitre{background:var(--accent)}
+.hero--sans-photo .vitre{background:var(--aplat,var(--accent))}
 .hero--sans-photo .vitre:not(.actif)::before{mix-blend-mode:normal;background:var(--noir);opacity:.78}
-.vitre .embleme{position:absolute;right:26px;top:19%;width:auto;max-width:none;height:min(34%,42vw);opacity:0;transition:opacity .5s}
+.vitre .embleme{position:absolute;z-index:2;right:26px;top:20%;width:auto;max-width:none;height:min(28%,19vw);opacity:0;transition:opacity .5s}
 .vitre.actif .embleme{opacity:1}
 .vitres--vides .vitre::after{background:linear-gradient(rgba(var(--nuit),.7),rgba(var(--nuit),0) 190px)}   /* aucun titre à porter : seul le menu a besoin d'ombre */
 .hero--sans-photo~#contact{min-height:0}   /* pas de photo derrière : pas de hauteur vide à lui laisser */
@@ -77,7 +77,7 @@ html.en-jeu .hero:not(.hero--sans-photo) .vitre:not(.actif)::before{mix-blend-mo
 .hero__slogan{font-size:clamp(21px,2vw,32px);font-weight:450;line-height:1.1;letter-spacing:-.02em}
 .hero__desc{grid-column:1;max-width:62ch}
 .hero__actions{grid-area:1/2/3/3;gap:10px;pointer-events:auto}
-.hero .btn--accent{background:var(--lumiere);color:var(--sur-lumiere);box-shadow:none}
+.hero .btn--accent{background:var(--seconde);color:var(--on-seconde);box-shadow:none}
 .hero__infos{display:none}   /* dans la présentation, juste dessous */
 
 /* ---------- présentation ---------- */
@@ -253,7 +253,7 @@ html.en-jeu .hero:not(.hero--sans-photo) .vitre:not(.actif)::before{mix-blend-mo
 .fiche__inclus li{padding:8px 0 8px 26px;border-color:var(--trait-liste)}
 .fiche__inclus li::before{top:15px}
 .fiche__pied{grid-row:3;padding:20px 44px 36px;border:0}
-.fiche__pied .btn--accent{background:var(--lumiere);color:var(--sur-lumiere);box-shadow:none}
+.fiche__pied .btn--accent{background:var(--seconde);color:var(--on-seconde);box-shadow:none}
 
 @media (max-width:1120px){
   .entete .menu{border-radius:0 0 var(--rayon-fen) var(--rayon-fen)}
@@ -271,7 +271,7 @@ html.en-jeu .hero:not(.hero--sans-photo) .vitre:not(.actif)::before{mix-blend-mo
   .vitre>span{top:80px}
   .hero__desc{display:none}   /* le résumé du service allumé suffit : la photo reste visible */
   .vitre>img:not(.embleme){width:auto;min-width:100%}
-  .hero--sans-photo .vitre .embleme{top:30%;height:34vw}
+  .hero--sans-photo .vitre .embleme{top:24%;height:min(30%,34vw)}
   .hero__contenu{gap:18px}
   .hero__texte{grid-template-columns:minmax(0,1fr);gap:12px}
   .hero__actions{grid-area:auto;margin-top:6px}

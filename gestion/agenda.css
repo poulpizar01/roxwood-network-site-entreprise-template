@@ -2,7 +2,7 @@
    sur téléphone, bandeau de la semaine et liste du jour. */
 
 .panneau-agenda {
-  --agenda-filet: rgba({{couleur_rvb}}, 0.09);
+  --agenda-filet: rgba({{accent_rvb}}, 0.09);
 }
 /* fonds teintés calculés d’avance (pas de color-mix : le navigateur de l’ordinateur en jeu est ancien) */
 
@@ -24,14 +24,14 @@
 .agenda-vues, .agenda-navigation {
   position: relative;
   display: inline-flex; align-items: center; gap: 2px; padding: 3px;
-  border: 1px solid rgba({{couleur_rvb}}, 0.25); border-radius: 999px; background: var(--bg2);
+  border: 1px solid rgba({{accent_rvb}}, 0.25); border-radius: 999px; background: var(--bg2);
 }
 .agenda-vue-bouton, .agenda-aujourdhui-bouton, .agenda-fleche {
   min-height: 36px; border: 0; border-radius: 999px; background: none; color: var(--text-muted);
   font: inherit; font-size: var(--fs-3); cursor: pointer; transition: background var(--transition), color var(--transition);
 }
 .agenda-vue-bouton { padding: 0 14px; }
-.agenda-vue-bouton:hover, .agenda-aujourdhui-bouton:hover, .agenda-fleche:hover { color: var(--text); background: rgba({{couleur_rvb}}, 0.1); }
+.agenda-vue-bouton:hover, .agenda-aujourdhui-bouton:hover, .agenda-fleche:hover { color: var(--text); background: rgba({{accent_rvb}}, 0.1); }
 .agenda-vue-bouton.actif { background: var(--bg2); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1); }
 /* choix entre options : coins carrés, sans l'accent (même forme que les filtres Tous / Validés, gestion.css) */
 .agenda-vues { border: 0; border-radius: var(--radius); background: var(--bg3); }
@@ -80,7 +80,7 @@
   color: var(--text-muted); font: inherit; cursor: pointer;
 }
 .agenda-jour-entete:disabled { cursor: default; }
-.agenda-jour-entete:not(:disabled):hover .agenda-jour-num { background: rgba({{couleur_rvb}}, 0.14); }
+.agenda-jour-entete:not(:disabled):hover .agenda-jour-num { background: rgba({{accent_rvb}}, 0.14); }
 .agenda-jour-nom { font-size: var(--fs-2); text-transform: lowercase; }
 .agenda-jour-num {
   display: inline-flex; align-items: center; justify-content: center; min-width: 36px; height: 36px; padding: 0 6px; border-radius: 999px;
@@ -98,9 +98,9 @@
   background-image: linear-gradient(to bottom, var(--agenda-filet) 1px, transparent 1px);
   background-size: 100% var(--agenda-heure);
 }
-.agenda-colonne.aujourdhui { background-color: rgba({{couleur_rvb}}, 0.045); }
+.agenda-colonne.aujourdhui { background-color: rgba({{accent_rvb}}, 0.045); }
 .agenda-case { display: block; width: 100%; height: var(--agenda-heure); padding: 0; border: 0; background: none; cursor: pointer; position: relative; }
-.agenda-case:hover { background: rgba({{couleur_rvb}}, 0.07); }
+.agenda-case:hover { background: rgba({{accent_rvb}}, 0.07); }
 .agenda-case:hover::after {
   content: "+"; position: absolute; left: 8px; top: 4px; font-size: var(--fs-5); line-height: 1; color: var(--accent-dark);
 }
@@ -148,7 +148,7 @@
   align-self: flex-start; min-width: 30px; height: 30px; padding: 0 6px; border: 0; border-radius: 999px; background: none;
   font-family: var(--display); font-size: var(--fs-5); color: var(--text); cursor: pointer;
 }
-.agenda-mois-num:hover { background: rgba({{couleur_rvb}}, 0.14); }
+.agenda-mois-num:hover { background: rgba({{accent_rvb}}, 0.14); }
 .agenda-mois-case.aujourdhui .agenda-mois-num { background: var(--accent); color: var(--on-accent); }
 .agenda-mois-evenements { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .agenda-mois-evenement {
@@ -162,7 +162,7 @@
 .agenda-mois-plus { align-self: flex-start; min-height: 24px; padding: 0 4px; border: 0; background: none; font: inherit; font-size: var(--fs-1); color: var(--accent-dark); cursor: pointer; }
 .agenda-mois-ajouter {
   position: absolute; top: 6px; right: 6px; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px;
-  border: 0; border-radius: 999px; background: rgba({{couleur_rvb}}, 0.14); color: var(--accent-dark); cursor: pointer; opacity: 0; transition: opacity var(--transition);
+  border: 0; border-radius: 999px; background: rgba({{accent_rvb}}, 0.14); color: var(--accent-dark); cursor: pointer; opacity: 0; transition: opacity var(--transition);
 }
 .agenda-mois-ajouter .ico { width: 15px; height: 15px; }
 .agenda-mois-case:hover .agenda-mois-ajouter, .agenda-mois-ajouter:focus-visible { opacity: 1; }
@@ -175,7 +175,7 @@
 }
 .agenda-bandeau-jour .agenda-jour-num { min-width: 0; height: auto; padding: 0; font-size: var(--fs-7); background: none; }
 .agenda-bandeau-jour.aujourdhui .agenda-jour-num { background: none; color: var(--accent-dark); }
-.agenda-bandeau-jour.actif { border-color: var(--accent); background: rgba({{couleur_rvb}}, 0.12); }
+.agenda-bandeau-jour.actif { border-color: var(--accent); background: rgba({{accent_rvb}}, 0.12); }
 .agenda-bandeau-jour.actif .agenda-jour-nom { color: var(--text); }
 .agenda-points { display: flex; gap: 3px; height: 6px; }
 .agenda-points i { width: 6px; height: 6px; border-radius: 50%; background: var(--vis); }
@@ -191,13 +191,13 @@
 .agenda-carte-texte { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .agenda-carte-texte strong { font-weight: 500; color: var(--text); overflow-wrap: anywhere; }
 .agenda-carte-texte small { font-size: var(--fs-2); color: var(--vis); }
-.agenda-vide { margin: 0 0 14px; padding: 22px 16px; border: 1px dashed rgba({{couleur_rvb}}, 0.25); border-radius: var(--radius); text-align: center; color: var(--text-faint); }
+.agenda-vide { margin: 0 0 14px; padding: 22px 16px; border: 1px dashed rgba({{accent_rvb}}, 0.25); border-radius: var(--radius); text-align: center; color: var(--text-faint); }
 .agenda-liste-ajouter { width: 100%; gap: 8px; min-height: 44px; }
 
 /* ---- Mon planning : prochain événement, journées et créneaux à prendre ---- */
 .planning-prochaine {
   display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-bottom: 22px; padding: 16px 18px;
-  border: 1px solid rgba({{couleur_rvb}}, 0.35); border-radius: var(--radius); background: rgba({{couleur_rvb}}, 0.07);
+  border: 1px solid rgba({{accent_rvb}}, 0.35); border-radius: var(--radius); background: rgba({{accent_rvb}}, 0.07);
 }
 .planning-prochaine-entete { font-size: var(--fs-2); color: var(--accent-dark); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
 .planning-prochaine-titre { font-size: var(--fs-5); color: var(--text); }
@@ -212,7 +212,7 @@
   border-radius: var(--radius-sm); background: var(--bg-card); cursor: pointer;
 }
 .planning-item[role=listitem] { cursor: default; }
-.planning-item:hover, .planning-item:focus-visible { border-color: rgba({{couleur_rvb}}, 0.5); }
+.planning-item:hover, .planning-item:focus-visible { border-color: rgba({{accent_rvb}}, 0.5); }
 .planning-item:focus-visible { outline: 2px solid var(--accent-dark); outline-offset: 1px; }
 .planning-heure { flex: 0 0 auto; min-width: 48px; font-size: var(--fs-2); color: var(--text-faint); font-variant-numeric: tabular-nums; }
 .planning-corps { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -269,10 +269,10 @@
 .modale-evenement > form { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; overflow: hidden; }
 .evenement-corps {
   flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 18px 28px 8px; overscroll-behavior: contain;
-  scrollbar-width: thin; scrollbar-color: rgba({{couleur_rvb}}, 0.36) transparent;
+  scrollbar-width: thin; scrollbar-color: rgba({{accent_rvb}}, 0.36) transparent;
 }
 .evenement-corps::-webkit-scrollbar { width: 7px; }
-.evenement-corps::-webkit-scrollbar-thumb { border-radius: 999px; background: rgba({{couleur_rvb}}, 0.36); }
+.evenement-corps::-webkit-scrollbar-thumb { border-radius: 999px; background: rgba({{accent_rvb}}, 0.36); }
 .modale-evenement label { font-size: inherit; text-transform: none; letter-spacing: 0; }
 .modale-evenement .champ label { display: block; margin-bottom: 6px; font-size: var(--fs-3); font-weight: 500; color: var(--text-muted); }
 .modale-evenement .champ label small { font-weight: 400; color: var(--text-faint); }
@@ -290,12 +290,12 @@
 }
 .agenda-invites-suggestions li[data-invite-id] { cursor: pointer; }
 .agenda-invites-suggestions li[data-invite-id]:hover,
-.agenda-invites-suggestions li[data-invite-id][aria-selected="true"] { border-color: rgba({{couleur_rvb}}, 0.6); background: rgba({{couleur_rvb}}, 0.1); }
+.agenda-invites-suggestions li[data-invite-id][aria-selected="true"] { border-color: rgba({{accent_rvb}}, 0.6); background: rgba({{accent_rvb}}, 0.1); }
 .agenda-invites-suggestions .agenda-invites-vide { color: var(--text-faint); font-size: var(--fs-2); }
 .agenda-invites-selection { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 9px; }
 .agenda-invite-puce {
   display: inline-flex; max-width: 100%; min-height: 34px; align-items: center; gap: 4px; padding: 2px 4px 2px 11px;
-  border: 1px solid rgba({{couleur_rvb}}, 0.32); border-radius: 999px; background: rgba({{couleur_rvb}}, 0.08);
+  border: 1px solid rgba({{accent_rvb}}, 0.32); border-radius: 999px; background: rgba({{accent_rvb}}, 0.08);
   color: var(--text); font-size: var(--fs-2);
 }
 .agenda-invite-puce > span { min-width: 0; overflow-wrap: anywhere; }
@@ -303,13 +303,13 @@
   display: inline-flex; width: 28px; height: 28px; flex: 0 0 auto; align-items: center; justify-content: center;
   padding: 5px; border: 0; border-radius: 50%; background: transparent; color: var(--text-faint); cursor: pointer;
 }
-.agenda-invite-puce button:hover { background: rgba({{couleur_rvb}}, 0.14); color: var(--text); }
+.agenda-invite-puce button:hover { background: rgba({{accent_rvb}}, 0.14); color: var(--text); }
 .agenda-invite-puce button:focus-visible { outline: 2px solid var(--accent-dark); outline-offset: 1px; }
 .agenda-invite-puce svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
 /* présence (corrigée après coup) : un bouton texte, pas le rond d'icône générique ci-dessus */
 .agenda-invite-puce .agenda-invite-presence {
   width: auto; height: 26px; padding: 0 9px; border-radius: 999px; font-size: var(--fs-2); font-weight: 600;
-  background: rgba({{couleur_rvb}}, 0.12); color: var(--accent-dark);
+  background: rgba({{accent_rvb}}, 0.12); color: var(--accent-dark);
 }
 .agenda-invite-absent .agenda-invite-presence { background: var(--erreur-soft); color: var(--erreur); }
 .agenda-invite-absent { opacity: 0.75; }
@@ -328,8 +328,8 @@
 }
 .evenement-sorte strong { font-size: var(--fs-3); font-weight: 500; }
 .evenement-sorte span { color: var(--text-muted); font-size: var(--fs-2); }
-.evenement-sorte:hover { border-color: rgba({{couleur_rvb}}, 0.5); }
-.evenement-sorte.actif { border-color: var(--accent); background: rgba({{couleur_rvb}}, 0.1); }
+.evenement-sorte:hover { border-color: rgba({{accent_rvb}}, 0.5); }
+.evenement-sorte.actif { border-color: var(--accent); background: rgba({{accent_rvb}}, 0.1); }
 .evenement-sorte.actif strong { color: var(--accent-dark); font-weight: 600; }
 .evenement-sorte:focus-visible { outline: 2px solid var(--accent-dark); outline-offset: 2px; }
 @media (max-width: 480px) { .evenement-sortes { grid-template-columns: 1fr; } }
@@ -363,18 +363,18 @@
 .agenda-touche {
   position: absolute; top: calc(100% + 6px); left: 50%; transform: translate(-50%, -2px); z-index: 5; pointer-events: none;
   display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 8px; white-space: nowrap;
-  background: var(--bg2); border: 1px solid rgba({{couleur_rvb}}, 0.3); color: var(--text-muted); font-size: var(--fs-1);
+  background: var(--bg2); border: 1px solid rgba({{accent_rvb}}, 0.3); color: var(--text-muted); font-size: var(--fs-1);
   opacity: 0; transition: opacity 0.15s ease, transform 0.15s ease;
 }
 .agenda-touche kbd {
   min-width: 20px; padding: 1px 6px; border-radius: 5px; font: 600 12px/1.4 var(--body); text-align: center;
-  color: var(--accent-dark); border: 1px solid rgba({{couleur_rvb}}, 0.55); border-bottom-width: 2px; background: rgba({{couleur_rvb}}, 0.08);
+  color: var(--accent-dark); border: 1px solid rgba({{accent_rvb}}, 0.55); border-bottom-width: 2px; background: rgba({{accent_rvb}}, 0.08);
 }
 @media (hover: hover) {
   .agenda-aujourdhui-bouton:hover + .agenda-touche, .agenda-aujourdhui-bouton:focus-visible + .agenda-touche { opacity: 1; transform: translate(-50%, 0); }
 }
 /* réponse à la touche T : le bouton s'illumine un instant */
-@keyframes agenda-raccourci { 0% { box-shadow: 0 0 0 0 rgba({{couleur_rvb}}, 0.65); background: rgba({{couleur_rvb}}, 0.22); } 100% { box-shadow: 0 0 0 10px rgba({{couleur_rvb}}, 0); } }
+@keyframes agenda-raccourci { 0% { box-shadow: 0 0 0 0 rgba({{accent_rvb}}, 0.65); background: rgba({{accent_rvb}}, 0.22); } 100% { box-shadow: 0 0 0 10px rgba({{accent_rvb}}, 0); } }
 .agenda-aujourdhui-bouton.raccourci { animation: agenda-raccourci 0.45s ease-out; }
 @media (prefers-reduced-motion: reduce) { .agenda-touche { transition: none; } .agenda-aujourdhui-bouton.raccourci { animation: none; } }
 

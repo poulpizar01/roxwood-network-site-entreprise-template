@@ -20,22 +20,21 @@ test('palette : tout texte se lit sur son fond, quels que soient les couleurs, l
   const paires = [['texte_discret', 'fond_page'], ['texte_discret', 'fond_marque'], ['accent_texte', 'fond_marque'], ['etat_erreur', 'fond_page'], ['encre', 'fond_page'], ['encre', 'fond_marque'], ['encre', 'surface'], ['encre', 'creux'],
     ['sur_seconde', 'seconde'], ['texte_bouton_accent', 'bouton_accent'], ['texte_souche', 'souche'], ['texte_bouton_bloc', 'bouton_bloc'], ['sur_aplat', 'aplat'],
     ['g_encre', 'g_creux'], ['g_discret', 'g_creux'], ['g_discret', 'g_page'], ['accent_lisible', 'g_page'], ['accent_lisible', 'g_creux'], ['g_ok', 'g_creux'], ['g_alerte', 'g_creux'], ['g_erreur', 'g_creux'],
-    ['menu_texte', 'menu_fond'], ['menu_discret', 'menu_fond'], ['menu_discret', 'menu_creux'], ['menu_actif_texte', 'menu_actif']] as const;
-  toutes((p, cas, style) => {
+    ['menu_texte', 'menu_fond'], ['menu_discret', 'menu_fond'], ['menu_discret', 'menu_creux'], ['menu_actif_texte', 'menu_actif'], ['sur_bloc', 'bloc'], ['sur_accent', 'accent'], ['encre', 'fond_page'], ['accent_texte', 'surface']] as const;
+  toutes((p, cas) => {
     for (const [cle, v] of Object.entries(p)) if (v.startsWith('#')) assert.match(v, /^#[0-9a-f]{6}$/i, `${cas} : ${cle}`);
     for (const [texte, fond] of paires) assert.ok(contraste(p[texte]!, p[fond]!) >= 4.5, `${cas} : ${texte} ${p[texte]} sur ${fond} ${p[fond]}`);
-    assert.ok(contraste(style === 'nuit' ? p.encre! : p.surface!, p.bloc!) >= 7, `${cas} : bloc`);
     for (const point of ['point_attente', 'point_ok', 'point_non', 'contour_champ']) assert.ok(contraste(p[point]!, p.fond_page!) >= 3, `${cas} : ${point}`);
     assert.ok(contraste(p.bouton_accent!, p.aplat!) >= 2.2, `${cas} : le bouton se perd dans l’aplat`);
     assert.ok(contraste(p.bouton_bloc!, p.bloc!) >= 2.2, `${cas} : le bouton se perd dans la section sombre`);
     assert.ok(contraste(p.menu_ok!, p.menu_fond!) >= 3, `${cas} : le point « en service » se perd dans le menu`);
-    assert.ok(contraste(p.menu_actif!, p.menu_fond!) >= 2.2, `${cas} : la rubrique en cours se perd dans le menu`);
+    assert.ok(contraste(p.menu_repere!, p.menu_fond!) >= 2.2, `${cas} : la rubrique en cours se perd dans le menu`);
   });
 });
 
-test('palette : les quatre donnent quatre sites différents, pour toute couleur', () => {
+test('palette : chacune donne un site différent, pour toute couleur', () => {
   for (const style of Object.keys(STYLES)) for (const c of COULEURS.filter(x => !['#000000', '#ffffff', '#808080'].includes(x))) {
-    const vues = Object.keys(PALETTES).map(p => { const v = palette(style, c, '', '', p); return [v.aplat, v.seconde, v.fond_page, v.menu_fond].join(); });
+    const vues = Object.keys(PALETTES).map(p => { const v = palette(style, c, '', '', p); return [v.g_page, v.g_surface].join(); });
     assert.equal(new Set(vues).size, vues.length, `${style} ${c}`);
   }
 });
@@ -47,9 +46,22 @@ test('palette : une couleur grise ne teinte rien, un jaune assombri vire au brun
   assert.ok(r > v * 1.2 && v > b, 'brun');
 });
 
-test('palette : absente ou inconnue, Contraste', () => {
-  assert.equal(valeursStyle({ couleur: '#2563eb', palette: 'duo' }).palette, 'duo');
-  for (const p of [undefined, '', 'neon', 'constructor']) assert.equal(valeursStyle({ couleur: '#2563eb', palette: p as string }).palette, 'contraste');
+test('palette : du blanc seulement dans Claire, et aucune teinte que les couleurs choisies n’ont pas', () => {
+  const rvb = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)) as [number, number, number];
+  for (const style of Object.keys(STYLES)) for (const choix of ['sombre', 'teintee']) {
+    const p = palette(style, '#c79927', '', '#633c03', choix);
+    for (const c of ['fond_page', 'fond_marque', 'surface', 'creux', 'encre', 'clair', 'aplat', 'seconde', 'sur_bloc', 'g_page', 'g_surface', 'g_creux', 'g_encre', 'menu_fond', 'menu_texte', 'accent']) {
+      const [r, v, b] = rvb(p[c]!);
+      assert.ok(r > v && v > b && r - b >= 9, `${style} ${choix} : ${c} ${p[c]} sort des ors et des bruns`);
+    }
+  }
+  assert.equal(palette('comptoir', '#c79927', '', '', 'claire').surface, '#ffffff');
+  assert.deepEqual(['sombre', 'teintee', 'claire'].map(p => palette('nuit', '#c79927', '', '', p).schema), ['dark', 'light', 'light']);
+});
+
+test('palette : absente ou inconnue, Claire', () => {
+  assert.equal(valeursStyle({ couleur: '#2563eb', palette: 'sombre' }).palette, 'sombre');
+  for (const p of [undefined, '', 'neon', 'constructor']) assert.equal(valeursStyle({ couleur: '#2563eb', palette: p as string }).palette, 'claire');
 });
 
 test('palette : couleurs facultatives vides ou fausses, la principale sert partout', () => {
@@ -73,8 +85,8 @@ test('texte sur la couleur : blanc sur sombre, encre sur clair, toujours 4,5:1',
   assert.equal(texteSur('#facc15'), '#17181c');
   const p = ['00', '33', '66', '80', '99', 'cc', 'ff'];
   for (const r of p) for (const v of p) for (const b of p) {
-    const couleur = `#${r}${v}${b}`, { sur_accent, inverse_accent } = valeursStyle({ couleur });
-    assert.ok(contraste(couleur, sur_accent!) >= 4.5, couleur);
+    const couleur = `#${r}${v}${b}`, { accent, sur_accent, inverse_accent } = valeursStyle({ couleur });
+    assert.ok(contraste(accent!, sur_accent!) >= 4.5, couleur);
     assert.ok(contraste(sur_accent!, inverse_accent!) >= 4.5, `bouton sur ${couleur}`);
   }
 });

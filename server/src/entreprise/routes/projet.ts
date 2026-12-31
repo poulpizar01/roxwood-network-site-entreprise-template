@@ -60,7 +60,7 @@ projet.get('/api/projet/palette', local, (req, res) => {
   // les quatre, pour les cartes où l'on choisit ; la choisie, pour le grand aperçu
   const palettes = Object.fromEntries(Object.keys(PALETTES).map(p => [p, palette(style, couleur, seconde, fond, p)]));
   const valeurs: Record<string, string> = { couleur, ...nuances(couleur), ...palettes[choisie] };
-  const lignes = readFileSync(join(config.root, 'theme.css'), 'utf8').matchAll(/(--[\w-]+):([^;{}]*\{\{(\w+)\}\}[^;]*);/g);
+  const lignes = readFileSync(join(config.root, 'theme.css'), 'utf8').matchAll(/(--[\w-]+|color-scheme):([^;{}]*\{\{(\w+)\}\}[^;]*);/g);
   res.json({ palettes, css: `:root{${[...lignes].filter(l => l[3]! in valeurs).map(l => `${l[1]}:${l[2]!.replace(`{{${l[3]}}}`, valeurs[l[3]!]!)}`).join(';')}}` });
 });
 
