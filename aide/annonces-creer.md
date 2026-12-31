@@ -9,7 +9,7 @@ voir-aussi: annonces, annonces-etat, annonces-reglages
 **Cliquez** sur [Nouvelle annonce], en haut de {chemin:Annonces}.
 **Ajoutez les photos** avec [-Ajouter des photos] : 12 au plus, en JPEG, PNG ou WebP. Vous pouvez en choisir plusieurs d'un coup.
 **Donnez un nom** à l'annonce et choisissez sa rubrique. Seul le nom est obligatoire.
-**Indiquez le prix** Laissé vide, le site affiche « Prix sur demande ».
+**Indiquez le prix** 99 999 999 $ au plus. Laissé vide, le site affiche « Prix sur demande ».
 **Remplissez les détails** et la description.
 **Terminez** avec [Ajouter l'annonce]. Elle est aussitôt en ligne, sauf si « Visible sur le site » est éteint.
 :::
@@ -18,7 +18,11 @@ L'**aperçu** montre la vignette telle que le catalogue l'affichera.
 
 ## L'ordre des photos
 
-La première photo sert de couverture. Pour changer l'ordre, faites glisser une photo, ou sélectionnez-la avec {Tab} puis déplacez-la avec {↑} et {↓}.
+La première photo sert de couverture. Pour changer l'ordre, faites glisser une photo, ou sélectionnez-la avec {Tab} puis déplacez-la avec {↑} et {↓}. Au doigt, gardez appuyé un instant avant de faire glisser.
+
+## Annonce modifiée entre-temps
+
+Si quelqu'un d'autre a changé l'annonce pendant que vous la remplissiez, l'enregistrement est refusé. Fermez la fiche, rouvrez-la pour voir la version actuelle, puis refaites vos changements.
 
 ## Vente ou location
 

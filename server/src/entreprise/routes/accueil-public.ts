@@ -7,7 +7,7 @@ import { config } from '../../socle/config.js';
 import { prisma } from '../../socle/db.js';
 import { lienParametre } from '../../socle/parametres.js';
 import { renderFile, site, withNonce } from '../../socle/site.js';
-import { carteAnnonce, cataloguePublic, complementAnnonce } from '../annonces.js';
+import { carteAnnonce, cataloguePublic, complementAnnonce, pageAnnonces } from '../annonces.js';
 import { annonceAbsenteHtml, aVoirAussi, catalogueHtml, ficheHtml, injecterAnnonces } from '../annonces-vitrine.js';
 import { habillerAccueil, mesurerPresentation, sansLignesVides } from '../accueil-style.js';
 import { palierMenu } from '../style.js';
@@ -174,7 +174,7 @@ const contacterAgence = (a: { id: number; titre: string; photo?: string | null }
 accueilPublic.get('/confidentialite.html', async (_req, res, next) => {
   let html: string;
   try { html = renderFile(join(config.root, 'confidentialite.html')); } catch { next(); return; }
-  try { res.type('text/html').send(withNonce(await avecMenu(selonModules(html), ''), res)); } catch (e) { next(e); }
+  try { res.type('text/html').send(withNonce(await avecMenu(selonModules(html, pageAnnonces()?.depart), ''), res)); } catch (e) { next(e); }
 });
 
 // plan du site : les pages publiques d'un module n'y figurent que s'il est allumé (avis.html sans le module répond 404)

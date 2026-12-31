@@ -66,8 +66,9 @@ for (const [m, d] of Object.entries(MODULES)) {
 export { moduleActif };
 // page publique : garde les passages <!--si module-->…<!--/si--> des modules allumés et <!--sans module-->…<!--/sans--> des éteints,
 // puis retire la section « data-anciennes » restée vide. Un passage n'en contient pas un autre de la même sorte.
-export const selonModules = (html: string): string => html
-  .replace(/<!--(si|sans) ([\w+-]+)-->([\s\S]*?)<!--\/\1-->/g, (_, sens, m, contenu) => m.split('+').every(moduleActif) === (sens === 'si') ? contenu : '')   // « a+b » : tous allumés
+// « decoration » : catalogue d'annonces de ce type (celui en place peut différer de site.json : l'appelant le donne)
+export const selonModules = (html: string, catalogue: TypeCatalogue = typeCatalogue): string => html
+  .replace(/<!--(si|sans) ([\w+-]+)-->([\s\S]*?)<!--\/\1-->/g, (_, sens, m, contenu) => m.split('+').every((x: string) => x === 'decoration' ? catalogue === x : moduleActif(x)) === (sens === 'si') ? contenu : '')   // « a+b » : tous allumés
   .replace(/<section data-anciennes>(?:(?!<li)[\s\S])*?<\/section>/, '');
 // ce que citent les modules éteints et qu'aucun module allumé ne cite
 const eteints = (cites: (d: typeof MODULES[string]) => string[]): string[] => {

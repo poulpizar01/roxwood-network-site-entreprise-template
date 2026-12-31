@@ -16,7 +16,7 @@ Une demande « En cours » se chiffre depuis sa fiche. **Établir un devis** 
 ::: si module:annonces
 ## Une demande sur une annonce
 
-Le nom de l'annonce et son prix sont déjà dans les articles. Pour une annonce à louer seulement, c'est le montant d'un loyer. Si l'annonce affiche « Prix sur demande », indiquez le prix avant d'enregistrer.
+Le nom de l'annonce et son prix sont déjà dans les articles. Pour une annonce à louer seulement, c'est le montant d'un loyer. Si l'annonce affiche « Prix sur demande » ou n'est plus disponible, le prix est à saisir : l'enregistrement est refusé tant qu'il est vide (0 s'il est offert).
 :::
 
 ## Suivre ce qui a été établi

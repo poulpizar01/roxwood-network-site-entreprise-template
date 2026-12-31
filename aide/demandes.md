@@ -7,7 +7,7 @@ voir-aussi: demandes-traiter, demandes-devis, demandes-ouverture
 Les demandes viennent des boutons « Demander un devis » et « Nous écrire » du site.
 
 ::: si module:annonces
-Celles qui portent sur une annonce viennent du bouton « Contacter l'agence », sur la page de l'annonce.
+Celles qui portent sur une annonce viennent du bouton « Nous contacter », sur la page de l'annonce.
 :::
 
 Le demandeur s'est connecté avec Discord : vous lui répondez dans un salon Discord dédié, jamais par e-mail ni par téléphone. Une même personne peut envoyer plusieurs demandes, une par heure au plus : elles partagent le même salon.
