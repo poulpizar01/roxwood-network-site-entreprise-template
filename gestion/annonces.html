@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="application-name" content="{{nom}}">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" type="image/png" href="/assets/favicon.png">
+  <link rel="preload" href="/assets/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/theme.css">
+  <link rel="stylesheet" href="/gestion/gestion.css">
+  <link rel="stylesheet" href="/gestion/annonces.css">
+  <script src="/socle/socle.js"></script>
+  <script src="/gestion/gestion.js"></script>
+  <script src="/gestion/vendor/Sortable.min.js"></script>
+  <title>Annonces — {{nom}}</title>
+</head>
+<body class="page-gestion">
+<!-- GESTION — catalogue d'annonces (module « annonces » : permissions annonces-voir, annonces-parametrer pour l'onglet Réglages).
+     Serveur : entreprise/annonces.ts, routes/annonces.ts. -->
+<main class="admin-contenu">
+  <div class="entete-admin"><div><h1 style="margin-bottom:2px;">Annonces</h1><p style="margin:0;font-size:var(--fs-3);">Le catalogue présenté sur le site.</p></div></div>
+  <div class="compta-sous-onglets" role="tablist" aria-label="Rubriques des annonces">
+    <button type="button" class="compta-sous-onglet actif" role="tab" aria-selected="true" id="o-liste" aria-controls="p-liste" data-onglet="liste"><svg class="ico" aria-hidden="true"><use href="#ico-grid"></use></svg> Annonces</button>
+    <button type="button" class="compta-sous-onglet" role="tab" aria-selected="false" id="o-reglages" aria-controls="p-reglages" data-onglet="reglages" data-exige="annonces-parametrer"><svg class="ico" aria-hidden="true"><use href="#ico-gear"></use></svg> Réglages</button>
+  </div>
+  <div id="zone-message" role="status"></div>
+
+  <section id="p-liste" role="tabpanel" aria-labelledby="o-liste"><p class="comptes-vide">Aucune annonce pour le moment.</p></section>
+
+  <section id="p-reglages" class="cache" role="tabpanel" aria-labelledby="o-reglages">
+    <div class="squelette squelette-page" id="attente" aria-hidden="true"></div>
+
+    <div class="an-reglages cache" id="depart">
+      <h2>Que présentez-vous ?</h2>
+      <p class="champ-aide">Le catalogue est préparé avec des rubriques et des détails d’exemple. Vous pourrez ensuite tout modifier.</p>
+      <div class="an-departs">
+        <button type="button" class="an-depart" data-depart="immobilier"><strong>Des biens</strong><span>À vendre ou à louer : maisons, appartements, bureaux, garages.</span></button>
+        <button type="button" class="an-depart" data-depart="decoration"><strong>Des décorations</strong><span>À vendre : salons, bureaux, logements complets, commerces.</span></button>
+      </div>
+      <button type="button" class="btn btn-fantome cache" id="depart-retour">Garder les réglages actuels</button>
+    </div>
+
+    <form class="an-reglages cache" id="reglages" novalidate>
+      <section class="an-bloc" aria-labelledby="t-titre">
+        <h2 id="t-titre">Titre de la page</h2><p class="champ-aide">Affiché dans le menu du site et en haut du catalogue.</p>
+        <div class="champ-deux">
+          <div class="champ"><label for="r-titre">Titre</label><input type="text" id="r-titre" maxlength="40" autocomplete="off"></div>
+          <div class="champ"><label for="r-phrase">Phrase sous le titre <span class="champ-facultatif">facultatif</span></label><input type="text" id="r-phrase" maxlength="160" autocomplete="off"></div>
+        </div>
+      </section>
+      <section class="an-bloc" aria-labelledby="t-rubriques">
+        <h2 id="t-rubriques">Rubriques</h2><p class="champ-aide">Pour ranger les annonces. Ce sont les premiers boutons du catalogue, dans cet ordre.</p>
+        <ol class="an-lignes" id="rubriques"></ol>
+        <button type="button" class="btn btn-fantome btn-petit" data-ajouter="rubriques">Ajouter une rubrique</button>
+      </section>
+      <section class="an-bloc" aria-labelledby="t-details">
+        <h2 id="t-details">Détails d’une annonce</h2><p class="champ-aide">En plus du nom, des photos, du prix et de la description, que faut-il préciser ? L’équipe remplit ces cases, le visiteur les lit sur l’annonce.</p>
+        <ol class="an-lignes" id="details"></ol>
+        <button type="button" class="btn btn-fantome btn-petit" data-ajouter="details">Ajouter un détail</button>
+      </section>
+      <section class="an-bloc cache" id="bloc-depart" aria-labelledby="t-depart">
+        <h2 id="t-depart">Point de départ</h2><p class="champ-aide" id="depart-actuel"></p>
+        <button type="button" class="btn btn-fantome btn-petit" id="depart-changer">Changer de point de départ</button>
+      </section>
+      <section aria-labelledby="t-apercu">
+        <h2 id="t-apercu">Aperçu sur le site</h2><p class="champ-aide">Mis à jour pendant que vous réglez, avec des annonces d’exemple.</p>
+        <div id="apercu"></div>
+      </section>
+      <div class="param-pied"><span class="param-modifie" id="modifie" hidden><span class="param-modifie-long">Modifications non enregistrées</span><span class="param-modifie-court">Non enregistré</span></span><button type="submit" class="btn btn-or">Enregistrer</button></div>
+    </form>
+  </section>
+</main>
+<script src="/gestion/annonces.js"></script>
+</body>
+</html>

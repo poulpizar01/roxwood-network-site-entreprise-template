@@ -1,0 +1,18 @@
+/* VITRINE — module « annonces » : vignettes et filtres du catalogue. Couleurs et formes viennent de la feuille du style. */
+.an-outils{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 28px}
+.an-outils .bq-filtres{flex:1 1 100%}
+.an-choix{display:inline-flex;align-items:center;gap:14px;min-height:44px;max-width:100%;padding:0 14px;border:1.5px solid var(--champ);border-radius:var(--rayon-champ);background:var(--bg2);color:var(--ink);font:500 15px var(--body)}
+.an-choix::after{content:"";flex:none;width:7px;height:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-2px) rotate(45deg)}
+.an-grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:clamp(16px,2vw,28px) clamp(14px,1.6vw,24px)}
+.an-carte{position:relative;display:flex;flex-direction:column;min-width:0;background:var(--bg2);box-shadow:inset 0 0 0 1px var(--line)}
+.an-photo{position:relative;overflow:hidden;aspect-ratio:3/2;margin:1px 1px 0;background:var(--bg3)}
+.an-photo img{width:100%;height:100%;object-fit:cover}
+.an-photo--vide{display:grid;place-items:center}.an-photo--vide img{width:72px;height:72px;object-fit:contain;opacity:.55}
+.an-corps{flex:1;display:flex;flex-direction:column;gap:6px;padding:18px 20px 20px}
+.an-corps h3{font-size:22px;line-height:1.15;letter-spacing:-.02em;overflow-wrap:anywhere}
+.an-carac{padding-bottom:12px;color:var(--ink2);font-size:15px;overflow-wrap:anywhere}
+.an-carac span+span::before{content:"";display:inline-block;width:4px;height:4px;margin:0 9px 3px;border-radius:50%;background:currentColor}
+.an-prix{display:grid;gap:2px;margin:auto 0 0;padding-top:14px;border-top:1px solid var(--line)}
+.an-prix div{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 12px}
+.an-prix dt{color:var(--ink2);font-size:15px}
+.an-prix dd{margin:0;font-weight:650;font-size:19px;white-space:nowrap;font-variant-numeric:tabular-nums}

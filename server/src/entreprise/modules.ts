@@ -21,6 +21,8 @@ export const MODULES: Record<string, { pages: Record<string, string>; permission
   recrutement: { pages: {}, permissions: [] },
   // simulateur de tarifs, pour les garages : une section de l'accueil et rien d'autre (simulateur.ts)
   simulateur: { pages: {}, permissions: [] },
+  // catalogue d'annonces, pour les agences immobilières et les décorateurs (annonces.ts)
+  annonces: { pages: { annonces: 'annonces-voir' }, permissions: ['annonces-voir', 'annonces', 'annonces-supprimer', 'annonces-parametrer'] },
   // boutique du site : articles du catalogue de facturation, commandes suivies dans gestion/commandes.html (boutique.ts)
   boutique: { pages: { commandes: 'commandes-voir', facturation: 'catalogue' }, permissions: ['commandes-voir', 'commandes', 'commandes-parametrer', 'catalogue'], publiques: ['boutique', 'mes-commandes'], api: ['/api/compta/catalogue'] },
   // page Quota : run, et factures avec le module « facturation »

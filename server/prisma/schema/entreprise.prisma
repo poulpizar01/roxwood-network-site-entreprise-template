@@ -1071,3 +1071,71 @@ model TrouStock {
   @@index([coffreId])
   @@map("stock_trous")
 }
+
+// ---------- Annonces (module « annonces » : catalogue de biens ou de décorations, gestion/annonces.html, entreprise/annonces.ts) ----------
+
+// Rubriques du catalogue (« Maisons », « Salons »…), réglées dans Annonces → Réglages, dans l'ordre de la page.
+model RubriqueAnnonce {
+  id       Int       @id @default(autoincrement())
+  nom      String    @db.VarChar(40)
+  position Int
+  annonces Annonce[]
+
+  @@map("rubriques_annonces")
+}
+
+// Ce que l'équipe précise sur chaque annonce (« Places de garage », « Ambiance »…). Une liste de choix accepte toujours
+// une ou plusieurs réponses. rubriqueIds vide : le détail vaut pour toutes les annonces.
+model DetailAnnonce {
+  id          Int      @id @default(autoincrement())
+  nom         String   @db.VarChar(40)
+  type        String   @db.VarChar(6) // nombre | choix | ouinon | texte
+  unite       String   @default("") @db.VarChar(20) // nombre seulement
+  choix       String[] @default([]) // choix seulement
+  rubriqueIds Int[]    @default([]) @map("rubrique_ids") // sans relation Prisma : réécrites avec les réglages
+  surVignette Boolean  @default(false) @map("sur_vignette")
+  dansFiltres Boolean  @default(false) @map("dans_filtres")
+  position    Int
+
+  @@map("details_annonces")
+}
+
+// Une annonce. valeurs : { "<id du détail>": nombre | true | texte | [réponses] } — une valeur dont le détail a changé de type
+// ou une réponse retirée de la liste se lit comme vide. Prix nul : « Prix sur demande ».
+model Annonce {
+  id           Int              @id @default(autoincrement())
+  titre        String           @db.VarChar(90)
+  texte        String           @default("") @db.VarChar(3000)
+  rubriqueId   Int?             @map("rubrique_id")
+  rubrique     RubriqueAnnonce? @relation(fields: [rubriqueId], references: [id], onDelete: SetNull)
+  offre        String           @default("vente") @db.VarChar(8) // vente | location | deux
+  prixVente    Int?             @map("prix_vente")
+  prixLoyer    Int?             @map("prix_loyer")
+  periode      String           @default("semaine") @db.VarChar(7) // loyer par jour | semaine | mois
+  reservee     Boolean          @default(false)
+  masquee      Boolean          @default(false)
+  aLaUne       Boolean          @default(false) @map("a_la_une")
+  valeurs      Json             @default("{}")
+  decorateurId Int?             @map("decorateur_id") // fiche RH affichée comme décorateur, sans relation Prisma (rh.ts, supprimerFiche)
+  creeLe       DateTime         @default(now()) @map("cree_le") @db.Timestamptz(6)
+  majLe        DateTime         @default(now()) @updatedAt @map("maj_le") @db.Timestamptz(6)
+  photos       PhotoAnnonce[]
+
+  @@index([rubriqueId])
+  @@map("annonces")
+}
+
+// Photos d'une annonce, dans l'ordre (la première est celle de la vignette) ; fichiers sur le stockage.
+model PhotoAnnonce {
+  id        Int     @id @default(autoincrement())
+  annonceId Int     @map("annonce_id")
+  annonce   Annonce @relation(fields: [annonceId], references: [id], onDelete: Cascade)
+  cle       String  @db.VarChar(200)
+  url       String  @db.VarChar(512)
+  cleMini   String  @map("cle_mini") @db.VarChar(200)
+  urlMini   String  @map("url_mini") @db.VarChar(512)
+  position  Int
+
+  @@index([annonceId])
+  @@map("photos_annonces")
+}

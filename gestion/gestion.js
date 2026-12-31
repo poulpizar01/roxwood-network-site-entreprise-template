@@ -31,6 +31,7 @@ const GESTION_NAV = [
   { cle: 'dot', href: 'dot.html', label: 'DOT', icone: 'calc', permission: 'compta-voir', module: 'dot' },
   { groupe: 'Site' },
   { cle: 'demandes', href: 'demandes.html', label: 'Demandes', icone: 'inbox', permission: 'demandes-voir', module: 'demandes' },
+  { cle: 'annonces', href: 'annonces.html', label: 'Annonces', icone: 'carte', permission: 'annonces-voir', module: 'annonces' },
   { cle: 'commandes', href: 'commandes.html', label: 'Commandes', icone: 'sac', permission: 'commandes-voir', module: 'boutique' },
   { cle: 'avis', href: 'avis.html', label: 'Avis', icone: 'star', permission: 'avis-voir', module: 'avis' },
   // module « vitrine » (site.json) : visible avec l'une ou l'autre des deux lectures (services, postes ouverts)
@@ -137,7 +138,7 @@ const memoCoque = {
 
 // Permissions « agir » dont les commandes se masquent pour qui n'a que la lecture (data-exige, voir dessiner())
 // et les lectures qui ouvrent un onglet d'une page partagée (Facturation : factures-voir, devis-voir)
-const DROITS_ECRITURE = ['factures', 'factures-voir', 'devis', 'devis-voir', 'catalogue', 'facturation-parametrer', 'contrats', 'contrats-parametrer', 'compta', 'paie', 'commandes', 'commandes-parametrer', 'ventes', 'quota-parametrer', 'stock'];
+const DROITS_ECRITURE = ['factures', 'factures-voir', 'devis', 'devis-voir', 'catalogue', 'facturation-parametrer', 'contrats', 'contrats-parametrer', 'compta', 'paie', 'commandes', 'commandes-parametrer', 'ventes', 'quota-parametrer', 'stock', 'annonces-parametrer'];
 
 // « En service » : un indicateur (bas du menu sur écran large, barre du haut sur téléphone) qui ouvre la liste dans un
 // panneau. Pas dans le menu lui-même : une liste qui bouge seule n'a rien à faire dans la navigation (et l'Accueil a

@@ -1,0 +1,32 @@
+/* GESTION — page Annonces : ce qui s'ajoute aux composants de gestion.css. */
+.an-reglages { max-width: 1000px; }
+.an-reglages h2 { margin: 0 0 4px; font: 600 var(--fs-5) var(--body); }
+.an-reglages h2 + .champ-aide { margin: 0 0 14px; font-size: var(--fs-3); color: var(--text-muted); }
+.an-bloc { margin-bottom: 18px; padding: 20px 22px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-card); }
+.an-bloc .champ { margin: 0; }
+.an-lignes { display: grid; gap: 8px; margin: 0 0 12px; padding: 0; list-style: none; }
+.an-lignes > li { min-width: 0; }
+.an-detail { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.2fr) auto; gap: 4px 14px; align-items: center; padding: 8px 12px 8px 5px; }
+.an-detail span { min-width: 0; overflow-wrap: anywhere; }
+.an-detail strong { font-weight: 600; }
+.an-detail small { display: block; font-size: var(--fs-2); color: var(--text-muted); }
+.an-detail--ouvert { display: block; padding: 18px; border-color: var(--text); }
+.an-detail--ouvert h3 { margin: 18px 0 8px; font: 600 var(--fs-3) var(--body); }
+.an-pastilles { display: flex; flex-wrap: wrap; gap: 8px; }
+.an-pastilles .service-etiquette-choix { min-height: 36px; padding-inline: 14px; --vis: var(--accent); }
+.an-pastilles .service-etiquette-choix::before { content: none; }
+.an-detail-pied { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+.an-reglages .param-pied { max-width: none; }
+/* premier réglage : deux grands choix */
+.an-departs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 14px; margin: 18px 0; }
+.an-depart { display: grid; gap: 6px; align-content: start; padding: 22px; border: 1px solid var(--contour-champ); border-radius: var(--radius); background: var(--bg-card); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.an-depart strong { font-size: var(--fs-5); }
+.an-depart span { color: var(--text-muted); }
+.an-depart:hover, .an-depart:focus-visible { border-color: var(--text); box-shadow: 0 0 0 1px var(--text); }
+@media (max-width: 760px) {
+  .an-bloc { padding: 16px 14px; }
+  .an-bloc .champ-deux { grid-template-columns: minmax(0, 1fr); }
+  .an-detail { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .an-detail-ou { grid-column: 2 / -1; grid-row: 2; }
+  .an-detail--ouvert .segment-mode { border-radius: var(--radius); }
+}
