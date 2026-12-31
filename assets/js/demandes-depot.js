@@ -1,5 +1,5 @@
 /* VITRINE (module « demandes ») — fenêtre d'envoi d'une demande, ouverte par tout bouton [data-ouvrir-demande="contact|devis|annonce"]. Depuis une annonce
-   (« Contacter l'agence »), la fenêtre cite l'annonce : numéro, titre et photo lus sur le bouton.
+   (« Nous contacter »), la fenêtre cite l'annonce : numéro, titre et photo lus sur le bouton.
    Envoyer exige une connexion Discord (vérification légère du socle, /api/discord/…) : sans elle, la fenêtre propose de se
    connecter ; au retour de Discord (?discord=ok&demande=<type>), elle se rouvre d'elle-même sur le formulaire. Un devis choisit
    un service de la vitrine (module « vitrine ») ; sans eux, le service se saisit en texte. Tout texte arrive par textContent. */
@@ -94,19 +94,21 @@
   // prestation : service déjà choisi (fiche d'un service, vitrine.js) ; il suit l'aller-retour par Discord
   async function ouvrir(depuis, t, prestation) {
     declencheur = depuis || declencheur; type = ['devis', 'annonce'].includes(t) ? t : 'contact';
-    titre.textContent = { devis: 'Demander un devis', annonce: 'Contacter l’agence', contact: 'Nous écrire' }[type];
+    titre.textContent = { devis: 'Demander un devis', annonce: 'Nous contacter', contact: 'Nous écrire' }[type];
     const source = type === 'annonce' ? document.querySelector('[data-ouvrir-demande="annonce"]') : null;
     annonce = source?.dataset.annonce || ''; citee.hidden = !source; blocEntreprise.hidden = !!source;
-    message.placeholder = source ? 'Une question, une visite, une offre…' : '';
+    message.placeholder = source ? 'Une question, une offre…' : '';
     if (source) {
       citeeTitre.textContent = source.dataset.titre; citeePhoto.hidden = !source.dataset.photo;
       if (source.dataset.photo) citeePhoto.src = source.dataset.photo;
       citeePrix.textContent = [...document.querySelectorAll('.an-cote .an-prix dd')].map(x => x.textContent).join(' ou ');
     }
     blocDevis.hidden = type !== 'devis';
+    // l'id de la page suit quel que soit le type : « Demander un devis » depuis une annonce y revient
+    const id = annonce || new URLSearchParams(location.search).get('id');
     // ' ( ) ! * encodés aussi : l'adresse de retour du serveur les refuse tels quels
     const encoder = v => encodeURIComponent(v).replace(/[!'()*]/g, c => `%${c.charCodeAt(0).toString(16)}`);
-    lien.href = `/api/discord/connecter?next=${encodeURIComponent(`${location.pathname}?demande=${type}${annonce ? `&id=${annonce}` : ''}${prestation ? `&service=${encoder(prestation)}` : ''}`)}`;
+    lien.href = `/api/discord/connecter?next=${encodeURIComponent(`${location.pathname}?demande=${type}${id ? `&id=${encoder(id)}` : ''}${prestation ? `&service=${encoder(prestation)}` : ''}`)}`;
     merci.hidden = true; erreur.hidden = true;
     if (type === 'devis') { await chargerServices(); if (prestation) service.value = prestation; }
     try { afficher((await (await fetch('/api/discord/moi', { credentials: 'same-origin' })).json()).discord); } catch { afficher(null); }

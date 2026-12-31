@@ -48,7 +48,8 @@ function outils(R: Catalogue, annonces: AnnoncePublique[], f: FiltresLus, total:
     total, tri: f.tri,
   });
 }
-const uneHtml = (R: ReglagesLus, a: AnnoncePublique, titre: 'h2' | 'h3') => `<article class="an-une">${carteAnnonce.photo({ ...a, aLaUne: false, photo: a.photoGrande ?? a.photo })}<div class="an-corps"><p>À la une</p><${titre}>${esc(a.titre)}</${titre}><p class="an-carac">${caracs(R, a)}</p>${prixHtml(R, a)}<a class="btn btn--accent" href="${esc(a.lien)}" aria-label="Voir l’annonce : ${esc(a.titre)}">Voir l’annonce</a></div></article>`;
+// h2 : la une du catalogue, en haut de page, chargée tout de suite ; h3 : celle de l'accueil, plus bas, en différé
+const uneHtml = (R: ReglagesLus, a: AnnoncePublique, titre: 'h2' | 'h3') => `<article class="an-une">${carteAnnonce.photo({ ...a, aLaUne: false, photo: a.photoGrande ?? a.photo }).replace('loading="lazy"', titre === 'h2' ? 'fetchpriority="high"' : 'loading="lazy"')}<div class="an-corps"><p>À la une</p><${titre}>${esc(a.titre)}</${titre}><p class="an-carac">${caracs(R, a)}</p>${prixHtml(R, a)}<a class="btn btn--accent" href="${esc(a.lien)}" aria-label="Voir l’annonce : ${esc(a.titre)}">Voir l’annonce</a></div></article>`;
 
 // une annonce à la une par rubrique, mais un seul grand bloc : la dernière choisie ; les autres gardent leur étiquette dans la grille
 const enGrand = (liste: AnnoncePublique[]) => liste.filter(a => a.aLaUne).sort((x, y) => Number(y.aLaUneLe ?? 0) - Number(x.aLaUneLe ?? 0))[0];
@@ -70,8 +71,8 @@ export function ficheHtml(R: Catalogue, a: AnnoncePublique & { texte: string; ph
   return `<a class="an-retour" href="/annonces.html" data-retour>${RETOUR}${esc(R.titre)}</a>
     <div class="an-fiche"><div class="an-galerie">
       <div class="an-photo${couverture ? '' : ' an-photo--vide'}" id="an-grande">${couverture ? `<button type="button" class="an-agrandir" data-agrandir aria-label="Voir la photo en grand"><img src="${esc(couverture.url)}" alt="${esc(a.titre)}" fetchpriority="high">${AGRANDIR}</button>` : '<img src="/assets/logo-mini.png" alt="">'}${a.reservee ? '<span class="an-etat">Réservé</span>' : ''}</div>
-      ${a.photos.length > 1 ? `<div class="an-vues" role="group" aria-label="Photos">${a.photos.map((p, i) => `<button type="button" data-vue="${esc(p.url)}" aria-pressed="${!i}" aria-label="Photo ${i + 1} sur ${a.photos.length}"><img src="${esc(p.urlMini)}" alt=""></button>`).join('')}</div>` : ''}</div>
-    <aside class="an-cote"><h1>${esc(a.titre)}</h1>${prixHtml(R, a)}${details ? `<dl class="an-dl">${details}</dl>` : ''}<div class="an-contact">${a.reservee ? '' : contact}<button type="button" class="btn btn--ligne" data-copier>Copier le lien</button></div></aside>
+      ${a.photos.length > 1 ? `<div class="an-vues" role="group" aria-label="Photos">${a.photos.map((p, i) => `<button type="button" data-vue="${esc(p.url)}" aria-pressed="${!i}" aria-label="Photo ${i + 1} sur ${a.photos.length}"><img src="${esc(p.urlMini)}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}</div>
+    <aside class="an-cote"><h1>${esc(a.titre)}</h1>${prixHtml(R, a)}${details ? `<dl class="an-dl">${details}</dl>` : ''}<div class="an-contact">${a.reservee ? '' : contact}<button type="button" class="btn btn--ligne" data-copier>Copier le lien</button><p class="an-copie" role="status"></p></div></aside>
     ${a.texte ? `<div class="an-texte">${a.texte.split(/\n{2,}/).map(p => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('')}</div>` : ''}</div>
     ${autres.length ? `<section class="an-autres"><h2>À voir aussi</h2><div class="an-grille an-grille--trois">${autres.map(x => vignette(R, x)).join('')}</div></section>` : ''}`;
 }

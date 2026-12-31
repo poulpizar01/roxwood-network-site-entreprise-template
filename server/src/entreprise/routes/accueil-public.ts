@@ -10,6 +10,7 @@ import { renderFile, site, withNonce } from '../../socle/site.js';
 import { carteAnnonce, cataloguePublic, complementAnnonce } from '../annonces.js';
 import { annonceAbsenteHtml, aVoirAussi, catalogueHtml, ficheHtml, injecterAnnonces } from '../annonces-vitrine.js';
 import { habillerAccueil, mesurerPresentation, sansLignesVides } from '../accueil-style.js';
+import { palierMenu } from '../style.js';
 import { carteAvisHtml, injecterAvis, listerAvisAccueil, listerAvisPublics } from '../avis.js';
 import { reglagesBoutique } from '../boutique.js';
 import { CONTACTS_FERMES, contactsSite } from '../demandes.js';
@@ -51,7 +52,7 @@ function donneesAccueil(): Promise<Donnees> {
 
 // Menu de la vitrine : un seul, le même sur chaque page publique, écrit ici d'après les modules allumés. Remplace le
 // <nav class="menu"> de la page servie.
-async function menuVitrine(courante: string): Promise<string> {
+async function menuVitrine(courante: string): Promise<{ menu: string; palier: number }> {
   // dans l'ordre où la page d'accueil les montre au défilement, puis les autres pages ; Nuit présente l'entreprise avant ses services
   const liens: [string, string][] = [['/#entreprise', "L'entreprise"]];
   if (moduleActif('vitrine')) {
@@ -66,7 +67,7 @@ async function menuVitrine(courante: string): Promise<string> {
   }
   if (moduleActif('annonces')) {   // après les services et le simulateur, comme sa section de l'accueil ; rien tant qu'aucune annonce n'est en ligne
     const { catalogue } = await donneesAccueil(), avant = Math.max(...['/#services', '/#simulateur'].map(h => liens.findIndex(([href]) => href === h)));
-    if (catalogue?.annonces.length) liens.splice(avant >= 0 ? avant + 1 : site.style === 'nuit' ? 1 : 0, 0, ['/annonces.html', esc(catalogue.R.titre)]);
+    if (catalogue?.annonces.length) liens.splice(avant >= 0 ? avant + 1 : site.style === 'nuit' ? 1 : 0, 0, ['/annonces.html', catalogue.R.titre]);
   }
   if (moduleActif('avis')) liens.push(['/avis.html', 'Avis']);
   if (moduleActif('boutique')) liens.push(['/boutique.html', 'Boutique'], ['/mes-commandes.html', 'Mes commandes']);
@@ -75,10 +76,12 @@ async function menuVitrine(courante: string): Promise<string> {
   if (!devis) liens.push(['/#contact', 'Contact']);
   const boutons = (devis ? '<a class="btn btn--accent" href="/#contact" data-ouvrir-demande="devis">Demander un devis</a>\n        ' : '')
     + `<a class="btn ${devis ? 'btn--ligne' : 'btn--accent'}" href="/gestion/">Espace employés</a>`;
-  return `<nav class="menu" id="menu">
-${liens.map(([href, texte]) => `        <a href="${href}"${href === courante ? ' aria-current="page"' : ''}>${texte}</a>
+  const palier = site.style === 'comptoir' ? 0 : palierMenu(site.style!, site.nom ?? '', liens.map(l => l[1]), [...(devis ? ['Demander un devis'] : []), 'Espace employés']);
+  // le titre du catalogue, saisi par l'entreprise, est borné par la feuille (points de suspension) : « title » le rend en entier
+  return { palier, menu: `<nav class="menu" id="menu">
+${liens.map(([href, texte]) => `        <a href="${href}"${href === '/annonces.html' ? ` class="menu__catalogue" title="${esc(texte)}"` : ''}${href === courante ? ' aria-current="page"' : ''}>${esc(texte)}</a>
 `).join('')}        ${boutons}
-      </nav>`;
+      </nav>` };
 }
 // repères du panneau latéral (style Comptoir) : horaires, adresse, téléphone de site.json, ceux qui sont renseignés
 const infosPanneau = () => {
@@ -88,13 +91,13 @@ const infosPanneau = () => {
 };
 // menu commun, et lien « Mes commandes » du pied de page sur toutes les pages publiques
 const avecMenu = async (html: string, courante: string) => {
-  const menu = await menuVitrine(courante) + infosPanneau();
+  const { menu: nav, palier } = await menuVitrine(courante), menu = nav + infosPanneau();
   // lien du Discord posé tout de suite : ajouté par socle.js après coup, il poussait ses voisins
   const discord = lienParametre('discord_entreprise');
   if (discord) html = html.replace(/<a\b[^>]*data-lien="discord_entreprise"[^>]*>/g, a => a.replace(' hidden', '').replace('<a', `<a href="${esc(discord)}"`));
   if (moduleActif('boutique')) html = html.replace(/ data-si-boutique hidden/g, '');
-  // un lien de plus : sans menu burger, il écraserait le nom de l'entreprise jusqu'à 1 260 px (Comptoir a son panneau latéral)
-  if ((moduleActif('simulateur') || moduleActif('annonces')) && site.style !== 'comptoir') html = html.replace('<header class="entete">', '<header class="entete entete--long">');
+  // menu burger tant que les liens écraseraient le nom : palier calculé d'après les libellés (Comptoir a son panneau latéral)
+  if (palier > 1120) html = html.replace('<header class="entete">', `<header class="entete entete--b${palier}">`);
   return sansLignesVides(html).replace(/<nav class="menu" id="menu">[\s\S]*?<\/nav>/, () => menu);
 };
 
@@ -164,7 +167,7 @@ const CONTACT_DISCORD = '<a class="btn btn--accent" data-lien="discord_entrepris
 const contactsFermes = () => `<strong>${CONTACTS_FERMES}</strong>${esc(contactsSite().message)}`;
 // la fenêtre d'envoi (assets/js/demandes-depot.js) cite l'annonce d'après les attributs du bouton
 const contacterAgence = (a: { id: number; titre: string; photo?: string | null }) => (contactsSite().ouverts
-  ? `<button type="button" class="btn btn--accent" data-ouvrir-demande="annonce" data-annonce="${a.id}" data-titre="${esc(a.titre)}" data-photo="${esc(a.photo ?? '')}">Contacter l’agence</button>`
+  ? `<button type="button" class="btn btn--accent" data-ouvrir-demande="annonce" data-annonce="${a.id}" data-titre="${esc(a.titre)}" data-photo="${esc(a.photo ?? '')}">Nous contacter</button>`
   : `<p class="an-ferme">${contactsFermes()}</p>`);
 
 // confidentialité : ne décrit que les collectes des modules allumés, et ce qui reste des autres
@@ -210,6 +213,8 @@ accueilPublic.get(['/', '/index.html'], async (_req, res, next) => {
       html = html.replace(/<p data-si-demandes hidden>[\s\S]*?<\/p>/, () => `<p class="contact__ferme">${contactsFermes()}</p>`)
         .replace(/\s*<button\b[^>]* data-si-demandes hidden>[\s\S]*?<\/button>|\s*<p data-sans-demandes>[\s\S]*?<\/p>/g, '');
     } else if (moduleActif('demandes')) html = html.replace(/ data-si-demandes hidden/g, '').replace(/\s*<(p|a)\b[^>]* data-sans-demandes[^>]*>[\s\S]*?<\/\1>/g, '');
+    // contacts fermés (ou sans demandes) et aucun Discord réglé : plus aucune porte, pas de trait seul
+    if (!lienParametre('discord_entreprise') && !(moduleActif('demandes') && contactsSite().ouverts)) html = html.replace('<div class="portes">', '<div class="portes portes--vides">');
     html = alternerFonds(html, site.style === 'nuit' ? 'entreprise' : '');   // en dernier : chaque section est montrée ou laissée cachée
     res.type('text/html').send(withNonce(await avecMenu(html, '/'), res));
   } catch (e) { next(e); }

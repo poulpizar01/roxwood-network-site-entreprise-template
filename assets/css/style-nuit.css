@@ -34,7 +34,8 @@ h1,h2,h3{font-weight:480;letter-spacing:-.045em}
 .defile .entete{background:var(--bg)}
 .marque{max-width:270px;font-weight:550}
 .marque img{width:42px;height:42px}
-.menu .btn--accent{background:var(--seconde);color:var(--on-seconde);box-shadow:none}
+.menu .btn--accent{background:var(--seconde);color:var(--on-seconde);box-shadow:var(--menu-lisere,none)}
+.entete{--menu-rayon:0 0 var(--rayon-fen) var(--rayon-fen)}
 .menu .btn--accent:not([disabled]):hover,.hero .btn--accent:not([disabled]):hover{filter:brightness(.88)}
 
 /* ---------- la devanture : des vitres bord à bord ---------- */
@@ -271,10 +272,6 @@ html.en-jeu .hero:not(.hero--sans-photo) .vitre:not(.actif)::before{mix-blend-mo
 @media (max-width:1120px){
   .entete .menu{border-radius:0 0 var(--rayon-fen) var(--rayon-fen)}
   .entete .menu .btn--accent{background:var(--seconde);color:var(--on-seconde);box-shadow:inset 0 0 0 1px var(--lisere)}
-}
-@media (min-width:1121px) and (max-width:1260px){
-  .entete--long .menu{border-radius:0 0 var(--rayon-fen) var(--rayon-fen)}
-  .entete--long .menu .btn--accent{box-shadow:inset 0 0 0 1px var(--lisere)}
 }
 /* vitres trop étroites pour un titre : seul celui de la vitre allumée se lit */
 @media (max-width:1023px){

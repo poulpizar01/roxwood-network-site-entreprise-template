@@ -64,11 +64,13 @@
   }
   document.querySelector('[data-copier]')?.addEventListener('click', async e => {
     const b = e.currentTarget, adresse = location.href.split('#')[0];
+    const etat = document.querySelector('.an-copie');
+    etat.textContent = '';   // vidée d'abord : un second clic est annoncé lui aussi
     let fait = false;
     try { await navigator.clipboard.writeText(adresse); fait = true; } catch {   // presse-papiers refusé dans le navigateur du jeu
       const t = Object.assign(document.createElement('textarea'), { value: adresse }); t.style.cssText = 'position:fixed;opacity:0';
       document.body.append(t); t.select(); try { fait = document.execCommand('copy'); } catch { /* rien de plus à tenter */ } t.remove(); b.focus();
     }
-    b.textContent = fait ? 'Lien copié' : 'Copie impossible ici'; setTimeout(() => { b.textContent = 'Copier le lien'; }, 2500);
+    etat.textContent = fait ? 'Lien copié.' : `Copie impossible ici. Sélectionnez puis copiez cette adresse : ${adresse}`;
   });
 })();
