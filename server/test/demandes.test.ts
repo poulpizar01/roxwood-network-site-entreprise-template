@@ -19,6 +19,8 @@ import { construireOverwritesSalon } from '../src/entreprise/salon-dossier.js';
 const DISCORD = '900000000000000902';
 const identite = { id: DISCORD, pseudo: 'zz-test-demandeur' };
 const ids: number[] = [];
+// une demande par heure et par personne : les précédentes sont vieillies pour que la suivante passe
+const heurePassee = () => prisma.demande.updateMany({ where: { discordId: DISCORD }, data: { creeLe: new Date(Date.now() - 3_700_000) } });
 after(async () => {
   const contrats = await prisma.contrat.findMany({ where: { partenaire: { startsWith: 'zz-test' } }, select: { id: true } });
   await prisma.echeancier.deleteMany({ where: { contratId: { in: contrats.map(c => c.id) } } });
@@ -42,11 +44,14 @@ test('lireChampsDemande : type, nom et message obligatoires ; champs de devis ig
   assert.equal(lireChampsDemande({ ...base, dateSouhaitee: '' }).dateSouhaitee, null);
 });
 
-test('dépôt : sans identité Discord, refusé (401) ; plusieurs demandes ouvertes par personne', async () => {
+test('dépôt : sans identité Discord, refusé (401) ; une demande par heure et par personne, même en envois simultanés', async () => {
   await assert.rejects(creerDemande(base, null), (e: { status?: number }) => e.status === 401);
   const a = await creerDemande(base, identite);
   ids.push(a.id);
-  ids.push((await creerDemande(base, identite)).id);
+  await assert.rejects(creerDemande(base, identite), (e: Error & { status?: number }) => e.status === 429 && /dans (59|60) minutes/.test(e.message));
+  await heurePassee();   // la première est toujours ouverte : la suivante passe quand même
+  const r = await Promise.allSettled(Array.from({ length: 6 }, () => creerDemande(base, identite)));
+  assert.equal(r.filter(x => x.status === 'fulfilled').length, 1);
   // l'identifiant Discord ne sort pas de la liste de gestion
   const ligne = (await listerDemandes()).find(d => d.id === a.id)!;
   assert.ok(!('discordId' in ligne));
@@ -72,6 +77,7 @@ test('contacts fermés : plus aucune demande, avec le message choisi ; rouverts,
     assert.deepEqual(contactsSite(), { ouverts: false, message: 'De retour lundi.' });
     for (const type of ['contact', 'devis', 'annonce']) await assert.rejects(creerDemande({ ...base, type }, identite), (e: Error & { status?: number }) => e.status === 409 && /De retour lundi/.test(e.message));
     await definirContacts({ ouverts: true });
+    await heurePassee();
     ids.push((await creerDemande(base, identite)).id);
   } finally {
     await definirReglage('demandes.ouvertes', avant[0]!); await definirReglage('demandes.message_fermees', avant[1]!);
@@ -88,6 +94,7 @@ test('demande partie d’une annonce : titre gardé, prix repris pour le devis, 
     await assert.rejects(creerDemande(b, identite), /plus en ligne/);
     modules.add('annonces');
     for (const annonceId of [undefined, 'x', 2_000_000_000, 9e12]) await assert.rejects(creerDemande({ ...b, annonceId }, identite), /plus en ligne/);
+    await heurePassee();
     const { id } = await creerDemande(b, identite);
     assert.deepEqual(await demandePourDocument(id), { id, nom: base.nom, entrepriseNom: null, article: { nom: 'zz-test Villa (loyer par mois)', prix: 900 } });
     await definirReservee(a.id, true);

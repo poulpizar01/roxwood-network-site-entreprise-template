@@ -61,6 +61,7 @@ export function lireChampsDemande(b: Record<string, unknown>) {
   };
 }
 
+const DELAI_DEMANDE_MS = 3_600_000;
 // ---- formulaire public : identité Discord exigée (lue du cookie signé par la route, jamais du corps) ----
 export async function creerDemande(b: Record<string, unknown>, identite: IdentiteVerifiee | null) {
   if (!identite) throw new Refus('Connectez-vous avec Discord pour envoyer votre demande.', 401);
@@ -70,8 +71,17 @@ export async function creerDemande(b: Record<string, unknown>, identite: Identit
   // titre relu en base et gardé : la demande se lit encore quand l'annonce est supprimée
   const annonce = champs.type === 'annonce' ? await annonceEnLigne(Number(b.annonceId)) : null;
   if (champs.type === 'annonce' && !annonce) throw new Refus('Cette annonce n’est plus en ligne.', 409);
-  // autant de demandes que la personne veut (plusieurs annonces l'intéressent) : elles partagent son salon, et la route limite les envois
-  const demande = await prisma.demande.create({ data: { ...champs, ...(annonce && { annonceId: annonce.id, annonceTitre: annonce.titre }), discordId: identite.id, pseudoDiscord: identite.pseudo.slice(0, 100) } });
+  // plusieurs demandes ouvertes permises (plusieurs annonces l'intéressent, elles partagent son salon), mais une seule envoyée par
+  // heure et par personne ; compte et création sous un verrou : des envois simultanés ne passent pas tous
+  const demande = await prisma.$transaction(async tx => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'demandes:' + identite.id}))`;
+    const derniere = await tx.demande.findFirst({ where: { discordId: identite.id, creeLe: { gt: new Date(Date.now() - DELAI_DEMANDE_MS) } }, orderBy: { creeLe: 'desc' }, select: { creeLe: true } });
+    if (derniere) {
+      const minutes = Math.max(1, Math.ceil((derniere.creeLe.getTime() + DELAI_DEMANDE_MS - Date.now()) / 60_000));
+      throw new Refus(`Vous avez déjà envoyé une demande il y a moins d’une heure. Vous pourrez en envoyer une autre dans ${minutes} minute${minutes > 1 ? 's' : ''}.`, 429);
+    }
+    return tx.demande.create({ data: { ...champs, ...(annonce && { annonceId: annonce.id, annonceTitre: annonce.titre }), discordId: identite.id, pseudoDiscord: identite.pseudo.slice(0, 100) } });
+  });
   // le salon du client (partagé avec ses commandes) se crée après la réponse ; sans lui, la demande se traite et le salon se crée à la main
   enArrierePlan('demandes', async () => {
     const salonId = await salonClient(identite.id, identite.pseudo);
