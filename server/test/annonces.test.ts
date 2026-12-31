@@ -70,6 +70,10 @@ test('catalogue public : à la une hors filtres, pages, textes échappés', () =
   assert.match(html, /class="an-une"/); assert.equal(html.match(/<article class="an-carte/g)!.length, 3); assert.match(html, /4 annonces/);
   assert.match(catalogueHtml(C, L, { rubrique: '1' }), /class="an-une"/, 'mise en avant aussi dans sa rubrique');
   for (const q of [{ rubrique: '2' }, { rubrique: '1', tri: 'prix' }, { rubrique: '1', offre: 'vente' }]) assert.doesNotMatch(catalogueHtml(C, L, q), /class="an-une"/, JSON.stringify(q));
+  // une par rubrique : la dernière choisie en grand, l'autre étiquetée dans la grille
+  const deux = L.map(a => ({ ...a, aLaUne: a.id === 2 || a.id === 3, aLaUneLe: a.id === 3 ? new Date(2) : new Date(1) })), tout = catalogueHtml(C, deux, {});
+  assert.equal(tout.match(/class="an-une"/g)!.length, 1); assert.match(tout, /<h2>A3<\/h2>/); assert.equal(tout.match(/an-etat--une/g)!.length, 1);
+  assert.match(catalogueHtml(C, deux, { rubrique: '1' }), /<h2>A2<\/h2>/);
   assert.ok(html.indexOf('data-filtre="d12"') > html.indexOf('data-filtre="d13"'), 'un oui / non suit les listes'); assert.doesNotMatch(html, /data-vider/);
   assert.match(catalogueHtml(C, L, { d12: '1', tri: 'prix' }), /Filtres\u00a0\(1\)[^]*data-vider/, 'le tri ne compte pas comme un filtre');
   assert.match(catalogueHtml(C, L, { d10: '400' }), /Aucune annonce ne correspond/); assert.match(catalogueHtml(C, [], {}), /pour le moment/);
@@ -128,7 +132,7 @@ test('réglages : départ, enregistrement, suppression sans perdre d’annonce, 
   assert.deepEqual(annonce.valeurs, { [coffre.id]: 500 });
 });
 
-test('annonces : photos dans l’ordre choisi, à la une unique, décorateur, suppression', { skip: !libre && 'catalogue déjà réglé dans cette base' }, async () => {
+test('annonces : photos dans l’ordre choisi, à la une par rubrique, décorateur, suppression', { skip: !libre && 'catalogue déjà réglé dans cette base' }, async () => {
   await prisma.annonce.deleteMany();
   await poserDepart('decoration');
   const fiche = await prisma.employe.create({ data: { idUnique: 'zz-test-annonce', idUniqueNormalise: 'zz-test-annonce', prenom: 'Zz', nom: 'Test', gradeCle: 'zz', dateArrivee: new Date('2026-01-01') } });
@@ -138,6 +142,12 @@ test('annonces : photos dans l’ordre choisi, à la une unique, décorateur, su
   const id = await enregistrerAnnonce(null, b), autre = await enregistrerAnnonce(null, { ...b, titre: 'zz-test b' });
   try {
     assert.deepEqual((await listerAnnonces()).filter(a => a.aLaUne).map(a => a.id), [autre]);
+    const rubriques = await prisma.rubriqueAnnonce.findMany({ take: 1 });
+    await enregistrerAnnonce(id, { ...b, rubriqueId: rubriques[0]!.id });
+    assert.equal((await listerAnnonces()).filter(a => a.aLaUne).length, 2, 'une dans chaque rubrique');
+    const date = async () => (await prisma.annonce.findUniqueOrThrow({ where: { id: autre } })).aLaUneLe!.getTime(), avant = await date();
+    await enregistrerAnnonce(autre, { ...b, titre: 'zz-test b' });
+    assert.equal(await date(), avant, 'une simple modification ne la fait pas repasser devant');
     const [p1, p2, p3] = await ajouterPhotos(id, [await image('red'), await image('green'), await image('blue')]);
     await assert.rejects(ajouterPhotos(id, Array(10).fill(await image('red'))), /12 photos/);
     await assert.rejects(ajouterPhotos(id, [await image('red'), { buffer: Buffer.from('non') } as Express.Multer.File]), /illisible/);

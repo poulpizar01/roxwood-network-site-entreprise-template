@@ -176,7 +176,7 @@ export async function enregistrerReglages(b: Record<string, unknown>): Promise<v
 // ce qui se lit d'une annonce (valeurs, prix, vignette) : un seul fichier pour le serveur, la gestion et la page publique
 export type DetailLu = { id: number; nom: string; type: string; unite: string; choix: string[]; rubriqueIds: number[]; surVignette: boolean; dansFiltres: boolean };
 export type ReglagesLus = { location: boolean; rubriques: { id: number; nom: string }[]; details: DetailLu[] };
-export type AnnonceLue = { titre: string; rubriqueId: number | null; offre: string; prixVente: number | null; prixLoyer: number | null; periode: string; reservee: boolean; valeurs: Record<string, unknown>; photo?: string | null; lien?: string };
+export type AnnonceLue = { titre: string; rubriqueId: number | null; offre: string; prixVente: number | null; prixLoyer: number | null; periode: string; reservee: boolean; aLaUne?: boolean; valeurs: Record<string, unknown>; photo?: string | null; lien?: string };
 export const carteAnnonce = createRequire(import.meta.url)(join(config.root, 'assets/js/carte-annonce.js')) as {
   esc(s: unknown): string; milliers(n: number): string; dollars(n: number): string; concerne(d: DetailLu, a: AnnonceLue): boolean; reponses(d: DetailLu, a: AnnonceLue): string[]; valeur(d: DetailLu, a: AnnonceLue): string;
   prix(R: ReglagesLus, a: AnnonceLue): { nom: string; texte: string }[]; prixHtml(R: ReglagesLus, a: AnnonceLue): string; caracs(R: ReglagesLus, a: AnnonceLue): string; photo(a: AnnonceLue): string; vignette(R: ReglagesLus, a: AnnonceLue): string;
@@ -276,15 +276,15 @@ function reglagesPresents() {
 export async function enregistrerAnnonce(id: number | null, b: Record<string, unknown>): Promise<number> {
   const { location } = reglagesPresents();
   return prisma.$transaction(async tx => {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('annonces'))`;   // réglages figés pendant l'écriture ; une seule annonce à la une
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('annonces'))`;   // réglages figés pendant l'écriture ; une seule annonce à la une par rubrique
     const [rubriques, details] = [await tx.rubriqueAnnonce.findMany(), await tx.detailAnnonce.findMany()];
     const avant = id === null ? null : await tx.annonce.findUnique({ where: { id }, include: AVEC_PHOTOS });
     if (id !== null && !avant) throw new Refus('Cette annonce a été supprimée entre-temps.', 404);
     if (id === null && await tx.annonce.count() >= ANNONCES_MAX) throw new Refus(`${ANNONCES_MAX} annonces au plus : supprimez celles qui ne servent plus.`);
     const decorateurId = location || !b.decorateurId ? null : Number(b.decorateurId);
     if (decorateurId !== null && decorateurId !== avant?.decorateurId && !await tx.employe.count({ where: { id: decorateurId, statut: 'actif' } })) throw new Refus('Ce décorateur ne fait plus partie de l’équipe : choisissez quelqu’un d’autre.', 409);
-    const data = { ...lireAnnonce(b, { location, rubriques, details }), decorateurId };
-    if (data.aLaUne) await tx.annonce.updateMany({ where: { aLaUne: true, ...(id !== null && { id: { not: id } }) }, data: { aLaUne: false } });
+    const lue = lireAnnonce(b, { location, rubriques, details }), data = { ...lue, decorateurId, aLaUneLe: lue.aLaUne ? (avant?.aLaUne && avant.aLaUneLe) || new Date() : null };
+    if (data.aLaUne) await tx.annonce.updateMany({ where: { aLaUne: true, rubriqueId: data.rubriqueId, ...(id !== null && { id: { not: id } }) }, data: { aLaUne: false, aLaUneLe: null } });
     if (!avant) return (await tx.annonce.create({ data })).id;
     await tx.annonce.update({ where: { id: avant.id }, data });
     const retirees = ids(b.photosRetirees), ordre = ids(b.photos);

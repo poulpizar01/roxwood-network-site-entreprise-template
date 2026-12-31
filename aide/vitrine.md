@@ -13,7 +13,7 @@ La page {chemin:Vitrine} règle ce que la page d'accueil du site public présent
 Chaque onglet n'apparaît qu'avec son droit. Présentation suit les mêmes droits que Services ; Recrutement a les siens.
 
 ::: si module:annonces
-Les annonces ne se règlent pas ici mais dans {chemin:Annonces}. La page d'accueil montre celle qui est « À la une » et les trois plus récentes ; le catalogue entier a sa propre page, reliée au menu du site.
+Les annonces ne se règlent pas ici mais dans {chemin:Annonces}. La page d'accueil montre la dernière mise « À la une » et les trois plus récentes ; le catalogue entier a sa propre page, reliée au menu du site.
 :::
 
 ::: info

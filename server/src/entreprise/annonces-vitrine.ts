@@ -5,7 +5,7 @@ import { carteAnnonce, type AnnonceLue, type DetailLu, type ReglagesLus } from '
 
 const { esc, prixHtml, caracs, valeur, reponses, concerne, vignette } = carteAnnonce;
 const PAR_PAGE = 24;
-export type AnnoncePublique = AnnonceLue & { id: number; aLaUne: boolean; photoGrande?: string | null };
+export type AnnoncePublique = AnnonceLue & { id: number; aLaUne: boolean; aLaUneLe?: Date | null; photoGrande?: string | null };
 export type Catalogue = ReglagesLus & { titre: string; phrase: string };
 type Filtres = Record<string, unknown>;
 
@@ -48,13 +48,15 @@ function outils(R: Catalogue, annonces: AnnoncePublique[], f: FiltresLus, total:
     total, tri: f.tri,
   });
 }
-const uneHtml = (R: ReglagesLus, a: AnnoncePublique, titre: 'h2' | 'h3') => `<article class="an-une">${carteAnnonce.photo({ ...a, photo: a.photoGrande ?? a.photo })}<div class="an-corps"><p>À la une</p><${titre}>${esc(a.titre)}</${titre}><p class="an-carac">${caracs(R, a)}</p>${prixHtml(R, a)}<a class="btn btn--accent" href="${esc(a.lien)}" aria-label="Voir l’annonce : ${esc(a.titre)}">Voir l’annonce</a></div></article>`;
+const uneHtml = (R: ReglagesLus, a: AnnoncePublique, titre: 'h2' | 'h3') => `<article class="an-une">${carteAnnonce.photo({ ...a, aLaUne: false, photo: a.photoGrande ?? a.photo })}<div class="an-corps"><p>À la une</p><${titre}>${esc(a.titre)}</${titre}><p class="an-carac">${caracs(R, a)}</p>${prixHtml(R, a)}<a class="btn btn--accent" href="${esc(a.lien)}" aria-label="Voir l’annonce : ${esc(a.titre)}">Voir l’annonce</a></div></article>`;
 
+// une annonce à la une par rubrique, mais un seul grand bloc : la dernière choisie ; les autres gardent leur étiquette dans la grille
+const enGrand = (liste: AnnoncePublique[]) => liste.filter(a => a.aLaUne).sort((x, y) => Number(y.aLaUneLe ?? 0) - Number(x.aLaUneLe ?? 0))[0];
 export function catalogueHtml(R: Catalogue, annonces: AnnoncePublique[], q: Filtres): string {
   if (!annonces.length) return '<p class="an-vide">Aucune annonce pour le moment. Revenez bientôt.</p>';
   const f = lireFiltres(R, q), retenues = filtrer(annonces, f), pages = Math.max(1, Math.ceil(retenues.length / PAR_PAGE)), page = Math.min(pages, Math.max(1, Math.trunc(Number(q.page)) || 1));
   // la une reste en tête dans sa rubrique ; un critère ou un tri remet toutes les annonces à égalité
-  const une = !f.criteres && page === 1 ? retenues.find(a => a.aLaUne) : undefined;
+  const une = !f.criteres && page === 1 ? enGrand(retenues) : undefined;
   const lot = retenues.slice((page - 1) * PAR_PAGE, page * PAR_PAGE).filter(a => a !== une);
   const vers = (n: number) => esc(`?${new URLSearchParams([...Object.entries(q).filter((x): x is [string, string] => typeof x[1] === 'string' && x[0] !== 'page'), ...(n > 1 ? [['page', String(n)]] : [])] as [string, string][])}`);
   return `${outils(R, annonces, f, retenues.length)}${une ? uneHtml(R, une, 'h2') : ''}<h2 class="sr-only">Annonces</h2>${lot.length || une ? `<div class="an-grille">${lot.map(a => vignette(R, a)).join('')}</div>` : '<p class="an-vide">Aucune annonce ne correspond à ces filtres. <button type="button" class="lien" data-vider>Tout afficher</button></p>'}`
@@ -80,7 +82,7 @@ export const annonceAbsenteHtml = (R: Catalogue) => `<div class="page-vide"><h1>
 // section de l'accueil : l'annonce à la une, puis les trois plus récentes ; absente sans annonce
 export function injecterAnnonces(html: string, R: Catalogue | null, annonces: AnnoncePublique[]): string {
   if (!R || !annonces.length) return html;
-  const une = annonces.find(a => a.aLaUne), lot = annonces.filter(a => a !== une).slice(0, 3);
+  const une = enGrand(annonces), lot = annonces.filter(a => a !== une).slice(0, 3);
   return html.replace('<div class="wrap" id="annonces-contenu"></div>', () => `<div class="wrap" id="annonces-contenu"><div class="section__tete"><h2 class="section__titre">${esc(R.titre)}</h2><a class="btn btn--ligne" href="/annonces.html">Voir toutes les annonces</a></div>${une ? uneHtml(R, une, 'h3') : ''}${lot.length ? `<div class="an-grille an-grille--trois">${lot.map(a => vignette(R, a)).join('')}</div>` : ''}</div>`)
     .replace(/ data-si-annonces hidden/g, '');
 }

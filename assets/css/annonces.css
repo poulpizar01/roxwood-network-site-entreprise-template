@@ -27,6 +27,7 @@
 .an-carte:hover .an-photo:not(.an-photo--vide) img{transform:scale(1.035)}
 .an-photo--vide{display:grid;place-items:center}.an-photo--vide img{width:72px;height:72px;object-fit:contain;opacity:.55}
 .an-etat{position:absolute;left:0;bottom:0;padding:8px 14px;background:var(--ink);color:var(--bg);font-weight:600;font-size:15px}
+.an-etat--une{top:0;bottom:auto;background:var(--aplat,var(--accent));color:var(--sur-aplat,var(--on-accent))}
 .an-corps{flex:1;display:flex;flex-direction:column;gap:6px;min-width:0;padding:18px 20px 20px}
 .an-carte h3{font-size:22px;line-height:1.15;letter-spacing:-.02em;overflow-wrap:anywhere}
 .an-carte h3 a{text-decoration:none}.an-carte h3 a::after{content:"";position:absolute;inset:0}

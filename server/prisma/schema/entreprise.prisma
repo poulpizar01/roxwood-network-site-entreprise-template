@@ -1116,7 +1116,8 @@ model Annonce {
   periode      String           @default("semaine") @db.VarChar(7) // loyer par jour | semaine | mois
   reservee     Boolean          @default(false)
   masquee      Boolean          @default(false)
-  aLaUne       Boolean          @default(false) @map("a_la_une")
+  aLaUne       Boolean          @default(false) @map("a_la_une") // une par rubrique
+  aLaUneLe     DateTime?        @map("a_la_une_le") @db.Timestamptz(6) // la plus récente passe en grand dans « Tout » et sur l'accueil
   valeurs      Json             @default("{}")
   decorateurId Int?             @map("decorateur_id") // fiche RH affichée comme décorateur, sans relation Prisma (rh.ts, supprimerFiche)
   creeLe       DateTime         @default(now()) @map("cree_le") @db.Timestamptz(6)

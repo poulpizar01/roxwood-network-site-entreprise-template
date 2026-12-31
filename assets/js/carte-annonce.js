@@ -2,7 +2,7 @@
    au catalogue public et au serveur, qui l'écrit dans la page (entreprise/annonces.ts le charge avec require) : rien d'autre que
    du texte, ni DOM ni socle.
    R : réglages { location, rubriques: [{ id, nom }], details: [{ id, nom, type, unite, choix, rubriqueIds, surVignette }] }
-   a : annonce { titre, rubriqueId, offre, prixVente, prixLoyer, periode, reservee, valeurs, photo, lien } — photo et lien facultatifs */
+   a : annonce { titre, rubriqueId, offre, prixVente, prixLoyer, periode, reservee, aLaUne, valeurs, photo, lien } — aLaUne, photo et lien facultatifs */
 (racine => {
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   // montant : espace insécable des milliers, symbole collé par une insécable (jamais coupé sur deux lignes)
@@ -28,7 +28,7 @@
   };
   const prixHtml = (R, a) => `<dl class="an-prix">${prix(R, a).map(p => `<div><dt>${p.nom}</dt><dd>${esc(p.texte)}</dd></div>`).join('')}</dl>`;
   const caracs = (R, a) => R.details.filter(d => d.surVignette && concerne(d, a)).map(d => court(d, a)).filter(Boolean).map(t => `<span>${esc(t)}</span>`).join('');
-  const photo = a => (a.photo ? `<div class="an-photo"><img src="${esc(a.photo)}" alt="" loading="lazy">` : '<div class="an-photo an-photo--vide"><img src="/assets/logo-mini.png" alt="">') + (a.reservee ? '<span class="an-etat">Réservé</span>' : '') + '</div>';
+  const photo = a => (a.photo ? `<div class="an-photo"><img src="${esc(a.photo)}" alt="" loading="lazy">` : '<div class="an-photo an-photo--vide"><img src="/assets/logo-mini.png" alt="">') + (a.aLaUne ? '<span class="an-etat an-etat--une">À la une</span>' : '') + (a.reservee ? '<span class="an-etat">Réservé</span>' : '') + '</div>';
   const vignette = (R, a) => `<article class="an-carte${a.reservee ? ' an-carte--reservee' : ''}">${photo(a)}<div class="an-corps"><h3>${a.lien ? `<a href="${esc(a.lien)}">${esc(a.titre)}</a>` : esc(a.titre)}</h3><p class="an-carac">${caracs(R, a)}</p>${prixHtml(R, a)}</div></article>`;
   // filtres : les rubriques d'abord, puis les critères alignés (repliés sur téléphone), puis le nombre d'annonces et l'ordre.
   // rubriques : [{ v, nom, actif }] ; criteres : [{ cle, nom, v, options: [[v, texte]] }], sans options pour un oui / non (à la suite des listes)
