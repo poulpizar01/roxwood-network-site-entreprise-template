@@ -26,7 +26,8 @@ async function chargerDemandes() {
 }
 
 // ---- contacts ouverts : fermés, plus aucun message ni devis ne part du site ----
-function afficherContacts({ ouverts, message }) {
+function afficherContacts({ ouverts, message, phrase }) {
+  $d('contacts-phrase').textContent = phrase;
   $d('contacts').checked = ouverts;
   $d('interrupteur-contacts').classList.remove('reserve-cachee');
   $d('contacts-fermes').classList.toggle('cache', ouverts);
@@ -49,23 +50,24 @@ $d('contacts').addEventListener('change', async e => {
 $d('rouvrir-contacts').addEventListener('click', () => definirContacts(true));
 
 function ligneDemande(d) {
-  return `<button type="button" class="ligne-liste" data-ouvrir-demande="${d.id}" aria-label="Ouvrir la demande de ${echapper(d.nom)}">
+  return `<button type="button" class="ligne-liste" data-ouvrir-demande="${d.id}">
+      <span class="visuellement-cache">Ouvrir la demande de </span>
     <span class="ligne-identite">
       <span class="admin-avatar" aria-hidden="true">${echapper(initiales(d.nom))}</span>
       <span class="ligne-nom"><strong>${echapper(d.nom)}</strong>${d.entrepriseNom ? `<small>${echapper(d.entrepriseNom)}</small>` : ''}</span>
     </span>
-    <span class="ligne-cellule" data-libelle="Type">${socle.esc(LIBELLES_TYPE[d.type] || d.type)}</span>
-    <span class="ligne-cellule" data-libelle="Objet">${echapper(d.annonceTitre || d.prestation || '—')}</span>
-    <span class="ligne-cellule" data-libelle="Suivi par">${d.prisEnChargeParNom ? echapper(d.prisEnChargeParNom) : '—'}</span>
-    <span class="ligne-cellule" data-libelle="Statut">${badgeStatutDemande(d.statut)}</span>
-    <span class="ligne-cellule" data-libelle="Reçue le" title="${dateHeureFr(d.creeLe)}">${jourCourtFr(d.creeLe)}</span>
+    <span class="ligne-cellule" data-libelle="Type">${libelleLu('Type')}${socle.esc(LIBELLES_TYPE[d.type] || d.type)}</span>
+    <span class="ligne-cellule" data-libelle="Objet">${libelleLu('Objet')}${echapper(d.annonceTitre || d.prestation || '—')}</span>
+    <span class="ligne-cellule" data-libelle="Suivi par">${libelleLu('Suivi par')}${d.prisEnChargeParNom ? echapper(d.prisEnChargeParNom) : '—'}</span>
+    <span class="ligne-cellule" data-libelle="Statut">${libelleLu('Statut')}${badgeStatutDemande(d.statut)}</span>
+    <span class="ligne-cellule" data-libelle="Reçue le" title="${dateHeureFr(d.creeLe)}">${libelleLu('Reçue le')}${jourCourtFr(d.creeLe)}</span>
     <span class="ligne-chevron" aria-hidden="true">${fleche('droite')}</span>
   </button>`;
 }
 function afficherDemandes() {
-  const terme = $d('recherche-demandes').value.trim().toLowerCase();
+  const terme = normaliserRecherche($d('recherche-demandes').value.trim());
   const filtres = CACHE_DEMANDES.filter(d => (!FILTRE_STATUT || d.statut === FILTRE_STATUT)
-    && (!terme || d.nom.toLowerCase().includes(terme) || (d.entrepriseNom || '').toLowerCase().includes(terme)));
+    && (!terme || normaliserRecherche(d.nom).includes(terme) || normaliserRecherche(d.entrepriseNom || '').includes(terme)));
   const vide = !CACHE_DEMANDES.length ? 'Aucune demande reçue pour le moment. Elles arrivent ici dès qu’un visiteur en envoie une depuis le site.'
     : !filtres.length ? 'Aucune demande ne correspond à ces critères.' : '';
   $d('demandes-liste').innerHTML = filtres.length

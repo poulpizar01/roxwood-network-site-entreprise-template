@@ -66,15 +66,16 @@
   }
 
   // ---- colonnes « En cours » ----
-  const carte = (c, vu) => `<button type="button" class="carte-statut candidature-carte cm-carte${c.statut === 'recue' && !vu.has(c.id) ? ' cm-carte--nouvelle' : ''}" data-ouvrir="${c.id}" data-id="${c.id}" aria-label="Ouvrir la commande ${c.numero} de ${echapper(c.nom)}">
+  const carte = (c, vu) => `<button type="button" class="carte-statut candidature-carte cm-carte${c.statut === 'recue' && !vu.has(c.id) ? ' cm-carte--nouvelle' : ''}" data-ouvrir="${c.id}" data-id="${c.id}">
+      <span class="visuellement-cache">Ouvrir la commande </span>
       <span class="cm-carte-haut"><b>n° ${c.numero}</b><span>${quand(c.creeLe)}</span></span>
       <span class="cm-carte-nom">${echapper(c.nom)}</span>
       <span class="cm-carte-articles">${echapper(resume(c))}</span>
       <span class="cm-carte-bas"><span class="cm-total">${dollars(c.total)}</span>${saisie(c) ? PUCE_SAISIE : ''}${c.facture || c.payeeLe || ['prete', 'terminee'].includes(c.statut) ? puceFacture(etatFacture(c)) : ''}</span>
     </button>`;
   function colonnes() {
-    const q = $('#recherche').value.trim().toLowerCase();
-    const liste = C.filter(c => enCours(c) && (!q || (c.numero + c.nom + (c.pseudoDiscord || '')).toLowerCase().includes(q)));
+    const q = normaliserRecherche($('#recherche').value.trim());
+    const liste = C.filter(c => enCours(c) && (!q || normaliserRecherche(c.numero + c.nom + (c.pseudoDiscord || '')).includes(q)));
     const vu = vues();
     $('#commandes-colonnes').innerHTML = ETAPES.map(s => {
       const l = liste.filter(c => c.statut === s);
@@ -99,8 +100,8 @@
   }
 
   function historique() {
-    const q = $('#recherche-histo').value.trim().toLowerCase();
-    const l = C.filter(c => !enCours(c) && (!q || (c.numero + c.nom + (c.pseudoDiscord || '')).toLowerCase().includes(q)));
+    const q = normaliserRecherche($('#recherche-histo').value.trim());
+    const l = C.filter(c => !enCours(c) && (!q || normaliserRecherche(c.numero + c.nom + (c.pseudoDiscord || '')).includes(q)));
     $('#histo').innerHTML = l.length ? l.map(c => `<li data-ouvrir="${c.id}" tabindex="0">
       <b>n° ${c.numero}</b><small>${quand(c.creeLe)}</small><span>${echapper(c.nom)}</span><span class="cm-total">${dollars(c.total)}</span>
       <span class="cm-puces">${saisie(c) ? PUCE_SAISIE : ''}${c.statut === 'annulee' ? `<span class="puce puce-off">Annulée ${echapper(annuleePar(c))}</span>` : puce(c.statut)}${etatAvoir(c) === 'À rembourser' ? '<span class="puce puce-alerte">À rembourser</span>' : etatAvoir(c) === 'Remboursé' ? '<span class="puce puce-ok">Remboursée</span>' : c.statut === 'terminee' || etatFacture(c) === 'Annulée' ? puceFacture(etatFacture(c)) : ''}</span></li>`).join('')

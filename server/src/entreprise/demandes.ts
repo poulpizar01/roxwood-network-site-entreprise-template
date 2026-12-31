@@ -24,7 +24,7 @@ const LIBELLES: Record<StatutDemande, string> = { nouvelle: 'Nouvelle', en_cours
 
 // ---- « Contacts ouverts » (en tête de la page Demandes) : fermés, plus aucun message ni devis ne part du site ----
 export const CONTACTS_FERMES = 'Nous ne prenons pas de message pour le moment.';
-export const contactsSite = () => ({ ouverts: reglage('demandes.ouvertes') !== '0', message: reglage('demandes.message_fermees') ?? '' });
+export const contactsSite = () => ({ phrase: CONTACTS_FERMES, ouverts: reglage('demandes.ouvertes') !== '0', message: reglage('demandes.message_fermees') ?? '' });
 export async function definirContacts(b: Record<string, unknown>): Promise<void> {
   const ouverts = b.ouverts === true;
   if (!ouverts) await definirReglage('demandes.message_fermees', texte(b.message, 200) || null);
@@ -120,14 +120,15 @@ export async function listerDemandes() {
   }));
 }
 
-// ce que le formulaire d'un devis ou d'une facture reprend de la demande ; prix null : à saisir (« Prix sur demande »)
+// ce que le formulaire d'un devis ou d'une facture reprend de la demande ; prix null : à saisir (« Prix sur demande », ou
+// « introuvable » : annonce supprimée ou module éteint)
 export async function demandePourDocument(id: number) {
   const d = await prisma.demande.findUnique({ where: { id }, select: { id: true, nom: true, entrepriseNom: true, annonceId: true, annonceTitre: true } });
   if (!d) throw new Refus('Cette demande n’existe plus : rouvrez la page Demandes.', 404);
   const { annonceId, annonceTitre, ...client } = d;
   if (annonceId === null) return client;
   const a = (await annoncesCitees([annonceId])).get(annonceId), loyer = a?.offre === 'location';
-  return { ...client, article: { nom: loyer ? `${annonceTitre} (loyer par ${a.periode})` : annonceTitre!, prix: (loyer ? a.prixLoyer : a?.prixVente) ?? null } };
+  return { ...client, article: { nom: loyer ? `${annonceTitre} (loyer par ${a.periode})` : annonceTitre!, prix: (loyer ? a.prixLoyer : a?.prixVente) ?? null, ...(!a && { introuvable: true }) } };
 }
 
 async function demandeOu404(id: number) {

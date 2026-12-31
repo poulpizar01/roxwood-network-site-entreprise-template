@@ -2308,6 +2308,7 @@ button.ligne-liste:focus-visible { background: rgba({{accent_rvb}}, 0.07); outli
 .liste-lignes--etroite .ligne-identite { grid-column: 1; }
 .liste-lignes--etroite .ligne-chevron, .liste-lignes--etroite .ligne-actions { grid-column: 2; grid-row: 1; }
 .liste-lignes--etroite .ligne-cellule { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; text-align: right; }
+.liste-lignes--etroite .ligne-libelle { display: none; }
 .liste-lignes--etroite .ligne-cellule::before { content: attr(data-libelle); flex: none; font-size: var(--fs-1); color: var(--text-faint); text-align: left; }
 /* liste dont les lignes portent un menu qui dépasse du cadre (employés) : rien n'est coupé, les angles suivent */
 .liste-lignes--menu { overflow: visible; }

@@ -38,8 +38,9 @@
     const cats = ['Toutes', ...new Set(B.articles.map(a => a.categorie).filter(Boolean))];
     // filtres seulement s'il y a au moins deux catégories (un seul bouton ne filtre rien)
     $('#filtres').innerHTML = cats.length > 2 ? cats.map(c => `<button type="button" class="bq-filtre" data-cat="${esc(c)}" aria-pressed="${c === categorie}">${esc(c)}</button>`).join('') : '';
-    const q = $('#recherche').value.trim().toLowerCase();
-    const liste = B.articles.filter(a => (categorie === 'Toutes' || a.categorie === categorie) && (!q || `${a.nom} ${a.description}`.toLowerCase().includes(q)));
+    const simple = t => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();   // « the » trouve « Thé »
+    const q = simple($('#recherche').value.trim());
+    const liste = B.articles.filter(a => (categorie === 'Toutes' || a.categorie === categorie) && (!q || simple(`${a.nom} ${a.description}`).includes(q)));
     $('#produits').removeAttribute('aria-busy');
     $('#produits').innerHTML = !B.articles.length ? '<p class="bq-vide">Aucun article en vente pour le moment. Revenez bientôt !</p>'
       : liste.length ? liste.map(a => {

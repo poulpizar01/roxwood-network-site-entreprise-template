@@ -215,12 +215,12 @@ function peuplerFiltres() {
 // renseignée — comme Run) appliqués ensemble, sur les données déjà chargées
 function facturesFiltrees() {
   const o = ongletFactures();
-  const recherche = document.getElementById("factures-recherche").value.trim().toLowerCase();
+  const recherche = normaliserRecherche(document.getElementById("factures-recherche").value.trim());
   const finSemaine = decalerSemaineFacture(FACTURES_SEMAINE, 1);
   return TRI_FACTURES.appliquer(documentsOnglet().filter(f =>
     (!FACTURES_SOURCE || o.source(f) === FACTURES_SOURCE) &&
     (!FACTURES_STATUT || o.categorie(f) === FACTURES_STATUT) &&
-    (!recherche || f.clientNom.toLowerCase().includes(recherche) || f.numeroFacture.toLowerCase().includes(recherche)) &&
+    (!recherche || normaliserRecherche(f.clientNom).includes(recherche) || normaliserRecherche(f.numeroFacture).includes(recherche)) &&
     // la semaine se lit en jours de Paris, comme côté serveur (des bornes UTC rangeraient une facture de 0 h 30 dans la veille)
     (jourParisISOFacture(new Date(f.dateFacture)) >= FACTURES_SEMAINE && jourParisISOFacture(new Date(f.dateFacture)) < finSemaine)
   ));
@@ -266,15 +266,16 @@ function afficherFactures() {
   // secondaires ; en carte (place mesurée trop étroite), chaque cellule est précédée de son libellé
   const entete = `<div class="liste-entete entete-tri">${TRI_FACTURES.bouton("client", "Client")}${TRI_FACTURES.bouton("date", "Date")}${o.sansProvenance ? "" : TRI_FACTURES.bouton("source", "Provenance")}<span class="liste-entete-droite">${TRI_FACTURES.bouton("total", "Total")}</span>${TRI_FACTURES.bouton("statut", "Statut")}<span></span></div>`;
   document.getElementById("factures-liste").classList.toggle("liste-factures--sans-provenance", !!o.sansProvenance);
-  document.getElementById("factures-liste").innerHTML = entete + lignes.map(f => `<button type="button" class="ligne-liste${f.statutPaiement === "ANNULEE" ? " ligne-liste--terminee" : ""}" data-facture-voir="${f.id}" aria-label="Ouvrir ${estDevis(f) ? "le devis" : "la facture"} de ${echapper(f.clientNom) || "client inconnu"}">
+  document.getElementById("factures-liste").innerHTML = entete + lignes.map(f => `<button type="button" class="ligne-liste${f.statutPaiement === "ANNULEE" ? " ligne-liste--terminee" : ""}" data-facture-voir="${f.id}">
+      <span class="visuellement-cache">Ouvrir ${estDevis(f) ? "le devis" : "la facture"} de </span>
       <span class="ligne-identite">
         <span class="admin-avatar" aria-hidden="true">${echapper(initiales(f.clientNom || "?"))}</span>
         <span class="ligne-nom"><strong>${echapper(f.clientNom) || "Client inconnu"}</strong>${f.avoirDeId ? '<span class="puce puce-off">Avoir</span>' : ""}</span>
       </span>
-      <span class="ligne-cellule" data-libelle="Date">${echapper(formaterDateAdmin(f.dateFacture))}</span>
-      ${o.sansProvenance ? "" : `<span class="ligne-cellule" data-libelle="Provenance">${echapper(libelleProvenance(f))}</span>`}
-      <span class="ligne-cellule ligne-cellule--montant" data-libelle="Total"><span>${formaterArgentStats(f.total)}</span></span>
-      <span class="ligne-cellule" data-libelle="Statut"><span>${badgeStatutFacture(codeStatut(f))}</span></span>
+      <span class="ligne-cellule" data-libelle="Date">${libelleLu('Date')}${echapper(formaterDateAdmin(f.dateFacture))}</span>
+      ${o.sansProvenance ? "" : `<span class="ligne-cellule" data-libelle="Provenance">${libelleLu('Provenance')}${echapper(libelleProvenance(f))}</span>`}
+      <span class="ligne-cellule ligne-cellule--montant" data-libelle="Total">${libelleLu('Total')}<span>${formaterArgentStats(f.total)}</span></span>
+      <span class="ligne-cellule" data-libelle="Statut">${libelleLu('Statut')}<span>${badgeStatutFacture(codeStatut(f))}</span></span>
       <span class="ligne-chevron" aria-hidden="true">${fleche("droite")}</span>
     </button>`).join("");
   gestion.listeEnCartes(document.getElementById("factures-liste"), 780, true);
@@ -923,8 +924,8 @@ COQUE.then(async moi => {
       choisirOnglet(nouveau === "devis" ? "devis" : "factures");
       await ouvrirFactureForm(null, { nature: nouveau, demande });
       if (demande.article && demande.article.prix === null) {
-        gestion.message("zone-message-modale-facture", "Indiquez le prix : l’annonce affiche « Prix sur demande ».");
-        document.querySelector("#nd-lignes .nd-prix").select();
+        gestion.message("zone-message-modale-facture", demande.article.introuvable ? "Indiquez le prix : l’annonce d’origine n’est plus disponible." : "Indiquez le prix : l’annonce affiche « Prix sur demande ».");
+        document.querySelector("#nd-lignes .nd-prix").focus();
       }
     } catch (e) { gestion.message("zone-message-factures", "Impossible d’ouvrir le formulaire : " + e.message); }
   }

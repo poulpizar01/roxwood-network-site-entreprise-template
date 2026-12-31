@@ -322,7 +322,7 @@
       actualiserApercu();
     });
     $('recherche-permissions').addEventListener('input', () => {
-      const q = $('recherche-permissions').value.trim().toLowerCase();
+      const q = normaliserRecherche($('recherche-permissions').value.trim());
       const labels = [...$('cases').querySelectorAll('.grade-permission')];
       labels.forEach(l => l.classList.toggle('cache', !!q && !l.dataset.recherche.includes(q)));
       let visible = 0;
@@ -468,7 +468,7 @@
         return `<div class="grade-domaine"><h3>${echapper(nom)}</h3>${liste.map(p => {
           const detenue = socle.peut(moi, p.cle);
           const requiert = (p.requiert || []).map(libelleDe).join(', ');
-          const recherche = echapper(`${p.libelle} ${p.description || ''}`.toLowerCase());
+          const recherche = echapper(normaliserRecherche(`${p.libelle} ${p.description || ''}`));
           return `<label class="grade-permission${detenue ? '' : ' interdite'}" data-recherche="${recherche}"${p.cle === 'admin' ? ' data-admin' : ''}>
             <span class="switch"><input type="checkbox" value="${echapper(p.cle)}" ${detenue ? '' : 'disabled'} ${g?.permissions.includes(p.cle) ? 'checked' : ''}><span class="switch-piste"></span></span>
             <span>

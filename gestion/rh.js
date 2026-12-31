@@ -96,7 +96,7 @@ function choisirStatut(statut) {
 }
 
 function afficherEmployes() {
-  const recherche = $rh('recherche-employes').value.trim().toLowerCase();
+  const recherche = normaliserRecherche($rh('recherche-employes').value.trim());
   const grade = $rh('filtre-rh-grade').value;
   const correspond = e => FILTRE_STATUT === 'a-completer' ? e.aCompleter && e.statut === 'actif' : !FILTRE_STATUT || e.statut === FILTRE_STATUT;
   for (const b of document.querySelectorAll('[data-nb-statut]')) {
@@ -104,7 +104,7 @@ function afficherEmployes() {
     b.textContent = CACHE_EMPLOYES.filter(e => s === 'a-completer' ? e.aCompleter && e.statut === 'actif' : !s || e.statut === s).length;
   }
   const liste = TRI.appliquer(CACHE_EMPLOYES.filter(e => correspond(e) && (!grade || e.grade === grade)
-    && (!recherche || [e.nomComplet, e.idUnique, e.discordPseudo, e.discordId].some(v => String(v || '').toLowerCase().includes(recherche)))));
+    && (!recherche || [e.nomComplet, e.idUnique, e.discordPseudo, e.discordId].some(v => normaliserRecherche(String(v || '')).includes(recherche)))));
 
   const entete = COLONNES.map(([cle, libelle]) => TRI.bouton(cle, libelle)).join('');
 
@@ -113,14 +113,15 @@ function afficherEmployes() {
       e.aCompleter ? '<span class="puce puce-or">À compléter</span>' : '',
       e.statut === 'inactif' ? `<span class="puce puce-masquee">Parti${e.dateDepart ? ` le ${dateCourte(e.dateDepart)}` : ''}</span>` : '',
     ].join('');
-    return `<button type="button" class="ligne-liste${e.statut === 'inactif' ? ' ligne-liste--terminee' : ''}" data-rh-fiche="${e.id}" aria-label="Ouvrir la fiche de ${echapper(e.nomComplet)}">
+    return `<button type="button" class="ligne-liste${e.statut === 'inactif' ? ' ligne-liste--terminee' : ''}" data-rh-fiche="${e.id}">
+      <span class="visuellement-cache">Ouvrir la fiche de </span>
       <span class="ligne-identite">
         <span class="admin-avatar" aria-hidden="true">${echapper(initiales(e.nomComplet))}</span>
         <span class="ligne-nom"><strong>${echapper(e.nomComplet)}</strong><span class="comptes-pseudo">${echapper(e.idUnique)}${e.idProvisoire ? ' · provisoire' : ''}</span>${etiquettes}</span>
       </span>
-      <span class="ligne-cellule" data-libelle="Grade"><span><span class="pastille-grade" style="background:${echapper(e.gradeCouleur || '#8a93b8')}"></span>${echapper(e.gradeLibelle)}</span></span>
-      <span class="ligne-cellule" data-libelle="Discord"><span>${e.discordPseudo ? `${echapper(e.discordPseudo)}` : '<span class="comptes-discret">—</span>'}${e.discordId ? `<span class="rh-id-discord">${echapper(e.discordId)}</span>` : ''}</span></span>
-      <span class="ligne-cellule" data-libelle="Arrivée">${dateCourte(e.dateArrivee)}</span>
+      <span class="ligne-cellule" data-libelle="Grade">${libelleLu('Grade')}<span><span class="pastille-grade" style="background:${echapper(e.gradeCouleur || '#8a93b8')}"></span>${echapper(e.gradeLibelle)}</span></span>
+      <span class="ligne-cellule" data-libelle="Discord">${libelleLu('Discord')}<span>${e.discordPseudo ? `${echapper(e.discordPseudo)}` : '<span class="comptes-discret">—</span>'}${e.discordId ? `<span class="rh-id-discord">${echapper(e.discordId)}</span>` : ''}</span></span>
+      <span class="ligne-cellule" data-libelle="Arrivée">${libelleLu('Arrivée')}${dateCourte(e.dateArrivee)}</span>
       <span class="ligne-chevron" aria-hidden="true">${gestion.fleche('droite')}</span>
     </button>`;
   }).join('');

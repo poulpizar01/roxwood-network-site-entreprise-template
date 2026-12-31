@@ -71,8 +71,8 @@ function ligneSanction(s) {
   </div>`;
 }
 function afficherSanctions() {
-  const f = $s('recherche-sanctions').value.trim().toLowerCase();
-  const filtrees = TRI_SANCTIONS.appliquer(CACHE_SANCTIONS.filter(s => (!f || s.employeNom.toLowerCase().includes(f))
+  const f = normaliserRecherche($s('recherche-sanctions').value.trim());
+  const filtrees = TRI_SANCTIONS.appliquer(CACHE_SANCTIONS.filter(s => (!f || normaliserRecherche(s.employeNom).includes(f))
     && (!FILTRE_TYPE_SANCTION || s.type?.id === FILTRE_TYPE_SANCTION)));
   const entete = COLONNES_SANCTIONS.map(([cle, libelle]) => TRI_SANCTIONS.bouton(cle, libelle)).join('');
   const vide = !CACHE_SANCTIONS.length

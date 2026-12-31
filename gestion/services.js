@@ -37,8 +37,8 @@ function ligneAnomalie(a) {
   </div>`;
 }
 function afficherAnomaliesServices() {
-  const f = $v('recherche-services').value.trim().toLowerCase();
-  const filtrees = TRI_SERVICES.appliquer(f ? CACHE_ANOMALIES.filter(a => a.employeNom.toLowerCase().includes(f)) : CACHE_ANOMALIES);
+  const f = normaliserRecherche($v('recherche-services').value.trim());
+  const filtrees = TRI_SERVICES.appliquer(f ? CACHE_ANOMALIES.filter(a => normaliserRecherche(a.employeNom).includes(f)) : CACHE_ANOMALIES);
   const entete = COLONNES_SERVICES.map(([cle, libelle]) => TRI_SERVICES.bouton(cle, libelle)).join('');
   $v('rh-services-liste').innerHTML = filtrees.length
     ? `<div class="comptes-entete entete-tri">${entete}<span></span></div>${filtrees.map(ligneAnomalie).join('')}`

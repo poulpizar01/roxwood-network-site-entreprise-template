@@ -11,7 +11,7 @@ import { chargerReglages, definirReglage, reglage } from '../src/socle/reglages.
 import { modulesActifs } from '../src/socle/site.js';
 import { definirReservee } from '../src/entreprise/annonces.js';
 import {
-  changerStatutDemande, contactsSite, convertirEnContrat, creerDemande, definirContacts, demandePourDocument, lireChampsDemande, listerDemandes, modifierSalonDemande, statutDemandeValide, supprimerDemande,
+  changerStatutDemande, CONTACTS_FERMES, contactsSite, convertirEnContrat, creerDemande, definirContacts, demandePourDocument, lireChampsDemande, listerDemandes, modifierSalonDemande, statutDemandeValide, supprimerDemande,
 } from '../src/entreprise/demandes.js';
 import { demandes as routes } from '../src/entreprise/routes/demandes.js';
 import { construireOverwritesSalon } from '../src/entreprise/salon-dossier.js';
@@ -74,7 +74,7 @@ test('contacts fermés : plus aucune demande, avec le message choisi ; rouverts,
   const avant = [reglage('demandes.ouvertes'), reglage('demandes.message_fermees')];
   try {
     await definirContacts({ ouverts: false, message: 'De retour lundi.' });
-    assert.deepEqual(contactsSite(), { ouverts: false, message: 'De retour lundi.' });
+    assert.deepEqual(contactsSite(), { phrase: CONTACTS_FERMES, ouverts: false, message: 'De retour lundi.' });
     for (const type of ['contact', 'devis', 'annonce']) await assert.rejects(creerDemande({ ...base, type }, identite), (e: Error & { status?: number }) => e.status === 409 && /De retour lundi/.test(e.message));
     await definirContacts({ ouverts: true });
     await heurePassee();
@@ -111,7 +111,7 @@ test('demande partie d’une annonce : titre gardé, prix repris pour le devis, 
     await prisma.annonce.delete({ where: { id: a.id } });
     const lue = (await listerDemandes()).find(d => d.id === id)!;
     assert.deepEqual([lue.annonce, lue.annonceTitre], [null, 'zz-test Villa']);
-    assert.deepEqual((await demandePourDocument(id) as { article: unknown }).article, { nom: 'zz-test Villa', prix: null });
+    assert.deepEqual((await demandePourDocument(id) as { article: unknown }).article, { nom: 'zz-test Villa', prix: null, introuvable: true });
   } finally {
     if (!avant.has('annonces')) modules.delete('annonces');
     await definirReglage('annonces.page', page);

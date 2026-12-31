@@ -1109,6 +1109,10 @@ function echapper(texte) {
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
+// libellé de colonne lu par un lecteur d'écran dans une ligne de liste (l'en-tête n'y est pas relié) ; en carte, le CSS
+// affiche déjà data-libelle : .ligne-libelle y disparaît pour ne pas être lu deux fois
+const libelleLu = libelle => `<span class="visuellement-cache ligne-libelle">${libelle} : </span>`;
+
 // copie dans le presse-papiers ; repli pour un navigateur sans accès (ordinateur en jeu, page non sécurisée)
 async function copierTexte(texte) {
   if (navigator.clipboard && window.isSecureContext) {
@@ -1150,6 +1154,8 @@ window.gestion.fleche = fleche;   // exposé ici (déclaré après window.gestio
 function triable(conteneur, { ligne, poignee, surReordre }) {
   new Sortable(conteneur, {
     handle: poignee, draggable: ligne, animation: 150,
+    // au doigt, appui long : sinon partir d'une poignée (ex. une photo) pour faire défiler déplaçait l'élément
+    fallbackTolerance: 4, delay: 200, delayOnTouchOnly: true, touchStartThreshold: 4,
     // forceFallback : abandonne l'image de glissé native du navigateur (floue, non stylable, qui se superposait au
     // texte du fantôme laissé dans la liste) au profit d'un clone DOM entièrement géré en CSS (liste-traine).
     // fallbackOnBody : ce clone est posé à même <body>, pas dans la liste — un ancêtre avec transform ou filtre
