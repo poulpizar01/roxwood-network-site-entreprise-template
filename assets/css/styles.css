@@ -45,6 +45,7 @@ svg.fleche{flex:none;width:24px;height:24px;fill:none;stroke:currentColor;stroke
 .marque span{overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .menu{display:flex;align-items:center;gap:22px}
 .menu a{white-space:nowrap}
+.menu a.menu__catalogue{max-width:12em;padding-block:8px;overflow:hidden;text-overflow:ellipsis}
 .menu a:not(.btn){text-decoration:none}
 .menu a:not(.btn):hover,.menu a[aria-current]{text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:1.5px}
 .menu .btn{min-height:44px;padding:0 18px}
@@ -59,17 +60,52 @@ svg.fleche{flex:none;width:24px;height:24px;fill:none;stroke:currentColor;stroke
   .entete .menu{display:none;position:absolute;z-index:20;top:100%;left:0;right:0;flex-direction:column;align-items:stretch;gap:0;padding:12px var(--marge) 24px;background:var(--bg2);color:var(--ink);border-radius:0 0 var(--radius) var(--radius);box-shadow:0 24px 40px -16px rgba(9,12,20,.5)}
   .entete .menu.is-open{display:flex;max-height:calc(100vh - 76px);max-height:calc(100svh - 76px);overflow-y:auto}
   .entete .menu a:not(.btn){padding:14px 0;font-size:19px;border-bottom:1px solid var(--line)}
+  .entete .menu a.menu__catalogue{max-width:none;white-space:normal;overflow-wrap:anywhere}
   .entete .menu .btn{margin-top:12px;min-height:48px;flex:none}
 }
 /* juste au-dessus du seuil : liens et boutons se resserrent plutôt que de couper le nom */
 @media (min-width:1121px) and (max-width:1300px){.menu{gap:14px}.menu .btn{padding:0 13px}}
-/* un lien de plus (module « simulateur », accueil-public.ts) : le menu burger reste un peu plus longtemps, mêmes règles qu'au-dessus */
+/* libellés trop longs pour la largeur (nom, titre du catalogue, modules allumés) : le serveur pose le palier (palierMenu, style.ts),
+   le menu burger reste jusqu'à cette largeur, mêmes règles qu'au-dessus. Comptoir, au panneau latéral, n'en reçoit pas */
 @media (min-width:1121px) and (max-width:1260px){
-  .entete--long .burger{display:block}
-  .entete--long .menu{display:none;position:absolute;z-index:20;top:100%;left:0;right:0;flex-direction:column;align-items:stretch;gap:0;padding:12px var(--marge) 24px;background:var(--bg2);color:var(--ink);border-radius:0 0 var(--radius) var(--radius);box-shadow:0 24px 40px -16px rgba(9,12,20,.5)}
-  .entete--long .menu.is-open{display:flex;max-height:calc(100vh - 76px);max-height:calc(100svh - 76px);overflow-y:auto}
-  .entete--long .menu a:not(.btn){padding:14px 0;font-size:19px;border-bottom:1px solid var(--line)}
-  .entete--long .menu .btn{margin-top:12px;min-height:48px;flex:none}
+  .entete--b1260 .burger{display:block}
+  .entete--b1260 .menu{display:none;position:absolute;z-index:20;top:100%;left:0;right:0;flex-direction:column;align-items:stretch;gap:0;padding:12px var(--marge) 24px;background:var(--bg2);color:var(--ink);border-radius:var(--menu-rayon,0 0 var(--radius) var(--radius));box-shadow:0 24px 40px -16px rgba(9,12,20,.5);--menu-lisere:inset 0 0 0 1px var(--lisere)}
+  .entete--b1260 .menu.is-open{display:flex;max-height:calc(100vh - 76px);max-height:calc(100svh - 76px);overflow-y:auto}
+  .entete--b1260 .menu a:not(.btn){padding:14px 0;font-size:19px;border-bottom:1px solid var(--line)}
+  .entete--b1260 .menu a.menu__catalogue{max-width:none;white-space:normal;overflow-wrap:anywhere}
+  .entete--b1260 .menu .btn{margin-top:12px;min-height:48px;flex:none}
+}
+@media (min-width:1121px) and (max-width:1360px){
+  .entete--b1360 .burger{display:block}
+  .entete--b1360 .menu{display:none;position:absolute;z-index:20;top:100%;left:0;right:0;flex-direction:column;align-items:stretch;gap:0;padding:12px var(--marge) 24px;background:var(--bg2);color:var(--ink);border-radius:var(--menu-rayon,0 0 var(--radius) var(--radius));box-shadow:0 24px 40px -16px rgba(9,12,20,.5);--menu-lisere:inset 0 0 0 1px var(--lisere)}
+  .entete--b1360 .menu.is-open{display:flex;max-height:calc(100vh - 76px);max-height:calc(100svh - 76px);overflow-y:auto}
+  .entete--b1360 .menu a:not(.btn){padding:14px 0;font-size:19px;border-bottom:1px solid var(--line)}
+  .entete--b1360 .menu a.menu__catalogue{max-width:none;white-space:normal;overflow-wrap:anywhere}
+  .entete--b1360 .menu .btn{margin-top:12px;min-height:48px;flex:none}
+}
+@media (min-width:1121px) and (max-width:1500px){
+  .entete--b1500 .burger{display:block}
+  .entete--b1500 .menu{display:none;position:absolute;z-index:20;top:100%;left:0;right:0;flex-direction:column;align-items:stretch;gap:0;padding:12px var(--marge) 24px;background:var(--bg2);color:var(--ink);border-radius:var(--menu-rayon,0 0 var(--radius) var(--radius));box-shadow:0 24px 40px -16px rgba(9,12,20,.5);--menu-lisere:inset 0 0 0 1px var(--lisere)}
+  .entete--b1500 .menu.is-open{display:flex;max-height:calc(100vh - 76px);max-height:calc(100svh - 76px);overflow-y:auto}
+  .entete--b1500 .menu a:not(.btn){padding:14px 0;font-size:19px;border-bottom:1px solid var(--line)}
+  .entete--b1500 .menu a.menu__catalogue{max-width:none;white-space:normal;overflow-wrap:anywhere}
+  .entete--b1500 .menu .btn{margin-top:12px;min-height:48px;flex:none}
+}
+@media (min-width:1121px) and (max-width:1640px){
+  .entete--b1640 .burger{display:block}
+  .entete--b1640 .menu{display:none;position:absolute;z-index:20;top:100%;left:0;right:0;flex-direction:column;align-items:stretch;gap:0;padding:12px var(--marge) 24px;background:var(--bg2);color:var(--ink);border-radius:var(--menu-rayon,0 0 var(--radius) var(--radius));box-shadow:0 24px 40px -16px rgba(9,12,20,.5);--menu-lisere:inset 0 0 0 1px var(--lisere)}
+  .entete--b1640 .menu.is-open{display:flex;max-height:calc(100vh - 76px);max-height:calc(100svh - 76px);overflow-y:auto}
+  .entete--b1640 .menu a:not(.btn){padding:14px 0;font-size:19px;border-bottom:1px solid var(--line)}
+  .entete--b1640 .menu a.menu__catalogue{max-width:none;white-space:normal;overflow-wrap:anywhere}
+  .entete--b1640 .menu .btn{margin-top:12px;min-height:48px;flex:none}
+}
+@media (min-width:1121px) and (max-width:1760px){
+  .entete--b1760 .burger{display:block}
+  .entete--b1760 .menu{display:none;position:absolute;z-index:20;top:100%;left:0;right:0;flex-direction:column;align-items:stretch;gap:0;padding:12px var(--marge) 24px;background:var(--bg2);color:var(--ink);border-radius:var(--menu-rayon,0 0 var(--radius) var(--radius));box-shadow:0 24px 40px -16px rgba(9,12,20,.5);--menu-lisere:inset 0 0 0 1px var(--lisere)}
+  .entete--b1760 .menu.is-open{display:flex;max-height:calc(100vh - 76px);max-height:calc(100svh - 76px);overflow-y:auto}
+  .entete--b1760 .menu a:not(.btn){padding:14px 0;font-size:19px;border-bottom:1px solid var(--line)}
+  .entete--b1760 .menu a.menu__catalogue{max-width:none;white-space:normal;overflow-wrap:anywhere}
+  .entete--b1760 .menu .btn{margin-top:12px;min-height:48px;flex:none}
 }
 
 /* ---------- accueil : ce que chaque style place à sa façon ---------- */
@@ -132,6 +168,7 @@ svg.fleche{flex:none;width:24px;height:24px;fill:none;stroke:currentColor;stroke
 .page-vide__code{font:800 clamp(120px,26vw,340px)/.8 var(--display);letter-spacing:-.05em}
 
 /* ---------- champs ---------- */
+.portes.portes--vides{display:none}   /* contacts fermés et aucun Discord réglé (classe posée par le serveur) : pas de trait seul */
 .champ{display:flex;flex-direction:column;gap:6px;margin:0 0 20px;padding:0;border:0;min-width:0}
 .champ label,.champ legend{padding:0;font-weight:600}
 .champ legend{margin-bottom:6px}

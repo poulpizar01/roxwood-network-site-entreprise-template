@@ -49,6 +49,7 @@ const routesAvis = moduleActif('avis') ? [(await import('./routes/avis.js')).avi
 const routesDemandes = moduleActif('demandes') ? [(await import('./routes/demandes.js')).demandes] : [];
 const routesRecrutement = moduleActif('recrutement') ? [(await import('./routes/candidatures.js')).candidatures] : [];
 const routesTombola = moduleActif('tombola') ? [(await import('./routes/tombola.js')).tombola] : [];
+const routesAnnonces = moduleActif('annonces') ? [(await import('./routes/annonces.js')).annonces] : [];
 const routesStock = moduleActif('stock') ? [(await import('./routes/stock.js')).stock] : [];
 const routesBoutique = moduleActif('boutique') ? [(await import('./routes/boutique.js')).boutique] : [];
 // paramétrage du projet : en développement seulement, l'adresse n'existe pas en ligne
@@ -77,7 +78,7 @@ export const entreprise: Entreprise = {
   pagesPubliquesInactives,
 
   // apparence en premier : elle répond sur les adresses des images de la marque, avant le fichier livré
-  routes: [...routesProjet, fermees, apparence, accueilPublic, agenda, rh, contratsTravail, run, compta, contrats, echeanciers, paie, services, accueil, compte, ...routesVitrine, ...routesAvis, ...routesDemandes, ...routesRecrutement, ...routesBoutique, ...routesTombola, ...routesStock],
+  routes: [...routesProjet, fermees, apparence, accueilPublic, agenda, rh, contratsTravail, run, compta, contrats, echeanciers, paie, services, accueil, compte, ...routesVitrine, ...routesAvis, ...routesDemandes, ...routesRecrutement, ...routesBoutique, ...routesTombola, ...routesStock, ...routesAnnonces],
 
   // page Paramètres (socle) : liens et réglages de ce site, déclarés dans parametres.ts
   parametres: PARAMETRES,
@@ -173,6 +174,7 @@ export const entreprise: Entreprise = {
     await prisma.employe.findMany({ where: { statut: 'actif', discordId: { not: null } }, select: { discordId: true } })
       .then(fiches => actualiserGrades(fiches.map(f => f.discordId)))
       .catch(e => console.error('[demarrage] alignement des grades', e));
+    if (moduleActif('annonces')) await (await import('./annonces.js')).preparerCatalogue().catch(e => console.error('[demarrage] catalogue d’annonces', e));
     planifierNettoyageImages();
     planifierPurge();
     planifierServices();

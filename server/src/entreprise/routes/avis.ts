@@ -14,7 +14,7 @@ import { viderCacheAccueil } from '../cache-accueil.js';
 
 export const avis = Router();
 // modération (publier, épingler, supprimer…) : l'accueil montre des avis, son cache de 60 s est vidé
-avis.use('/api/avis', (req, res, next) => { if (req.method !== 'GET') res.on('finish', viderCacheAccueil); next(); });
+avis.use('/api/avis', (req, res, next) => { if (req.method !== 'GET') res.on('finish', () => { if (res.statusCode < 400) viderCacheAccueil(); }); next(); });
 const voir = permission('avis-voir');
 const gerer = permission('avis');
 

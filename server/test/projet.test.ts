@@ -10,7 +10,7 @@ import express from 'express';
 import { config } from '../src/socle/config.js';
 import '../src/entreprise/index.js';
 import { projet } from '../src/entreprise/routes/projet.js';
-import { MODULES } from '../src/entreprise/modules.js';
+import { CATALOGUES, MODULES } from '../src/entreprise/modules.js';
 import { PALETTES, STYLES } from '../src/entreprise/style.js';
 import { lireProjet, NOM_MODELE, ProjetRefuse } from '../src/entreprise/projet.js';
 
@@ -29,13 +29,15 @@ test('projet : valeurs nettoyées, clés du site gardées, modules dans l’ordr
   assert.equal(s.modules, 'avis facturation contrats');
   assert.ok(Object.values(s).every(v => typeof v === 'string'), 'site.json n’accepte que du texte');
   assert.equal(lireProjet({ ...bon, modules: [] }, {}).modules, '');
+  assert.equal(lireProjet({ ...bon, modules: ['annonces'], catalogue: 'decoration' }, {}).catalogue, 'decoration');
+  assert.ok(!('catalogue' in s), 'sans le module, rien n’est écrit');
 });
 
 test('projet : refuse ce qui empêcherait le site de démarrer', () => {
   for (const [cas, change] of Object.entries({
     'nom vide': { nom: '  ' }, 'nom absent': { nom: undefined }, 'nom trop long': { nom: 'a'.repeat(51) }, 'description vide': { description: '' },
     'couleur': { couleur: 'red' }, 'couleur piégée': { couleur: '#fff;}body{' }, 'secondaire piégée': { couleur_secondaire: '#fff;}body{' }, 'fond non texte': { couleur_fond: 1 }, 'style': { style: 'neon' }, 'style hérité': { style: 'constructor' }, 'palette': { palette: 'neon' }, 'palette absente': { palette: undefined }, 'palette héritée': { palette: 'constructor' },
-    'module inconnu': { modules: ['avis', 'neon'] }, 'module hérité': { modules: ['toString'] }, 'module non texte': { modules: [1] }, 'dépendance': { modules: ['contrats'] },
+    'module inconnu': { modules: ['avis', 'neon'] }, 'module hérité': { modules: ['toString'] }, 'module non texte': { modules: [1] }, 'dépendance': { modules: ['contrats'] }, 'catalogue absent': { modules: ['annonces'] }, 'catalogue inconnu': { modules: ['annonces'], catalogue: 'toString' },
   })) assert.throws(() => lireProjet({ ...bon, ...change }, {}), ProjetRefuse, cas);
 });
 
@@ -44,6 +46,7 @@ test('projet : l’écran montre chaque module et chaque style, avec son image',
   assert.deepEqual([...page.matchAll(/data-module="(\w+)"/g)].map(m => m[1]).sort(), Object.keys(MODULES).sort());
   assert.deepEqual([...page.matchAll(/name="style" value="(\w+)"/g)].map(m => m[1]).sort(), Object.keys(STYLES).sort());
   assert.deepEqual([...page.matchAll(/name="palette" value="(\w+)"/g)].map(m => m[1]).sort(), Object.keys(PALETTES).sort());
+  assert.deepEqual([...page.matchAll(/data-catalogue="(\w+)"/g)].map(m => m[1]), [...CATALOGUES]);
   for (const s of Object.keys(STYLES)) assert.ok(readFileSync(join(config.root, `server/src/entreprise/projet/${s}.webp`)).length);
 });
 

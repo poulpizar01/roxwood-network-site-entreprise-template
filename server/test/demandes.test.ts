@@ -1,5 +1,5 @@
-// ENTREPRISE — demandes (demandes.ts) : champs contrôlés, dépôt qui exige une identité Discord et une seule demande ouverte par
-// personne, transitions de statut exactes (deux prises en charge simultanées), conversion en contrat qui reprend le salon,
+// ENTREPRISE — demandes (demandes.ts) : champs contrôlés, dépôt qui exige une identité Discord et des contacts
+// ouverts, demande partie d'une annonce, transitions de statut exactes (deux prises en charge simultanées), conversion en contrat qui reprend le salon,
 // droits copiés de la catégorie pour le salon. Base réelle, lignes « zz-test » retirées à la fin.
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,8 +7,11 @@ import type { AddressInfo } from 'node:net';
 import express from 'express';
 import '../src/entreprise/index.js';   // d'abord : charge les routes dans l'ordre voulu (sinon dépendance circulaire)
 import { prisma } from '../src/socle/db.js';
+import { chargerReglages, definirReglage, reglage } from '../src/socle/reglages.js';
+import { modulesActifs } from '../src/socle/site.js';
+import { definirReservee } from '../src/entreprise/annonces.js';
 import {
-  changerStatutDemande, convertirEnContrat, creerDemande, lireChampsDemande, listerDemandes, modifierSalonDemande, statutDemandeValide, supprimerDemande,
+  changerStatutDemande, CONTACTS_FERMES, contactsSite, convertirEnContrat, creerDemande, definirContacts, demandePourDocument, lireChampsDemande, listerDemandes, modifierSalonDemande, statutDemandeValide, supprimerDemande,
 } from '../src/entreprise/demandes.js';
 import { demandes as routes } from '../src/entreprise/routes/demandes.js';
 import { construireOverwritesSalon } from '../src/entreprise/salon-dossier.js';
@@ -16,9 +19,9 @@ import { construireOverwritesSalon } from '../src/entreprise/salon-dossier.js';
 const DISCORD = '900000000000000902';
 const identite = { id: DISCORD, pseudo: 'zz-test-demandeur' };
 const ids: number[] = [];
-const SIMULTANE = '900000000000000912';
+// une demande par heure et par personne : les précédentes sont vieillies pour que la suivante passe
+const heurePassee = () => prisma.demande.updateMany({ where: { discordId: DISCORD }, data: { creeLe: new Date(Date.now() - 3_700_000) } });
 after(async () => {
-  await prisma.demande.deleteMany({ where: { discordId: SIMULTANE } });
   const contrats = await prisma.contrat.findMany({ where: { partenaire: { startsWith: 'zz-test' } }, select: { id: true } });
   await prisma.echeancier.deleteMany({ where: { contratId: { in: contrats.map(c => c.id) } } });
   await prisma.contrat.deleteMany({ where: { id: { in: contrats.map(c => c.id) } } });
@@ -41,11 +44,14 @@ test('lireChampsDemande : type, nom et message obligatoires ; champs de devis ig
   assert.equal(lireChampsDemande({ ...base, dateSouhaitee: '' }).dateSouhaitee, null);
 });
 
-test('dépôt : sans identité Discord, refusé (401) ; une seule demande ouverte par personne', async () => {
+test('dépôt : sans identité Discord, refusé (401) ; une demande par heure et par personne, même en envois simultanés', async () => {
   await assert.rejects(creerDemande(base, null), (e: { status?: number }) => e.status === 401);
   const a = await creerDemande(base, identite);
   ids.push(a.id);
-  await assert.rejects(creerDemande(base, identite), (e: { status?: number }) => e.status === 409);
+  await assert.rejects(creerDemande(base, identite), (e: Error & { status?: number }) => e.status === 429 && /dans (59|60) minutes/.test(e.message));
+  await heurePassee();   // la première est toujours ouverte : la suivante passe quand même
+  const r = await Promise.allSettled(Array.from({ length: 6 }, () => creerDemande(base, identite)));
+  assert.equal(r.filter(x => x.status === 'fulfilled').length, 1);
   // l'identifiant Discord ne sort pas de la liste de gestion
   const ligne = (await listerDemandes()).find(d => d.id === a.id)!;
   assert.ok(!('discordId' in ligne));
@@ -63,9 +69,54 @@ test('statuts : transitions exactes, une seule prise en charge', async () => {
   await assert.rejects(changerStatutDemande(id, 'nimporte', 1), /invalide/);
 });
 
-test('dépôt : des envois simultanés ne laissent qu’une demande ouverte', async () => {
-  const r = await Promise.allSettled(Array.from({ length: 8 }, () => creerDemande(base, { id: SIMULTANE, pseudo: 'zz-test' })));
-  assert.equal(r.filter(x => x.status === 'fulfilled').length, 1);
+test('contacts fermés : plus aucune demande, avec le message choisi ; rouverts, elles repassent', async () => {
+  await chargerReglages();
+  const avant = [reglage('demandes.ouvertes'), reglage('demandes.message_fermees')];
+  try {
+    await definirContacts({ ouverts: false, message: 'De retour lundi.' });
+    assert.deepEqual(contactsSite(), { phrase: CONTACTS_FERMES, ouverts: false, message: 'De retour lundi.' });
+    for (const type of ['contact', 'devis', 'annonce']) await assert.rejects(creerDemande({ ...base, type }, identite), (e: Error & { status?: number }) => e.status === 409 && /De retour lundi/.test(e.message));
+    await definirContacts({ ouverts: true });
+    await heurePassee();
+    ids.push((await creerDemande(base, identite)).id);
+  } finally {
+    await definirReglage('demandes.ouvertes', avant[0]!); await definirReglage('demandes.message_fermees', avant[1]!);
+  }
+});
+
+test('demande partie d’une annonce : titre gardé, prix repris pour le devis, annonce masquée ou module éteint refusés', async () => {
+  const modules = modulesActifs as Set<string>, avant = new Set(modules), page = reglage('annonces.page');
+  const a = await prisma.annonce.create({ data: { titre: 'zz-test Villa', offre: 'location', prixLoyer: 900, periode: 'mois' } });
+  const b = { ...base, type: 'annonce', annonceId: a.id };
+  try {
+    await definirReglage('annonces.page', page ?? JSON.stringify({ depart: 'immobilier', titre: 'Nos biens', phrase: '' }));
+    modules.delete('annonces');
+    await assert.rejects(creerDemande(b, identite), /plus en ligne/);
+    modules.add('annonces');
+    for (const annonceId of [undefined, 'x', 2_000_000_000, 9e12]) await assert.rejects(creerDemande({ ...b, annonceId }, identite), /plus en ligne/);
+    await heurePassee();
+    const { id } = await creerDemande(b, identite);
+    assert.deepEqual(await demandePourDocument(id), { id, nom: base.nom, entrepriseNom: null, article: { nom: 'zz-test Villa (loyer par mois)', prix: 900 } });
+    await definirReservee(a.id, true);
+    await assert.rejects(definirReservee(a.id, 'oui'), /Disponible/);
+    assert.equal((await listerDemandes()).find(d => d.id === id)!.annonce!.reservee, true);
+    await heurePassee();
+    await assert.rejects(creerDemande(b, identite), /réservée/);
+    await changerStatutDemande(id, 'en_cours', 1);
+    const c = await convertirEnContrat(id, { montant: 900, periodicite: 'mensuel', dateDebut: '2026-01-05' }, 1);
+    assert.equal(c.notes, 'Annonce : zz-test Villa');
+    await prisma.annonce.update({ where: { id: a.id }, data: { offre: 'deux', prixVente: null, masquee: true } });
+    assert.deepEqual((await demandePourDocument(id) as { article: unknown }).article, { nom: 'zz-test Villa', prix: null });
+    await assert.rejects(creerDemande(b, identite), /plus en ligne/);
+    await prisma.annonce.delete({ where: { id: a.id } });
+    const lue = (await listerDemandes()).find(d => d.id === id)!;
+    assert.deepEqual([lue.annonce, lue.annonceTitre], [null, 'zz-test Villa']);
+    assert.deepEqual((await demandePourDocument(id) as { article: unknown }).article, { nom: 'zz-test Villa', prix: null, introuvable: true });
+  } finally {
+    if (!avant.has('annonces')) modules.delete('annonces');
+    await definirReglage('annonces.page', page);
+    await prisma.annonce.deleteMany({ where: { id: a.id } });
+  }
 });
 
 test('conversion en contrat : exige « en cours », reprend le salon, marque la demande traitée', async () => {

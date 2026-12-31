@@ -59,9 +59,14 @@ const declarees: Permission[] = [
   // module « stock » (site.json) — coffres du jeu ; les nommer et choisir qui les voit relève de « webhooks » (page Bot Discord)
   { cle: 'stock-voir', domaine: 'Stock', libelle: 'Consulter le stock', description: 'Voir le contenu et l’historique des coffres ; un coffre réservé à certains grades reste caché aux autres' },
   { cle: 'stock', domaine: 'Stock', libelle: 'Gérer le stock', description: 'Faire un inventaire, corriger le nom d’un objet, regrouper deux écritures du même objet, dans les coffres que l’on voit', requiert: ['stock-voir'] },
-  // module « demandes » (site.json) — boîte des demandes de contact et de devis reçues du site
-  { cle: 'demandes-voir', domaine: 'Demandes', libelle: 'Consulter les demandes', description: 'Voir la boîte des demandes de contact et de devis reçues du site' },
-  { cle: 'demandes-gerer', domaine: 'Demandes', libelle: 'Traiter les demandes', description: 'Prendre en charge, refuser, rouvrir, annoter, supprimer une demande ; y répondre par un devis ou une facture exige aussi leur gestion, la convertir en contrat celle des contrats', requiert: ['demandes-voir'] },
+  // module « demandes » (site.json) — boîte des messages et des demandes de devis reçus du site
+  { cle: 'demandes-voir', domaine: 'Demandes', libelle: 'Consulter les demandes', description: 'Voir la boîte des messages et des demandes de devis reçus du site' },
+  { cle: 'demandes-gerer', domaine: 'Demandes', libelle: 'Traiter les demandes', description: 'Prendre en charge, refuser, rouvrir, annoter, supprimer une demande ; ouvrir ou fermer les contacts du site ; y répondre par un devis ou une facture exige aussi leur gestion, la convertir en contrat celle des contrats', requiert: ['demandes-voir'] },
+  // module « annonces » (site.json) — catalogue de biens ou de décorations du site
+  { cle: 'annonces-voir', domaine: 'Annonces', libelle: 'Consulter les annonces', description: 'Voir toutes les annonces du catalogue, y compris celles qui sont masquées' },
+  { cle: 'annonces', domaine: 'Annonces', libelle: 'Gérer les annonces', description: 'Créer, modifier, réserver ou masquer une annonce et ses photos', requiert: ['annonces-voir'] },
+  { cle: 'annonces-supprimer', domaine: 'Annonces', libelle: 'Supprimer une annonce', description: 'Effacer définitivement une annonce et ses photos', requiert: ['annonces'] },
+  { cle: 'annonces-parametrer', domaine: 'Annonces', libelle: 'Régler le catalogue', description: 'Choisir le titre de la page, les rubriques et les détails demandés pour chaque annonce', requiert: ['annonces-voir'] },
   // module « tombola » (site.json)
   { cle: 'tombola-voir', domaine: 'Tombola', libelle: 'Consulter les tombolas', description: 'Voir les tombolas, leurs participants et leurs gagnants' },
   { cle: 'tombola', domaine: 'Tombola', libelle: 'Organiser les tombolas', description: 'Créer une tombola, ajouter des participants et tirer au sort', requiert: ['tombola-voir'] },

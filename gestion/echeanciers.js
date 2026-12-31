@@ -44,20 +44,21 @@ function lieA(e) {
 }
 function ligneEcheancier(e) {
   const reste = e.reste > 0 ? formaterMontant(e.reste) : 'Rien';
-  return `<button type="button" class="ligne-liste" data-ouvrir-echeancier="${e.id}" aria-label="Ouvrir l’échéancier de ${echapper(e.partenaire)}">
+  return `<button type="button" class="ligne-liste" data-ouvrir-echeancier="${e.id}">
+      <span class="visuellement-cache">Ouvrir l’échéancier de </span>
     <span class="ligne-identite">
       <span class="admin-avatar" aria-hidden="true">${echapper(initiales(e.partenaire))}</span>
       <span class="ligne-nom"><strong>${echapper(e.partenaire)}</strong><span class="echeancier-type${e.type === 'paiement' ? ' echeancier-type--paiement' : ''}">${LIBELLES_TYPE[e.type]}</span></span>
     </span>
-    <span class="ligne-cellule" data-libelle="Lié à">${lieA(e)}</span>
-    <span class="ligne-cellule" data-libelle="Prévu"><span class="contrat-montant">${formaterMontant(e.prevu)}</span></span>
-    <span class="ligne-cellule ${e.aFacturerOuARegler ? 'contrat-facturation--a-faire' : 'contrat-facturation--ok'}" data-libelle="${e.type === 'paiement' ? 'Reste à régler' : 'À facturer'}">${reste}</span>
+    <span class="ligne-cellule" data-libelle="Lié à">${libelleLu('Lié à')}${lieA(e)}</span>
+    <span class="ligne-cellule" data-libelle="Prévu">${libelleLu('Prévu')}<span class="contrat-montant">${formaterMontant(e.prevu)}</span></span>
+    <span class="ligne-cellule ${e.aFacturerOuARegler ? 'contrat-facturation--a-faire' : 'contrat-facturation--ok'}" data-libelle="${e.type === 'paiement' ? 'Reste à régler' : 'À facturer'}">${libelleLu(e.type === 'paiement' ? 'Reste à régler' : 'À facturer')}${reste}</span>
     <span class="ligne-chevron" aria-hidden="true">${fleche('droite')}</span>
   </button>`;
 }
 function afficherListe() {
-  const terme = $c('recherche-echeanciers').value.trim().toLowerCase();
-  const filtres = CACHE_ECHEANCIERS.filter(e => (!FILTRE_TYPE || e.type === FILTRE_TYPE) && (!terme || e.partenaire.toLowerCase().includes(terme)));
+  const terme = normaliserRecherche($c('recherche-echeanciers').value.trim());
+  const filtres = CACHE_ECHEANCIERS.filter(e => (!FILTRE_TYPE || e.type === FILTRE_TYPE) && (!terme || normaliserRecherche(e.partenaire).includes(terme)));
   const vide = !CACHE_ECHEANCIERS.length
     ? 'Aucun échéancier pour le moment. « Nouvel échéancier » en crée un ; celui d’un contrat client apparaît tout seul, et un paiement en plusieurs fois se propose depuis Facturation.'
     : 'Aucun échéancier ne correspond à ces critères.';
@@ -92,7 +93,7 @@ function ligneEcheance(e, c) {
   const modifiableOuReglee = peutGerer() && !(c.type === 'facturation' && e.factureId);   // une échéance payée s'ouvre encore pour annuler le règlement
   return `<li class="echeancier-ligne">
     ${selectionnable ? `<input type="checkbox" data-selection-echeance="${e.id}" aria-label="Sélectionner l’échéance du ${jourCourt(e.datePrevue)}">` : c.type === 'facturation' && peutGerer() ? '<span class="echeancier-case" aria-hidden="true"></span>' : ''}
-    ${modifiableOuReglee ? `<button type="button" class="echeancier-ligne-ouvrir" data-ouvrir-echeance="${e.id}" aria-label="Ouvrir l’échéance du ${jourCourt(e.datePrevue)}">${corps}</button>` : `<div class="echeancier-ligne-ouvrir">${corps}</div>`}
+    ${modifiableOuReglee ? `<button type="button" class="echeancier-ligne-ouvrir" data-ouvrir-echeance="${e.id}"><span class="visuellement-cache">Ouvrir l’échéance du </span>${corps}</button>` : `<div class="echeancier-ligne-ouvrir">${corps}</div>`}
   </li>`;
 }
 function sectionTotaux(c) {

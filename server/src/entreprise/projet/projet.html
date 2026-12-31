@@ -92,6 +92,12 @@
     .module .piste::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .16s; }
     .module[aria-pressed="true"] .piste { background: var(--text); }
     .module[aria-pressed="true"] .piste::after { transform: translateX(18px); }
+    .catalogue { margin-top: 16px; }
+    .catalogue h4 { margin: 0 0 8px; font: 600 var(--fs-4) var(--body); }
+    .catalogue .segment-mode { border-radius: var(--radius); }
+    .catalogue .segment-mode-bouton { min-height: 44px; border-radius: var(--radius-sm); }
+    .catalogue .segment-mode-bouton:disabled { opacity: .55; cursor: not-allowed; }
+    .catalogue p { margin: 8px 0 0; }
     .note { min-height: 1.6em; margin: 12px 0 0; font-size: var(--fs-4); font-weight: 600; }
     .projet fieldset[inert] { opacity: .55; }
     .projet .champ { scroll-margin-top: 16px; }
@@ -168,7 +174,13 @@
           <button type="button" class="module" data-module="recrutement"><span><b>Recrutement</b><small>Candidatures envoyées depuis le site</small></span><span class="piste" aria-hidden="true"></span></button>
           <button type="button" class="module" data-module="boutique"><span><b>Boutique</b><small>Commandes en ligne et leur suivi</small></span><span class="piste" aria-hidden="true"></span></button>
           <button type="button" class="module" data-module="simulateur"><span><b>Simulateur</b><small>Prix d’une personnalisation, pour les garages</small></span><span class="piste" aria-hidden="true"></span></button>
+          <button type="button" class="module" data-module="annonces"><span><b>Annonces</b><small>Catalogue de biens ou de décorations à vendre</small></span><span class="piste" aria-hidden="true"></span></button>
           <button type="button" class="module" data-module="tombola"><span><b>Tombola</b><small>Tickets, participants et tirage</small></span><span class="piste" aria-hidden="true"></span></button>
+        </div>
+        <div class="catalogue" id="bloc-catalogue" hidden>
+          <h4 id="t-catalogue">Ce que présente le catalogue d’annonces</h4>
+          <div class="segment-mode" role="group" aria-labelledby="t-catalogue" aria-describedby="aide-catalogue"><button type="button" class="segment-mode-bouton" data-catalogue="immobilier">Des biens, à vendre ou à louer</button><button type="button" class="segment-mode-bouton" data-catalogue="decoration">Des décorations, à vendre</button></div>
+          <p id="aide-catalogue"></p>
         </div>
         <h3>Dans la gestion seulement</h3>
         <div class="modules">
@@ -282,6 +294,14 @@
       $('note').textContent = suite.length ? `${nomDe(oui ? cle : suite[0])} a besoin de ${nomDe(oui ? suite[0] : cle)} : module ${suite.map(nomDe).join(', ')} ${oui ? 'activé' : 'désactivé'} aussi.` : '';
     }
 
+    // type du catalogue : seulement si le module Annonces est allumé ; figé dès qu'il contient des annonces
+    let catalogue = '', catalogueFige = false;
+    function marquerCatalogue() {
+      $('bloc-catalogue').hidden = !allume(modules.find(m => m.dataset.module === 'annonces'));
+      document.querySelectorAll('[data-catalogue]').forEach(b => { const oui = b.dataset.catalogue === catalogue; b.classList.toggle('actif', oui); b.setAttribute('aria-pressed', String(oui)); b.disabled = catalogueFige && !oui; });
+      $('aide-catalogue').textContent = catalogueFige ? 'Le catalogue contient déjà des annonces : supprimez-les dans la gestion pour changer.' : 'En changer remet les rubriques et les détails d’exemple dans Annonces, Réglages.';
+    }
+
     const change = () => dire('Choix non enregistrés.');
     // champ obligatoire vide : contour d'erreur, et le message de la barre est lu avec le champ
     function signaler(champ, faux) {
@@ -297,7 +317,9 @@
     });
     $('projet').addEventListener('click', e => {
       const m = e.target.closest('.module'), p = e.target.closest('.pastilles button'), r = e.target.closest('.lien-retirer');
-      if (m) { basculer(m.dataset.module); change(); return; }
+      const type = e.target.closest('[data-catalogue]');
+      if (type) { catalogue = type.dataset.catalogue; marquerCatalogue(); change(); return; }
+      if (m) { basculer(m.dataset.module); marquerCatalogue(); change(); return; }
       if (!p && !r) return;
       const role = e.target.closest('[data-role]').dataset.role;
       choix[role] = p ? p.dataset.hex : ''; aLaMain = true; marquerCouleurs(); change();
@@ -370,7 +392,7 @@
           avertissement = (await envoyerLogo('/api/projet/logo', f)).avertissement || '';
         }
         await socle.api('/api/projet', { method: 'PUT', body: { ...Object.fromEntries(CHAMPS.map(c => [c, $(c).value])), ...choix,
-          style: styleChoisi(), palette: paletteChoisie(), modules: modules.filter(allume).map(m => m.dataset.module) } });
+          style: styleChoisi(), palette: paletteChoisie(), catalogue, modules: modules.filter(allume).map(m => m.dataset.module) } });
       } catch (err) { dire(err.message, true); rendre(); return; }
       dire('Enregistré. Le site redémarre avec vos choix, cela prend moins d’une minute…');
       if (!await attendreRetour()) { dire('Vos choix sont enregistrés, mais le site ne répond pas encore. S’il ne revient pas, relancez le site dans Docker Desktop, puis rechargez cette page.', true); rendre(); return; }
@@ -391,6 +413,7 @@
       styles.forEach(r => { r.checked = r.value === d.valeurs.style; });
       cartes.forEach(r => { r.checked = r.value === d.valeurs.palette; });
       modules.forEach(m => m.setAttribute('aria-pressed', String(d.valeurs.modules.includes(m.dataset.module))));
+      catalogue = d.valeurs.catalogue; catalogueFige = d.catalogueFige; marquerCatalogue();
       marquerStyle(); marquerCouleurs(); $('enregistrer').disabled = false; dire('');
     }
     charger().catch(e => dire(`Le projet n’a pas pu être lu (${e.message}). Rechargez la page.`, true));

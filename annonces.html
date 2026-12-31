@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="application-name" content="{{nom}}">
+  <title>Annonces — {{nom}}</title>
+  <meta name="description" content="Les annonces de {{nom}}.">
+  <link rel="canonical" href="{{url}}/annonces.html">
+  <meta name="theme-color" content="{{couleur}}">
+  <link rel="icon" type="image/png" href="/assets/favicon.png">
+  <link rel="preload" href="/assets/fonts/{{police_style}}.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/theme.css">
+  <link rel="stylesheet" href="/assets/css/styles.css">
+  <link rel="stylesheet" href="/assets/css/boutique.css">
+  <link rel="stylesheet" href="/assets/css/liste-deroulante.css">
+  <link rel="stylesheet" href="/assets/css/annonces.css">
+  <link rel="stylesheet" href="/assets/css/style-{{style}}.css">
+  <link rel="stylesheet" href="/socle/signature.css">
+</head>
+<body>
+  <!-- VITRINE (module « annonces » de site.json : cette page répond 404 s'il est éteint) — catalogue. Le titre, la phrase, les filtres et
+       les annonces sont écrits par le serveur (entreprise/annonces-vitrine.ts) d'après Annonces → Réglages ; assets/js/annonces.js ne
+       fait que redemander la page quand un filtre change. -->
+  <header class="entete">
+    <div class="wrap entete__barre">
+      <a class="marque" href="/"><img src="/assets/logo-mini.png" alt="" width="40" height="40"><span>{{nom}}</span></a>
+      <button class="burger" type="button" aria-expanded="false" aria-controls="menu" aria-label="Menu"><span></span></button>
+      <nav class="menu" id="menu">
+        <a href="/#entreprise">L'entreprise</a>
+        <a href="/annonces.html" aria-current="page">Annonces</a>
+        <a href="/#contact">Contact</a>
+        <a class="btn btn--accent" href="/gestion/">Espace employés</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <header class="wrap tete-page"><h1 id="an-titre">Annonces</h1><p id="an-phrase"></p></header>
+    <div class="wrap page" id="an-catalogue"></div>
+    <p class="sr-only" role="status" id="an-annonce"></p>
+  </main>
+
+  <footer class="pied">
+    <div class="wrap pied__grille">
+      <p class="pied__ligne"><strong>{{nom}}</strong><span>Téléphone : {{telephone}}</span><span>{{adresse}}</span></p>
+      <p class="pied__ligne"><a href="/confidentialite.html">Confidentialité</a><a href="/mes-commandes.html" data-si-boutique hidden>Mes commandes</a><a href="/gestion/">Espace employés</a></p>
+    </div>
+  </footer>
+  <!-- signature commune aux sites Roxwood Network : à garder telle quelle (style : socle/signature.css) -->
+  <div class="signature">
+    <div class="sig-pastille">
+      <span class="sig-txt">Développé par <b>Roxwood Network</b></span>
+      <span class="sig-trait" aria-hidden="true"></span>
+      <span class="sig-actions">
+        <a href="https://roxwood-network.fbfa.fr/" data-nouvel-onglet rel="noopener">Site</a>
+        <a data-hors-jeu href="https://discord.gg/dZDfarP8zT" data-nouvel-onglet rel="noopener">Discord</a>
+      </span>
+    </div>
+  </div>
+  <script src="/socle/socle.js"></script>
+  <script src="/assets/js/main.js"></script>
+  <script src="/assets/js/liste-deroulante.js"></script>
+  <script src="/assets/js/annonces.js"></script>
+</body>
+</html>

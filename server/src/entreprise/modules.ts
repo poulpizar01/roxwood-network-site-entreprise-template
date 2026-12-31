@@ -2,7 +2,14 @@
 // ses pages de gestion/ répondent 404 (entreprise.pagesInactives), ses permissions ne sont pas déclarées (absentes de la
 // page Grades), ses routes ne sont pas montées, sa section de vitrine n'est pas rendue. Ce fichier n'importe que le
 // registre de site.ts : permissions.ts et index.ts le lisent avant les routes.
-import { modulesActifs, moduleActif } from '../socle/site.js';
+import { modulesActifs, moduleActif, site } from '../socle/site.js';
+
+// ce que présente le module « annonces » (site.json, « catalogue ») : choisi sur l'écran de paramétrage, jamais dans la gestion
+export const CATALOGUES = ['immobilier', 'decoration'] as const;
+export type TypeCatalogue = typeof CATALOGUES[number];
+export const estCatalogue = (v: unknown): v is TypeCatalogue => CATALOGUES.includes(v as TypeCatalogue);
+export const typeCatalogue: TypeCatalogue = estCatalogue(site.catalogue) ? site.catalogue : 'immobilier';
+if (site.catalogue && site.catalogue !== typeCatalogue) console.warn(`site.json : catalogue inconnu « ${site.catalogue} » (connus : ${CATALOGUES.join(', ')}), ${typeCatalogue} utilisé`);
 
 // pages : pages de gestion/ du module (sans .html) → niveau d'accès, déclaré seulement si le module est allumé (un niveau qui nomme une
 // permission absente ferait refuser le démarrage) ; permissions : clés déclarées dans permissions.ts, retirées si le module est éteint
@@ -21,6 +28,8 @@ export const MODULES: Record<string, { pages: Record<string, string>; permission
   recrutement: { pages: {}, permissions: [] },
   // simulateur de tarifs, pour les garages : une section de l'accueil et rien d'autre (simulateur.ts)
   simulateur: { pages: {}, permissions: [] },
+  // catalogue d'annonces, pour les agences immobilières et les décorateurs (annonces.ts)
+  annonces: { pages: { annonces: 'annonces-voir' }, permissions: ['annonces-voir', 'annonces', 'annonces-supprimer', 'annonces-parametrer'], publiques: ['annonces', 'annonce'] },
   // boutique du site : articles du catalogue de facturation, commandes suivies dans gestion/commandes.html (boutique.ts)
   boutique: { pages: { commandes: 'commandes-voir', facturation: 'catalogue' }, permissions: ['commandes-voir', 'commandes', 'commandes-parametrer', 'catalogue'], publiques: ['boutique', 'mes-commandes'], api: ['/api/compta/catalogue'] },
   // page Quota : run, et factures avec le module « facturation »
@@ -57,8 +66,9 @@ for (const [m, d] of Object.entries(MODULES)) {
 export { moduleActif };
 // page publique : garde les passages <!--si module-->…<!--/si--> des modules allumés et <!--sans module-->…<!--/sans--> des éteints,
 // puis retire la section « data-anciennes » restée vide. Un passage n'en contient pas un autre de la même sorte.
-export const selonModules = (html: string): string => html
-  .replace(/<!--(si|sans) ([\w+-]+)-->([\s\S]*?)<!--\/\1-->/g, (_, sens, m, contenu) => m.split('+').every(moduleActif) === (sens === 'si') ? contenu : '')   // « a+b » : tous allumés
+// « decoration » : catalogue d'annonces de ce type (celui en place peut différer de site.json : l'appelant le donne)
+export const selonModules = (html: string, catalogue: TypeCatalogue = typeCatalogue): string => html
+  .replace(/<!--(si|sans) ([\w+-]+)-->([\s\S]*?)<!--\/\1-->/g, (_, sens, m, contenu) => m.split('+').every((x: string) => x === 'decoration' ? catalogue === x : moduleActif(x)) === (sens === 'si') ? contenu : '')   // « a+b » : tous allumés
   .replace(/<section data-anciennes>(?:(?!<li)[\s\S])*?<\/section>/, '');
 // ce que citent les modules éteints et qu'aucun module allumé ne cite
 const eteints = (cites: (d: typeof MODULES[string]) => string[]): string[] => {

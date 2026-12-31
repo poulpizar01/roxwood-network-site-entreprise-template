@@ -165,17 +165,17 @@ const ligneSansVendeur = () => (RUN?.sansVendeur ? { id: 0, nomComplet: 'Vendeur
 // « Quota non atteint » ne garde que ceux qui ont un objectif pour leur grade ET ne l'ont pas atteint : un grade sans
 // objectif n'a rien à « ne pas atteindre », il reste exclu même avec ce filtre.
 function afficherTableauQuota(corpsId, rechercheId, groupeFiltreId, tri, liste, moiId, valeurDe, formatValeur, formatSeuil, videTexte) {
-  const recherche = $run(rechercheId).value.trim().toLowerCase();
+  const recherche = normaliserRecherche($run(rechercheId).value.trim());
   const filtreActif = document.querySelector(`[data-run-filtre-groupe="${groupeFiltreId}"] .actif`).dataset.runFiltre === 'non-atteint';
   const filtree = tri.appliquer(liste
-    .filter(e => !recherche || e.nomComplet.toLowerCase().includes(recherche))
+    .filter(e => !recherche || normaliserRecherche(e.nomComplet).includes(recherche))
     .filter(e => !filtreActif || (e.quota > 0 && valeurDe(e) < e.quota)));
   const corps = $run(corpsId);
   const videMessage = !liste.length ? videTexte
     : recherche ? 'Personne ne correspond à cette recherche.'
     : 'Tout le monde a atteint son quota (ou n’en a pas).';
   const run = groupeFiltreId === 'run', inconnu = run && !filtreActif && ligneSansVendeur();
-  if (inconnu && (!recherche || inconnu.nomComplet.toLowerCase().includes(recherche))) filtree.push(inconnu);
+  if (inconnu && (!recherche || normaliserRecherche(inconnu.nomComplet).includes(recherche))) filtree.push(inconnu);
   corps.innerHTML = filtree.length
     ? filtree.map(e => run ? ligneRun(e, moiId) : ligneQuota(e, moiId, valeurDe(e), e.quota, formatValeur, formatSeuil, PALIERS_FACTURE)).join('')
     : `<tr><td colspan="${run ? 5 : 4}" class="run-vide">${videMessage}</td></tr>`;

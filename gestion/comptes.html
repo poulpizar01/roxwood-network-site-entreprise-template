@@ -136,8 +136,8 @@
 
       const membres = comptes.filter(c => c.statut !== 'attente');
       for (const f of ['tous', 'valide', 'refuse']) document.querySelector(`[data-nb="${f}"]`).textContent = membres.filter(c => f === 'tous' || c.statut === f).length;
-      const r = recherche.toLowerCase();
-      const visibles = TRI.appliquer(membres.filter(c => (filtre === 'tous' || c.statut === filtre) && (!r || `${c.nom || ''} ${c.pseudo}`.toLowerCase().includes(r))));
+      const r = normaliserRecherche(recherche);
+      const visibles = TRI.appliquer(membres.filter(c => (filtre === 'tous' || c.statut === filtre) && (!r || normaliserRecherche(`${c.nom || ''} ${c.pseudo}`).includes(r))));
       // seul le nombre de résultats est annoncé (la liste, redessinée à chaque frappe, serait relue en entier)
       document.getElementById('comptes-nombre-resultats').textContent = `${visibles.length} membre${visibles.length > 1 ? 's' : ''} affiché${visibles.length > 1 ? 's' : ''}`;
       document.getElementById('liste-membres').innerHTML = visibles.length

@@ -133,14 +133,15 @@ function facturationDe(c) {
 }
 function ligneContrat(c) {
   const e = echeanceDe(c);
-  return `<button type="button" class="ligne-liste${c.statut === 'termine' ? ' ligne-liste--terminee' : ''}" data-ouvrir-contrat="${c.id}" aria-label="Ouvrir le contrat avec ${echapper(c.partenaire)}">
+  return `<button type="button" class="ligne-liste${c.statut === 'termine' ? ' ligne-liste--terminee' : ''}" data-ouvrir-contrat="${c.id}">
+      <span class="visuellement-cache">Ouvrir le contrat avec </span>
     <span class="ligne-identite">
       <span class="admin-avatar" aria-hidden="true">${echapper(initiales(c.partenaire))}</span>
       <span class="ligne-nom"><strong>${echapper(c.partenaire)}</strong>${c.type ? `<span class="sanction-type" style="--vis:${echapper(c.type.couleur)}">${echapper(c.type.nom)}</span>` : ''}</span>
     </span>
-    <span class="ligne-cellule" data-libelle="Montant"><span><span class="contrat-montant">${formaterMontant(c.montant)}</span> <small>${PERIODES[c.periodicite].court}</small></span></span>
-    <span class="ligne-cellule ${e.classe}" data-libelle="Échéance">${e.texte}</span>
-    ${c.partie === 'client' ? `<span class="ligne-cellule" data-libelle="Facturation">${facturationDe(c)}</span>` : ''}
+    <span class="ligne-cellule" data-libelle="Montant">${libelleLu('Montant')}<span><span class="contrat-montant">${formaterMontant(c.montant)}</span> <small>${PERIODES[c.periodicite].court}</small></span></span>
+    <span class="ligne-cellule ${e.classe}" data-libelle="Échéance">${libelleLu('Échéance')}${e.texte}</span>
+    ${c.partie === 'client' ? `<span class="ligne-cellule" data-libelle="Facturation">${libelleLu('Facturation')}${facturationDe(c)}</span>` : ''}
     <span class="ligne-chevron" aria-hidden="true">${fleche('droite')}</span>
   </button>`;
 }
@@ -161,12 +162,12 @@ function afficherStats(contrats) {
   $c('stat-fin-libelle').textContent = fin ? 'dans les 7 jours' : 'aucun dans les 7 jours';
 }
 function afficherContrats() {
-  const terme = $c('recherche-contrats').value.trim().toLowerCase();
+  const terme = normaliserRecherche($c('recherche-contrats').value.trim());
   const dePartie = CACHE_CONTRATS.filter(c => c.partie === FILTRE_PARTIE);
   afficherStats(dePartie);
   const filtres = TRI_CONTRATS.appliquer(dePartie.filter(c => (!FILTRE_STATUT || c.statut === FILTRE_STATUT)
     && (!FILTRE_TYPE || c.type?.id === FILTRE_TYPE)
-    && (!terme || c.partenaire.toLowerCase().includes(terme))));
+    && (!terme || normaliserRecherche(c.partenaire).includes(terme))));
   const client = FILTRE_PARTIE === 'client';
   const colonnes = [['partenaire', 'Partenaire'], ['montant', 'Montant'], ['echeance', 'Échéance'], ...(client ? [['facturation', 'Facturation']] : [])];
   const liste = $c('contrats-liste');

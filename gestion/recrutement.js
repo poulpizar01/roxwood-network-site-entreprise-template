@@ -38,7 +38,8 @@ async function chargerCandidatures() {
 }
 
 function carte(c) {
-  return `<button type="button" class="carte-statut candidature-carte" data-ouvrir-candidature="${c.id}" aria-label="Ouvrir la candidature de ${echapper(c.prenom)} ${echapper(c.nom)}">
+  return `<button type="button" class="carte-statut candidature-carte" data-ouvrir-candidature="${c.id}">
+      <span class="visuellement-cache">Ouvrir la candidature de </span>
     <span class="candidature-carte-nom">${echapper(c.prenom)} ${echapper(c.nom)}</span>
     ${c.poste ? `<span class="candidature-carte-poste">${echapper(c.poste)}</span>` : ''}
     <span class="candidature-carte-votes"><span>Pour <b>${c.votes.pour}</b></span><span>Contre <b>${c.votes.contre}</b></span></span>

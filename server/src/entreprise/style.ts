@@ -146,6 +146,24 @@ export function largeurNom(nom: string, { approche, avances }: Pick<Style, 'appr
   return [1, 2, 3].map(n => `--l${n}:${(suites.find(l => l >= mini - 1e-9 && lignes(l) <= n)! * 1.02).toFixed(2)}`).join(';');
 }
 
+// Menu horizontal de la vitrine (Enseigne, Nuit) : largeur d'écran jusqu'à laquelle il reste en burger, d'après la place que prennent le nom
+// (sur deux lignes au plus), les liens et les boutons. Chaque palier a sa règle « entete--b<palier> » dans styles.css ; 1120 : règle de base.
+export const PALIERS_MENU = [1120, 1260, 1360, 1500, 1640, 1760];
+export function palierMenu(style: string, nom: string, liens: string[], boutons: string[]): number {
+  const { avances } = STYLES[style]!, nuit = style === 'nuit';
+  // largeur en px à 16 px sur une ligne (l1) ou deux (l2) ; les avances, prises à la graisse des titres, comptent large
+  const px = (t: string, l: 1 | 2 = 1) => Number(new RegExp(`--l${l}:([\\d.]+)`).exec(largeurNom(t, { approche: 0, avances }))![1]) * 16;
+  const marque = Math.min(nuit ? 270 : 260, 54 + px(nom, 2));   // logo et écart compris ; bornes de .marque
+  const tient = (ecran: number) => {
+    const serre = ecran <= 1300, marge = Math.min(nuit ? 44 : 36, ecran * (nuit ? 0.026 : 0.022));
+    const elements = [...liens.map(t => Math.min(192, px(t))), ...boutons.map(t => px(t) + (serre ? 26 : 36))];   // 192 : .menu__catalogue
+    const menu = elements.reduce((a, b) => a + b, 0) + (elements.length - 1) * (serre ? 14 : 22);
+    return marque + 24 + menu + 2 * marge <= ecran - 17;   // 17 : barre de défilement
+  };
+  // juste au-dessus du palier, et à 1 301 px où l'écart entre les liens s'élargit
+  return PALIERS_MENU.find(p => tient(p + 1) && (p >= 1300 || tient(1301))) ?? PALIERS_MENU.at(-1)!;
+}
+
 // valeurs ajoutées à celles de site.json ; style absent ou inconnu : Enseigne, signalé dans les journaux, jamais un site sans feuille
 export function valeursStyle(s: Record<string, string>): Record<string, string> {
   if (s.style && !Object.hasOwn(STYLES, s.style)) console.warn(`site.json : style inconnu « ${s.style} » (connus : ${Object.keys(STYLES).join(', ')}), ${STYLE_DEFAUT} utilisé`);

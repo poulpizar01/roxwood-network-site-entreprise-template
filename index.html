@@ -21,6 +21,7 @@
   <link rel="stylesheet" href="/assets/css/styles.css">
   <link rel="stylesheet" href="/assets/css/champs-date.css">
   <link rel="stylesheet" href="/assets/css/liste-deroulante.css">
+  <link rel="stylesheet" href="/assets/css/annonces.css">
   <link rel="stylesheet" href="/assets/css/style-{{style}}.css">
   <link rel="stylesheet" href="/socle/signature.css">
 </head>
@@ -78,6 +79,12 @@
     <!-- Simulateur de tarifs, pour les garages (module « simulateur ») : écrit par le serveur (simulateur.ts), calculé par assets/js/simulateur.js -->
     <section class="section" id="simulateur" data-si-simulateur hidden>
       <div class="wrap" id="simulateur-contenu"></div>
+    </section>
+
+    <!-- Annonces (module « annonces ») : celle à la une et les plus récentes, écrites par le serveur (annonces-vitrine.ts) ; section absente
+         sans annonce en ligne. Le catalogue entier est dans annonces.html. -->
+    <section class="section" id="annonces" data-si-annonces hidden>
+      <div class="wrap" id="annonces-contenu"></div>
     </section>
 
     <section class="section" id="entreprise">

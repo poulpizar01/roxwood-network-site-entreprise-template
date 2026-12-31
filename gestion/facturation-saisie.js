@@ -69,8 +69,8 @@ function ndLigne(a) {
   li.className = "nd-ligne";
   const cat = CATALOGUE.find(c => c.id === a.articleId);
   if (a.articleId) li.dataset.article = a.articleId;
-  const prix = Number(a.unitPrice) || 0;
-  const origine = !a.articleId ? "ligne libre" : cat && cat.prix !== prix ? `${formaterArgentStats(cat.prix)} au catalogue` : "catalogue";
+  const prix = a.unitPrice === null ? "" : Number(a.unitPrice) || 0;   // null : prix à saisir, jamais 0 $ d’office
+  const origine = !a.articleId ? "ligne libre" : cat && cat.prix !== Number(prix) ? `${formaterArgentStats(cat.prix)} au catalogue` : "catalogue";
   const nom = a.name || "";
   li.innerHTML = `<span class="nd-nom">${a.articleId ? `<b>${echapper(nom)}</b>` : `<textarea class="nd-libre" rows="1" maxlength="200" autocomplete="off" placeholder="Description" aria-label="Description de l’article">${echapper(nom)}</textarea>`}<small>${origine}</small></span>
     <label><i>Quantité</i><input type="number" class="nd-qte" min="1" max="9999" step="1" value="${a.quantity > 0 ? Number(a.quantity) : 1}" aria-label="Quantité"></label>
@@ -130,7 +130,7 @@ nd("facture-saisie").addEventListener("keydown", e => {
 const ndArticles = () => [...document.querySelectorAll("#nd-lignes .nd-ligne")].map(li => ({
   name: (li.querySelector(".nd-libre")?.value ?? li.querySelector(".nd-nom b")?.textContent ?? "").trim(),
   quantity: Math.round(Number(li.querySelector(".nd-qte").value)),
-  unitPrice: Math.round(Number(li.querySelector(".nd-prix").value)) || 0,
+  unitPrice: li.querySelector(".nd-prix").value === "" ? null : Math.round(Number(li.querySelector(".nd-prix").value)) || 0,
   ...(li.dataset.article ? { articleId: Number(li.dataset.article) } : {}),
   ...(ND_DEVIS ? { weightGrams: ndGrammes(li.querySelector(".nd-poids").value) } : {}),
 }));
@@ -227,7 +227,8 @@ function ouvrirSaisie(f, creation) {
   ndSupplement("reduction", Number(nd("facture-reduction").value) > 0);
   nd("nd-article").value = "";
   dessinerClient();
-  ndRemplirLignes(source?.details?.articles);
+  // demande partie d'une annonce : son nom et son prix, en ligne libre
+  ndRemplirLignes(source?.details?.articles ?? (demande?.article && [{ name: demande.article.nom, unitPrice: demande.article.prix, quantity: 1 }]));
   ndValidite();
 }
 const accordDirect = () => !!(ND_CLIENT?.ref || ND_CLIENT?.discordId || CREATION.demande);
@@ -251,6 +252,8 @@ function corpsSaisie() {
   const client = ND_CLIENT || (saisi ? { nom: saisi, pseudo: null } : null);
   if (!client) return refuser("Indiquez le client : choisissez-le dans la liste ou tapez son nom.", nd("nd-client-recherche"));
   const articles = ndArticles().filter(a => a.quantity > 0);
+  const sansPrix = [...document.querySelectorAll("#nd-lignes .nd-ligne")].find(li => li.querySelector(".nd-qte").value > 0 && li.querySelector(".nd-prix").value === "");
+  if (sansPrix) return refuser("Indiquez le prix de chaque ligne (0 si c’est offert), ou retirez la ligne.", sansPrix.querySelector(".nd-prix"));
   if (articles.some(a => Number.isNaN(a.weightGrams))) return refuser("Indiquez les poids en kg, au gramme près (par exemple 0,75), ou laissez la case vide.");
   const maxLignes = ND_DEVIS ? 50 : 100;   // mêmes plafonds que le serveur (routes/compta.ts)
   if (articles.length > maxLignes) return refuser(`${maxLignes} lignes au plus par ${ND_DEVIS ? "devis" : "facture"} : regroupez des articles.`, nd("nd-article"));

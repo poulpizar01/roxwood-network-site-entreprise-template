@@ -17,17 +17,20 @@
 </head>
 <body class="page-gestion">
   <!-- GESTION — module « demandes » (site.json), permissions « demandes-voir » / « demandes-gerer » : demandes de contact et de
-       devis reçues du site (identité Discord vérifiée). Une ligne ouvre la fiche (tiroir) : détail, salon Discord, notes,
+       devis, questions sur une annonce, reçues du site (identité Discord vérifiée). Une ligne ouvre la fiche (tiroir) : détail, salon Discord, notes,
        changement de statut, conversion en contrat. Serveur : entreprise/routes/demandes.ts, entreprise/demandes.ts. -->
   <main class="admin-contenu">
     <section id="panneau-demandes">
       <div class="entete-admin">
         <div>
           <h1 style="margin-bottom:2px;">Demandes</h1>
-          <p style="margin:0;font-size:var(--fs-3);">Messages de contact et demandes de devis reçus depuis le site.</p>
+          <p style="margin:0;font-size:var(--fs-3);">Messages et demandes de devis reçus depuis le site.</p>
         </div>
+        <label class="interrupteur reserve-cachee" id="interrupteur-contacts" data-exige="demandes-gerer"><input type="checkbox" id="contacts"> Contacts ouverts</label>
       </div>
       <div id="zone-message-demandes" role="status"></div>
+
+      <div class="cm-fermee cache" id="contacts-fermes"><p><b>Contacts fermés.</b> Les visiteurs voient : « <span id="contacts-phrase"></span><span id="contacts-message"></span> »</p><button type="button" class="btn btn-fantome" id="rouvrir-contacts" data-exige="demandes-gerer">Rouvrir les contacts</button></div>
 
       <div class="comptes-outils">
         <div class="comptes-filtres" role="group" aria-label="Afficher">

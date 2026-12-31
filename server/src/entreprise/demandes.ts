@@ -1,15 +1,17 @@
-// ENTREPRISE — demandes entrantes du site (module « demandes ») : contact et demande de devis, déposées par une personne dont
+// ENTREPRISE — demandes entrantes du site (module « demandes ») : contact, demande de devis et question sur une annonce, déposées par une personne dont
 // l'identité est prouvée par Discord (vérification légère du socle, jamais saisie), suivies dans la gestion, converties en
 // contrat client. Permissions « demandes-voir » et « demandes-gerer » (suppose demandes-voir, vérifié par les routes).
 import { prisma } from '../socle/db.js';
 import { ID_DISCORD } from '../socle/discord.js';
+import { definirReglage, reglage } from '../socle/reglages.js';
 import type { IdentiteVerifiee } from '../socle/routes/discord-leger.js';
+import { annonceEnLigne, annoncesCitees } from './annonces.js';
 import { devisExpire } from './devis.js';
 import { moduleActif } from '../socle/site.js';
 import { Refus } from './refus.js';
 import { enArrierePlan, salonClient } from './salon-dossier.js';
 
-export const TYPES_DEMANDE = ['contact', 'devis'] as const;
+export const TYPES_DEMANDE = ['contact', 'devis', 'annonce'] as const;
 export type TypeDemande = typeof TYPES_DEMANDE[number];
 export const STATUTS_DEMANDE = ['nouvelle', 'en_cours', 'traitee', 'refusee'] as const;
 export type StatutDemande = typeof STATUTS_DEMANDE[number];
@@ -19,6 +21,15 @@ export type StatutDemande = typeof STATUTS_DEMANDE[number];
 const TRANSITIONS: Record<StatutDemande, StatutDemande[]> = { nouvelle: ['en_cours', 'refusee'], en_cours: ['traitee', 'refusee'], traitee: [], refusee: ['en_cours'] };
 export const statutDemandeValide = (actuel: StatutDemande, nouveau: StatutDemande) => (TRANSITIONS[actuel] ?? []).includes(nouveau);
 const LIBELLES: Record<StatutDemande, string> = { nouvelle: 'Nouvelle', en_cours: 'En cours', traitee: 'Traitée', refusee: 'Refusée' };
+
+// ---- « Contacts ouverts » (en tête de la page Demandes) : fermés, plus aucun message ni devis ne part du site ----
+export const CONTACTS_FERMES = 'Nous ne prenons pas de message pour le moment.';
+export const contactsSite = () => ({ phrase: CONTACTS_FERMES, ouverts: reglage('demandes.ouvertes') !== '0', message: reglage('demandes.message_fermees') ?? '' });
+export async function definirContacts(b: Record<string, unknown>): Promise<void> {
+  const ouverts = b.ouverts === true;
+  if (!ouverts) await definirReglage('demandes.message_fermees', texte(b.message, 200) || null);
+  await definirReglage('demandes.ouvertes', ouverts ? '1' : '0');
+}
 
 const texte = (v: unknown, max: number): string => String(v ?? '').trim().slice(0, max);
 
@@ -42,7 +53,7 @@ export function lireChampsDemande(b: Record<string, unknown>) {
   const type = b.type as TypeDemande;
   return {
     type, nom, message,
-    entrepriseNom: texte(b.entrepriseNom, 100) || null,
+    entrepriseNom: type === 'annonce' ? null : texte(b.entrepriseNom, 100) || null,
     // service, date et budget n'ont de sens que pour un devis : ignorés pour un simple contact
     prestation: type === 'devis' ? texte(b.prestation, 120) || null : null,
     dateSouhaitee: type === 'devis' ? lireDate(b.dateSouhaitee) : null,
@@ -50,19 +61,27 @@ export function lireChampsDemande(b: Record<string, unknown>) {
   };
 }
 
+const DELAI_DEMANDE_MS = 3_600_000;
 // ---- formulaire public : identité Discord exigée (lue du cookie signé par la route, jamais du corps) ----
 export async function creerDemande(b: Record<string, unknown>, identite: IdentiteVerifiee | null) {
   if (!identite) throw new Refus('Connectez-vous avec Discord pour envoyer votre demande.', 401);
+  const contacts = contactsSite();
+  if (!contacts.ouverts) throw new Refus(`${CONTACTS_FERMES} ${contacts.message}`.trim(), 409);
   const champs = lireChampsDemande(b);
-  // une demande ouverte à la fois par personne : la suivante attend que la première soit traitée ou refusée (l'équipe la
-  // retrouve dans son salon) ; empêche aussi qu'une même personne ouvre des salons à la chaîne
-  // compte et création sous un verrou par personne : des envois simultanés ne passent pas tous
+  // titre relu en base et gardé : la demande se lit encore quand l'annonce est supprimée
+  const annonce = champs.type === 'annonce' ? await annonceEnLigne(Number(b.annonceId)) : null;
+  if (champs.type === 'annonce' && !annonce) throw new Refus('Cette annonce n’est plus en ligne.', 409);
+  if (annonce?.reservee) throw new Refus('Cette annonce est réservée : elle n’accepte plus de demande.', 409);   // réservée pendant la saisie
+  // plusieurs demandes ouvertes permises (plusieurs annonces l'intéressent, elles partagent son salon), mais une seule envoyée par
+  // heure et par personne ; compte et création sous un verrou : des envois simultanés ne passent pas tous
   const demande = await prisma.$transaction(async tx => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'demandes:' + identite.id}))`;
-    if (await tx.demande.count({ where: { discordId: identite.id, statut: { in: ['nouvelle', 'en_cours'] } } })) {
-      throw new Refus('Vous avez déjà une demande en cours de traitement : l’équipe y répond avant que vous puissiez en envoyer une autre.', 409);
+    const derniere = await tx.demande.findFirst({ where: { discordId: identite.id, creeLe: { gt: new Date(Date.now() - DELAI_DEMANDE_MS) } }, orderBy: { creeLe: 'desc' }, select: { creeLe: true } });
+    if (derniere) {
+      const minutes = Math.max(1, Math.ceil((derniere.creeLe.getTime() + DELAI_DEMANDE_MS - Date.now()) / 60_000));
+      throw new Refus(`Vous avez déjà envoyé une demande il y a moins d’une heure. Vous pourrez en envoyer une autre dans ${minutes} minute${minutes > 1 ? 's' : ''}.`, 429);
     }
-    return tx.demande.create({ data: { ...champs, discordId: identite.id, pseudoDiscord: identite.pseudo.slice(0, 100) } });
+    return tx.demande.create({ data: { ...champs, ...(annonce && { annonceId: annonce.id, annonceTitre: annonce.titre }), discordId: identite.id, pseudoDiscord: identite.pseudo.slice(0, 100) } });
   });
   // le salon du client (partagé avec ses commandes) se crée après la réponse ; sans lui, la demande se traite et le salon se crée à la main
   enArrierePlan('demandes', async () => {
@@ -79,10 +98,11 @@ export async function listerDemandes() {
   const depuis = new Date(Date.now() - 365 * 86_400_000);
   const demandes = await prisma.demande.findMany({ where: { OR: [{ statut: { in: ['nouvelle', 'en_cours'] } }, { creeLe: { gte: depuis } }] }, orderBy: { creeLe: 'desc' }, take: 1000 });
   // devis et factures établis pour ces demandes (page Demandes, bloc « Devis et factures ») : l'état d'un devis est celui que Facturation affiche
-  const [comptes, contrats, documents] = await Promise.all([
+  const [comptes, contrats, documents, annonces] = await Promise.all([
     prisma.compte.findMany({ where: { id: { in: [...new Set(demandes.map(d => d.prisEnChargeParId).filter((id): id is number => id !== null))] } }, select: { id: true, nom: true, pseudo: true } }),
     prisma.contrat.findMany({ where: { id: { in: [...new Set(demandes.map(d => d.contratId).filter((id): id is number => id !== null))] } }, select: { id: true, partenaire: true } }),
     prisma.facture.findMany({ where: { demandeId: { in: demandes.map(d => d.id) } }, orderBy: { id: 'asc' }, select: { id: true, demandeId: true, nature: true, numeroFacture: true, total: true, statutPaiement: true, dateEcheance: true, issueDuDevis: true, signatureSigneeLe: true } }),
+    annoncesCitees(demandes.map(d => d.annonceId).filter((id): id is number => id !== null)),
   ]);
   const documentsDe = new Map<number, { id: number; nature: string; numero: string; total: number; statut: string; expire: boolean; issueDuDevis: boolean; accordEnLigne: boolean }[]>();
   for (const x of documents) {
@@ -95,8 +115,20 @@ export async function listerDemandes() {
   return demandes.map(({ discordId: _id, ...d }) => ({
     ...d, prisEnChargeParNom: d.prisEnChargeParId === null ? null : nomCompte.get(d.prisEnChargeParId) ?? null,
     contratPartenaire: d.contratId === null || !moduleActif('contrats') ? null : partenaire.get(d.contratId) ?? null,
+    annonce: d.annonceId === null ? null : annonces.get(d.annonceId) ?? null,   // null aussi : annonce supprimée, ou module éteint
     documents: moduleActif('facturation') ? documentsDe.get(d.id) ?? [] : [],
   }));
+}
+
+// ce que le formulaire d'un devis ou d'une facture reprend de la demande ; prix null : à saisir (« Prix sur demande », ou
+// « introuvable » : annonce supprimée ou module éteint)
+export async function demandePourDocument(id: number) {
+  const d = await prisma.demande.findUnique({ where: { id }, select: { id: true, nom: true, entrepriseNom: true, annonceId: true, annonceTitre: true } });
+  if (!d) throw new Refus('Cette demande n’existe plus : rouvrez la page Demandes.', 404);
+  const { annonceId, annonceTitre, ...client } = d;
+  if (annonceId === null) return client;
+  const a = (await annoncesCitees([annonceId])).get(annonceId), loyer = a?.offre === 'location';
+  return { ...client, article: { nom: loyer ? `${annonceTitre} (loyer par ${a.periode})` : annonceTitre!, prix: (loyer ? a.prixLoyer : a?.prixVente) ?? null, ...(!a && { introuvable: true }) } };
 }
 
 async function demandeOu404(id: number) {
@@ -165,7 +197,7 @@ export async function convertirEnContrat(demandeId: number, b: Record<string, un
   // import tardif : contrats.ts remonte jusqu'à index.ts, que les routes de ce module (importées par index.ts) ne peuvent pas attendre
   const { creerContrat } = await import('./contrats.js');
   if (demande.statut !== 'en_cours') throw new Refus('Prenez d’abord la demande en charge : seule une demande en cours se convertit en contrat.', 409);
-  const contrat = await creerContrat({ ...b, partenaire: b.partenaire ?? demande.entrepriseNom ?? demande.nom, partie: 'client', salonDiscordId: demande.salonDiscordId }, compteId);
+  const contrat = await creerContrat({ ...b, notes: b.notes ?? (demande.annonceTitre ? `Annonce : ${demande.annonceTitre}` : ''), partenaire: b.partenaire ?? demande.entrepriseNom ?? demande.nom, partie: 'client', salonDiscordId: demande.salonDiscordId }, compteId);
   // conditionné à l'état « en cours » : deux conversions simultanées ne créent pas deux liens (le second contrat resterait seul)
   const { count } = await prisma.demande.updateMany({ where: { id: demandeId, statut: 'en_cours' }, data: { statut: 'traitee', contratId: contrat.id } });
   if (!count) throw new Refus(`Le contrat « ${contrat.partenaire} » a été créé, mais la demande vient d’être modifiée par quelqu’un d’autre : vérifiez-la.`, 409);

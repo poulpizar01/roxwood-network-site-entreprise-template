@@ -303,3 +303,7 @@ h1,h2,h3{font-weight:560;letter-spacing:-.03em}
   .fiche__corps{grid-area:3/1;align-content:start;gap:22px;padding:12px 20px 20px}
   .fiche__pied{grid-area:4/1;padding:12px 20px 16px;border-top:1px solid var(--line)}
 }
+
+/* ---------- annonces : fond marqué, pour se détacher de l'ouverture et de la présentation ---------- */
+#annonces{background:var(--bg3)}
+#annonces .wrap{padding:clamp(64px,7.5vw,124px) 0}
