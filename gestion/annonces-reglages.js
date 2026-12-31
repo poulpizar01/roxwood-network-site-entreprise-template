@@ -119,7 +119,10 @@ $('reglages').addEventListener('submit', async e => {
   e.preventDefault();
   const bouton = e.submitter ?? $('reglages').querySelector('[type=submit]');
   bouton.disabled = true;   // un second envoi créerait deux fois les nouvelles lignes
-  try { appliquer(await socle.api('/api/annonces/reglages', { method: 'PUT', body: { titre: E.titre, phrase: E.phrase, rubriques: E.rubriques, details: E.details, supprimes: E.supprimes } })); reglagesChanges(); gestion.notifier('Réglages enregistrés ✓'); }
+  try {
+    const r = await socle.api('/api/annonces/reglages', { method: 'PUT', body: { titre: E.titre, phrase: E.phrase, rubriques: E.rubriques, details: E.details, supprimes: E.supprimes } });
+    appliquer(r); reglagesChanges(r); gestion.notifier('Réglages enregistrés ✓');
+  }
   catch (err) { gestion.notifier(err.message, 'erreur'); }
   finally { bouton.disabled = false; }
 });

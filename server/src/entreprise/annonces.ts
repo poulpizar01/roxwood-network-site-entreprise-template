@@ -274,27 +274,29 @@ function reglagesPresents() {
 }
 
 // création (id nul) ou modification ; photos : nouvel ordre, photosRetirees : à effacer. Une photo absente des deux a été ajoutée
-// entre-temps par quelqu'un d'autre : elle reste, à la fin.
-export async function enregistrerAnnonce(id: number | null, b: Record<string, unknown>): Promise<number> {
+// entre-temps par quelqu'un d'autre : elle reste, à la fin. majLe : celui lu à l'ouverture, refus si l'annonce a changé depuis.
+export async function enregistrerAnnonce(id: number | null, b: Record<string, unknown>): Promise<{ id: number; majLe: Date }> {
   const { location } = reglagesPresents();
   return prisma.$transaction(async tx => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('annonces'))`;   // réglages figés pendant l'écriture ; une seule annonce à la une par rubrique
     const [rubriques, details] = [await tx.rubriqueAnnonce.findMany(), await tx.detailAnnonce.findMany()];
     const avant = id === null ? null : await tx.annonce.findUnique({ where: { id }, include: { photos: { ...AVEC_PHOTOS.photos, select: { id: true, position: true } } } });
     if (id !== null && !avant) throw new Refus('Cette annonce a été supprimée entre-temps.', 404);
+    if (avant && b.majLe !== undefined && b.majLe !== avant.majLe.toISOString()) throw new Refus('Cette annonce a été modifiée entre-temps : fermez la fiche, rouvrez-la pour voir la version actuelle, puis refaites vos changements.', 409);
     if (id === null && await tx.annonce.count() >= ANNONCES_MAX) throw new Refus(`${ANNONCES_MAX} annonces au plus : supprimez celles qui ne servent plus.`);
     const decorateurId = location || !b.decorateurId ? null : Number(b.decorateurId);
     if (decorateurId !== null && decorateurId !== avant?.decorateurId && !await tx.employe.count({ where: { id: decorateurId, statut: 'actif' } })) throw new Refus('Ce décorateur ne fait plus partie de l’équipe : choisissez quelqu’un d’autre.', 409);
     const lue = lireAnnonce(b, { location, rubriques, details }), data = { ...lue, decorateurId, aLaUneLe: lue.aLaUne ? (avant?.aLaUne && avant.aLaUneLe) || new Date() : null };
     if (data.aLaUne) await tx.annonce.updateMany({ where: { aLaUne: true, rubriqueId: data.rubriqueId, ...(id !== null && { id: { not: id } }) }, data: { aLaUne: false, aLaUneLe: null } });
-    if (!avant) return (await tx.annonce.create({ data })).id;
-    await tx.annonce.update({ where: { id: avant.id }, data });
+    const rendu = { id: true, majLe: true } as const;
+    if (!avant) return tx.annonce.create({ data, select: rendu });
+    const apres = await tx.annonce.update({ where: { id: avant.id }, data, select: rendu });
     const retirees = ids(b.photosRetirees), ordre = ids(b.photos);
     await retirerPhotos(tx, { annonceId: avant.id, id: { in: retirees } });
     const restantes = avant.photos.map(p => p.id).filter(x => !retirees.includes(x)), rang = (x: number) => { const i = ordre.indexOf(x); return i < 0 ? ordre.length + restantes.indexOf(x) : i; };
     for (const [position, photo] of [...restantes].sort((x, y) => rang(x) - rang(y)).entries())
       if (avant.photos.find(p => p.id === photo)!.position !== position) await tx.photoAnnonce.update({ where: { id: photo }, data: { position } });
-    return avant.id;
+    return apres;
   });
 }
 // fichiers effacés par la tâche de nettoyage (images-retirees.ts)

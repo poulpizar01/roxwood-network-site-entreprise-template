@@ -4,7 +4,7 @@ import { Router } from 'express';
 import { peut } from '../../socle/droits.js';
 import { body, intParam, permission } from '../../socle/http.js';
 import { avecImagesRecues, recevoirImagesLimitees } from '../../socle/images.js';
-import { ajouterPhotos, decorateurs, definirReservee, enregistrerAnnonce, enregistrerReglages, listerAnnonces, PHOTO_MAX_MO, PHOTOS_MAX, reglagesAnnonces, supprimerAnnonce } from '../annonces.js';
+import { ajouterPhotos, decorateurs, definirReservee, enregistrerAnnonce, enregistrerReglages, listerAnnonces, pageAnnonces, PHOTO_MAX_MO, PHOTOS_MAX, reglagesAnnonces, supprimerAnnonce } from '../annonces.js';
 import { viderCacheAccueil } from '../cache-accueil.js';
 import { traiter } from '../refus.js';
 
@@ -14,15 +14,16 @@ const voir = permission('annonces-voir'), gerer = permission('annonces'), regler
 annonces.use('/api/annonces', (req, res, next) => { if (req.method !== 'GET') res.on('finish', () => { if (res.statusCode < 400) viderCacheAccueil(); }); next(); });
 
 annonces.get('/api/annonces', ...voir, traiter(async (req, res) => {
-  const reglages = await reglagesAnnonces();
-  res.json({ reglages, ...(reglages.depart ? { annonces: await listerAnnonces(), decorateurs: await decorateurs(peut(req.compte, 'annonces')) } : { annonces: [], decorateurs: [] }) });
+  const pret = !!pageAnnonces();   // decorateurs() refuse un catalogue pas encore préparé
+  const [reglages, liste, noms] = await Promise.all([reglagesAnnonces(), pret ? listerAnnonces() : [], pret ? decorateurs(peut(req.compte, 'annonces')) : []]);
+  res.json({ reglages, annonces: liste, decorateurs: noms });
 }));
-annonces.post('/api/annonces', ...gerer, traiter(async (req, res) => { res.status(201).json({ id: await enregistrerAnnonce(null, body(req)) }); }));
+annonces.post('/api/annonces', ...gerer, traiter(async (req, res) => { res.status(201).json(await enregistrerAnnonce(null, body(req))); }));
 
 annonces.put('/api/annonces/reglages', ...regler, traiter(async (req, res) => { await enregistrerReglages(body(req)); res.json(await reglagesAnnonces()); }));
 
 // déclarées après /reglages, que « :id » prendrait sinon
-annonces.put('/api/annonces/:id', ...gerer, traiter(async (req, res) => { await enregistrerAnnonce(intParam(req, 'id'), body(req)); res.json({ ok: true }); }));
+annonces.put('/api/annonces/:id', ...gerer, traiter(async (req, res) => { res.json(await enregistrerAnnonce(intParam(req, 'id'), body(req))); }));
 annonces.patch('/api/annonces/:id', ...gerer, traiter(async (req, res) => { await definirReservee(intParam(req, 'id'), body(req).reservee); res.json({ ok: true }); }));   // depuis une demande
 annonces.delete('/api/annonces/:id', ...permission('annonces-supprimer'), traiter(async (req, res) => { await supprimerAnnonce(intParam(req, 'id')); res.json({ ok: true }); }));
 // plusieurs photos par envoi : la page les a réduites avant (une limite d'envois par compte vaut pour tout le site)

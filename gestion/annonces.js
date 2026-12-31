@@ -2,7 +2,7 @@
    annonces-reglages.js, chargé ensuite. Ce qui se lit d'une annonce (prix, valeurs, vignette) vient de assets/js/carte-annonce.js,
    le même code que le site. Serveur : entreprise/annonces.ts, routes/annonces.ts. */
 const $ = id => document.getElementById(id), esc = socle.esc;
-const PHOTOS_MAX = 12, PHOTO_COTE = 1800, ENVOI_MAX = 8e6;   // ENVOI_MAX : sous la limite de nginx (11 Mo par requête)
+const PHOTOS_MAX = 12, LOT_MAX = 4, PHOTO_COTE = 1800, ENVOI_MAX = 8e6;   // ENVOI_MAX : sous la limite de nginx (11 Mo par requête)
 let R = null, ANNONCES = [], DECORATEURS = [], PEUT = false, filtre = 'toutes';
 let F = null;   // annonce ouverte dans la fiche ; photos : { id, url, urlMini } en ligne, ou { fichier, urlMini } pas encore envoyée
 
@@ -36,8 +36,12 @@ async function charger() {
   R = d.reglages.depart ? d.reglages : { depart: null, location: true, rubriques: [], details: [] }; ANNONCES = d.annonces; DECORATEURS = d.decorateurs;
   dessinerListe();
 }
-// réglages enregistrés dans l'autre onglet : la liste et la prochaine fiche en dépendent
-const reglagesChanges = () => { charger().catch(e => gestion.message('zone-message', e.message)); };
+// réglages enregistrés dans l'autre onglet : le serveur a répondu avec eux, seules les annonces d'une rubrique supprimée changent
+const reglagesChanges = r => {
+  R = r;
+  ANNONCES.forEach(a => { if (!R.rubriques.some(x => x.id === a.rubriqueId)) a.rubriqueId = null; });
+  dessinerListe();
+};
 $('filtre').addEventListener('click', e => { const b = e.target.closest('[data-filtre]'); if (b) { filtre = b.dataset.filtre; dessinerListe(); $('filtre').querySelector(`[data-filtre="${filtre}"]`).focus(); } });
 $('cherche').addEventListener('input', dessinerListe);
 $('liste').addEventListener('click', e => { const b = e.target.closest('[data-ouvrir]'); if (b) ouvrirAnnonce(ANNONCES.find(a => a.id === Number(b.dataset.ouvrir))); });
@@ -53,7 +57,8 @@ function dessinerRubrique() { $('bloc-rubrique').innerHTML = R.rubriques.length 
 function dessinerPrix() {
   $('bloc-prix').innerHTML = `${R.location ? `<h3>Vente ou location</h3>${choixUn('Vente ou location', 'offre', [['vente', 'Vente'], ['location', 'Location'], ['deux', 'Les deux']], F.offre)}` : ''}
     <div class="an-prix-saisie">${F.offre === 'location' ? '' : champMontant('a-prixVente', R.location ? 'Prix de vente' : 'Prix', F.prixVente, '$')}${F.offre === 'vente' ? '' : `${champMontant('a-prixLoyer', 'Loyer', F.prixLoyer, '$')}<div class="an-periode"><span class="an-libelle">Loyer par</span>${choixUn('Loyer par', 'periode', [['jour', 'Jour'], ['semaine', 'Semaine'], ['mois', 'Mois']], F.periode)}</div>`}</div>
-    <p class="champ-aide">Laissé vide, le site affiche « Prix sur demande ».</p>`;
+    <p class="champ-aide">99 999 999 $ au plus. Laissé vide, le site affiche « Prix sur demande ».</p>`;
+  $('a-prixLoyer')?.closest('.champ').classList.add('an-loyer');
 }
 function dessinerDetails() {
   const l = R.details.filter(d => carteAnnonce.concerne(d, F)), de = t => l.filter(d => d.type === t), bascules = de('ouinon');
@@ -88,14 +93,16 @@ function ouvrirAnnonce(a) {
   $('a-decorateur').value = F.decorateurId ?? ''; $('a-decorateur').dispatchEvent(new Event('change'));
   dessinerPhotos(); dessinerRubrique(); dessinerPrix(); dessinerDetails(); dessinerEtat(); apercuAnnonce();
   $('champs').disabled = !PEUT; $('fiche').querySelector('.service-fiche-pied').classList.toggle('cache', !PEUT);   // en lecture seule, pas de barre vide
-  $('supprimer-annonce').classList.toggle('cache', !a); $('enregistrer-annonce').textContent = a ? 'Enregistrer' : 'Ajouter l’annonce';
+  $('supprimer-annonce').classList.toggle('cache', !a); $('enregistrer-annonce').disabled = false;   // l'envoi d'une fiche fermée peut l'avoir laissé grisé
+  $('enregistrer-annonce').textContent = a ? 'Enregistrer' : 'Ajouter l’annonce';
   $('modale-annonce').classList.remove('cache');
   $('fiche').querySelector('.service-fiche-corps').scrollTop = 0;
   (PEUT ? $('a-titre') : $('fermer-annonce')).focus({ preventScroll: true });
 }
 // un clic sur une pastille ou une photo compte comme une saisie : la coque demande avant de fermer sans enregistrer
 const saisi = () => { $('modale-annonce').setAttribute('data-saisie', ''); apercuAnnonce(); };
-const fermerAnnonce = () => { $('modale-annonce').classList.add('cache'); F?.photos.forEach(p => { if (p.fichier) URL.revokeObjectURL(p.urlMini); }); F = null; };
+const liberer = p => { if (p.urlMini.startsWith('blob:')) URL.revokeObjectURL(p.urlMini); };   // envoyée ou non, elle retient la photo en mémoire
+const fermerAnnonce = () => { $('modale-annonce').classList.add('cache'); F?.photos.forEach(liberer); F = null; };
 $('fermer-annonce').addEventListener('click', fermerAnnonce);
 $('modale-annonce').addEventListener('click', e => { if (e.target.id === 'modale-annonce') fermerAnnonce(); });
 
@@ -140,11 +147,11 @@ $('photos-fichiers').addEventListener('change', async e => {
   $('photos-ajouter').disabled = $('enregistrer-annonce').disabled = true;
   for (const f of choisis.slice(0, place)) {
     try { const fichier = await reduire(f); fiche.photos.push({ fichier, urlMini: URL.createObjectURL(fichier) }); } catch { refusees.push(f.name); }
-    if (F !== fiche) break;   // fiche fermée pendant la lecture
+    if (F !== fiche) { fiche.photos.forEach(liberer); break; }   // fiche fermée pendant la lecture
     dessinerPhotos();
   }
-  $('enregistrer-annonce').disabled = false;
   if (F !== fiche) return;
+  $('enregistrer-annonce').disabled = false;
   dessinerPhotos(); saisi();
   gestion.message('zone-message-annonce', [choisis.length > place && `${PHOTOS_MAX} photos au plus : ${choisis.length - place} n’${choisis.length - place > 1 ? 'ont' : 'a'} pas été ajoutée${choisis.length - place > 1 ? 's' : ''}.`, refusees.length && `Image illisible, à enregistrer en JPEG, PNG ou WebP : ${refusees.join(', ')}.`].filter(Boolean).join(' '));
 });
@@ -152,7 +159,8 @@ $('photos').addEventListener('click', e => {
   const b = e.target.closest('[data-photo-retirer]');
   if (!b) return;
   const [p] = F.photos.splice(Number(b.closest('li').dataset.photo), 1);
-  if (p.id) F.retirees.push(p.id); else URL.revokeObjectURL(p.urlMini);
+  if (p.id) F.retirees.push(p.id);
+  liberer(p);
   dessinerPhotos(); saisi(); $('photos-ajouter').focus();
 });
 triable($('photos'), { ligne: 'li', poignee: '.an-photo-deplacer', surReordre: li => {
@@ -165,38 +173,61 @@ triable($('photos'), { ligne: 'li', poignee: '.an-photo-deplacer', surReordre: l
 async function envoyerPhotos(fiche) {
   for (let reste; (reste = fiche.photos.filter(p => p.fichier)).length;) {
     const lot = []; let poids = 0;
-    for (const p of reste) { if (lot.length && poids + p.fichier.size > ENVOI_MAX) break; lot.push(p); poids += p.fichier.size; }
+    for (const p of reste) { if (lot.length === LOT_MAX || lot.length && poids + p.fichier.size > ENVOI_MAX) break; lot.push(p); poids += p.fichier.size; }
     const corps = new FormData(); lot.forEach((p, i) => corps.append('images', p.fichier, `photo-${i}.jpg`));
+    fiche.lot = lot;   // reste posé si la réponse n'arrive pas : voir relirePhotos
     const { ids } = await socle.api(`/api/annonces/${fiche.id}/photos`, { method: 'POST', body: corps });
     lot.forEach((p, i) => { p.id = ids[i]; delete p.fichier; });
+    fiche.lot = null;
   }
+}
+// après un envoi resté sans réponse : le lot a pu être enregistré (tout ou rien, à la suite, dans l'ordre d'envoi)
+// shortcut: reconnu au nombre de photos inconnues ; un serveur encore en train de les traiter, ou un ajout par quelqu'un d'autre au
+// même moment, peut donner des doublons. Un identifiant d'envoi par photo côté serveur si cela arrive.
+async function relirePhotos(fiche) {
+  const lot = fiche.lot;
+  if (!lot) return;
+  const enLigne = (await socle.api('/api/annonces')).annonces.find(a => a.id === fiche.id)?.photos ?? [];
+  const connues = new Set([...fiche.photos.map(p => p.id), ...fiche.retirees]), recues = enLigne.filter(p => !connues.has(p.id));
+  if (recues.length === lot.length) lot.forEach((p, i) => {
+    p.id = recues[i].id; delete p.fichier;
+    if (!fiche.photos.includes(p)) fiche.retirees.push(p.id);   // retirée de la fiche depuis l'échec
+  });
+  fiche.lot = null;
 }
 
 $('fiche').addEventListener('submit', async e => {
   e.preventDefault();
   const fiche = F, nouvelle = !fiche.id, aEnvoyer = fiche.photos.some(p => p.fichier), bouton = $('enregistrer-annonce');
-  const corps = () => ({ titre: fiche.titre, texte: fiche.texte, rubriqueId: fiche.rubriqueId, offre: fiche.offre, prixVente: fiche.prixVente, prixLoyer: fiche.prixLoyer, periode: fiche.periode, reservee: fiche.reservee, masquee: fiche.masquee, aLaUne: fiche.aLaUne, decorateurId: fiche.decorateurId, valeurs: fiche.valeurs, photos: fiche.photos.filter(p => p.id).map(p => p.id), photosRetirees: fiche.retirees });
+  const corps = () => ({ titre: fiche.titre, texte: fiche.texte, rubriqueId: fiche.rubriqueId, offre: fiche.offre, prixVente: fiche.prixVente, prixLoyer: fiche.prixLoyer, periode: fiche.periode, reservee: fiche.reservee, masquee: fiche.masquee, aLaUne: fiche.aLaUne, decorateurId: fiche.decorateurId, valeurs: fiche.valeurs, photos: fiche.photos.filter(p => p.id).map(p => p.id), photosRetirees: fiche.retirees, majLe: fiche.majLe });
+  // majLe : le serveur refuse d'écraser ce qu'une autre personne a changé depuis l'ouverture ; chaque PUT rend le nouveau
+  const enregistrer = async () => { fiche.majLe = (await socle.api(`/api/annonces/${fiche.id}`, { method: 'PUT', body: corps() })).majLe; };
   gestion.message('zone-message-annonce', '');
   bouton.disabled = $('champs').disabled = true; bouton.textContent = aEnvoyer ? 'Envoi des photos…' : 'Enregistrement…';
   let creee = false;
   try {
-    if (nouvelle) { fiche.id = (await socle.api('/api/annonces', { method: 'POST', body: corps() })).id; creee = true; }
-    else if (fiche.retirees.length || !aEnvoyer) await socle.api(`/api/annonces/${fiche.id}`, { method: 'PUT', body: corps() });   // photos retirées d'abord : elles libèrent la place
-    if (aEnvoyer) { await envoyerPhotos(fiche); await socle.api(`/api/annonces/${fiche.id}`, { method: 'PUT', body: corps() }); }
+    if (nouvelle) { const a = await socle.api('/api/annonces', { method: 'POST', body: corps() }); fiche.id = a.id; fiche.majLe = a.majLe; creee = true; }
+    else { await relirePhotos(fiche); await enregistrer(); }   // avant l'envoi : les photos retirées libèrent la place, un conflit n'ajoute rien
+    if (aEnvoyer) { await envoyerPhotos(fiche); await enregistrer(); }
     gestion.notifier(nouvelle ? 'Annonce ajoutée ✓' : 'Annonce enregistrée ✓');
-    $('champs').disabled = false; fermerAnnonce();
+    await charger().catch(() => {});   // liste à jour avant de rendre la main : rouvrir sur l'ancienne serait refusé
+    const ici = F === fiche;   // fermée entre-temps : la fenêtre ouverte est peut-être celle d'une autre annonce
+    if (ici) { $('champs').disabled = false; fermerAnnonce(); }
+    if (!F && (ici || document.activeElement === document.body)) ($('liste').querySelector(`[data-ouvrir="${fiche.id}"]`) ?? $('nouvelle')).focus();
   } catch (err) {
-    gestion.message('zone-message-annonce', creee ? `L’annonce est créée, mais ses photos ne sont pas toutes parties : ${err.message} Cliquez sur « Enregistrer » pour réessayer.` : err.message);
+    charger().catch(() => {});
+    const texte = creee && err.status !== 409 ? `L’annonce est créée, mais ses photos ne sont pas toutes parties : ${err.message}` : err.message;
+    if (F !== fiche) return gestion.notifier(`« ${fiche.titre} » : ${texte}`, 'erreur');
+    gestion.message('zone-message-annonce', creee && err.status !== 409 ? `${texte} Cliquez sur « Enregistrer » pour réessayer.` : texte);
     $('fiche').querySelector('.service-fiche-corps').scrollTop = 0;
     if (creee) { $('titre-annonce').textContent = fiche.titre; $('supprimer-annonce').classList.remove('cache'); }
-  } finally { bouton.disabled = false; $('champs').disabled = !PEUT; if (F) bouton.textContent = fiche.id ? 'Enregistrer' : 'Ajouter l’annonce'; }
-  charger().catch(() => {});
+  } finally { if (F === fiche) { bouton.disabled = false; $('champs').disabled = !PEUT; bouton.textContent = fiche.id ? 'Enregistrer' : 'Ajouter l’annonce'; } }
 });
 $('supprimer-annonce').addEventListener('click', async () => {
-  const nom = F.titre.trim() || 'cette annonce';
+  const fiche = F, nom = fiche.titre.trim() || 'cette annonce';
   if (!await gestion.confirmer('L’annonce et ses photos seront effacées. Pour seulement la retirer du site, éteignez « Visible sur le site ».', `Supprimer l’annonce « ${nom} » ?`, 'Supprimer l’annonce', { danger: true })) return;
-  try { await socle.api(`/api/annonces/${F.id}`, { method: 'DELETE' }); gestion.notifier('Annonce supprimée ✓'); fermerAnnonce(); await charger(); $('nouvelle').focus(); }
-  catch (err) { gestion.message('zone-message-annonce', err.message); }
+  try { await socle.api(`/api/annonces/${fiche.id}`, { method: 'DELETE' }); gestion.notifier('Annonce supprimée ✓'); if (F === fiche) fermerAnnonce(); await charger(); if (!F) $('nouvelle').focus(); }
+  catch (err) { if (F === fiche) gestion.message('zone-message-annonce', err.message); else gestion.notifier(`« ${nom} » : ${err.message}`, 'erreur'); }
 });
 
 gestion.coque('annonces').then(async moi => {

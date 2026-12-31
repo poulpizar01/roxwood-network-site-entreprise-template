@@ -142,7 +142,7 @@ test('annonces : photos dans l’ordre choisi, à la une par rubrique, décorate
   const cles = async () => (await listerAnnonces()).find(a => a.id === id)!.photos.map(p => p.id);
   const image = async (fond: string) => ({ buffer: await sharp({ create: { width: 8, height: 8, channels: 3, background: fond } }).png().toBuffer() }) as Express.Multer.File;
   const b = { titre: 'zz-test a', prixVente: 1000, aLaUne: true, decorateurId: fiche.id };
-  const id = await enregistrerAnnonce(null, b), autre = await enregistrerAnnonce(null, { ...b, titre: 'zz-test b' });
+  const { id } = await enregistrerAnnonce(null, b), { id: autre } = await enregistrerAnnonce(null, { ...b, titre: 'zz-test b' });
   try {
     assert.deepEqual((await listerAnnonces()).filter(a => a.aLaUne).map(a => a.id), [autre]);
     const rubriques = await prisma.rubriqueAnnonce.findMany({ take: 1 });
@@ -151,6 +151,12 @@ test('annonces : photos dans l’ordre choisi, à la une par rubrique, décorate
     const date = async () => (await prisma.annonce.findUniqueOrThrow({ where: { id: autre } })).aLaUneLe!.getTime(), avant = await date();
     await enregistrerAnnonce(autre, { ...b, titre: 'zz-test b' });
     assert.equal(await date(), avant, 'une simple modification ne la fait pas repasser devant');
+    // deux personnes parties du même état : la seconde n'écrase rien ; avec le majLe rendu, la même personne enchaîne
+    const etat = { ...b, titre: 'zz-test b', majLe: (await listerAnnonces()).find(a => a.id === autre)!.majLe.toISOString() };
+    const { majLe } = await enregistrerAnnonce(autre, { ...etat, prixVente: 2000 });
+    await assert.rejects(enregistrerAnnonce(autre, etat), /modifiée entre-temps/);
+    assert.equal((await listerAnnonces()).find(a => a.id === autre)!.prixVente, 2000);
+    await enregistrerAnnonce(autre, { ...etat, majLe: majLe.toISOString() });
     const [p1, p2, p3] = await ajouterPhotos(id, [await image('red'), await image('green'), await image('blue')]);
     await assert.rejects(ajouterPhotos(id, Array(10).fill(await image('red'))), /12 photos/);
     await assert.rejects(ajouterPhotos(id, [await image('red'), { buffer: Buffer.from('non') } as Express.Multer.File]), /illisible/);

@@ -17,7 +17,8 @@
 .an-pastilles .service-etiquette-choix::before { content: none; }
 .an-detail-pied { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
 .an-reglages .param-pied { max-width: none; }
-/* premier réglage : deux grands choix */
+/* « Enregistrer » flotte en bas : un élément qui prend le focus se place au-dessus */
+.an-reglages button, .an-reglages input { scroll-margin-bottom: 80px; }
 @media (max-width: 760px) {
   .an-bloc { padding: 16px 14px; }
   .an-bloc .champ-deux { grid-template-columns: minmax(0, 1fr); }
@@ -28,6 +29,7 @@
 /* ---- liste et fiche ---- */
 .an-barre { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 18px; }
 .an-barre .comptes-recherche { flex: 1 1 220px; max-width: 420px; }
+.an-attente { visibility: hidden; }   /* place du nombre, avant la réponse */
 .an-liste { max-width: none; }
 .an-liste > .etat-vide { grid-column: 1 / -1; }
 .an-prix-liste { display: flex; flex-wrap: wrap; gap: 0 14px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
@@ -47,7 +49,7 @@
 .an-montant input { width: 100%; padding-right: 88px; }
 .an-montant span { position: absolute; right: 14px; top: 50%; max-width: 72px; overflow: hidden; transform: translateY(-50%); color: var(--text-muted); font-size: var(--fs-3); white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
 .an-saisies, .an-prix-saisie { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 14px 16px; }
-.an-prix-saisie .champ:has(#a-prixLoyer) { grid-column-start: 1; }   /* « Loyer par » reste à droite du loyer */
+.an-prix-saisie .champ.an-loyer { grid-column-start: 1; }   /* « Loyer par » reste à droite du loyer */
 .an-saisies .champ, .an-prix-saisie .champ { margin: 0; }
 .an-saisies:not(:empty) + .an-pastilles { margin-top: 16px; }
 .an-prix-saisie { margin-top: 14px; align-items: end; }
