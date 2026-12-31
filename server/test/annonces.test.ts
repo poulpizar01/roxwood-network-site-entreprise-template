@@ -39,8 +39,11 @@ test('lireAnnonce : ne garde que ce que l’offre, la rubrique et les détails d
   assert.deepEqual(lireAnnonce(b, R), { titre: 'Villa', texte: 'a\nb', rubriqueId: 2, offre: 'location', periode: 'mois', prixVente: null, prixLoyer: 9500, valeurs: { 10: 1000, 11: ['Mer', 'Ville'], 14: 'bien' }, reservee: true, masquee: false, aLaUne: false });
   assert.equal(lireAnnonce({ ...b, rubriqueId: 1 }, R).valeurs[12], true);
   assert.equal(lireAnnonce({ ...b, offre: 'location', prixVente: '100' }, { ...R, location: false }).offre, 'vente');
-  const refus: [object, RegExp][] = [[{ titre: '' }, /nom/], [{ rubriqueId: 9 }, /rubrique/], [{ offre: 'don' }, /vente, location/], [{ prixLoyer: '12,5' }, /Loyer/], [{ prixLoyer: 0 }, /Prix sur demande/], [{ prixLoyer: '9999999999' }, /Loyer/], [{ valeurs: { 10: 'dix' } }, /Places/], [{ valeurs: { 14: 'a'.repeat(81) } }, /80/], [{ texte: 'a'.repeat(3001) }, /3\u00a0000/]];
+  const refus: [object, RegExp][] = [[{ titre: '' }, /nom/], [{ rubriqueId: 9 }, /rubrique/], [{ offre: 'don' }, /vente, location/], [{ prixLoyer: '12,5' }, /Loyer/], [{ prixLoyer: 0 }, /Prix sur demande/], [{ prixLoyer: '100 000 000' }, /Loyer : 99\u00a0999\u00a0999\u00a0\$ au plus/], [{ prixLoyer: '9999999999999' }, /99\u00a0999\u00a0999/], [{ valeurs: { 10: 'dix' } }, /Places/], [{ valeurs: { 14: 'a'.repeat(81) } }, /80/], [{ texte: 'a'.repeat(3001) }, /3\u00a0000/]];
   for (const [plus, motif] of refus) assert.throws(() => lireAnnonce({ ...b, ...plus }, R), motif, JSON.stringify(plus).slice(0, 60));
+  const haut = lireAnnonce({ ...b, offre: 'deux', prixVente: '99 999 999', valeurs: { 10: '100 000 000' } }, R);
+  assert.equal(haut.prixVente, 99_999_999); assert.equal(haut.valeurs[10], 100_000_000, 'les détails gardent leur plafond');
+  assert.throws(() => lireAnnonce({ ...b, offre: 'vente', prixVente: 100_000_000 }, R), /Prix de vente : 99/);
 });
 test('carte-annonce.js : prix, valeurs périmées ignorées, textes échappés', () => {
   const a: AnnonceLue = { titre: '<b>Villa</b>', rubriqueId: 1, offre: 'deux', prixVente: 1250000, prixLoyer: null, periode: 'semaine', reservee: true, valeurs: { 10: 4, 11: ['Pluton', 'Ville'], 12: true, 13: 3, 14: 12 } };
@@ -163,7 +166,8 @@ test('annonces : photos dans l’ordre choisi, à la une par rubrique, décorate
     assert.equal(await complementAnnonce(id), null); assert.deepEqual((await cataloguePublic())!.annonces.map(a => a.id), [autre]);
     // parti : plus proposé à une autre annonce, gardé sur la sienne
     await prisma.employe.update({ where: { id: fiche.id }, data: { statut: 'inactif' } });
-    assert.equal((await decorateurs()).find(d => d.id === fiche.id)!.parti, true);
+    assert.equal((await decorateurs(true)).find(d => d.id === fiche.id)!.parti, true);
+    assert.deepEqual((await decorateurs(false)).map(d => d.id), [fiche.id], 'consultation seule : les nommés, rien d’autre');
     await enregistrerAnnonce(id, b); assert.equal((await complementAnnonce(id))!.decorateur, null);
     await assert.rejects(enregistrerAnnonce(null, b), /équipe/);
     const retirees = await prisma.imageRetiree.count();

@@ -20,7 +20,7 @@ import { CACHE_COURT, changerImage, lireImage, retirerOuNettoyer } from './appar
 export const vitrine = Router();
 
 // toute écriture de la gestion change ce que l'accueil montre : son cache de 60 s est vidé une fois la réponse partie
-vitrine.use('/api/vitrine', (req, res, next) => { if (req.method !== 'GET') res.on('finish', viderCacheAccueil); next(); });
+vitrine.use('/api/vitrine', (req, res, next) => { if (req.method !== 'GET') res.on('finish', () => { if (res.statusCode < 400) viderCacheAccueil(); }); next(); });
 
 const voirServices = permission('vitrine-voir'), gererServices = permission('vitrine');
 const voirPostes = permission('postes-voir'), gererPostes = permission('postes');

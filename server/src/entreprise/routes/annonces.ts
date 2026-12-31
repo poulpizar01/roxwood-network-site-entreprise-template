@@ -1,6 +1,7 @@
 // ENTREPRISE — routes du module « annonces » (montées seulement s'il est allumé dans site.json) : annonces (annonces-voir, annonces,
-// annonces-supprimer) et réglages du catalogue (annonces-parametrer, dont la lecture sert aussi à remplir une annonce).
+// annonces-supprimer) et réglages du catalogue (annonces-parametrer ; leur lecture accompagne la liste, ils servent à remplir une annonce).
 import { Router } from 'express';
+import { peut } from '../../socle/droits.js';
 import { body, intParam, permission } from '../../socle/http.js';
 import { avecImagesRecues, recevoirImagesLimitees } from '../../socle/images.js';
 import { ajouterPhotos, decorateurs, definirReservee, enregistrerAnnonce, enregistrerReglages, listerAnnonces, PHOTO_MAX_MO, PHOTOS_MAX, reglagesAnnonces, supprimerAnnonce } from '../annonces.js';
@@ -10,15 +11,14 @@ import { traiter } from '../refus.js';
 export const annonces = Router();
 const voir = permission('annonces-voir'), gerer = permission('annonces'), regler = permission('annonces-parametrer');
 // le catalogue public est gardé 60 s en mémoire (routes/accueil-public.ts)
-annonces.use('/api/annonces', (req, res, next) => { if (req.method !== 'GET') res.on('finish', viderCacheAccueil); next(); });
+annonces.use('/api/annonces', (req, res, next) => { if (req.method !== 'GET') res.on('finish', () => { if (res.statusCode < 400) viderCacheAccueil(); }); next(); });
 
-annonces.get('/api/annonces', ...voir, traiter(async (_req, res) => {
+annonces.get('/api/annonces', ...voir, traiter(async (req, res) => {
   const reglages = await reglagesAnnonces();
-  res.json({ reglages, ...(reglages.depart ? { annonces: await listerAnnonces(), decorateurs: await decorateurs() } : { annonces: [], decorateurs: [] }) });
+  res.json({ reglages, ...(reglages.depart ? { annonces: await listerAnnonces(), decorateurs: await decorateurs(peut(req.compte, 'annonces')) } : { annonces: [], decorateurs: [] }) });
 }));
 annonces.post('/api/annonces', ...gerer, traiter(async (req, res) => { res.status(201).json({ id: await enregistrerAnnonce(null, body(req)) }); }));
 
-annonces.get('/api/annonces/reglages', ...voir, traiter(async (_req, res) => { res.json(await reglagesAnnonces()); }));
 annonces.put('/api/annonces/reglages', ...regler, traiter(async (req, res) => { await enregistrerReglages(body(req)); res.json(await reglagesAnnonces()); }));
 
 // déclarées après /reglages, que « :id » prendrait sinon

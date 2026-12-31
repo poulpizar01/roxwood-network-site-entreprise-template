@@ -156,7 +156,7 @@ export async function enregistrerReglages(b: Record<string, unknown>): Promise<v
     const garde = (l: 'rubriques' | 'details') => s[l].filter(x => /^\d+$/.test(x.cle)).map(x => Number(x.cle));
     await tx.rubriqueAnnonce.deleteMany({ where: { id: { notIn: garde('rubriques') } } });   // ses annonces restent, sans rubrique
     const retires = enBase.details.map(d => d.id).filter(id => !garde('details').includes(id));
-    for (const id of retires) await tx.$executeRaw`UPDATE annonces SET valeurs = valeurs - ${String(id)}::text`;
+    if (retires.length) await tx.$executeRaw`UPDATE annonces SET valeurs = valeurs - ${retires.map(String)}::text[]`;
     await tx.detailAnnonce.deleteMany({ where: { id: { in: retires } } });
 
     const rubriqueDe = new Map<string, number>();
@@ -184,13 +184,15 @@ export const carteAnnonce = createRequire(import.meta.url)(join(config.root, 'as
 };
 export const PHOTOS_MAX = 12, PHOTO_MAX_MO = 3;
 const ANNONCES_MAX = 500, TITRE_ANNONCE_MAX = 90, TEXTE_MAX = 3000, VALEUR_MAX = 80, NOMBRE_MAX = 2_000_000_000;
+const PRIX_MAX = 99_999_999;   // celui des devis et factures (routes/compta.ts, MONTANT_MAX) : un prix d’annonce s’y reporte
 const OFFRES = ['vente', 'location', 'deux'], PERIODES = ['jour', 'semaine', 'mois'];
 
 // nombre saisi (« 1 250 000 ») ; vide = null
-function entierSaisi(v: unknown, quoi: string): number | null {
+function entierSaisi(v: unknown, quoi: string, max = NOMBRE_MAX, unite = ''): number | null {
   const s = String(v ?? '').replace(/\s/g, '');
   if (!s) return null;
-  if (!/^\d{1,10}$/.test(s) || Number(s) > NOMBRE_MAX) throw new Refus(`${quoi} : écrivez un nombre entier, sans virgule ni symbole.`);
+  if (!/^\d+$/.test(s)) throw new Refus(`${quoi} : écrivez un nombre entier, sans virgule ni symbole.`);
+  if (Number(s) > max) throw new Refus(`${quoi} : ${carteAnnonce.milliers(max)}${unite} au plus.`);
   return Number(s);
 }
 // saisie d'une annonce (fonction pure, testée) : ne garde que ce que ses rubrique, offre et détails demandent
@@ -198,12 +200,12 @@ export function lireAnnonce(b: Record<string, unknown>, R: ReglagesLus) {
   const titre = court(b.titre), description = (typeof b.texte === 'string' ? b.texte : '').replace(/\r\n?/g, '\n').trim();
   if (!titre) throw new Refus('Donnez un nom à l’annonce.');
   if (titre.length > TITRE_ANNONCE_MAX) throw new Refus(`Le nom tient en ${TITRE_ANNONCE_MAX} caractères au plus.`);
-  if (description.length > TEXTE_MAX) throw new Refus(`La description tient en ${milliers(TEXTE_MAX)} caractères au plus.`);
+  if (description.length > TEXTE_MAX) throw new Refus(`La description tient en ${carteAnnonce.milliers(TEXTE_MAX)} caractères au plus.`);
   const rubriqueId = b.rubriqueId == null ? null : Number(b.rubriqueId);
   if (rubriqueId !== null && !R.rubriques.some(r => r.id === rubriqueId)) throw new Refus('Cette rubrique n’existe plus : rechargez la page.', 409);
   const offre = R.location ? OFFRES.find(o => o === b.offre) : 'vente', periode = PERIODES.find(p => p === b.periode) ?? 'semaine';
   if (!offre) throw new Refus('Choisissez vente, location ou les deux.');
-  const prixDe = (v: unknown, quoi: string) => { const n = entierSaisi(v, quoi); if (n === 0) throw new Refus(`${quoi} : laissez vide pour afficher « Prix sur demande ».`); return n; };
+  const prixDe = (v: unknown, quoi: string) => { const n = entierSaisi(v, quoi, PRIX_MAX, '\u00a0$'); if (n === 0) throw new Refus(`${quoi} : laissez vide pour afficher « Prix sur demande ».`); return n; };
   const saisies = (b.valeurs && typeof b.valeurs === 'object' ? b.valeurs : {}) as Record<string, unknown>, valeurs: Record<string, number | true | string | string[]> = {};
   for (const d of R.details) {
     if (d.rubriqueIds.length && !d.rubriqueIds.includes(rubriqueId ?? 0)) continue;
@@ -219,15 +221,15 @@ export function lireAnnonce(b: Record<string, unknown>, R: ReglagesLus) {
     reservee: b.reservee === true, masquee: b.masquee === true, aLaUne: b.aLaUne === true,
   };
 }
-const milliers = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0');
 
 const AVEC_PHOTOS = { photos: { orderBy: { position: 'asc' }, select: { id: true, url: true, urlMini: true } } } as const;
-export const listerAnnonces = () => prisma.annonce.findMany({ orderBy: [{ creeLe: 'desc' }, { id: 'desc' }], include: AVEC_PHOTOS });
+export const listerAnnonces = () => prisma.annonce.findMany({ orderBy: [{ creeLe: 'desc' }, { id: 'desc' }], omit: { creeLe: true, aLaUneLe: true }, include: AVEC_PHOTOS });
 // décorateurs proposés : fiches actives, et ceux que des annonces nomment encore après leur départ (leur nom ne s'affiche plus sur le site)
-export async function decorateurs() {
+// sans le droit d'écrire (tous = false), rien à proposer : seuls ceux que les annonces nomment, pour les afficher
+export async function decorateurs(tous: boolean) {
   if (reglagesPresents().location) return [];
   const nommes = (await prisma.annonce.findMany({ where: { decorateurId: { not: null } }, distinct: ['decorateurId'], select: { decorateurId: true } })).map(a => a.decorateurId!);
-  return (await prisma.employe.findMany({ where: { OR: [{ statut: 'actif' }, { id: { in: nommes } }] }, orderBy: [{ prenom: 'asc' }, { nom: 'asc' }], select: { id: true, prenom: true, nom: true, statut: true } }))
+  return (await prisma.employe.findMany({ where: { OR: [...(tous ? [{ statut: 'actif' }] : []), { id: { in: nommes } }] }, orderBy: [{ prenom: 'asc' }, { nom: 'asc' }], select: { id: true, prenom: true, nom: true, statut: true } }))
     .map(e => ({ id: e.id, nom: `${e.prenom} ${e.nom}`.trim(), parti: e.statut !== 'actif' }));
 }
 // catalogue public : annonces visibles, les plus récentes d'abord, sans leur texte ; null tant que le catalogue n'est pas réglé
@@ -255,7 +257,7 @@ export async function complementAnnonce(id: number) {
 export const annonceEnLigne = async (id: number) => (moduleActif('annonces') && Number.isInteger(id) && id < 2 ** 31 ? prisma.annonce.findFirst({ where: { id, masquee: false }, select: { id: true, titre: true, reservee: true } }) : null);
 export async function annoncesCitees(numeros: number[]) {
   const page = pageAnnonces(), location = !!page && DEPARTS[page.depart].location, R: ReglagesLus = { location, rubriques: [], details: [] };
-  const lues = page && moduleActif('annonces') && numeros.length ? await prisma.annonce.findMany({ where: { id: { in: [...new Set(numeros)] } }, include: { photos: { ...AVEC_PHOTOS.photos, take: 1 } } }) : [];
+  const lues = page && moduleActif('annonces') && numeros.length ? await prisma.annonce.findMany({ where: { id: { in: [...new Set(numeros)] } }, omit: { texte: true, valeurs: true }, include: { photos: { ...AVEC_PHOTOS.photos, take: 1 } } }) : [];
   return new Map(lues.map(a => [a.id, {
     id: a.id, titre: a.titre, reservee: a.reservee, photo: a.photos[0]?.urlMini ?? null, location, offre: a.offre, periode: a.periode, prixVente: a.prixVente, prixLoyer: a.prixLoyer,
     prix: carteAnnonce.prix(R, { ...a, valeurs: {} }),
@@ -278,7 +280,7 @@ export async function enregistrerAnnonce(id: number | null, b: Record<string, un
   return prisma.$transaction(async tx => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('annonces'))`;   // réglages figés pendant l'écriture ; une seule annonce à la une par rubrique
     const [rubriques, details] = [await tx.rubriqueAnnonce.findMany(), await tx.detailAnnonce.findMany()];
-    const avant = id === null ? null : await tx.annonce.findUnique({ where: { id }, include: AVEC_PHOTOS });
+    const avant = id === null ? null : await tx.annonce.findUnique({ where: { id }, include: { photos: { ...AVEC_PHOTOS.photos, select: { id: true, position: true } } } });
     if (id !== null && !avant) throw new Refus('Cette annonce a été supprimée entre-temps.', 404);
     if (id === null && await tx.annonce.count() >= ANNONCES_MAX) throw new Refus(`${ANNONCES_MAX} annonces au plus : supprimez celles qui ne servent plus.`);
     const decorateurId = location || !b.decorateurId ? null : Number(b.decorateurId);
@@ -290,7 +292,8 @@ export async function enregistrerAnnonce(id: number | null, b: Record<string, un
     const retirees = ids(b.photosRetirees), ordre = ids(b.photos);
     await retirerPhotos(tx, { annonceId: avant.id, id: { in: retirees } });
     const restantes = avant.photos.map(p => p.id).filter(x => !retirees.includes(x)), rang = (x: number) => { const i = ordre.indexOf(x); return i < 0 ? ordre.length + restantes.indexOf(x) : i; };
-    for (const [position, photo] of [...restantes].sort((x, y) => rang(x) - rang(y)).entries()) await tx.photoAnnonce.update({ where: { id: photo }, data: { position } });
+    for (const [position, photo] of [...restantes].sort((x, y) => rang(x) - rang(y)).entries())
+      if (avant.photos.find(p => p.id === photo)!.position !== position) await tx.photoAnnonce.update({ where: { id: photo }, data: { position } });
     return avant.id;
   });
 }
