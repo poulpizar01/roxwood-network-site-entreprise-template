@@ -87,7 +87,7 @@ test('demande partie d’une annonce : titre gardé, prix repris pour le devis, 
     modules.delete('annonces');
     await assert.rejects(creerDemande(b, identite), /plus en ligne/);
     modules.add('annonces');
-    for (const annonceId of [undefined, 'x', 2_000_000_000]) await assert.rejects(creerDemande({ ...b, annonceId }, identite), /plus en ligne/);
+    for (const annonceId of [undefined, 'x', 2_000_000_000, 9e12]) await assert.rejects(creerDemande({ ...b, annonceId }, identite), /plus en ligne/);
     const { id } = await creerDemande(b, identite);
     assert.deepEqual(await demandePourDocument(id), { id, nom: base.nom, entrepriseNom: null, article: { nom: 'zz-test Villa (loyer par mois)', prix: 900 } });
     await definirReservee(a.id, true);

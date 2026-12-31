@@ -21,7 +21,10 @@ Le demandeur s'est connecté avec Discord : vous lui répondez dans un salon Dis
 
 - Filtrez la liste avec **Toutes**, **Nouvelles**, **En cours**, **Traitées** ou **Refusées**.
 - Cherchez par le nom du demandeur dans le champ « Nom ».
-- Chaque ligne indique le type (**Contact**, **Devis** ou **Annonce**), l'objet (le service choisi ou le nom de l'annonce), la personne qui la suit, le statut et la date de réception.
+- Chaque ligne indique le type (**Contact** ou **Devis**), l'objet (le service choisi), la personne qui la suit, le statut et la date de réception.
+::: si module:annonces
+- Une question sur une annonce porte le type **Annonce**, et son objet est le nom de l'annonce.
+:::
 
 ## La fiche d'une demande
 

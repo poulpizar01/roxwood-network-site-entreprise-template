@@ -243,7 +243,7 @@ export async function complementAnnonce(id: number) {
   return { texte: a.texte, photos: a.photos, decorateur: e ? `${e.prenom} ${e.nom}`.trim() : null };
 }
 // page Demandes : l'annonce d'où part un message (demandes.ts) ; rien si le module est éteint
-export const annonceEnLigne = async (id: number) => (moduleActif('annonces') && Number.isInteger(id) ? prisma.annonce.findFirst({ where: { id, masquee: false }, select: { id: true, titre: true } }) : null);
+export const annonceEnLigne = async (id: number) => (moduleActif('annonces') && Number.isInteger(id) && id < 2 ** 31 ? prisma.annonce.findFirst({ where: { id, masquee: false }, select: { id: true, titre: true } }) : null);
 export async function annoncesCitees(numeros: number[]) {
   const page = pageAnnonces(), location = !!page && DEPARTS[page.depart].location, R: ReglagesLus = { location, rubriques: [], details: [] };
   const lues = page && moduleActif('annonces') && numeros.length ? await prisma.annonce.findMany({ where: { id: { in: [...new Set(numeros)] } }, include: { photos: { ...AVEC_PHOTOS.photos, take: 1 } } }) : [];
