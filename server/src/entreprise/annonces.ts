@@ -1,7 +1,11 @@
 // ENTREPRISE — annonces (module « annonces ») : catalogue de biens (agence immobilière) ou d'intérieurs (décorateur). Le même
 // code pour les deux : ce que montre le catalogue (titre, rubriques, détails d'une annonce) se règle dans Annonces → Réglages.
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
 import type { Prisma } from '../generated/prisma/client.js';
+import { config } from '../socle/config.js';
 import { prisma } from '../socle/db.js';
+import { confirmerEnvoi, enregistrerImage, type ImageEnregistree } from '../socle/images.js';
 import { chargerReglages, reglage } from '../socle/reglages.js';
 import { Refus } from './refus.js';
 
@@ -157,4 +161,132 @@ export async function enregistrerReglages(b: Record<string, unknown>): Promise<v
     }
     return { depart, titre: s.titre, phrase: s.phrase };
   });
+}
+
+// ==== annonces ====
+// ce qui se lit d'une annonce (valeurs, prix, vignette) : un seul fichier pour le serveur, la gestion et la page publique
+export type DetailLu = { id: number; nom: string; type: string; unite: string; choix: string[]; rubriqueIds: number[]; surVignette: boolean; dansFiltres: boolean };
+export type ReglagesLus = { location: boolean; rubriques: { id: number; nom: string }[]; details: DetailLu[] };
+export type AnnonceLue = { titre: string; rubriqueId: number | null; offre: string; prixVente: number | null; prixLoyer: number | null; periode: string; reservee: boolean; valeurs: Record<string, unknown>; photo?: string | null; lien?: string };
+export const carteAnnonce = createRequire(import.meta.url)(join(config.root, 'assets/js/carte-annonce.js')) as {
+  esc(s: unknown): string; dollars(n: number): string; concerne(d: DetailLu, a: AnnonceLue): boolean; reponses(d: DetailLu, a: AnnonceLue): string[]; valeur(d: DetailLu, a: AnnonceLue): string;
+  prix(R: ReglagesLus, a: AnnonceLue): { nom: string; texte: string }[]; prixHtml(R: ReglagesLus, a: AnnonceLue): string; caracs(R: ReglagesLus, a: AnnonceLue): string; photo(a: AnnonceLue): string; vignette(R: ReglagesLus, a: AnnonceLue): string;
+};
+export const PHOTOS_MAX = 12, PHOTO_MAX_MO = 3;
+const ANNONCES_MAX = 500, TITRE_ANNONCE_MAX = 90, TEXTE_MAX = 3000, VALEUR_MAX = 80, NOMBRE_MAX = 2_000_000_000;
+const OFFRES = ['vente', 'location', 'deux'], PERIODES = ['jour', 'semaine', 'mois'];
+
+// nombre saisi (« 1 250 000 ») ; vide = null
+function entierSaisi(v: unknown, quoi: string): number | null {
+  const s = String(v ?? '').replace(/\s/g, '');
+  if (!s) return null;
+  if (!/^\d{1,10}$/.test(s) || Number(s) > NOMBRE_MAX) throw new Refus(`${quoi} : écrivez un nombre entier, sans virgule ni symbole.`);
+  return Number(s);
+}
+// saisie d'une annonce (fonction pure, testée) : ne garde que ce que ses rubrique, offre et détails demandent
+export function lireAnnonce(b: Record<string, unknown>, R: ReglagesLus) {
+  const titre = court(b.titre), description = (typeof b.texte === 'string' ? b.texte : '').replace(/\r\n?/g, '\n').trim();
+  if (!titre) throw new Refus('Donnez un nom à l’annonce.');
+  if (titre.length > TITRE_ANNONCE_MAX) throw new Refus(`Le nom tient en ${TITRE_ANNONCE_MAX} caractères au plus.`);
+  if (description.length > TEXTE_MAX) throw new Refus(`La description tient en ${milliers(TEXTE_MAX)} caractères au plus.`);
+  const rubriqueId = b.rubriqueId == null ? null : Number(b.rubriqueId);
+  if (rubriqueId !== null && !R.rubriques.some(r => r.id === rubriqueId)) throw new Refus('Cette rubrique n’existe plus : rechargez la page.', 409);
+  const offre = R.location ? OFFRES.find(o => o === b.offre) : 'vente', periode = PERIODES.find(p => p === b.periode) ?? 'semaine';
+  if (!offre) throw new Refus('Choisissez vente, location ou les deux.');
+  const prixDe = (v: unknown, quoi: string) => { const n = entierSaisi(v, quoi); if (n === 0) throw new Refus(`${quoi} : laissez vide pour afficher « Prix sur demande ».`); return n; };
+  const saisies = (b.valeurs && typeof b.valeurs === 'object' ? b.valeurs : {}) as Record<string, unknown>, valeurs: Record<string, number | true | string | string[]> = {};
+  for (const d of R.details) {
+    if (d.rubriqueIds.length && !d.rubriqueIds.includes(rubriqueId ?? 0)) continue;
+    const v = saisies[d.id];
+    if (d.type === 'nombre') { const n = entierSaisi(v, d.nom); if (n !== null) valeurs[d.id] = n; }
+    else if (d.type === 'ouinon') { if (v === true) valeurs[d.id] = true; }
+    else if (d.type === 'choix') { const l = d.choix.filter(c => Array.isArray(v) && v.includes(c)); if (l.length) valeurs[d.id] = l; }
+    else { const t = court(v); if (t.length > VALEUR_MAX) throw new Refus(`${d.nom} : ${VALEUR_MAX} caractères au plus.`); if (t) valeurs[d.id] = t; }
+  }
+  return {
+    titre, texte: description, rubriqueId, offre, periode, valeurs,
+    prixVente: offre === 'location' ? null : prixDe(b.prixVente, R.location ? 'Prix de vente' : 'Prix'), prixLoyer: offre === 'vente' ? null : prixDe(b.prixLoyer, 'Loyer'),
+    reservee: b.reservee === true, masquee: b.masquee === true, aLaUne: b.aLaUne === true,
+  };
+}
+const milliers = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0');
+
+const AVEC_PHOTOS = { photos: { orderBy: { position: 'asc' }, select: { id: true, url: true, urlMini: true } } } as const;
+export const listerAnnonces = () => prisma.annonce.findMany({ orderBy: [{ creeLe: 'desc' }, { id: 'desc' }], include: AVEC_PHOTOS });
+// décorateurs proposés : fiches actives, et ceux que des annonces nomment encore après leur départ (leur nom ne s'affiche plus sur le site)
+export async function decorateurs() {
+  if (reglagesPresents().location) return [];
+  const nommes = (await prisma.annonce.findMany({ where: { decorateurId: { not: null } }, distinct: ['decorateurId'], select: { decorateurId: true } })).map(a => a.decorateurId!);
+  return (await prisma.employe.findMany({ where: { OR: [{ statut: 'actif' }, { id: { in: nommes } }] }, orderBy: [{ prenom: 'asc' }, { nom: 'asc' }], select: { id: true, prenom: true, nom: true, statut: true } }))
+    .map(e => ({ id: e.id, nom: `${e.prenom} ${e.nom}`.trim(), parti: e.statut !== 'actif' }));
+}
+function reglagesPresents() {
+  const page = pageAnnonces();
+  if (!page) throw new Refus('Le catalogue n’est pas encore réglé : choisissez d’abord un point de départ dans Réglages.', 409);
+  return DEPARTS[page.depart];
+}
+
+// création (id nul) ou modification ; photos : nouvel ordre, photosRetirees : à effacer. Une photo absente des deux a été ajoutée
+// entre-temps par quelqu'un d'autre : elle reste, à la fin.
+export async function enregistrerAnnonce(id: number | null, b: Record<string, unknown>): Promise<number> {
+  const { location } = reglagesPresents();
+  return prisma.$transaction(async tx => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('annonces'))`;   // réglages figés pendant l'écriture ; une seule annonce à la une
+    const [rubriques, details] = [await tx.rubriqueAnnonce.findMany(), await tx.detailAnnonce.findMany()];
+    const avant = id === null ? null : await tx.annonce.findUnique({ where: { id }, include: AVEC_PHOTOS });
+    if (id !== null && !avant) throw new Refus('Cette annonce a été supprimée entre-temps.', 404);
+    if (id === null && await tx.annonce.count() >= ANNONCES_MAX) throw new Refus(`${ANNONCES_MAX} annonces au plus : supprimez celles qui ne servent plus.`);
+    const decorateurId = location || !b.decorateurId ? null : Number(b.decorateurId);
+    if (decorateurId !== null && decorateurId !== avant?.decorateurId && !await tx.employe.count({ where: { id: decorateurId, statut: 'actif' } })) throw new Refus('Ce décorateur ne fait plus partie de l’équipe : choisissez quelqu’un d’autre.', 409);
+    const data = { ...lireAnnonce(b, { location, rubriques, details }), decorateurId };
+    if (data.aLaUne) await tx.annonce.updateMany({ where: { aLaUne: true, ...(id !== null && { id: { not: id } }) }, data: { aLaUne: false } });
+    if (!avant) return (await tx.annonce.create({ data })).id;
+    await tx.annonce.update({ where: { id: avant.id }, data });
+    const retirees = ids(b.photosRetirees), ordre = ids(b.photos);
+    await retirerPhotos(tx, { annonceId: avant.id, id: { in: retirees } });
+    const restantes = avant.photos.map(p => p.id).filter(x => !retirees.includes(x)), rang = (x: number) => { const i = ordre.indexOf(x); return i < 0 ? ordre.length + restantes.indexOf(x) : i; };
+    for (const [position, photo] of [...restantes].sort((x, y) => rang(x) - rang(y)).entries()) await tx.photoAnnonce.update({ where: { id: photo }, data: { position } });
+    return avant.id;
+  });
+}
+// fichiers effacés par la tâche de nettoyage (images-retirees.ts)
+async function retirerPhotos(tx: Tx, where: Prisma.PhotoAnnonceWhereInput): Promise<void> {
+  const photos = await tx.photoAnnonce.findMany({ where });
+  if (!photos.length) return;
+  await tx.imageRetiree.createMany({ data: photos.map(({ cle, url, cleMini, urlMini }) => ({ cle, url, cleMini, urlMini })) });
+  await tx.photoAnnonce.deleteMany({ where: { id: { in: photos.map(p => p.id) } } });
+}
+export async function supprimerAnnonce(id: number): Promise<void> {
+  await prisma.$transaction(async tx => {
+    await tx.$queryRaw`SELECT id FROM annonces WHERE id = ${id} FOR UPDATE`;   // même verrou que l'ajout de photos : aucune orpheline
+    await retirerPhotos(tx, { annonceId: id });
+    if (!(await tx.annonce.deleteMany({ where: { id } })).count) throw new Refus('Cette annonce a déjà été supprimée.', 404);
+  });
+}
+// photos reçues, ajoutées à la fin dans l'ordre d'envoi ; tout ou rien
+export async function ajouterPhotos(annonceId: number, fichiers: Express.Multer.File[]): Promise<number[]> {
+  if (!fichiers.length) throw new Refus('Aucune image (jpg, png ou webp).');
+  const place = async (db: Tx) => {
+    const a = await db.annonce.findUnique({ where: { id: annonceId }, select: { photos: { select: { position: true } } } });
+    if (!a) throw new Refus('Cette annonce a été supprimée entre-temps.', 404);
+    if (a.photos.length + fichiers.length > PHOTOS_MAX) throw new Refus(`${PHOTOS_MAX} photos au plus par annonce.`);
+    return Math.max(-1, ...a.photos.map(p => p.position)) + 1;
+  };
+  await place(prisma);   // refusé avant de traiter les images
+  const images: ImageEnregistree[] = [];
+  try {
+    for (const f of fichiers) images.push(await enregistrerImage('annonces', f));
+    return await prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT id FROM annonces WHERE id = ${annonceId} FOR UPDATE`;
+      const debut = await place(tx), creees: number[] = [];
+      for (const [i, image] of images.entries()) {
+        creees.push((await tx.photoAnnonce.create({ data: { annonceId, cle: image.cle, url: image.url, cleMini: image.cleMini, urlMini: image.urlMini, position: debut + i } })).id);
+        await confirmerEnvoi(tx, image);
+      }
+      return creees;
+    });
+  } catch (e) {
+    for (const { cle, url, cleMini, urlMini } of images) await prisma.imageRetiree.create({ data: { cle, url, cleMini, urlMini } }).catch(() => {});
+    throw e;
+  }
 }

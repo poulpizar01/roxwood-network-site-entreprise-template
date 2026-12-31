@@ -2,10 +2,11 @@
 // sautée si le catalogue y est déjà réglé (rien de réel n'est touché), et tout est retiré à la fin.
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
+import sharp from 'sharp';
 import '../src/entreprise/index.js';   // d'abord : charge les routes dans l'ordre voulu (sinon dépendance circulaire)
 import { prisma } from '../src/socle/db.js';
 import { chargerReglages, definirReglage } from '../src/socle/reglages.js';
-import { enregistrerReglages, lireReglages, poserDepart, reglagesAnnonces } from '../src/entreprise/annonces.js';
+import { ajouterPhotos, carteAnnonce, decorateurs, enregistrerAnnonce, enregistrerReglages, lireAnnonce, lireReglages, listerAnnonces, poserDepart, reglagesAnnonces, supprimerAnnonce, type AnnonceLue, type ReglagesLus } from '../src/entreprise/annonces.js';
 
 const detail = { cle: 'n1', nom: 'Garage', type: 'nombre', unite: 'places', choix: ['x'], rubriques: ['1'], surVignette: true, dansFiltres: true };
 const bon = { titre: ' Nos  biens ', phrase: '', rubriques: [{ cle: '1', nom: 'Maisons' }], details: [detail] };
@@ -27,6 +28,24 @@ test('lireReglages : refus clairs', () => {
     [{ details: [{ ...detail, rubriques: ['99'] }] }, /rechargez/], [{ details: [detail, { ...detail, nom: 'Autre' }] }, /rechargez/],
   ];
   for (const [plus, motif] of refus) assert.throws(() => lireReglages({ ...bon, ...plus }), motif, JSON.stringify(plus).slice(0, 80));
+});
+
+const D = (id: number, nom: string, type: string, plus: object = {}) => ({ id, nom, type, unite: '', choix: [], rubriqueIds: [], surVignette: true, dansFiltres: false, ...plus });
+const R: ReglagesLus = { location: true, rubriques: [{ id: 1, nom: 'Maisons' }, { id: 2, nom: 'Garages' }], details: [
+  D(10, 'Places', 'nombre', { unite: 'places' }), D(11, 'Secteur', 'choix', { choix: ['Mer', 'Ville'] }), D(12, 'Meublé', 'ouinon', { rubriqueIds: [1] }), D(13, 'Étage', 'nombre'), D(14, 'Note', 'texte')] };
+test('lireAnnonce : ne garde que ce que l’offre, la rubrique et les détails demandent', () => {
+  const b = { titre: ' Villa ', texte: 'a\r\nb ', rubriqueId: 2, offre: 'location', prixVente: '100', prixLoyer: '9 500', periode: 'mois', valeurs: { 10: '1 000', 11: ['Ville', 'Pluton', 'Mer'], 12: true, 14: '  bien  ', 99: 'x' }, reservee: true };
+  assert.deepEqual(lireAnnonce(b, R), { titre: 'Villa', texte: 'a\nb', rubriqueId: 2, offre: 'location', periode: 'mois', prixVente: null, prixLoyer: 9500, valeurs: { 10: 1000, 11: ['Mer', 'Ville'], 14: 'bien' }, reservee: true, masquee: false, aLaUne: false });
+  assert.equal(lireAnnonce({ ...b, rubriqueId: 1 }, R).valeurs[12], true);
+  assert.equal(lireAnnonce({ ...b, offre: 'location', prixVente: '100' }, { ...R, location: false }).offre, 'vente');
+  const refus: [object, RegExp][] = [[{ titre: '' }, /nom/], [{ rubriqueId: 9 }, /rubrique/], [{ offre: 'don' }, /vente, location/], [{ prixLoyer: '12,5' }, /Loyer/], [{ prixLoyer: 0 }, /Prix sur demande/], [{ prixLoyer: '9999999999' }, /Loyer/], [{ valeurs: { 10: 'dix' } }, /Places/], [{ valeurs: { 14: 'a'.repeat(81) } }, /80/], [{ texte: 'a'.repeat(3001) }, /3\u00a0000/]];
+  for (const [plus, motif] of refus) assert.throws(() => lireAnnonce({ ...b, ...plus }, R), motif, JSON.stringify(plus).slice(0, 60));
+});
+test('carte-annonce.js : prix, valeurs périmées ignorées, textes échappés', () => {
+  const a: AnnonceLue = { titre: '<b>Villa</b>', rubriqueId: 1, offre: 'deux', prixVente: 1250000, prixLoyer: null, periode: 'semaine', reservee: true, valeurs: { 10: 4, 11: ['Pluton', 'Ville'], 12: true, 13: 3, 14: 12 } };
+  assert.deepEqual(carteAnnonce.prix(R, a), [{ nom: 'Vente', texte: '1\u00a0250\u00a0000\u00a0$' }, { nom: 'Location', texte: 'Prix sur demande' }]);
+  assert.equal(carteAnnonce.caracs(R, a), '<span>4\u00a0places</span><span>Ville</span><span>Meublé</span><span>Étage\u00a0: 3</span>');
+  assert.match(carteAnnonce.vignette(R, a), /&#60;b&#62;Villa/); assert.match(carteAnnonce.vignette(R, a), /Réservé/);
 });
 
 await chargerReglages();
@@ -66,4 +85,35 @@ test('réglages : départ, enregistrement, suppression sans perdre d’annonce, 
   assert.deepEqual(apres.details.at(-1)!.rubriqueIds, [apres.rubriques[0]!.id]);
   assert.equal(annonce.rubriqueId, null);
   assert.deepEqual(annonce.valeurs, { [coffre.id]: 500 });
+});
+
+test('annonces : photos dans l’ordre choisi, à la une unique, décorateur, suppression', { skip: !libre && 'catalogue déjà réglé dans cette base' }, async () => {
+  await prisma.annonce.deleteMany();
+  await poserDepart('decoration');
+  const fiche = await prisma.employe.create({ data: { idUnique: 'zz-test-annonce', idUniqueNormalise: 'zz-test-annonce', prenom: 'Zz', nom: 'Test', gradeCle: 'zz', dateArrivee: new Date('2026-01-01') } });
+  const cles = async () => (await listerAnnonces()).find(a => a.id === id)!.photos.map(p => p.id);
+  const image = async (fond: string) => ({ buffer: await sharp({ create: { width: 8, height: 8, channels: 3, background: fond } }).png().toBuffer() }) as Express.Multer.File;
+  const b = { titre: 'zz-test a', prixVente: 1000, aLaUne: true, decorateurId: fiche.id };
+  const id = await enregistrerAnnonce(null, b), autre = await enregistrerAnnonce(null, { ...b, titre: 'zz-test b' });
+  try {
+    assert.deepEqual((await listerAnnonces()).filter(a => a.aLaUne).map(a => a.id), [autre]);
+    const [p1, p2, p3] = await ajouterPhotos(id, [await image('red'), await image('green'), await image('blue')]);
+    await assert.rejects(ajouterPhotos(id, Array(10).fill(await image('red'))), /12 photos/);
+    await assert.rejects(ajouterPhotos(id, [await image('red'), { buffer: Buffer.from('non') } as Express.Multer.File]), /illisible/);
+    assert.deepEqual(await cles(), [p1, p2, p3]);
+    // p2 absente de l'envoi sans être retirée : ajoutée par quelqu'un d'autre, elle reste
+    await enregistrerAnnonce(id, { ...b, photos: [p3, p1], photosRetirees: [] });
+    assert.deepEqual(await cles(), [p3, p1, p2]);
+    await enregistrerAnnonce(id, { ...b, photos: [p2, p3], photosRetirees: [p1] });
+    assert.deepEqual(await cles(), [p2, p3]);
+    // parti : plus proposé à une autre annonce, gardé sur la sienne
+    await prisma.employe.update({ where: { id: fiche.id }, data: { statut: 'inactif' } });
+    assert.equal((await decorateurs()).find(d => d.id === fiche.id)!.parti, true);
+    await enregistrerAnnonce(id, b);
+    await assert.rejects(enregistrerAnnonce(null, b), /équipe/);
+    const retirees = await prisma.imageRetiree.count();
+    await supprimerAnnonce(id);
+    assert.equal(await prisma.imageRetiree.count(), retirees + 2);
+    await assert.rejects(supprimerAnnonce(id), /déjà/); await assert.rejects(enregistrerAnnonce(id, b), /supprimée/);
+  } finally { await prisma.employe.delete({ where: { id: fiche.id } }); }
 });

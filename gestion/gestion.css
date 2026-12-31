@@ -2837,7 +2837,7 @@ body.sans-paie [data-exige="paie"] { display: none !important; }
 body.sans-ventes [data-exige="ventes"] { display: none !important; }
 body.sans-quota-parametrer [data-exige="quota-parametrer"] { display: none !important; }
 body.sans-stock [data-exige="stock"] { display: none !important; }
-body.sans-annonces-parametrer [data-exige="annonces-parametrer"] { display: none !important; }
+body.sans-annonces [data-exige="annonces"], body.sans-annonces-supprimer [data-exige="annonces-supprimer"], body.sans-annonces-parametrer [data-exige="annonces-parametrer"] { display: none !important; }
 body.sans-contrats-parametrer [data-exige="contrats-parametrer"] { display: none !important; }
 body.sans-module-quota [data-module~="quota"],
 body.sans-module-facturation [data-module~="facturation"],

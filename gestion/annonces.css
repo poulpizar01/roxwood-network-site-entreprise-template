@@ -30,3 +30,34 @@
   .an-detail-ou { grid-column: 2 / -1; grid-row: 2; }
   .an-detail--ouvert .segment-mode { border-radius: var(--radius); }
 }
+/* ---- liste et fiche ---- */
+.an-barre { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 18px; }
+.an-barre .comptes-recherche { flex: 1 1 220px; max-width: 420px; }
+.an-liste { max-width: none; }
+.an-liste > .etat-vide { grid-column: 1 / -1; }
+.an-prix-liste { display: flex; flex-wrap: wrap; gap: 0 14px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+.an-prix-liste > span { white-space: nowrap; }
+.an-champs { min-width: 0; margin: 0; padding: 0; border: 0; }
+#bloc-rubrique:not(:empty) { margin: 16px 0; }
+.an-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; margin: 0 0 10px; padding: 0; list-style: none; }
+.an-photos:empty { display: none; }
+.an-photos li { position: relative; aspect-ratio: 3 / 2; border-radius: var(--radius-sm); overflow: hidden; background: var(--bg3); }
+.an-photo-deplacer { display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: grab; }
+.an-photo-deplacer:disabled { cursor: default; }
+.an-photo-deplacer:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+.an-photo-deplacer img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.an-photos li > span { position: absolute; left: 6px; bottom: 6px; padding: 2px 8px; border-radius: 999px; background: var(--text); color: var(--bg2); font-size: var(--fs-1); pointer-events: none; }
+.an-photos .actions-icone { position: absolute; right: 5px; top: 5px; width: 32px; height: 32px; background: var(--bg2); color: var(--text); }
+.an-montant { position: relative; }
+.an-montant input { width: 100%; padding-right: 88px; }
+.an-montant span { position: absolute; right: 14px; top: 50%; max-width: 72px; overflow: hidden; transform: translateY(-50%); color: var(--text-muted); font-size: var(--fs-3); white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
+.an-saisies, .an-prix-saisie { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 14px 16px; }
+.an-prix-saisie .champ:has(#a-prixLoyer) { grid-column-start: 1; }   /* « Loyer par » reste à droite du loyer */
+.an-saisies .champ, .an-prix-saisie .champ { margin: 0; }
+.an-saisies:not(:empty) + .an-pastilles { margin-top: 16px; }
+.an-prix-saisie { margin-top: 14px; align-items: end; }
+.an-periode .segment-mode { display: flex; min-height: 46px; }
+.an-periode .segment-mode-bouton { flex: 1; }
+.an-libelle, .an-multi > span { display: block; margin-bottom: 8px; font-size: var(--fs-2); font-weight: 500; }
+.an-multi { margin-top: 16px; }
+.an-multi small { font-weight: 400; color: var(--text-muted); }

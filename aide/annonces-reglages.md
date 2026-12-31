@@ -3,6 +3,7 @@ titre: Régler le catalogue
 rubrique: annonces
 mots-cles: annonces, catalogue, réglages, rubriques, détails, filtres, vignette, immobilier, décoration
 permission: annonces-parametrer
+voir-aussi: annonces, annonces-creer
 ---
 L'onglet **Réglages** de {chemin:Annonces} décide de ce que le catalogue présente. Rien ne change avant [Enregistrer].
 

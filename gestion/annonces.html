@@ -19,14 +19,19 @@
 <!-- GESTION — catalogue d'annonces (module « annonces » : permissions annonces-voir, annonces-parametrer pour l'onglet Réglages).
      Serveur : entreprise/annonces.ts, routes/annonces.ts. -->
 <main class="admin-contenu">
-  <div class="entete-admin"><div><h1 style="margin-bottom:2px;">Annonces</h1><p style="margin:0;font-size:var(--fs-3);">Le catalogue présenté sur le site.</p></div></div>
+  <div class="entete-admin"><div><h1 style="margin-bottom:2px;">Annonces</h1><p style="margin:0;font-size:var(--fs-3);">Le catalogue présenté sur le site.</p></div>
+    <button type="button" class="btn btn-or reserve-cachee" id="nouvelle" data-exige="annonces"><svg class="ico" aria-hidden="true"><use href="#ico-plus"></use></svg> Nouvelle annonce</button></div>
   <div class="compta-sous-onglets" role="tablist" aria-label="Rubriques des annonces">
     <button type="button" class="compta-sous-onglet actif" role="tab" aria-selected="true" id="o-liste" aria-controls="p-liste" data-onglet="liste"><svg class="ico" aria-hidden="true"><use href="#ico-grid"></use></svg> Annonces</button>
     <button type="button" class="compta-sous-onglet" role="tab" aria-selected="false" id="o-reglages" aria-controls="p-reglages" data-onglet="reglages" data-exige="annonces-parametrer"><svg class="ico" aria-hidden="true"><use href="#ico-gear"></use></svg> Réglages</button>
   </div>
   <div id="zone-message" role="status"></div>
 
-  <section id="p-liste" role="tabpanel" aria-labelledby="o-liste"><p class="comptes-vide">Aucune annonce pour le moment.</p></section>
+  <section id="p-liste" role="tabpanel" aria-labelledby="o-liste">
+    <div class="an-barre"><div class="segment-mode" role="group" aria-label="Afficher" id="filtre"></div>
+      <div class="comptes-recherche"><svg class="ico" aria-hidden="true"><use href="#ico-search"></use></svg><input type="search" id="cherche" aria-label="Rechercher une annonce" placeholder="Rechercher une annonce"></div></div>
+    <div class="vitrine-grille an-liste" id="liste" aria-busy="true"><div class="vitrine-carte squelette" aria-hidden="true"></div><div class="vitrine-carte squelette" aria-hidden="true"></div><div class="vitrine-carte squelette" aria-hidden="true"></div></div>
+  </section>
 
   <section id="p-reglages" class="cache" role="tabpanel" aria-labelledby="o-reglages">
     <div class="squelette squelette-page" id="attente" aria-hidden="true"></div>
@@ -71,6 +76,48 @@
     </form>
   </section>
 </main>
+
+<!-- fiche d'une annonce : formulaire à gauche, sa vignette telle que le site la montre à droite -->
+<div class="modale-fond cache" id="modale-annonce" data-echap>
+  <div class="modale modale-service" role="dialog" aria-modal="true" aria-labelledby="titre-annonce">
+    <div class="modale-entete"><h2 id="titre-annonce"></h2><button type="button" id="fermer-annonce" aria-label="Fermer"><svg class="ico" aria-hidden="true"><use href="#ico-fermer"></use></svg></button></div>
+    <form id="fiche" novalidate>
+      <div class="service-fiche-corps">
+        <fieldset class="an-champs service-fiche-champs" id="champs">
+          <div id="zone-message-annonce" role="status"></div>
+          <section class="service-fiche-bloc" aria-labelledby="t-photos">
+            <div class="service-champ-tete"><h3 id="t-photos">Photos</h3><span class="service-compteur" id="photos-compteur"></span></div>
+            <ol class="an-photos" id="photos"></ol>
+            <button type="button" class="btn btn-fantome btn-petit" id="photos-ajouter" data-exige="annonces">Ajouter des photos</button>
+            <input type="file" id="photos-fichiers" accept="image/png,image/jpeg,image/webp" multiple class="cache" aria-label="Photos de l’annonce">
+            <p class="champ-aide" data-exige="annonces">Glissez pour changer l’ordre : la première sert de couverture.</p>
+            <p class="champ-aide seulement-en-jeu">En jeu, si le choix du fichier ne s’ouvre pas, envoyez les photos depuis un navigateur, avec le même compte.</p>
+          </section>
+          <section class="service-fiche-bloc">
+            <div class="champ"><label for="a-titre">Nom</label><input type="text" id="a-titre" maxlength="90" autocomplete="off"></div>
+            <div id="bloc-rubrique"></div>
+            <div class="champ cache" id="bloc-decorateur"><label for="a-decorateur">Décorateur <span class="champ-facultatif">facultatif</span></label><select id="a-decorateur"></select><p class="champ-aide">Son nom s’affiche sur la page de l’annonce.</p></div>
+          </section>
+          <section class="service-fiche-bloc" id="bloc-prix"></section>
+          <section class="service-fiche-bloc" id="bloc-details"></section>
+          <section class="service-fiche-bloc"><div class="champ"><label for="a-texte">Description <span class="champ-facultatif">facultatif</span></label><textarea id="a-texte" rows="6" maxlength="3000"></textarea></div></section>
+          <section class="service-fiche-bloc" id="bloc-etat"></section>
+          <section class="service-fiche-bloc catalogue-options">
+            <label class="grade-permission"><span class="switch"><input type="checkbox" id="a-une"><span class="switch-piste"></span></span><span><strong>À la une</strong><small>En grand en haut du catalogue. Une seule annonce à la fois : elle remplace la précédente.</small></span></label>
+            <label class="grade-permission"><span class="switch"><input type="checkbox" id="a-visible"><span class="switch-piste"></span></span><span><strong>Visible sur le site</strong><small>Éteignez pour préparer l’annonce ou la retirer du site sans la supprimer.</small></span></label>
+          </section>
+        </fieldset>
+        <aside class="service-apercu" aria-labelledby="t-vignette"><h3 id="t-vignette">Aperçu sur le site</h3><div id="apercu-annonce"></div><p class="champ-aide">Sa vignette dans le catalogue.</p></aside>
+      </div>
+      <div class="service-fiche-pied">
+        <button type="button" class="btn btn-danger" id="supprimer-annonce" data-exige="annonces-supprimer"><svg class="ico" aria-hidden="true"><use href="#ico-trash"></use></svg> Supprimer</button>
+        <button type="submit" class="btn btn-or" id="enregistrer-annonce" data-exige="annonces"></button>
+      </div>
+    </form>
+  </div>
+</div>
+<script src="/assets/js/carte-annonce.js"></script>
 <script src="/gestion/annonces.js"></script>
+<script src="/gestion/annonces-reglages.js"></script>
 </body>
 </html>
