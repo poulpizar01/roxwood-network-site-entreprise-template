@@ -12,7 +12,7 @@ import '../src/entreprise/index.js';
 import { projet } from '../src/entreprise/routes/projet.js';
 import { MODULES } from '../src/entreprise/modules.js';
 import { PALETTES, STYLES } from '../src/entreprise/style.js';
-import { lireProjet, ProjetRefuse } from '../src/entreprise/projet.js';
+import { lireProjet, NOM_MODELE, ProjetRefuse } from '../src/entreprise/projet.js';
 
 const bon = { nom: ' Garage  du\nPort ', slogan: '', description: 'Réparation.', horaires: '18\u00a0h', couleur: '#C2410C', couleur_secondaire: '#0B1F3A', style: 'nuit', palette: 'sombre', modules: ['contrats', 'facturation', 'avis'] };
 
@@ -47,19 +47,27 @@ test('projet : l’écran montre chaque module et chaque style, avec son image',
   for (const s of Object.keys(STYLES)) assert.ok(readFileSync(join(config.root, `server/src/entreprise/projet/${s}.webp`)).length);
 });
 
+test('projet : la remise à zéro rend les fichiers du modèle', () => {
+  const base = (f: string) => readFileSync(join(config.root, 'server/src/entreprise/projet/base', f)), lire = (b: Buffer) => JSON.parse(b.toString('utf8')) as Record<string, string>;
+  for (const f of ['logo.png', 'logo-mini.png', 'favicon.png']) assert.ok(base(f).length, f);
+  const modele = lire(base('site.json')), actuel = lire(readFileSync(join(config.root, 'site.json')));
+  assert.equal(modele.nom, NOM_MODELE);   // l'écran s'ouvre alors comme pour un projet neuf
+  assert.ok(modele.modules!.split(' ').every(m => Object.hasOwn(MODULES, m)));
+  if (actuel.nom === NOM_MODELE) assert.deepEqual(modele, actuel, 'site.json a changé dans le modèle : le recopier dans projet/base/');
+});
+
 test('projet : seulement une requête arrivée directement sur le poste', async () => {
   const app = express().use(express.json()).use(projet), srv = app.listen(0), port = (srv.address() as { port: number }).port;
   const statut = async (chemin: string, options: RequestInit = {}) => (await fetch(`http://localhost:${port}${chemin}`, options)).status;
   try {
     assert.equal(await statut('/projet'), 200);
-    assert.equal(await statut('/projet/logo-base.png'), 200);   // « Remettre le logo et les couleurs du modèle »
     const proxy = { 'X-Forwarded-For': '203.0.113.9' };
-    for (const chemin of ['/projet', '/projet/nuit.webp', '/projet/logo-base.png', '/api/projet', '/api/projet/palette?style=nuit&couleur=%232563eb']) assert.equal(await statut(chemin, { headers: proxy }), 404, chemin);
+    for (const chemin of ['/projet', '/projet/nuit.webp', '/api/projet', '/api/projet/palette?style=nuit&couleur=%232563eb']) assert.equal(await statut(chemin, { headers: proxy }), 404, chemin);
     assert.equal(await statut('/api/projet/logo/couleurs', { method: 'POST', headers: proxy }), 404);
     assert.equal(await statut('/api/projet/palette?style=nuit&couleur=%232563eb'), 200);
     for (const piege of ['style=neon&couleur=%232563eb', 'style=nuit&couleur=red', 'style=nuit&couleur=%232563eb&couleur_fond=%7D*']) assert.equal(await statut(`/api/projet/palette?${piege}`), 400, piege);
     assert.equal(await statut('/api/projet', { method: 'PUT', headers: { ...proxy, 'Content-Type': 'application/json' }, body: JSON.stringify(bon) }), 404);
-    assert.equal(await statut('/api/projet/logo', { method: 'POST', headers: proxy }), 404);
+    for (const chemin of ['/api/projet/logo', '/api/projet/reinitialiser']) assert.equal(await statut(chemin, { method: 'POST', headers: proxy }), 404, chemin);
   } finally { srv.close(); }
 });
 

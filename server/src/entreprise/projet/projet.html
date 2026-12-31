@@ -135,7 +135,7 @@
       <fieldset>
         <legend>Logo et couleurs</legend>
         <div class="champ"><label for="logo">Logo <small>facultatif</small></label><div class="ligne-logo"><img id="logo-vu" src="/assets/logo.png" alt=""><input type="file" id="logo" accept="image/png,image/webp,image/jpeg" aria-describedby="aide-logo"></div><p class="champ-aide" id="aide-logo">Carré, sur fond transparent, 512 × 512 au moins. Ses couleurs sont proposées ci-dessous.</p></div>
-        <div class="reprise"><button type="button" class="btn btn-fantome" id="reprendre" hidden>Reprendre les couleurs du logo</button><button type="button" class="btn btn-fantome" id="logo-base">Remettre le logo et les couleurs du modèle</button><p id="etat-logo" role="status"></p></div>
+        <div class="reprise"><button type="button" class="btn btn-fantome" id="reprendre" hidden>Reprendre les couleurs du logo</button><p id="etat-logo" role="status"></p></div>
         <div class="couleurs">
           <div class="champ" data-role="couleur"><label for="couleur">Principale</label><div class="ligne-couleur"><input type="color" id="couleur" aria-describedby="aide-couleur"><output for="couleur"></output></div><div class="pastilles" role="group" aria-label="Couleurs du logo, pour la principale"></div><p class="champ-aide" id="aide-couleur">La couleur de l’entreprise : les palettes ci-dessous en partent.</p></div>
           <div class="champ" data-role="couleur_secondaire"><label for="couleur_secondaire">Secondaire <small>facultatif</small></label><div class="ligne-couleur"><input type="color" id="couleur_secondaire" aria-describedby="aide-secondaire"><output for="couleur_secondaire"></output><button type="button" class="lien-retirer" aria-label="Retirer la couleur secondaire">Retirer</button></div><div class="pastilles" role="group" aria-label="Couleurs du logo, pour la secondaire"></div><p class="champ-aide" id="aide-secondaire">Boutons, tickets et primes, si le logo a une autre couleur que la principale.</p></div>
@@ -180,7 +180,7 @@
         <p class="note" id="note" role="status"></p>
       </fieldset>
 
-      <div class="barre"><button type="submit" class="btn btn-or" id="enregistrer" disabled>Enregistrer</button><p id="etat" role="status">Chargement…</p></div>
+      <div class="barre"><button type="submit" class="btn btn-or" id="enregistrer" disabled>Enregistrer</button><button type="button" class="btn btn-fantome" id="reinitialiser">Tout remettre à zéro</button><p id="etat" role="status">Chargement…</p></div>
     </form>
   </main>
   <script>
@@ -302,17 +302,6 @@
       choix[role] = p ? p.dataset.hex : ''; aLaMain = true; marquerCouleurs(); change();
       if (r) $(role).focus();   // le bouton vient de disparaître
     });
-    // le logo d'origine passe par le même champ qu'un logo choisi : même aperçu, rien d'écrit avant « Enregistrer »
-    $('logo-base').addEventListener('click', async () => {
-      try {
-        const r = await fetch('/projet/logo-base.png'); if (!r.ok) throw new Error();
-        const d = new DataTransfer(); d.items.add(new File([await r.blob()], 'logo-du-modele.png', { type: 'image/png' }));
-        aLaMain = true; $('logo').files = d.files;
-        await choisirLogo();
-      } catch { direLogo('Le logo du modèle n’a pas pu être lu. Réessayez.', true); return; }
-      Object.assign(choix, { couleur: '#2563eb', couleur_secondaire: '', couleur_fond: '' }); cartes.forEach(c => { c.checked = c.value === 'claire'; });
-      marquerStyle(); marquerCouleurs(); change(); direLogo('Logo et couleurs du modèle remis. Enregistrez pour les garder.');
-    });
     $('reprendre').addEventListener('click', () => { reprendre(); change(); });
     async function envoyerLogo(adresse, f) {
       const corps = new FormData(); corps.append('image', f);
@@ -321,7 +310,7 @@
       return d;
     }
     let vue = null, logoEnPlace = logo;
-    async function choisirLogo() {
+    $('logo').addEventListener('change', async () => {
       if (vue) URL.revokeObjectURL(vue);
       const f = $('logo').files[0]; vue = f ? URL.createObjectURL(f) : null;
       $('logo-vu').src = vue || '/assets/logo.png';
@@ -338,8 +327,7 @@
         $('logo').value = ''; URL.revokeObjectURL(vue); vue = null; $('logo-vu').src = '/assets/logo.png';
         montrerLogo(logoEnPlace); direLogo(err.message, true);
       }
-    }
-    $('logo').addEventListener('change', choisirLogo);
+    });
 
     // le serveur s'arrête puis revient (docker) : l'heure de démarrage change quand les nouveaux choix sont en place
     async function attendreRetour() {
@@ -349,6 +337,19 @@
       }
       return false;
     }
+    // ce qui serait saisi d'ici le retour du site serait écrasé par charger() : la saisie est bloquée (la barre reste lue)
+    const geler = oui => { document.querySelectorAll('#projet fieldset').forEach(f => { f.inert = oui; }); $('enregistrer').disabled = $('reinitialiser').disabled = oui; };
+    $('reinitialiser').addEventListener('click', async () => {
+      if (!await gestion.confirmer('Le nom, les textes, le logo, les couleurs, le style et les modules de ce site seront remplacés par ceux du modèle. Les données de la gestion (employés, factures, services…) ne changent pas.', 'Tout remettre à zéro ?', 'Tout remettre à zéro')) return;
+      geler(true); dire('Remise à zéro. Le site redémarre, cela prend moins d’une minute…');
+      try { await socle.api('/api/projet/reinitialiser', { method: 'POST' }); } catch (err) { dire(err.message, true); geler(false); $('reinitialiser').focus(); return; }
+      if (await attendreRetour()) {
+        // le navigateur garde les logos cinq minutes : relus, sinon l'ancien resterait affiché
+        await Promise.all(['logo', 'logo-mini', 'favicon'].map(f => fetch(`/assets/${f}.png`, { cache: 'reload' }))).catch(() => {});
+        location.reload(); return;
+      }
+      dire('Le modèle est remis, mais le site ne répond pas encore. S’il ne revient pas, relancez le site dans Docker Desktop, puis rechargez cette page.', true); geler(false); $('reinitialiser').focus();
+    });
     $('projet').addEventListener('submit', async e => {
       e.preventDefault();
       const manque = ['nom', 'description'].find(c => !$(c).value.trim());
@@ -358,8 +359,6 @@
         $(manque).closest('.champ').scrollIntoView({ block: 'nearest' });   // le libellé avec le champ
         $(manque).focus({ preventScroll: true }); return;
       }
-      // ce qui serait saisi d'ici le retour du site serait écrasé par charger() : la saisie est bloquée (la barre reste lue)
-      const geler = oui => { document.querySelectorAll('#projet fieldset').forEach(f => { f.inert = oui; }); $('enregistrer').disabled = oui; };
       const rendre = () => { geler(false); $('enregistrer').focus(); };
       geler(true);
       let avertissement = '';
