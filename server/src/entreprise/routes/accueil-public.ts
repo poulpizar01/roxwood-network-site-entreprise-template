@@ -166,7 +166,7 @@ accueilPublic.get(['/', '/index.html'], async (_req, res, next) => {
     }
     // boutons « Demander un devis » / « Nous écrire », et leur texte à la place de celui qui renvoie à Discord
     if (moduleActif('demandes')) html = html.replace(/ data-si-demandes hidden/g, '').replace(/\s*<(p|a)\b[^>]* data-sans-demandes[^>]*>[\s\S]*?<\/\1>/g, '');
-    html = alternerFonds(html);   // en dernier : chaque section est montrée ou laissée cachée
+    html = alternerFonds(html, site.style === 'nuit' ? 'entreprise' : '');   // en dernier : chaque section est montrée ou laissée cachée
     res.type('text/html').send(withNonce(await avecMenu(html, '/'), res));
   } catch (e) { next(e); }
 });
