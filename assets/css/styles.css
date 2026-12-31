@@ -63,6 +63,14 @@ svg.fleche{flex:none;width:24px;height:24px;fill:none;stroke:currentColor;stroke
 }
 /* juste au-dessus du seuil : liens et boutons se resserrent plutôt que de couper le nom */
 @media (min-width:1121px) and (max-width:1300px){.menu{gap:14px}.menu .btn{padding:0 13px}}
+/* un lien de plus (module « simulateur », accueil-public.ts) : le menu burger reste un peu plus longtemps, mêmes règles qu'au-dessus */
+@media (min-width:1121px) and (max-width:1260px){
+  .entete--long .burger{display:block}
+  .entete--long .menu{display:none;position:absolute;z-index:20;top:100%;left:0;right:0;flex-direction:column;align-items:stretch;gap:0;padding:12px var(--marge) 24px;background:var(--bg2);color:var(--ink);border-radius:0 0 var(--radius) var(--radius);box-shadow:0 24px 40px -16px rgba(9,12,20,.5)}
+  .entete--long .menu.is-open{display:flex;max-height:calc(100vh - 76px);max-height:calc(100svh - 76px);overflow-y:auto}
+  .entete--long .menu a:not(.btn){padding:14px 0;font-size:19px;border-bottom:1px solid var(--line)}
+  .entete--long .menu .btn{margin-top:12px;min-height:48px;flex:none}
+}
 
 /* ---------- accueil : ce que chaque style place à sa façon ---------- */
 .hero__titre{overflow-wrap:anywhere}
@@ -200,5 +208,49 @@ html.en-jeu .entete{backdrop-filter:none}   /* navigateur du jeu : ce qui coûte
 ::-webkit-scrollbar-thumb:hover{background:var(--ink)}
 dialog,dialog *,.panier,.panier *{--def-piste:var(--bg2)}
 @supports not selector(::-webkit-scrollbar){*{scrollbar-color:var(--def) var(--def-piste)}}
+
+/* ---------- simulateur de tarifs (module « simulateur ») : téléphone d'abord, chaque style pose ses colonnes à partir de 861 px ---------- */
+.sim__intro{max-width:38ch;margin-top:14px}
+.sim__tete .champ{margin:26px 0 0}
+.sim__famille{border-top:1px solid var(--line)}
+.sim__famille h3{font-size:19px;letter-spacing:-.02em}
+.sim__famille h3 button{display:flex;align-items:center;gap:14px;width:100%;min-height:58px;padding:0;border:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;text-align:left;cursor:pointer}
+.sim__famille small{margin-left:auto;font:400 15px/1.2 var(--body);letter-spacing:0;text-align:right;color:var(--ink2)}
+.sim svg{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.sim__chevron{transition:transform .2s}
+[aria-expanded="true"]>.sim__chevron{transform:rotate(180deg)}
+.sim__options{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,max(215px,50% - 4px)),1fr));gap:8px;padding:2px 0 24px}
+.sim__option{display:flex;align-items:center;gap:10px;min-height:50px;padding:8px 14px;border:0;border-radius:var(--rayon-btn);background:var(--bg2);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line);font:16px/1.2 var(--body);text-align:left;cursor:pointer;transition:background .2s,color .2s}
+.sim__option .sim__prix{margin-left:auto;color:var(--ink2)}
+.sim__prix{white-space:nowrap;font-variant-numeric:tabular-nums}
+.sim__option[aria-pressed="false"]:hover{box-shadow:inset 0 0 0 1.5px var(--champ)}
+.sim__option[aria-pressed="true"]{background:var(--seconde);color:var(--on-seconde);box-shadow:inset 0 0 0 1.5px var(--trait-seconde)}
+.sim__option[aria-pressed="true"] .sim__prix{color:inherit}
+.sim__option[aria-pressed="false"] .sim__ok,.sim__option[aria-pressed="true"] .sim__plus{display:none}
+.sim__extras{grid-column:1/-1;display:flex;align-items:center;gap:8px}
+.sim__extras>span{margin-right:auto}
+.sim__extras button{flex:none;display:grid;place-items:center;width:46px;height:46px;border:0;border-radius:var(--rayon-btn);background:none;color:inherit;box-shadow:inset 0 0 0 1px var(--champ);cursor:pointer}
+.sim__extras button[disabled]{opacity:.4;cursor:default}
+.sim__extras output{width:40px;text-align:center;font-weight:600;font-variant-numeric:tabular-nums}
+.sim__recap{padding:26px;background:var(--aplat);color:var(--sur-aplat);--anneau:var(--sur-aplat)}
+.sim__total{margin-top:4px;font-family:var(--display);font-size:clamp(48px,14vw,64px);font-weight:600;line-height:1;letter-spacing:-.05em;white-space:nowrap}
+.sim__recap ul{margin:20px 0 14px}
+.sim__recap li{position:relative;display:flex;justify-content:space-between;gap:16px;padding:7px 0}
+.sim__recap li::before{content:"";position:absolute;top:0;left:0;right:0;height:1px;background:currentColor;opacity:.25}
+.sim__recap li b{font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}
+.sim__note{margin-top:14px;font-size:14px}
+/* total toujours en vue pendant qu'on choisit : dans le flux en bas de la section, la barre ne recouvre rien une fois arrivé au bout */
+.sim__barre{position:sticky;bottom:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:64px;margin-inline:calc(var(--marge)*-1);padding:10px var(--marge);background:var(--seconde);color:var(--on-seconde);--anneau:var(--on-seconde);text-decoration:none;line-height:1.25}
+.sim__barre:focus-visible{outline-offset:-5px}
+.sim__barre small{display:block;font-size:14px;text-decoration:underline;text-underline-offset:3px}
+.sim__barre b{font-size:24px;white-space:nowrap}
+@media (max-width:860px){.sim__familles{margin:18px 0}.sim__familles button{scroll-margin-bottom:84px}}
+@media (min-width:861px){
+  .sim{display:grid;grid-template-rows:auto 1fr;align-items:start}
+  .sim__famille h3{font-size:22px}
+  .sim__famille h3 button{min-height:66px}
+  .sim__recap{position:sticky}
+  .sim__barre{display:none}
+}
 
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation:none!important;transition:none!important}}

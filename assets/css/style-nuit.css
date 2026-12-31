@@ -104,6 +104,20 @@ html.en-jeu .hero:not(.hero--sans-photo) .vitre:not(.actif)::before{mix-blend-mo
 .carte--service .btn{grid-area:1/4;min-height:0;padding:0;box-shadow:none;font-size:0;filter:none}   /* il ne reste que la flèche ; le nom du bouton reste lu (aria-label) */
 .carte--service .btn:focus-visible::after{outline-offset:6px}   /* à l'écart du texte, qui touche les bords */
 
+/* ---------- simulateur : options en pastilles, total dans une vitre allumée ---------- */
+.sim__intro{font-size:18px}
+.sim__tete .champ{max-width:420px}
+.sim__option{padding-inline:20px;background:var(--bg3)}
+.sim__recap{border-radius:var(--rayon-fen);background:linear-gradient(rgba(var(--clair-rvb,255,255,255),.1),rgba(var(--clair-rvb,255,255,255),0)),var(--aplat,var(--accent));box-shadow:inset 0 0 0 1px var(--lisere)}
+.sim__total{font-weight:480}
+.sim__barre{margin-top:18px}
+@media (min-width:861px){
+  .sim{grid-template-columns:minmax(0,1fr) clamp(290px,28vw,360px);column-gap:clamp(28px,4vw,56px)}
+  .sim__tete{grid-column:1/-1;margin-bottom:26px}
+  .sim__recap{top:calc(var(--barre) + 16px)}
+  .sim__total{font-size:clamp(46px,4.6vw,62px)}
+}
+
 /* ---------- tombolas : l'objet le plus éclairé de la page ---------- */
 #tombolas{padding:clamp(80px,10vw,170px) 0;background:radial-gradient(ellipse 60% 75% at 50% 40%,var(--halo),var(--halo-bord) 72%),var(--fond-tombola)}
 #tombolas .section__titre{margin-bottom:clamp(32px,4vw,56px);text-align:center}
@@ -258,6 +272,10 @@ html.en-jeu .hero:not(.hero--sans-photo) .vitre:not(.actif)::before{mix-blend-mo
 @media (max-width:1120px){
   .entete .menu{border-radius:0 0 var(--rayon-fen) var(--rayon-fen)}
   .entete .menu .btn--accent{background:var(--seconde);color:var(--on-seconde);box-shadow:inset 0 0 0 1px var(--lisere)}
+}
+@media (min-width:1121px) and (max-width:1260px){
+  .entete--long .menu{border-radius:0 0 var(--rayon-fen) var(--rayon-fen)}
+  .entete--long .menu .btn--accent{box-shadow:inset 0 0 0 1px var(--lisere)}
 }
 /* vitres trop étroites pour un titre : seul celui de la vitre allumée se lit */
 @media (max-width:1023px){

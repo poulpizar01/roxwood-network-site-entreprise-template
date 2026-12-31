@@ -85,6 +85,22 @@ h1,h2,h3{font-weight:560;letter-spacing:-.03em}
 .faits dt{color:var(--ink2)}
 .faits dd{font-weight:550;overflow-wrap:anywhere}
 
+/* ---------- simulateur : véhicule et total sur la couleur, options en face ---------- */
+#simulateur{border-bottom:1px solid var(--line)}
+#simulateur .wrap{width:auto}
+.sim__tete,.sim__recap{padding:clamp(40px,4.4vw,64px) var(--marge);background:var(--aplat,var(--accent));color:var(--sur-aplat,var(--on-accent));--anneau:var(--sur-aplat,var(--on-accent))}
+.sim__familles{padding:0 var(--marge)}
+.sim__famille:first-child{border-top:0}
+.sim__famille h3{font-weight:550}
+.sim__barre{margin-inline:0}
+@media (min-width:861px){
+  .sim{grid-template-columns:42% minmax(0,1fr);background:linear-gradient(90deg,var(--aplat,var(--accent)) 42%,transparent 42%)}
+  .sim__tete{grid-area:1/1;padding-bottom:0}
+  .sim__familles{grid-area:1/2/3/3;padding-block:clamp(24px,3vw,44px)}
+  .sim__recap{grid-area:2/1;top:var(--barre);padding-top:38px}
+  .sim__total{font-size:clamp(52px,6vw,84px)}
+}
+
 /* ---------- tombolas : un vrai billet posé sur la couleur ---------- */
 #tombolas{background:var(--aplat,var(--accent));color:var(--sur-aplat,var(--on-accent));--anneau:var(--sur-aplat,var(--on-accent));overflow:hidden}
 #tombolas .wrap{display:grid;grid-template-columns:var(--coupe);align-items:start;padding:clamp(64px,8vw,130px) 0}

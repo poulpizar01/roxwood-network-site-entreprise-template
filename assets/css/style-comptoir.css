@@ -94,6 +94,22 @@ h1,h2,h3{font-weight:600;letter-spacing:-.03em}
 .faits dt{font-size:15px;color:var(--ink2)}
 .faits dd{font-weight:600;line-height:1.3;overflow-wrap:anywhere}
 
+/* ---------- simulateur : familles en cartes, total dans un bloc de couleur ---------- */
+#simulateur{background:var(--bg2)}
+.sim__famille{margin-bottom:8px;padding:0 18px;border:0;border-radius:var(--rayon-carte);background:var(--bg3)}
+.sim__famille .sim__options{padding-bottom:18px}
+.sim__recap{border-radius:var(--rayon-carte)}
+.sim__barre{bottom:8px;margin:8px 0 0;padding-inline:18px;border-radius:var(--rayon-btn)}
+@media (min-width:861px){
+  .sim{--recap:clamp(280px,25vw,330px);grid-template-columns:minmax(0,1fr) var(--recap);column-gap:clamp(20px,2.4vw,36px)}
+  .sim__tete{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) var(--recap);column-gap:inherit;align-items:end;margin-bottom:26px}
+  .sim__tete .champ{grid-area:1/2/3/3;margin:0}
+  .sim__famille h3{font-size:19px}
+  .sim__famille h3 button{min-height:60px}
+  .sim__recap{top:var(--joint)}
+  .sim__total{font-size:clamp(44px,4vw,54px)}
+}
+
 /* ---------- tombolas ---------- */
 #tombolas{--seconde:var(--bouton-bloc,var(--accent));--on-seconde:var(--bouton-bloc-texte,var(--on-accent));--trait-seconde:transparent;background:var(--bloc,var(--ink));color:var(--sur-bloc,var(--bg));--anneau:var(--sur-bloc,var(--bg))}
 .tombolas{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:28px clamp(28px,4vw,64px);align-items:center;margin-top:28px}
