@@ -52,7 +52,6 @@
 #acces-grades { margin-top: 12px; --vis: var(--accent); }
 #acces-grades .service-etiquette-choix { min-height: 36px; }
 #acces-grades .service-etiquette-choix::before { width: 9px; height: 9px; border-radius: 0; background: linear-gradient(currentColor,currentColor) center/9px 1.5px no-repeat,linear-gradient(currentColor,currentColor) center/1.5px 9px no-repeat; }
-#acces-grades .actif { background: var(--accent); color: var(--on-accent,#fff); }
 #acces-grades .actif::before { background: none; box-sizing: border-box; width: 5px; height: 9px; margin: -2px 2px 0; border: solid currentColor; border-width: 0 2px 2px 0; border-radius: 0; transform: rotate(45deg); }
 #acces-grades .service-etiquette-choix:focus-visible { outline: 2px solid var(--accent-dark); outline-offset: 2px; }
 .ligne-coffre-actions { display: flex; flex-wrap: wrap; gap: 8px; }

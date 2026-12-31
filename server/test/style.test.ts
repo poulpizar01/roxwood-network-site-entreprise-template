@@ -16,6 +16,15 @@ const toutes = (f: (p: Record<string, string>, cas: string, style: string) => vo
   for (const style of Object.keys(STYLES)) for (const choix of Object.keys(PALETTES)) for (const a of COULEURS) for (const s of secondaires) for (const fond of fonds) f(palette(style, a, s, fond, choix), [style, choix, a, s, fond].join(' '), style);
 };
 
+test('Enseigne : le texte posé sur la photo se lit à travers le filtre de couleur, même sur un cliché tout blanc', () => {
+  const opacite = Number(readFileSync(join(config.root, 'assets/css/style-enseigne.css'), 'utf8').match(/hero__visuel::before\{[^}]*opacity:([\d.]+)/)?.[1]);
+  toutes((p, cas, style) => {
+    if (style !== 'enseigne') return;
+    const vu = '#' + [1, 3, 5].map(i => Math.round(parseInt(p.aplat!.slice(i, i + 2), 16) * opacite + 255 * (1 - opacite)).toString(16).padStart(2, '0')).join('');
+    assert.ok(contraste(vu, p.sur_aplat!) >= 4.5, `${cas} : ${vu} sous ${p.sur_aplat}`);
+  });
+});
+
 test('palette : tout texte se lit sur son fond, quels que soient les couleurs, le style et la palette', () => {
   const paires = [['texte_discret', 'fond_page'], ['texte_discret', 'fond_marque'], ['accent_texte', 'fond_marque'], ['etat_erreur', 'fond_page'], ['encre', 'fond_page'], ['encre', 'fond_marque'], ['encre', 'surface'], ['encre', 'creux'],
     ['sur_seconde', 'seconde'], ['texte_bouton_accent', 'bouton_accent'], ['texte_souche', 'souche'], ['texte_bouton_bloc', 'bouton_bloc'], ['sur_aplat', 'aplat'],

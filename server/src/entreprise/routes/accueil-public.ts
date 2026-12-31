@@ -14,6 +14,7 @@ import { cacheAccueil, DUREE_CACHE_ACCUEIL_MS } from '../cache-accueil.js';
 import { MODULES, moduleActif, pagesPubliquesInactives, selonModules } from '../modules.js';
 import { recrutementSiteActif } from '../recrutement-mode.js';
 import { primesPourVitrine } from '../paie.js';
+import { injecterSimulateur } from '../simulateur.js';
 import { injecterTombolas, tombolasVitrine } from '../tombola.js';
 import { photoAccueil } from './apparence.js';
 import { alternerFonds, injecterPresentation, injecterVitrine, postesPublics, presentationEnregistree, servicesPublics, urlPhoto } from '../vitrine.js';
@@ -55,6 +56,10 @@ async function menuVitrine(courante: string): Promise<string> {
     // la section Recrutement existe s'il y a des postes ouverts, ou en mode site (candidature spontanée)
     if (recrutementSiteActif() || postes.length > 0) liens.push(['/#recrutement', 'Recrutement']);
   }
+  if (moduleActif('simulateur')) {   // section placée juste après les services
+    const services = liens.findIndex(([href]) => href === '/#services');
+    liens.splice(services >= 0 ? services + 1 : site.style === 'nuit' ? 1 : 0, 0, ['/#simulateur', 'Simulateur']);
+  }
   if (moduleActif('avis')) liens.push(['/avis.html', 'Avis']);
   if (moduleActif('boutique')) liens.push(['/boutique.html', 'Boutique'], ['/mes-commandes.html', 'Mes commandes']);
   // avec les demandes, le bouton « Demander un devis » mène au contact (fenêtre sur l'accueil)
@@ -80,6 +85,8 @@ const avecMenu = async (html: string, courante: string) => {
   const discord = lienParametre('discord_entreprise');
   if (discord) html = html.replace(/<a\b[^>]*data-lien="discord_entreprise"[^>]*>/g, a => a.replace(' hidden', '').replace('<a', `<a href="${esc(discord)}"`));
   if (moduleActif('boutique')) html = html.replace(/ data-si-boutique hidden/g, '');
+  // un lien de plus : sans menu burger, il écraserait le nom de l'entreprise jusqu'à 1 260 px (Comptoir a son panneau latéral)
+  if (moduleActif('simulateur') && site.style !== 'comptoir') html = html.replace('<header class="entete">', '<header class="entete entete--long">');
   return sansLignesVides(html).replace(/<nav class="menu" id="menu">[\s\S]*?<\/nav>/, () => menu);
 };
 
@@ -151,6 +158,7 @@ accueilPublic.get(['/', '/index.html'], async (_req, res, next) => {
     html = mesurerPresentation(html);
     html = habillerAccueil(html, site.style!, illustres, await photoAccueil());
     if (moduleActif('avis')) html = injecterAvis(html, avis, site.style === 'nuit');
+    if (moduleActif('simulateur')) html = injecterSimulateur(html);
     if (moduleActif('tombola')) html = injecterTombolas(html, tombolas);
     if (recrutementSiteActif()) {
       // la section Recrutement s'affiche même sans poste ouvert (candidature spontanée), et ses boutons « Postuler » se montrent
@@ -158,7 +166,7 @@ accueilPublic.get(['/', '/index.html'], async (_req, res, next) => {
     }
     // boutons « Demander un devis » / « Nous écrire », et leur texte à la place de celui qui renvoie à Discord
     if (moduleActif('demandes')) html = html.replace(/ data-si-demandes hidden/g, '').replace(/\s*<(p|a)\b[^>]* data-sans-demandes[^>]*>[\s\S]*?<\/\1>/g, '');
-    html = alternerFonds(html);   // en dernier : chaque section est montrée ou laissée cachée
+    html = alternerFonds(html, site.style === 'nuit' ? 'entreprise' : '');   // en dernier : chaque section est montrée ou laissée cachée
     res.type('text/html').send(withNonce(await avecMenu(html, '/'), res));
   } catch (e) { next(e); }
 });

@@ -714,7 +714,8 @@ label.switch::before { content: ""; position: absolute; inset: -1px 0; }
   color: var(--text-muted); cursor: pointer; white-space: nowrap; transition: background var(--transition), color var(--transition), box-shadow var(--transition);
 }
 .segment-mode-bouton:hover { color: var(--text); }
-.segment-mode-bouton.actif { background: var(--bg2); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1); }
+/* choix en cours : l'encre du site, jamais une nuance de fond — bg2 sur bg3 ne se distingue dans aucune palette (1,2 de contraste) */
+.segment-mode-bouton.actif { background: var(--text); color: var(--bg2); font-weight: 600; }
 .segment-mode-bouton:focus-visible { outline: 2px solid var(--accent-dark); outline-offset: 2px; }
 
 /* champs du simulateur : mêmes cartes que le reste de la page (ombre et marges du .accueil-panneau), champs un peu
@@ -2035,8 +2036,8 @@ html.en-jeu .squelette, html.en-jeu .quota-service-point { animation: none; }
 .comptes-filtres { border: 0; border-radius: var(--radius); background: var(--bg3); }
 .comptes-filtre { border-radius: var(--radius-sm); }
 .comptes-filtre:hover { color: var(--text); }
-.comptes-filtre.actif { background: var(--bg2); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1); }
-.comptes-filtre.actif span { color: var(--text-faint); opacity: 1; }
+.comptes-filtre.actif { background: var(--text); color: var(--bg2); font-weight: 600; }   /* comme .segment-mode-bouton.actif */
+.comptes-filtre.actif span { color: inherit; opacity: 1; }
 .comptes-recherche input { border-radius: var(--radius-sm); }
 
 /* Accueil, « Cette semaine » : un chiffre par ligne, sa barre d'objectif, l'écart avec la semaine d'avant */
@@ -2956,7 +2957,7 @@ ol.vitrine-grille { margin: 0; padding: 0; list-style: none; }
 }
 .service-etiquette-choix::before { content: ""; width: 8px; height: 8px; flex: 0 0 auto; border-radius: 50%; background: var(--vis); }
 .service-etiquette-choix:hover, .service-etiquette-choix:focus-visible { border-color: var(--vis); color: var(--text); }
-.service-etiquette-choix.actif { border-color: var(--vis); background: var(--bg3); color: var(--text); font-weight: 500; }
+.service-etiquette-choix.actif { border-color: var(--text); background: var(--text); color: var(--bg2); font-weight: 600; }
 .service-fiche-pied { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; padding: 14px 28px 20px; border-top: 1px solid var(--border); background: var(--bg-card); }
 .service-fiche-pied .param-modifie { margin-right: auto; }
 .service-fiche-pied .btn-or { flex: 1 1 200px; }   /* le bouton principal prend la place, comme .modale-boutons */

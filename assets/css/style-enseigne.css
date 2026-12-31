@@ -13,7 +13,7 @@ html{scroll-padding-top:var(--barre)}
 h1,h2,h3{font-weight:560;letter-spacing:-.03em}
 .section__titre,.primes h3{font-size:clamp(30px,3.3vw,52px);line-height:1.02}
 .btn{font-weight:550}
-.btn--accent:not([disabled]):hover{filter:none;background:var(--ink);color:var(--bg)}
+.btn--accent:not([disabled]):hover{filter:none;background:var(--btn-survol,var(--ink));color:var(--btn-survol-texte,var(--bg))}   /* sur un aplat, l'encre se confondrait avec lui : couleurs inversées */
 .section>.wrap{max-width:none}
 
 /* ---------- en-tête ---------- */
@@ -26,7 +26,7 @@ h1,h2,h3{font-weight:560;letter-spacing:-.03em}
    prolonge l'aplat sous le nom, jamais derrière la photo */
 .hero{position:relative;display:grid;grid-template-columns:var(--coupe);grid-template-rows:1fr auto;min-height:max(600px,min(100vh - var(--barre),940px));overflow:hidden;background:linear-gradient(90deg,var(--aplat,var(--accent)) 42%,transparent 42%)}
 .hero__contenu{display:contents}
-.hero__texte{grid-area:1/1;display:flex;flex-direction:column;align-items:flex-start;padding:var(--marge);background:var(--aplat,var(--accent));color:var(--sur-aplat,var(--on-accent));--btn-fond:var(--bouton-accent);--btn-texte:var(--bouton-accent-texte);--trait-seconde:transparent;--anneau:var(--sur-aplat,var(--on-accent))}
+.hero__texte{grid-area:1/1;display:flex;flex-direction:column;align-items:flex-start;padding:var(--marge);background:var(--aplat,var(--accent));color:var(--sur-aplat,var(--on-accent));--btn-fond:var(--bouton-accent);--btn-texte:var(--bouton-accent-texte);--btn-survol:var(--sur-aplat,var(--on-accent));--btn-survol-texte:var(--aplat,var(--accent));--trait-seconde:transparent;--anneau:var(--sur-aplat,var(--on-accent))}
 .hero__slogan{max-width:15ch;font-size:clamp(26px,2.6vw,42px);font-weight:520;line-height:1.06;letter-spacing:-.025em;text-wrap:balance}
 .hero__desc{max-width:44ch;margin-top:20px}
 .hero__actions{gap:10px;margin-top:26px}
@@ -34,6 +34,14 @@ h1,h2,h3{font-weight:560;letter-spacing:-.03em}
 .hero__photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 40%;animation:recul 1.6s cubic-bezier(.2,.7,.1,1) backwards}
 @keyframes recul{from{transform:scale(1.08)}}
 .hero__visuel::after{content:"";position:absolute;inset:-1px;background:linear-gradient(rgba(var(--voile-photo),.78),rgba(var(--voile-photo),.1) 30%,rgba(var(--voile-photo),0) 46%,rgba(var(--voile-photo),.72))}
+/* avec une photo, elle passe sous toute l'ouverture et la couleur devient un filtre : assez dense pour que le texte se lise sur un cliché blanc
+   (simple opacité, sans mélange : il saccade en jeu). Sur téléphone, la photo reste au-dessus de la couleur */
+@media (min-width:861px){
+  .hero:not(.hero--sans-photo) .hero__visuel{grid-column:1/3}
+  .hero:not(.hero--sans-photo) .hero__visuel::before{content:"";position:absolute;z-index:1;inset:-1px 58% -1px -1px;background:var(--aplat,var(--accent));opacity:.8}
+  .hero:not(.hero--sans-photo) .hero__visuel::after{left:42%}
+  .hero:not(.hero--sans-photo) .hero__texte{position:relative;z-index:2;background:none}
+}
 .hero--sans-photo{background:linear-gradient(90deg,var(--aplat,var(--accent)) 42%,var(--bloc,var(--ink)) 42%)}   /* sinon la page se voit à la jointure des deux moitiés */
 .hero--sans-photo .hero__visuel{--voile-photo:var(--bloc-rvb,12,13,16);background:var(--bloc,var(--ink))}
 .hero--sans-photo .hero__visuel::after{content:none}
@@ -84,6 +92,30 @@ h1,h2,h3{font-weight:560;letter-spacing:-.03em}
 .faits div:last-child{border-bottom:1px solid var(--line)}
 .faits dt{color:var(--ink2)}
 .faits dd{font-weight:550;overflow-wrap:anywhere}
+
+/* ---------- simulateur : véhicule et total sur la couleur, options en face ---------- */
+#simulateur{border-bottom:1px solid var(--line)}
+#simulateur .wrap{width:auto}
+/* sans services entre les deux, l'aplat de l'ouverture toucherait celui du simulateur : une bande du fond de page les sépare */
+.hero--sans-photo+#services[hidden]+#simulateur{border-top:var(--marge) solid var(--bg)}
+@media (max-width:860px){#services[hidden]+#simulateur{border-top:var(--marge) solid var(--bg)}}
+.sim__tete,.sim__recap{padding:clamp(40px,4.4vw,64px) var(--marge);background:var(--aplat,var(--accent));color:var(--sur-aplat,var(--on-accent));--anneau:var(--sur-aplat,var(--on-accent))}
+/* la catégorie s'écrit en grand sur la couleur, soulignée : une case blanche y faisait un trou */
+.sim__tete .champ{gap:0}
+.sim__tete .champ select{min-height:60px;padding:6px 40px 8px 0;border:0;border-bottom:2px solid;background:none;color:inherit;font-size:clamp(26px,2.4vw,34px);font-weight:550;line-height:1.2;letter-spacing:-.03em}
+.sim__tete .champ option{background:var(--bg2);color:var(--ink);font-size:16px;letter-spacing:0}
+.sim__tete .liste-enveloppe::after{right:4px;width:11px;height:11px;border-width:0 2px 2px 0;color:inherit}
+.sim__familles{padding:0 var(--marge)}
+.sim__famille:first-child{border-top:0}
+.sim__famille h3{font-weight:550}
+.sim__barre{margin-inline:0}
+@media (min-width:861px){
+  .sim{grid-template-columns:42% minmax(0,1fr);background:linear-gradient(90deg,var(--aplat,var(--accent)) 42%,transparent 42%)}
+  .sim__tete{grid-area:1/1;padding-bottom:0}
+  .sim__familles{grid-area:1/2/3/3;padding-block:clamp(24px,3vw,44px)}
+  .sim__recap{grid-area:2/1;top:var(--barre);padding-top:38px}
+  .sim__total{font-size:clamp(52px,6vw,84px)}
+}
 
 /* ---------- tombolas : un vrai billet posé sur la couleur ---------- */
 #tombolas{background:var(--aplat,var(--accent));color:var(--sur-aplat,var(--on-accent));--anneau:var(--sur-aplat,var(--on-accent));overflow:hidden}
@@ -200,7 +232,7 @@ h1,h2,h3{font-weight:560;letter-spacing:-.03em}
 .avis-page .avis-carte--epingle .avis-carte__texte{max-width:none;font-size:clamp(27px,3.2vw,44px);line-height:1.08}
 .avis-page .avis-carte--epingle.avis-carte--long .avis-carte__texte{font-size:clamp(22px,2.2vw,30px);line-height:1.2}
 .avis-page .avis-carte--epingle.avis-carte--tres-long .avis-carte__texte{font-size:19px;line-height:1.45}
-.donner{background:var(--aplat,var(--accent));color:var(--sur-aplat,var(--on-accent));--btn-fond:var(--bouton-accent);--btn-texte:var(--bouton-accent-texte);--trait-seconde:transparent;--anneau:var(--sur-aplat,var(--on-accent))}
+.donner{background:var(--aplat,var(--accent));color:var(--sur-aplat,var(--on-accent));--btn-fond:var(--bouton-accent);--btn-texte:var(--bouton-accent-texte);--btn-survol:var(--sur-aplat,var(--on-accent));--btn-survol-texte:var(--aplat,var(--accent));--trait-seconde:transparent;--anneau:var(--sur-aplat,var(--on-accent))}
 .mc h2,.page-texte h2,.donner h2,.connexion-requise h2{font-size:28px;letter-spacing:-.025em}
 .reussite__icone,.avatar{border-radius:0}
 

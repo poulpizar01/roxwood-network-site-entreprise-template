@@ -19,6 +19,8 @@ export const MODULES: Record<string, { pages: Record<string, string>; permission
   // permissions : celles de RH (rh-voir, rh-creer…), toujours déclarées ; le module n'en ajoute pas
   // aucune page à part : le recrutement est fait des onglets « Candidatures » et « Réglages » de la page Employés (rh.html)
   recrutement: { pages: {}, permissions: [] },
+  // simulateur de tarifs, pour les garages : une section de l'accueil et rien d'autre (simulateur.ts)
+  simulateur: { pages: {}, permissions: [] },
   // boutique du site : articles du catalogue de facturation, commandes suivies dans gestion/commandes.html (boutique.ts)
   boutique: { pages: { commandes: 'commandes-voir', facturation: 'catalogue' }, permissions: ['commandes-voir', 'commandes', 'commandes-parametrer', 'catalogue'], publiques: ['boutique', 'mes-commandes'], api: ['/api/compta/catalogue'] },
   // page Quota : run, et factures avec le module « facturation »

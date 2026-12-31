@@ -28,7 +28,7 @@
   <!-- VITRINE (personnalisable) : une seule page pour les trois styles (« style » de site.json) ; la feuille assets/css/style-….css du style
        choisi décide de la mise en page. Remplacer les textes marqués « Texte à remplacer », ajouter ou retirer des sections librement.
        Garder la signature Roxwood Network en pied de page. Les conteneurs vides (hero-visuel, services-cadre, contact-fond, …-liste) sont
-       remplis par le serveur : images dans accueil-style.ts, sections dans vitrine.ts, avis.ts et tombola.ts. -->
+       remplis par le serveur : images dans accueil-style.ts, sections dans vitrine.ts, simulateur.ts, avis.ts et tombola.ts. -->
   <header class="entete">
     <div class="wrap entete__barre">
       <a class="marque" href="/"><img src="/assets/logo-mini.png" alt="" width="40" height="40"><span>{{nom}}</span></a>
@@ -73,6 +73,11 @@
         <h2 class="section__titre">Ce que nous proposons</h2>
         <div class="cartes cartes--services" id="services-liste"></div>
       </div>
+    </section>
+
+    <!-- Simulateur de tarifs, pour les garages (module « simulateur ») : écrit par le serveur (simulateur.ts), calculé par assets/js/simulateur.js -->
+    <section class="section" id="simulateur" data-si-simulateur hidden>
+      <div class="wrap" id="simulateur-contenu"></div>
     </section>
 
     <section class="section" id="entreprise">
@@ -167,6 +172,7 @@
   <script src="/assets/js/avis-depot.js"></script>
   <script src="/assets/js/champs-date.js"></script>
   <script src="/assets/js/liste-deroulante.js"></script>
+  <script src="/assets/js/simulateur.js"></script>
   <script src="/assets/js/demandes-depot.js"></script>
   <script src="/assets/js/candidature-depot.js"></script>
 </body>

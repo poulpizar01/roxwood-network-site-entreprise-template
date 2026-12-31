@@ -102,6 +102,9 @@ test('fonds alternés : comptés sur les sections affichées seulement', () => {
   assert.match(html, /<section class="section section--alt" id="c">/);
   assert.match(html, /<section class="section" id="d">/);
   assert.match(html, /<section class="hero">/);
+  // section remontée en tête par le style Nuit : elle garde le premier fond, la suivante prend l'autre
+  const nuit = alternerFonds('<section class="section" id="a"><section class="section" id="entreprise"><section class="section" id="c">', 'entreprise');
+  assert.equal(nuit, '<section class="section section--alt" id="a"><section class="section" id="entreprise"><section class="section" id="c">');
 });
 
 // ---- présentation (« Qui sommes-nous ») ----
