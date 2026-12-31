@@ -18,4 +18,4 @@ Les visiteurs trouvent le catalogue dans le menu du site, dès qu'une annonce es
 - **En ligne** : les visiteurs du site la voient.
 - **Masquée** : seule l'équipe la voit.
 - **Réservé** : elle reste sur le site, avec la mention « Réservé ».
-- **À la une** : elle est présentée en grand en haut du catalogue. Une seule à la fois.
+- **À la une** : elle est présentée en grand en haut du catalogue et de sa rubrique. Une seule à la fois.

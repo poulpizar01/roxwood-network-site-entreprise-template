@@ -22,7 +22,7 @@ export function lireFiltres(R: Catalogue, q: Filtres) {
   const offre = R.location ? ['vente', 'location'].find(o => o === q.offre) ?? '' : '';
   const details = R.details.filter(d => d.dansFiltres && (rubrique === null || !d.rubriqueIds.length || d.rubriqueIds.includes(rubrique)))
     .map(d => { const v = texte(q[`d${d.id}`]); return { d, v: d.type === 'choix' ? (d.choix.includes(v) ? v : '') : d.type === 'ouinon' ? (v === '1' ? v : '') : /^\d{1,10}$/.test(v) ? v : '' }; });
-  return { rubrique, offre, details, tri: q.tri === 'prix' ? 'prix' : '', actifs: rubrique !== null || !!offre || details.some(x => x.v) || q.tri === 'prix' };
+  return { rubrique, offre, details, tri: q.tri === 'prix' ? 'prix' : '', criteres: !!offre || details.some(x => x.v) || q.tri === 'prix' };
 }
 type FiltresLus = ReturnType<typeof lireFiltres>;
 export function filtrer(liste: AnnoncePublique[], f: FiltresLus): AnnoncePublique[] {
@@ -53,7 +53,8 @@ const uneHtml = (R: ReglagesLus, a: AnnoncePublique, titre: 'h2' | 'h3') => `<ar
 export function catalogueHtml(R: Catalogue, annonces: AnnoncePublique[], q: Filtres): string {
   if (!annonces.length) return '<p class="an-vide">Aucune annonce pour le moment. Revenez bientôt.</p>';
   const f = lireFiltres(R, q), retenues = filtrer(annonces, f), pages = Math.max(1, Math.ceil(retenues.length / PAR_PAGE)), page = Math.min(pages, Math.max(1, Math.trunc(Number(q.page)) || 1));
-  const une = !f.actifs && page === 1 ? retenues.find(a => a.aLaUne) : undefined;
+  // la une reste en tête dans sa rubrique ; un critère ou un tri remet toutes les annonces à égalité
+  const une = !f.criteres && page === 1 ? retenues.find(a => a.aLaUne) : undefined;
   const lot = retenues.slice((page - 1) * PAR_PAGE, page * PAR_PAGE).filter(a => a !== une);
   const vers = (n: number) => esc(`?${new URLSearchParams([...Object.entries(q).filter((x): x is [string, string] => typeof x[1] === 'string' && x[0] !== 'page'), ...(n > 1 ? [['page', String(n)]] : [])] as [string, string][])}`);
   return `${outils(R, annonces, f, retenues.length)}${une ? uneHtml(R, une, 'h2') : ''}<h2 class="sr-only">Annonces</h2>${lot.length || une ? `<div class="an-grille">${lot.map(a => vignette(R, a)).join('')}</div>` : '<p class="an-vide">Aucune annonce ne correspond à ces filtres. <button type="button" class="lien" data-vider>Tout afficher</button></p>'}`
