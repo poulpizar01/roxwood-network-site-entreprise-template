@@ -42,11 +42,9 @@ function vignette(i) {
   return carteAnnonce.vignette({ location: E.location, details }, { titre: `${['Première', 'Deuxième', 'Troisième'][i]} annonce`, rubriqueId: E.rubriques[i % (E.rubriques.length || 1)]?.cle, ...EXEMPLES[i], valeurs: Object.fromEntries(details.map(d => [d.id, valeurExemple(d, i)])) });
 }
 function apercu() {
-  const filtre = (texte, actif = false) => `<button type="button" class="bq-filtre" aria-pressed="${actif}">${esc(texte)}</button>`, liste = texte => `<span class="an-choix">${esc(texte)}</span>`;
+  const filtre = (texte, actif = false) => `<button type="button" class="bq-filtre" aria-pressed="${actif}">${esc(texte)}</button>`, liste = texte => `<span class="liste-enveloppe"><select class="an-choix" tabindex="-1" aria-label="${esc(texte)}"><option>${esc(texte)}</option></select></span>`;
   const html = `<div class="an-outils">${E.rubriques.length ? `<div class="bq-filtres">${filtre('Tout', true)}${E.rubriques.map(r => filtre(r.nom || 'Sans nom')).join('')}</div>` : ''}${E.location ? liste('Vente ou location') : ''}${E.details.filter(d => d.dansFiltres).map(d => (d.type === 'ouinon' ? filtre(d.nom) : liste(d.nom))).join('')}</div><div class="an-grille">${[0, 1, 2].map(vignette).join('')}</div>`;
-  // :where : la feuille du style garde le dernier mot sur la forme des boutons (pas sur le bouton actif), comme sur la vraie page
-  cssAnnonces.then(css => gestion.apercuVitrine($('apercu'), html, { titre: 'Aperçu des filtres et des vignettes du catalogue', suivre: true, css: `body{padding:16px;min-height:0}.bq-filtres{display:flex;flex-wrap:wrap;gap:8px}:where(.bq-filtre){min-height:44px;padding:0 16px;border:1.5px solid var(--champ);border-radius:var(--rayon-btn);background:none;color:inherit;font:600 15px var(--body)}.bq-filtre[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}${css}` }))
-    .catch(() => { $('apercu').innerHTML = '<p class="champ-aide">L’aperçu n’a pas pu s’afficher. Rechargez la page.</p>'; });
+  gestion.apercuVitrine($('apercu'), html, { titre: 'Aperçu des filtres et des vignettes du catalogue', page: '/annonces.html', suivre: true, css: 'html{overflow:hidden}body{padding:16px;min-height:0}select{pointer-events:none}' });
 }
 
 // ---- réglages reçus du serveur ----

@@ -44,8 +44,6 @@ $('liste').addEventListener('click', e => { const b = e.target.closest('[data-ou
 $('nouvelle').addEventListener('click', () => ouvrirAnnonce(null));
 
 // ---- fiche ----
-const cssAnnonces = fetch('/assets/css/annonces.css').then(r => { if (!r.ok) throw new Error(); return r.text(); });
-cssAnnonces.catch(() => {});   // l'échec est dit là où l'aperçu s'affiche
 const choixUn = (nom, regle, liste, v) => `<div class="segment-mode" role="group" aria-label="${nom}">${liste.map(([k, t]) => `<button type="button" class="segment-mode-bouton${v === k ? ' actif' : ''}" aria-pressed="${v === k}" data-choix="${regle}.${k}">${t}</button>`).join('')}</div>`;
 const pastilleAnnonce = (regle, actif, texte) => `<button type="button" class="service-etiquette-choix${actif ? ' actif' : ''}" aria-pressed="${actif}" data-choix="${esc(regle)}">${esc(texte)}</button>`;
 const champMontant = (id, nom, v, unite) => `<div class="champ"><label for="${id}">${esc(nom)}</label><div class="an-montant"><input type="text" id="${id}" inputmode="numeric" maxlength="14" autocomplete="off" value="${esc(typeof v === 'number' ? v.toLocaleString('fr-FR') : v ?? '')}">${unite ? `<span aria-hidden="true">${esc(unite)}</span>` : ''}</div></div>`;
@@ -72,8 +70,7 @@ function dessinerPhotos() {
 }
 function apercuAnnonce() {
   const a = { ...F, titre: F.titre.trim() || 'Nom de l’annonce', prixVente: enChiffres(F.prixVente), prixLoyer: enChiffres(F.prixLoyer), photo: F.photos[0]?.urlMini, valeurs: valeursSaisies() };
-  cssAnnonces.then(css => { if (F) gestion.apercuVitrine($('apercu-annonce'), carteAnnonce.vignette(R, a), { titre: 'Aperçu de la vignette de l’annonce', suivre: true, css: `html{overflow:hidden}body{padding:12px;min-height:0}${css}` }); })
-    .catch(() => { $('apercu-annonce').innerHTML = '<p class="champ-aide">L’aperçu n’a pas pu s’afficher. Rechargez la page.</p>'; });
+  gestion.apercuVitrine($('apercu-annonce'), carteAnnonce.vignette(R, a), { titre: 'Aperçu de la vignette de l’annonce', page: '/annonces.html', suivre: true, css: 'html{overflow:hidden}body{padding:12px;min-height:0}' });
 }
 // pour l'aperçu, un nombre tapé doit redevenir un nombre ; le serveur contrôle la saisie d'origine
 const valeursSaisies = () => Object.fromEntries(R.details.map(d => [d.id, d.type === 'nombre' ? (/^\d+$/.test(String(F.valeurs[d.id] ?? '').replace(/\s/g, '')) ? Number(String(F.valeurs[d.id]).replace(/\s/g, '')) : undefined) : F.valeurs[d.id]]));

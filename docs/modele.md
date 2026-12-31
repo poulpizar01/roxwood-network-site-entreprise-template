@@ -146,7 +146,7 @@ docker compose up          # http://localhost:3000  ·  gestion : http://localho
 ## Organisation
 - `README.md` — présentation du site ; `site.json` — identité, style et modules (écran `/projet`) ; `theme.css` — couleurs et polices ; `ENTREPRISE.md` — notes du site
 - `tombola.css` — ticket de tombola imprimé
-- `index.html`, `404.html`, `confidentialite.html`, `robots.txt`, `sitemap.xml` — pages de la vitrine (plus `avis.html`, `boutique.html`, `mes-commandes.html` si leur module est allumé) (toujours à la racine : seul niveau servi)
+- `index.html`, `404.html`, `confidentialite.html`, `robots.txt`, `sitemap.xml` — pages de la vitrine (plus `avis.html`, `annonces.html`, `annonce.html`, `boutique.html`, `mes-commandes.html` si leur module est allumé) (toujours à la racine : seul niveau servi)
 - `gestion/` — espace employés (pages libres ; `index`, `attente`, `refuse`, `accueil` : noms imposés)
 - `socle/` — scripts et styles communs servis au navigateur (`socle.js`, `folkos.js`, `signature.css`)
 - `assets/` — logo, favicon, image de partage, logo Roxwood ; `assets/js/` et `assets/css/` — scripts et feuilles de la vitrine ; `assets/img/` — illustrations ; `assets/fonts/`, `assets/vendor/` — polices, bibliothèques

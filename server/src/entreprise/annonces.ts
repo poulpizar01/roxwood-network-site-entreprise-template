@@ -169,7 +169,7 @@ export type DetailLu = { id: number; nom: string; type: string; unite: string; c
 export type ReglagesLus = { location: boolean; rubriques: { id: number; nom: string }[]; details: DetailLu[] };
 export type AnnonceLue = { titre: string; rubriqueId: number | null; offre: string; prixVente: number | null; prixLoyer: number | null; periode: string; reservee: boolean; valeurs: Record<string, unknown>; photo?: string | null; lien?: string };
 export const carteAnnonce = createRequire(import.meta.url)(join(config.root, 'assets/js/carte-annonce.js')) as {
-  esc(s: unknown): string; dollars(n: number): string; concerne(d: DetailLu, a: AnnonceLue): boolean; reponses(d: DetailLu, a: AnnonceLue): string[]; valeur(d: DetailLu, a: AnnonceLue): string;
+  esc(s: unknown): string; milliers(n: number): string; dollars(n: number): string; concerne(d: DetailLu, a: AnnonceLue): boolean; reponses(d: DetailLu, a: AnnonceLue): string[]; valeur(d: DetailLu, a: AnnonceLue): string;
   prix(R: ReglagesLus, a: AnnonceLue): { nom: string; texte: string }[]; prixHtml(R: ReglagesLus, a: AnnonceLue): string; caracs(R: ReglagesLus, a: AnnonceLue): string; photo(a: AnnonceLue): string; vignette(R: ReglagesLus, a: AnnonceLue): string;
 };
 export const PHOTOS_MAX = 12, PHOTO_MAX_MO = 3;
@@ -219,6 +219,27 @@ export async function decorateurs() {
   const nommes = (await prisma.annonce.findMany({ where: { decorateurId: { not: null } }, distinct: ['decorateurId'], select: { decorateurId: true } })).map(a => a.decorateurId!);
   return (await prisma.employe.findMany({ where: { OR: [{ statut: 'actif' }, { id: { in: nommes } }] }, orderBy: [{ prenom: 'asc' }, { nom: 'asc' }], select: { id: true, prenom: true, nom: true, statut: true } }))
     .map(e => ({ id: e.id, nom: `${e.prenom} ${e.nom}`.trim(), parti: e.statut !== 'actif' }));
+}
+// catalogue public : annonces visibles, les plus récentes d'abord, sans leur texte ; null tant que le catalogue n'est pas réglé
+export async function cataloguePublic() {
+  const page = pageAnnonces();
+  if (!page) return null;
+  const [rubriques, details, lues] = await Promise.all([
+    prisma.rubriqueAnnonce.findMany({ orderBy: { position: 'asc' }, select: { id: true, nom: true } }),
+    prisma.detailAnnonce.findMany({ orderBy: { position: 'asc' } }),
+    prisma.annonce.findMany({ where: { masquee: false }, orderBy: [{ creeLe: 'desc' }, { id: 'desc' }], omit: { texte: true, decorateurId: true }, include: { photos: { ...AVEC_PHOTOS.photos, take: 1 } } }),
+  ]);
+  return {
+    R: { titre: page.titre, phrase: page.phrase, location: DEPARTS[page.depart].location, rubriques, details },
+    annonces: lues.map(({ photos: [p], valeurs, ...a }) => ({ ...a, valeurs: valeurs as Record<string, unknown>, photo: p?.urlMini ?? null, photoGrande: p?.url ?? null, lien: `/annonce.html?id=${a.id}` })),
+  };
+}
+// ce que la page d'une annonce montre de plus que sa vignette ; le décorateur n'est nommé que tant qu'il fait partie de l'équipe
+export async function complementAnnonce(id: number) {
+  const a = await prisma.annonce.findFirst({ where: { id, masquee: false }, select: { texte: true, decorateurId: true, ...AVEC_PHOTOS } });
+  if (!a) return null;
+  const e = a.decorateurId === null ? null : await prisma.employe.findFirst({ where: { id: a.decorateurId, statut: 'actif' }, select: { prenom: true, nom: true } });
+  return { texte: a.texte, photos: a.photos, decorateur: e ? `${e.prenom} ${e.nom}`.trim() : null };
 }
 function reglagesPresents() {
   const page = pageAnnonces();

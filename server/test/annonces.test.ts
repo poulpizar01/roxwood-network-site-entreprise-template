@@ -6,7 +6,8 @@ import sharp from 'sharp';
 import '../src/entreprise/index.js';   // d'abord : charge les routes dans l'ordre voulu (sinon dépendance circulaire)
 import { prisma } from '../src/socle/db.js';
 import { chargerReglages, definirReglage } from '../src/socle/reglages.js';
-import { ajouterPhotos, carteAnnonce, decorateurs, enregistrerAnnonce, enregistrerReglages, lireAnnonce, lireReglages, listerAnnonces, poserDepart, reglagesAnnonces, supprimerAnnonce, type AnnonceLue, type ReglagesLus } from '../src/entreprise/annonces.js';
+import { ajouterPhotos, carteAnnonce, decorateurs, enregistrerAnnonce, enregistrerReglages, lireAnnonce, lireReglages, listerAnnonces, poserDepart, reglagesAnnonces, cataloguePublic, complementAnnonce, supprimerAnnonce, type AnnonceLue, type ReglagesLus } from '../src/entreprise/annonces.js';
+import { annonceAbsenteHtml, aVoirAussi, catalogueHtml, ficheHtml, filtrer, injecterAnnonces, lireFiltres, type AnnoncePublique } from '../src/entreprise/annonces-vitrine.js';
 
 const detail = { cle: 'n1', nom: 'Garage', type: 'nombre', unite: 'places', choix: ['x'], rubriques: ['1'], surVignette: true, dansFiltres: true };
 const bon = { titre: ' Nos  biens ', phrase: '', rubriques: [{ cle: '1', nom: 'Maisons' }], details: [detail] };
@@ -45,7 +46,41 @@ test('carte-annonce.js : prix, valeurs périmées ignorées, textes échappés',
   const a: AnnonceLue = { titre: '<b>Villa</b>', rubriqueId: 1, offre: 'deux', prixVente: 1250000, prixLoyer: null, periode: 'semaine', reservee: true, valeurs: { 10: 4, 11: ['Pluton', 'Ville'], 12: true, 13: 3, 14: 12 } };
   assert.deepEqual(carteAnnonce.prix(R, a), [{ nom: 'Vente', texte: '1\u00a0250\u00a0000\u00a0$' }, { nom: 'Location', texte: 'Prix sur demande' }]);
   assert.equal(carteAnnonce.caracs(R, a), '<span>4\u00a0places</span><span>Ville</span><span>Meublé</span><span>Étage\u00a0: 3</span>');
+  assert.equal(carteAnnonce.valeur(R.details[0]!, { ...a, valeurs: { 10: 1 } }), '1\u00a0place');
   assert.match(carteAnnonce.vignette(R, a), /&#60;b&#62;Villa/); assert.match(carteAnnonce.vignette(R, a), /Réservé/);
+});
+
+// ---- pages publiques ----
+const C = { ...R, titre: 'Nos <biens>', phrase: '', details: R.details.map(d => ({ ...d, dansFiltres: d.type !== 'texte' })) };
+const A = (id: number, plus: Partial<AnnoncePublique> = {}): AnnoncePublique => ({ id, titre: `A${id}`, rubriqueId: 1, offre: 'vente', prixVente: null, prixLoyer: null, periode: 'jour', reservee: false, valeurs: {}, aLaUne: false, photo: null, lien: `/annonce.html?id=${id}`, ...plus });
+const L = [A(1, { prixVente: 500, valeurs: { 10: 4, 11: ['Mer'], 12: true } }), A(2, { offre: 'deux', prixVente: 900, prixLoyer: 700, periode: 'semaine', aLaUne: true, valeurs: { 10: 2 } }), A(3, { offre: 'location', prixLoyer: 90, rubriqueId: 2, valeurs: { 11: ['Mer', 'Ville'] } }), A(4)];
+const trouve = (q: Record<string, unknown>) => filtrer([...L], lireFiltres(C, q)).map(a => a.id);
+test('catalogue public : filtres de l’adresse, tri, valeurs inconnues ignorées', () => {
+  assert.deepEqual(trouve({}), [1, 2, 3, 4]);
+  assert.deepEqual(trouve({ rubrique: '2' }), [3]);
+  assert.deepEqual(trouve({ offre: 'location' }), [2, 3]);
+  assert.deepEqual(trouve({ d11: 'Mer' }), [1, 3]); assert.deepEqual(trouve({ d10: '3' }), [1]); assert.deepEqual(trouve({ d12: '1' }), [1]);
+  assert.deepEqual(trouve({ d12: '1', rubrique: '2' }), [3], 'un détail réservé aux maisons ne filtre pas les garages');
+  assert.deepEqual(trouve({ rubrique: '99', d11: 'Pluton', d10: "1' OR 1", offre: ['vente'], tri: { a: 1 } }), [1, 2, 3, 4]);
+  assert.deepEqual(trouve({ tri: 'prix' }), [3, 1, 2, 4], 'prix sur demande en dernier');
+  assert.deepEqual(trouve({ tri: 'prix', offre: 'location' }), [3, 2], 'loyers comparés au jour : 90 puis 100');
+});
+test('catalogue public : à la une hors filtres, pages, textes échappés', () => {
+  const html = catalogueHtml(C, L, {});
+  assert.match(html, /class="an-une"/); assert.equal(html.match(/<article class="an-carte/g)!.length, 3); assert.match(html, /4 annonces/);
+  assert.doesNotMatch(catalogueHtml(C, L, { rubrique: '1' }), /class="an-une"/);
+  assert.match(catalogueHtml(C, L, { d10: '400' }), /Aucune annonce ne correspond/); assert.match(catalogueHtml(C, [], {}), /pour le moment/);
+  const beaucoup = Array.from({ length: 50 }, (_, i) => A(i + 1)), page = (q: Record<string, unknown>) => catalogueHtml(C, beaucoup, q);
+  assert.equal(page({}).match(/<article/g)!.length, 24); assert.equal(page({ page: '3' }).match(/<article/g)!.length, 2); assert.match(page({ page: '99' }), /Page 3 sur 3/); assert.match(page({ page: '-1' }), /Page 1 sur 3/);
+  assert.match(page({ rubrique: '1', x: '"><b>' }), /href="\?rubrique=1&#38;x=%22%3E%3Cb%3E&#38;page=2"/);
+  assert.match(injecterAnnonces('<section id="annonces" data-si-annonces hidden><div class="wrap" id="annonces-contenu"></div></section>', C, L), /^<section id="annonces"><div.*Nos &#60;biens&#62;/);
+  assert.match(injecterAnnonces('<section data-si-annonces hidden>', C, []), /hidden/);
+});
+test('page d’une annonce : détails, décorateur, paragraphes, annonces proches', () => {
+  const html = ficheHtml(C, { ...L[0]!, texte: 'Un\n<b>\n\nDeux', photos: [{ url: '/a', urlMini: '/am' }, { url: '/b', urlMini: '/bm' }], decorateur: 'Zoé' }, aVoirAussi(L, L[0]!), 'CONTACT');
+  assert.match(html, /<p>Un<br>&#60;b&#62;<\/p><p>Deux<\/p>/); assert.match(html, /Photo 2 sur 2/); assert.match(html, /<dt>Décorateur<\/dt><dd>Zoé/); assert.match(html, /<dt>Meublé<\/dt><dd>Oui/); assert.match(html, /CONTACT/);
+  assert.deepEqual(aVoirAussi(L, L[2]!).map(a => a.id), [1, 2, 4]); assert.deepEqual(aVoirAussi(L, L[0]!).map(a => a.id), [2, 4, 3]);
+  assert.match(annonceAbsenteHtml(C), /Nos &#60;biens&#62;/);
 });
 
 await chargerReglages();
@@ -106,10 +141,14 @@ test('annonces : photos dans l’ordre choisi, à la une unique, décorateur, su
     assert.deepEqual(await cles(), [p3, p1, p2]);
     await enregistrerAnnonce(id, { ...b, photos: [p2, p3], photosRetirees: [p1] });
     assert.deepEqual(await cles(), [p2, p3]);
+    // public : masquée, elle disparaît partout ; le décorateur n'est nommé que tant qu'il est là
+    assert.equal((await complementAnnonce(id))!.decorateur, 'Zz Test'); assert.equal((await cataloguePublic())!.annonces.length, 2);
+    await enregistrerAnnonce(id, { ...b, masquee: true });
+    assert.equal(await complementAnnonce(id), null); assert.deepEqual((await cataloguePublic())!.annonces.map(a => a.id), [autre]);
     // parti : plus proposé à une autre annonce, gardé sur la sienne
     await prisma.employe.update({ where: { id: fiche.id }, data: { statut: 'inactif' } });
     assert.equal((await decorateurs()).find(d => d.id === fiche.id)!.parti, true);
-    await enregistrerAnnonce(id, b);
+    await enregistrerAnnonce(id, b); assert.equal((await complementAnnonce(id))!.decorateur, null);
     await assert.rejects(enregistrerAnnonce(null, b), /équipe/);
     const retirees = await prisma.imageRetiree.count();
     await supprimerAnnonce(id);

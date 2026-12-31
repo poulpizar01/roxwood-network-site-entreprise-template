@@ -6,6 +6,8 @@ voir-aussi: annonces-creer, annonces-etat, annonces-reglages
 ---
 La page {chemin:Annonces} montre toutes les annonces du catalogue, de la plus récente à la plus ancienne. Un clic sur une annonce ouvre sa fiche.
 
+Les visiteurs trouvent le catalogue dans le menu du site, dès qu'une annonce est en ligne. La page d'accueil présente celle qui est à la une et les trois plus récentes.
+
 ## Retrouver une annonce
 
 - **Toutes**, **En ligne**, **Masquées** : trois boutons en haut de la liste, avec le nombre d'annonces de chacun.

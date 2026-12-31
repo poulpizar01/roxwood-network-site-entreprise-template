@@ -314,3 +314,12 @@ h1,h2,h3{font-weight:600;letter-spacing:-.03em}
   .historique>li,.factures>li{padding-inline:16px}
 }
 @media (max-width:400px){.poste .fleche{display:none}}
+
+/* module « annonces » : tuiles arrondies */
+.an-carte{border-radius:22px;overflow:hidden}.an-carte .an-photo{border-radius:21px 21px 0 0}
+.an-carte h3 a:focus-visible::after{outline-offset:-4px;border-radius:22px}
+.an-grille{gap:12px}
+.an-une{margin-bottom:12px;border-radius:28px}.an-une .an-photo{margin:12px;border-radius:20px}
+.an-galerie .an-photo,.an-vide{border-radius:20px}.an-vues button{border-radius:12px}
+.an-cote{top:16px;padding:26px;border-radius:26px;background:var(--bg2)}
+.an-etat{left:12px;bottom:12px;border-radius:99px}

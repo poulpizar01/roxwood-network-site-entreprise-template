@@ -11,11 +11,11 @@
   const concerne = (d, a) => !d.rubriqueIds.length || d.rubriqueIds.includes(a.rubriqueId);
   // réponses encore proposées, dans l'ordre de la liste : une réponse retirée des réglages ne s'affiche plus
   const reponses = (d, a) => { const v = a.valeurs[d.id]; return d.type === 'choix' && Array.isArray(v) ? d.choix.filter(c => v.includes(c)) : []; };
-  // une valeur saisie avant un changement de type vaut « vide »
+  // une valeur saisie avant un changement de type vaut « vide » ; l'unité perd son s au singulier (« 1 place »)
   function valeur(d, a) {
     const v = a.valeurs[d.id];
     if (d.type === 'choix') return reponses(d, a).join(', ');
-    if (d.type === 'nombre') return typeof v === 'number' ? `${milliers(v)}${d.unite ? `\u00a0${d.unite}` : ''}` : '';
+    if (d.type === 'nombre') return typeof v === 'number' ? `${milliers(v)}${d.unite ? `\u00a0${v < 2 ? d.unite.replace(/^(.{3,})s$/, '$1') : d.unite}` : ''}` : '';
     if (d.type === 'ouinon') return v === true ? 'Oui' : '';
     return typeof v === 'string' ? v : '';
   }
@@ -30,6 +30,6 @@
   const caracs = (R, a) => R.details.filter(d => d.surVignette && concerne(d, a)).map(d => court(d, a)).filter(Boolean).map(t => `<span>${esc(t)}</span>`).join('');
   const photo = a => (a.photo ? `<div class="an-photo"><img src="${esc(a.photo)}" alt="" loading="lazy">` : '<div class="an-photo an-photo--vide"><img src="/assets/logo-mini.png" alt="">') + (a.reservee ? '<span class="an-etat">Réservé</span>' : '') + '</div>';
   const vignette = (R, a) => `<article class="an-carte${a.reservee ? ' an-carte--reservee' : ''}">${photo(a)}<div class="an-corps"><h3>${a.lien ? `<a href="${esc(a.lien)}">${esc(a.titre)}</a>` : esc(a.titre)}</h3><p class="an-carac">${caracs(R, a)}</p>${prixHtml(R, a)}</div></article>`;
-  const carteAnnonce = { esc, dollars, concerne, reponses, valeur, prix, prixHtml, caracs, photo, vignette };
+  const carteAnnonce = { esc, milliers, dollars, concerne, reponses, valeur, prix, prixHtml, caracs, photo, vignette };
   if (typeof module !== 'undefined') module.exports = carteAnnonce; else racine.carteAnnonce = carteAnnonce;
 })(globalThis);

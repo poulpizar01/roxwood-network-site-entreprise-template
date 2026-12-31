@@ -4,10 +4,13 @@ import { Router } from 'express';
 import { body, intParam, permission } from '../../socle/http.js';
 import { avecImagesRecues, recevoirImagesLimitees } from '../../socle/images.js';
 import { ajouterPhotos, decorateurs, enregistrerAnnonce, enregistrerReglages, listerAnnonces, PHOTO_MAX_MO, PHOTOS_MAX, poserDepart, reglagesAnnonces, supprimerAnnonce } from '../annonces.js';
+import { viderCacheAccueil } from '../cache-accueil.js';
 import { traiter } from '../refus.js';
 
 export const annonces = Router();
 const voir = permission('annonces-voir'), gerer = permission('annonces'), regler = permission('annonces-parametrer');
+// le catalogue public est gardé 60 s en mémoire (routes/accueil-public.ts)
+annonces.use('/api/annonces', (req, res, next) => { if (req.method !== 'GET') res.on('finish', viderCacheAccueil); next(); });
 
 annonces.get('/api/annonces', ...voir, traiter(async (_req, res) => {
   const reglages = await reglagesAnnonces();
