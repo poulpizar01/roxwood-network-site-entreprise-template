@@ -2,7 +2,7 @@
    annonces-reglages.js, chargé ensuite. Ce qui se lit d'une annonce (prix, valeurs, vignette) vient de assets/js/carte-annonce.js,
    le même code que le site. Serveur : entreprise/annonces.ts, routes/annonces.ts. */
 const $ = id => document.getElementById(id), esc = socle.esc;
-const PHOTOS_MAX = 12, LOT_MAX = 4, PHOTO_COTE = 1800, ENVOI_MAX = 8e6;   // ENVOI_MAX : sous la limite de nginx (11 Mo par requête)
+const PHOTOS_MAX = 12, LOT_MAX = 6, PHOTO_COTE = 1800, ENVOI_MAX = 8e6;   // ENVOI_MAX : sous la limite de nginx (11 Mo par requête)
 let R = null, ANNONCES = [], DECORATEURS = [], PEUT = false, filtre = 'toutes';
 let F = null;   // annonce ouverte dans la fiche ; photos : { id, url, urlMini } en ligne, ou { fichier, urlMini } pas encore envoyée
 
@@ -44,7 +44,14 @@ const reglagesChanges = r => {
 };
 $('filtre').addEventListener('click', e => { const b = e.target.closest('[data-filtre]'); if (b) { filtre = b.dataset.filtre; dessinerListe(); $('filtre').querySelector(`[data-filtre="${filtre}"]`).focus(); } });
 $('cherche').addEventListener('input', dessinerListe);
-$('liste').addEventListener('click', e => { const b = e.target.closest('[data-ouvrir]'); if (b) ouvrirAnnonce(ANNONCES.find(a => a.id === Number(b.dataset.ouvrir))); });
+const ENVOIS = new Set();   // fiches en cours d'enregistrement, fermées ou non : rouvertes avant la fin, elles montreraient l'ancienne version
+$('liste').addEventListener('click', e => {
+  const b = e.target.closest('[data-ouvrir]');
+  if (!b) return;
+  const a = ANNONCES.find(x => x.id === Number(b.dataset.ouvrir));
+  if ([...ENVOIS].some(f => f.id === a.id)) return gestion.notifier(`« ${a.titre} » est en cours d’enregistrement : réessayez dans un instant.`, 'erreur');
+  ouvrirAnnonce(a);
+});
 $('nouvelle').addEventListener('click', () => ouvrirAnnonce(null));
 
 // ---- fiche ----
@@ -205,6 +212,7 @@ $('fiche').addEventListener('submit', async e => {
   gestion.message('zone-message-annonce', '');
   bouton.disabled = $('champs').disabled = true; bouton.textContent = aEnvoyer ? 'Envoi des photos…' : 'Enregistrement…';
   let creee = false;
+  ENVOIS.add(fiche);
   try {
     if (nouvelle) { const a = await socle.api('/api/annonces', { method: 'POST', body: corps() }); fiche.id = a.id; fiche.majLe = a.majLe; creee = true; }
     else { await relirePhotos(fiche); await enregistrer(); }   // avant l'envoi : les photos retirées libèrent la place, un conflit n'ajoute rien
@@ -215,13 +223,13 @@ $('fiche').addEventListener('submit', async e => {
     if (ici) { $('champs').disabled = false; fermerAnnonce(); }
     if (!F && (ici || document.activeElement === document.body)) ($('liste').querySelector(`[data-ouvrir="${fiche.id}"]`) ?? $('nouvelle')).focus();
   } catch (err) {
-    charger().catch(() => {});
+    await charger().catch(() => {});
     const texte = creee && err.status !== 409 ? `L’annonce est créée, mais ses photos ne sont pas toutes parties : ${err.message}` : err.message;
     if (F !== fiche) return gestion.notifier(`« ${fiche.titre} » : ${texte}`, 'erreur');
     gestion.message('zone-message-annonce', creee && err.status !== 409 ? `${texte} Cliquez sur « Enregistrer » pour réessayer.` : texte);
     $('fiche').querySelector('.service-fiche-corps').scrollTop = 0;
     if (creee) { $('titre-annonce').textContent = fiche.titre; $('supprimer-annonce').classList.remove('cache'); }
-  } finally { if (F === fiche) { bouton.disabled = false; $('champs').disabled = !PEUT; bouton.textContent = fiche.id ? 'Enregistrer' : 'Ajouter l’annonce'; } }
+  } finally { ENVOIS.delete(fiche); if (F === fiche) { bouton.disabled = false; $('champs').disabled = !PEUT; bouton.textContent = fiche.id ? 'Enregistrer' : 'Ajouter l’annonce'; } }
 });
 $('supprimer-annonce').addEventListener('click', async () => {
   const fiche = F, nom = fiche.titre.trim() || 'cette annonce';

@@ -1,6 +1,7 @@
 // ENTREPRISE — annonces (module « annonces ») : catalogue de biens (agence immobilière) ou d'intérieurs (décorateur). Le même
 // code pour les deux : le type vient de site.json (« catalogue », écran
 // de paramétrage), ce que montre le catalogue (titre, rubriques, détails d'une annonce) se règle dans Annonces → Réglages.
+import { isDeepStrictEqual } from 'node:util';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import type { Prisma } from '../generated/prisma/client.js';
@@ -282,11 +283,13 @@ export async function enregistrerAnnonce(id: number | null, b: Record<string, un
     const [rubriques, details] = [await tx.rubriqueAnnonce.findMany(), await tx.detailAnnonce.findMany()];
     const avant = id === null ? null : await tx.annonce.findUnique({ where: { id }, include: { photos: { ...AVEC_PHOTOS.photos, select: { id: true, position: true } } } });
     if (id !== null && !avant) throw new Refus('Cette annonce a été supprimée entre-temps.', 404);
-    if (avant && b.majLe !== undefined && b.majLe !== avant.majLe.toISOString()) throw new Refus('Cette annonce a été modifiée entre-temps : fermez la fiche, rouvrez-la pour voir la version actuelle, puis refaites vos changements.', 409);
     if (id === null && await tx.annonce.count() >= ANNONCES_MAX) throw new Refus(`${ANNONCES_MAX} annonces au plus : supprimez celles qui ne servent plus.`);
     const decorateurId = location || !b.decorateurId ? null : Number(b.decorateurId);
     if (decorateurId !== null && decorateurId !== avant?.decorateurId && !await tx.employe.count({ where: { id: decorateurId, statut: 'actif' } })) throw new Refus('Ce décorateur ne fait plus partie de l’équipe : choisissez quelqu’un d’autre.', 409);
-    const lue = lireAnnonce(b, { location, rubriques, details }), data = { ...lue, decorateurId, aLaUneLe: lue.aLaUne ? (avant?.aLaUne && avant.aLaUneLe) || new Date() : null };
+    const lue = { ...lireAnnonce(b, { location, rubriques, details }), decorateurId }, data = { ...lue, aLaUneLe: lue.aLaUne ? (avant?.aLaUne && avant.aLaUneLe) || new Date() : null };
+    // contenu déjà identique : rien à écraser (nouvel essai après une réponse perdue)
+    if (avant && b.majLe !== undefined && b.majLe !== avant.majLe.toISOString() && !Object.entries(lue).every(([k, v]) => isDeepStrictEqual(v, avant[k as keyof typeof avant])))
+      throw new Refus('Cette annonce a été modifiée entre-temps : fermez la fiche, rouvrez-la pour voir la version actuelle, puis refaites vos changements.', 409);
     if (data.aLaUne) await tx.annonce.updateMany({ where: { aLaUne: true, rubriqueId: data.rubriqueId, ...(id !== null && { id: { not: id } }) }, data: { aLaUne: false, aLaUneLe: null } });
     const rendu = { id: true, majLe: true } as const;
     if (!avant) return tx.annonce.create({ data, select: rendu });

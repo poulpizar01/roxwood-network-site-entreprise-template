@@ -156,7 +156,10 @@ test('annonces : photos dans l’ordre choisi, à la une par rubrique, décorate
     const { majLe } = await enregistrerAnnonce(autre, { ...etat, prixVente: 2000 });
     await assert.rejects(enregistrerAnnonce(autre, etat), /modifiée entre-temps/);
     assert.equal((await listerAnnonces()).find(a => a.id === autre)!.prixVente, 2000);
-    await enregistrerAnnonce(autre, { ...etat, majLe: majLe.toISOString() });
+    // réponse perdue : renvoyer le même contenu avec l'ancien majLe n'écrase rien, donc passe
+    await enregistrerAnnonce(autre, { ...etat, prixVente: 2000 });
+    await assert.rejects(enregistrerAnnonce(autre, { ...etat, majLe: majLe.toISOString() }), /entre-temps/);
+    await enregistrerAnnonce(autre, { ...etat, majLe: (await listerAnnonces()).find(a => a.id === autre)!.majLe.toISOString() });
     const [p1, p2, p3] = await ajouterPhotos(id, [await image('red'), await image('green'), await image('blue')]);
     await assert.rejects(ajouterPhotos(id, Array(10).fill(await image('red'))), /12 photos/);
     await assert.rejects(ajouterPhotos(id, [await image('red'), { buffer: Buffer.from('non') } as Express.Multer.File]), /illisible/);
