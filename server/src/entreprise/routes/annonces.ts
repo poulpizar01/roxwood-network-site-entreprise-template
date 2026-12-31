@@ -3,7 +3,7 @@
 import { Router } from 'express';
 import { body, intParam, permission } from '../../socle/http.js';
 import { avecImagesRecues, recevoirImagesLimitees } from '../../socle/images.js';
-import { ajouterPhotos, decorateurs, definirReservee, enregistrerAnnonce, enregistrerReglages, listerAnnonces, PHOTO_MAX_MO, PHOTOS_MAX, poserDepart, reglagesAnnonces, supprimerAnnonce } from '../annonces.js';
+import { ajouterPhotos, decorateurs, definirReservee, enregistrerAnnonce, enregistrerReglages, listerAnnonces, PHOTO_MAX_MO, PHOTOS_MAX, reglagesAnnonces, supprimerAnnonce } from '../annonces.js';
 import { viderCacheAccueil } from '../cache-accueil.js';
 import { traiter } from '../refus.js';
 
@@ -20,9 +20,8 @@ annonces.post('/api/annonces', ...gerer, traiter(async (req, res) => { res.statu
 
 annonces.get('/api/annonces/reglages', ...voir, traiter(async (_req, res) => { res.json(await reglagesAnnonces()); }));
 annonces.put('/api/annonces/reglages', ...regler, traiter(async (req, res) => { await enregistrerReglages(body(req)); res.json(await reglagesAnnonces()); }));
-annonces.post('/api/annonces/depart', ...regler, traiter(async (req, res) => { await poserDepart(body(req).depart); res.json(await reglagesAnnonces()); }));
 
-// déclarées après /reglages et /depart, que « :id » prendrait sinon
+// déclarées après /reglages, que « :id » prendrait sinon
 annonces.put('/api/annonces/:id', ...gerer, traiter(async (req, res) => { await enregistrerAnnonce(intParam(req, 'id'), body(req)); res.json({ ok: true }); }));
 annonces.patch('/api/annonces/:id', ...gerer, traiter(async (req, res) => { await definirReservee(intParam(req, 'id'), body(req).reservee); res.json({ ok: true }); }));   // depuis une demande
 annonces.delete('/api/annonces/:id', ...permission('annonces-supprimer'), traiter(async (req, res) => { await supprimerAnnonce(intParam(req, 'id')); res.json({ ok: true }); }));

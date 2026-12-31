@@ -174,6 +174,7 @@ export const entreprise: Entreprise = {
     await prisma.employe.findMany({ where: { statut: 'actif', discordId: { not: null } }, select: { discordId: true } })
       .then(fiches => actualiserGrades(fiches.map(f => f.discordId)))
       .catch(e => console.error('[demarrage] alignement des grades', e));
+    if (moduleActif('annonces')) await (await import('./annonces.js')).preparerCatalogue().catch(e => console.error('[demarrage] catalogue d’annonces', e));
     planifierNettoyageImages();
     planifierPurge();
     planifierServices();

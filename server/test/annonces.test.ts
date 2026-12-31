@@ -6,7 +6,7 @@ import sharp from 'sharp';
 import '../src/entreprise/index.js';   // d'abord : charge les routes dans l'ordre voulu (sinon dépendance circulaire)
 import { prisma } from '../src/socle/db.js';
 import { chargerReglages, definirReglage } from '../src/socle/reglages.js';
-import { ajouterPhotos, carteAnnonce, decorateurs, enregistrerAnnonce, enregistrerReglages, lireAnnonce, lireReglages, listerAnnonces, poserDepart, reglagesAnnonces, cataloguePublic, complementAnnonce, supprimerAnnonce, type AnnonceLue, type ReglagesLus } from '../src/entreprise/annonces.js';
+import { ajouterPhotos, carteAnnonce, decorateurs, enregistrerAnnonce, enregistrerReglages, lireAnnonce, lireReglages, listerAnnonces, poserDepart, preparerCatalogue, reglagesAnnonces, cataloguePublic, complementAnnonce, supprimerAnnonce, type AnnonceLue, type ReglagesLus } from '../src/entreprise/annonces.js';
 import { annonceAbsenteHtml, aVoirAussi, catalogueHtml, ficheHtml, filtrer, injecterAnnonces, lireFiltres, type AnnoncePublique } from '../src/entreprise/annonces-vitrine.js';
 
 const detail = { cle: 'n1', nom: 'Garage', type: 'nombre', unite: 'places', choix: ['x'], rubriques: ['1'], surVignette: true, dansFiltres: true };
@@ -68,7 +68,8 @@ test('catalogue public : filtres de l’adresse, tri, valeurs inconnues ignorée
 test('catalogue public : à la une hors filtres, pages, textes échappés', () => {
   const html = catalogueHtml(C, L, {});
   assert.match(html, /class="an-une"/); assert.equal(html.match(/<article class="an-carte/g)!.length, 3); assert.match(html, /4 annonces/);
-  assert.doesNotMatch(catalogueHtml(C, L, { rubrique: '1' }), /class="an-une"/);
+  assert.match(catalogueHtml(C, L, { rubrique: '1' }), /class="an-une"/, 'mise en avant aussi dans sa rubrique');
+  for (const q of [{ rubrique: '2' }, { rubrique: '1', tri: 'prix' }, { rubrique: '1', offre: 'vente' }]) assert.doesNotMatch(catalogueHtml(C, L, q), /class="an-une"/, JSON.stringify(q));
   assert.ok(html.indexOf('data-filtre="d12"') > html.indexOf('data-filtre="d13"'), 'un oui / non suit les listes'); assert.doesNotMatch(html, /data-vider/);
   assert.match(catalogueHtml(C, L, { d12: '1', tri: 'prix' }), /Filtres\u00a0\(1\)[^]*data-vider/, 'le tri ne compte pas comme un filtre');
   assert.match(catalogueHtml(C, L, { d10: '400' }), /Aucune annonce ne correspond/); assert.match(catalogueHtml(C, [], {}), /pour le moment/);
@@ -95,15 +96,17 @@ test('réglages : départ, enregistrement, suppression sans perdre d’annonce, 
   type R = { titre: string; phrase: string; location: boolean; rubriques: { id: number; nom: string; annonces: number }[]; details: { id: number; nom: string; type: string; unite: string; choix: string[]; rubriqueIds: number[] }[] };
   const lire = async () => await reglagesAnnonces() as unknown as R;
   const corps = (r: R) => ({ titre: r.titre, phrase: r.phrase, rubriques: r.rubriques.map(x => ({ cle: String(x.id), nom: x.nom })), details: r.details.map(d => ({ ...d, cle: String(d.id), rubriques: d.rubriqueIds.map(String) })), supprimes: { rubriques: [] as number[], details: [] as number[] } });
-  await assert.rejects(enregistrerReglages(bon), /type de catalogue/);
-  await poserDepart('decoration');
+  await assert.rejects(enregistrerReglages(bon), /pas pu être préparé/);
+  await preparerCatalogue('decoration');
   assert.equal((await lire()).location, false);
-  await poserDepart('immobilier');
+  await preparerCatalogue('immobilier');
   const r = await lire();
   assert.equal(r.location, true);
   const [maisons, appartements] = r.rubriques, garage = r.details.find(d => d.nom === 'Places de garage')!, coffre = r.details.find(d => d.nom === 'Coffre')!;
   const a = await prisma.annonce.create({ data: { titre: 'zz-test', rubriqueId: maisons!.id, valeurs: { [garage.id]: 2, [coffre.id]: 500 } } });
   await assert.rejects(poserDepart('decoration'), /annonces existent/);
+  await preparerCatalogue('decoration');
+  assert.equal((await lire()).location, true, 'le type en place est gardé tant qu’il y a des annonces');
 
   // une ligne en base absente de l'envoi sans suppression explicite : quelqu'un d'autre l'a ajoutée
   const oubli = corps(r); oubli.details.pop();

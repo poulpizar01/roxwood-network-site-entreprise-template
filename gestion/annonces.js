@@ -27,7 +27,7 @@ function carte(a) {
 function dessinerListe() {
   $('filtre').innerHTML = FILTRES.map(([cle, nom, f]) => `<button type="button" class="segment-mode-bouton${filtre === cle ? ' actif' : ''}" aria-pressed="${filtre === cle}" data-filtre="${cle}">${nom} (${ANNONCES.filter(f).length})</button>`).join('');
   const q = cherchable($('cherche').value.trim()), l = ANNONCES.filter(a => FILTRES.find(([c]) => c === filtre)[2](a) && cherchable(a.titre).includes(q));
-  $('liste').innerHTML = l.map(carte).join('') || `<p class="etat-vide">${ANNONCES.length ? 'Aucune annonce ne correspond.' : !R.depart ? 'Le catalogue n’est pas encore réglé. Commencez par l’onglet Réglages, ou demandez-le à une personne qui y a accès.' : PEUT ? 'Aucune annonce pour le moment. Ajoutez la première avec « Nouvelle annonce ».' : 'Aucune annonce pour le moment.'}</p>`;
+  $('liste').innerHTML = l.map(carte).join('') || `<p class="etat-vide">${ANNONCES.length ? 'Aucune annonce ne correspond.' : !R.depart ? 'Le catalogue n’a pas pu être préparé au démarrage du site. Relancez le site, puis rechargez la page.' : PEUT ? 'Aucune annonce pour le moment. Ajoutez la première avec « Nouvelle annonce ».' : 'Aucune annonce pour le moment.'}</p>`;
   $('liste').removeAttribute('aria-busy');
   $('nouvelle').classList.toggle('cache', !R.depart); $('nouvelle').classList.remove('reserve-cachee');
 }

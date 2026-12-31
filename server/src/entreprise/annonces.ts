@@ -1,5 +1,6 @@
 // ENTREPRISE — annonces (module « annonces ») : catalogue de biens (agence immobilière) ou d'intérieurs (décorateur). Le même
-// code pour les deux : ce que montre le catalogue (titre, rubriques, détails d'une annonce) se règle dans Annonces → Réglages.
+// code pour les deux : le type vient de site.json (« catalogue », écran
+// de paramétrage), ce que montre le catalogue (titre, rubriques, détails d'une annonce) se règle dans Annonces → Réglages.
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import type { Prisma } from '../generated/prisma/client.js';
@@ -8,18 +9,20 @@ import { prisma } from '../socle/db.js';
 import { confirmerEnvoi, enregistrerImage, type ImageEnregistree } from '../socle/images.js';
 import { chargerReglages, reglage } from '../socle/reglages.js';
 import { moduleActif } from '../socle/site.js';
+import { estCatalogue, typeCatalogue, type TypeCatalogue } from './modules.js';
 import { Refus } from './refus.js';
 
 export const TYPES_DETAIL = ['nombre', 'choix', 'ouinon', 'texte'] as const;
 type TypeDetail = typeof TYPES_DETAIL[number];
 export const LISTE_MAX = 20, CHOIX_MAX = 30, NOM_MAX = 40, UNITE_MAX = 20, TITRE_MAX = 40, PHRASE_MAX = 160;
+const PAS_PRET = 'Le catalogue n’a pas pu être préparé au démarrage du site. Relancez le site, puis réessayez.';
 const CLE = 'annonces.page';   // un seul réglage JSON : { depart, titre, phrase }
 
-type Page = { depart: Depart; titre: string; phrase: string };
+type Page = { depart: TypeCatalogue; titre: string; phrase: string };
 type DetailSaisi = { cle: string; nom: string; type: TypeDetail; unite: string; choix: string[]; rubriques: string[]; surVignette: boolean; dansFiltres: boolean };
 export type ReglagesSaisis = { titre: string; phrase: string; rubriques: { cle: string; nom: string }[]; details: DetailSaisi[]; supprimes: { rubriques: number[]; details: number[] } };
 
-// ---- points de départ : posés une fois, entièrement modifiables ensuite. location : une décoration se vend, elle ne se loue pas ----
+// ---- points de départ de chaque type : posés au démarrage du site, entièrement modifiables ensuite. location : une décoration se vend, elle ne se loue pas ----
 const detail = (nom: string, type: TypeDetail, plus: Partial<DetailSaisi>) => ({ nom, type, unite: '', choix: [] as string[], rubriques: [] as string[], surVignette: true, dansFiltres: false, ...plus });
 export const DEPARTS = {
   immobilier: {
@@ -43,8 +46,6 @@ export const DEPARTS = {
     ],
   },
 };
-export type Depart = keyof typeof DEPARTS;
-const estDepart = (v: unknown): v is Depart => typeof v === 'string' && Object.hasOwn(DEPARTS, v);
 
 // ---- saisie des réglages (fonction pure, testée) ----
 const court = (v: unknown) => (typeof v === 'string' ? v : '').replace(/\s+/g, ' ').trim();
@@ -89,7 +90,7 @@ export function lireReglages(b: Record<string, unknown>): ReglagesSaisis {
 
 // ---- lecture ----
 export function pageAnnonces(): Page | null {
-  try { const p = JSON.parse(reglage(CLE) ?? 'null'); return estDepart(p?.depart) ? p : null; } catch { return null; }
+  try { const p = JSON.parse(reglage(CLE) ?? 'null'); return estCatalogue(p?.depart) ? p : null; } catch { return null; }
 }
 export async function reglagesAnnonces() {
   const page = pageAnnonces();
@@ -121,11 +122,10 @@ async function creerDetails(tx: Tx, details: Omit<DetailSaisi, 'cle'>[], rubriqu
 }
 
 // remplace rubriques et détails : possible tant qu'aucune annonce ne s'en sert
-export async function poserDepart(depart: unknown): Promise<void> {
-  if (!estDepart(depart)) throw new Refus('Choisissez l’un des deux points de départ.');
+export async function poserDepart(depart: TypeCatalogue): Promise<void> {
   const d = DEPARTS[depart];
   await ecrire(async tx => {
-    if (await tx.annonce.count()) throw new Refus('Des annonces existent déjà : le type de catalogue ne se change plus. Modifiez les rubriques et les détails.', 409);
+    if (await tx.annonce.count()) throw new Refus('Des annonces existent déjà : le type de catalogue ne se change plus.', 409);
     await tx.detailAnnonce.deleteMany(); await tx.rubriqueAnnonce.deleteMany();
     const creees = await tx.rubriqueAnnonce.createManyAndReturn({ data: d.rubriques.map((nom, position) => ({ nom, position })) });
     await creerDetails(tx, d.details, new Map(creees.map(r => [r.nom, r.id])));
@@ -133,12 +133,20 @@ export async function poserDepart(depart: unknown): Promise<void> {
   });
 }
 
+// au démarrage : catalogue préparé au type de site.json ; avec des annonces, l'ancien type est gardé (leurs prix et leurs détails en dépendent)
+export async function preparerCatalogue(type = typeCatalogue): Promise<void> {
+  const actuel = pageAnnonces()?.depart;
+  if (actuel === type) return;
+  if (await prisma.annonce.count()) console.warn(`site.json : catalogue « ${type} » ignoré, des annonces de type « ${actuel} » existent. Supprimez-les pour changer de type.`);
+  else await poserDepart(type);
+}
+
 export async function enregistrerReglages(b: Record<string, unknown>): Promise<void> {
   const s = lireReglages(b);
   await ecrire(async tx => {
     const page = await tx.reglage.findUnique({ where: { cle: CLE } });
     const depart = page && JSON.parse(page.valeur).depart;
-    if (!estDepart(depart)) throw new Refus('Choisissez d’abord un type de catalogue.', 409);
+    if (!estCatalogue(depart)) throw new Refus(PAS_PRET, 409);
     // chaque ligne en base doit être gardée ou supprimée exprès : sinon, un réglage ajouté entre-temps par quelqu'un d'autre disparaîtrait
     const enBase = { rubriques: await tx.rubriqueAnnonce.findMany({ select: { id: true } }), details: await tx.detailAnnonce.findMany({ select: { id: true } }) };
     for (const l of ['rubriques', 'details'] as const) {
@@ -259,7 +267,7 @@ export async function definirReservee(id: number, reservee: unknown): Promise<vo
 }
 function reglagesPresents() {
   const page = pageAnnonces();
-  if (!page) throw new Refus('Le catalogue n’est pas encore réglé : choisissez d’abord un type de catalogue dans Réglages.', 409);
+  if (!page) throw new Refus(PAS_PRET, 409);
   return DEPARTS[page.depart];
 }
 

@@ -1,6 +1,6 @@
 // ENTREPRISE — paramétrage du projet (localhost:3000/projet) : identité, couleur, style et modules, choisis à l'écran pendant le
 // développement et enregistrés dans site.json. Contrôle ici tout ce qui empêcherait le site de redémarrer (site.ts, modules.ts).
-import { MODULES } from './modules.js';
+import { estCatalogue, MODULES } from './modules.js';
 import { PALETTES, STYLES } from './style.js';
 
 export class ProjetRefuse extends Error {}
@@ -34,5 +34,9 @@ export function lireProjet(b: Record<string, unknown>, actuel: Record<string, un
   const inconnu = voulus.find(m => typeof m !== 'string' || !Object.hasOwn(MODULES, m));
   if (inconnu !== undefined) throw new ProjetRefuse('Module inconnu : rechargez la page.');
   for (const m of voulus) for (const r of MODULES[m]!.requiert ?? []) if (!voulus.includes(r)) throw new ProjetRefuse(`Le module « ${m} » a besoin du module « ${r} ».`);
+  if (voulus.includes('annonces')) {
+    if (!estCatalogue(b.catalogue)) throw new ProjetRefuse('Choisissez ce que présente le catalogue d’annonces.');
+    s.catalogue = b.catalogue;
+  }
   return { ...s, couleur: b.couleur.toLowerCase(), style: b.style, palette: b.palette, modules: Object.keys(MODULES).filter(m => voulus.includes(m)).join(' ') };
 }

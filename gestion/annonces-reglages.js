@@ -1,10 +1,9 @@
-/* GESTION — page Annonces, onglet Réglages (annonces-parametrer) : type de catalogue, puis titre, rubriques et détails du catalogue,
+/* GESTION — page Annonces, onglet Réglages (annonces-parametrer) : titre, rubriques et détails du catalogue,
    gardés dans E jusqu'à « Enregistrer » (un seul envoi). cle : identifiant en base, ou « n1 » pour une ligne pas encore enregistrée.
    Chargé après annonces.js. Serveur : entreprise/annonces.ts. */
 let E = null, ouvert = null, neuf = 0;   // réglages à l'écran, détail en cours de modification, compteur des nouvelles lignes
 const TYPES = [['nombre', 'Un nombre'], ['choix', 'Une liste de choix'], ['ouinon', 'Oui ou non'], ['texte', 'Un texte court']];
 const NOMS = { rubriques: 'la rubrique', details: 'le détail' };
-const DEPARTS = { immobilier: 'Des biens, à vendre ou à louer', decoration: 'Des décorations, à vendre' };
 
 // ---- dessin ----
 const modifie = oui => { $('modifie').hidden = !oui; };
@@ -54,28 +53,13 @@ function apercu() {
 // ---- réglages reçus du serveur ----
 function appliquer(r) {
   $('attente').classList.add('cache');
-  $('depart').classList.toggle('cache', !!r.depart);
   $('reglages').classList.toggle('cache', !r.depart);
-  $('depart-retour').classList.add('cache');
   ouvert = null; modifie(false);
   if (!r.depart) { E = null; return; }
   E = { ...r, rubriques: r.rubriques.map(x => ({ ...x, cle: String(x.id) })), details: r.details.map(({ rubriqueIds, ...d }) => ({ ...d, cle: String(d.id), rubriques: rubriqueIds.map(String) })), supprimes: { rubriques: [], details: [] } };
   $('r-titre').value = r.titre; $('r-phrase').value = r.phrase;
-  $('depart-changer').classList.toggle('cache', r.annonces > 0);
-  $('depart-actuel').textContent = DEPARTS[r.depart];
-  $('depart-aide').textContent = r.annonces ? 'Le type ne se change plus : le catalogue contient déjà des annonces.' : 'Le type se change tant qu’aucune annonce n’est créée.';
   dessiner();
 }
-
-// ---- type de catalogue ----
-document.querySelectorAll('[data-depart]').forEach(b => b.addEventListener('click', async () => {
-  if (E && !await gestion.confirmer('Le titre, les rubriques et les détails actuels seront remplacés par ceux de ce type de catalogue.', 'Changer de type de catalogue ?', 'Remplacer les réglages', { danger: true })) return;
-  try { appliquer(await socle.api('/api/annonces/depart', { method: 'POST', body: { depart: b.dataset.depart } })); reglagesChanges(); $('r-titre').focus(); gestion.notifier('Catalogue préparé ✓'); }
-  catch (e) { gestion.notifier(e.message, 'erreur'); }
-}));
-const choixDepart = oui => { $('depart').classList.toggle('cache', !oui); $('depart-retour').classList.toggle('cache', !oui); $('reglages').classList.toggle('cache', oui); };
-$('depart-changer').addEventListener('click', () => { choixDepart(true); document.querySelector('[data-depart]').focus(); });
-$('depart-retour').addEventListener('click', () => { choixDepart(false); $('depart-changer').focus(); });
 
 // ---- saisie ----
 $('reglages').addEventListener('input', e => {

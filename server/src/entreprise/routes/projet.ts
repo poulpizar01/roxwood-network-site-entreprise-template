@@ -11,13 +11,16 @@ import { body, requeteLocale } from '../../socle/http.js';
 import { recevoirImage } from '../../socle/images.js';
 import { nuances, renderFile, site, withNonce } from '../../socle/site.js';
 import { couleursLogo } from '../couleurs-logo.js';
-import { MODULES } from '../modules.js';
+import { pageAnnonces } from '../annonces.js';
+import { MODULES, typeCatalogue } from '../modules.js';
 import { CHAMPS, lireProjet, NOM_MODELE, ProjetRefuse } from '../projet.js';
 import { palette, PALETTE_DEFAUT, PALETTES, STYLES } from '../style.js';
 
 const DOSSIER = join(config.root, 'server/src/entreprise/projet'), FICHIER = join(config.root, 'site.json');
 const lire = () => JSON.parse(readFileSync(FICHIER, 'utf8')) as Record<string, unknown>;
 const LOGOS = ['logo.png', 'logo-mini.png', 'favicon.png'];
+// type du catalogue déjà rempli : il ne se change plus (null : libre)
+const catalogueFige = async () => (await prisma.annonce.count() ? pageAnnonces()?.depart ?? null : null);
 const demarrage = Date.now();   // change au redémarrage : la page sait que ses choix sont en place
 
 // le type annoncé par le navigateur ne prouve rien : un SVG nommé .png passe recevoirImage, d'où la lecture du contenu
@@ -40,11 +43,11 @@ projet.get('/projet', local, (_req, res) => { res.set('Cache-Control', 'no-store
 projet.get(/^\/projet\/(enseigne|comptoir|nuit)\.webp$/, local, (req, res) => { res.sendFile(join(DOSSIER, `${req.params[0]}.webp`)); });
 
 projet.get('/api/projet', local, async (_req, res) => {
-  const s = lire(), neuf = s.nom === NOM_MODELE;
+  const s = lire(), neuf = s.nom === NOM_MODELE, fige = await catalogueFige();
   // projet neuf : les textes d'exemple du modèle ne sont pas des réponses, les champs s'ouvrent vides
   const valeurs = Object.fromEntries(Object.keys(CHAMPS).map(c => [c, neuf ? '' : s[c] ?? '']));
-  res.json({ demarrage, neuf, logo: await lireCouleurs(join(config.root, 'assets/logo.png')).catch(() => couleursLogo(new Uint8Array())),
-    valeurs: { ...valeurs, couleur: site.couleur, couleur_secondaire: s.couleur_secondaire ?? '', couleur_fond: s.couleur_fond ?? '', style: site.style, palette: site.palette, modules: String(s.modules ?? '').split(' ').filter(Boolean) },
+  res.json({ demarrage, neuf, catalogueFige: !!fige, logo: await lireCouleurs(join(config.root, 'assets/logo.png')).catch(() => couleursLogo(new Uint8Array())),
+    valeurs: { ...valeurs, couleur: site.couleur, couleur_secondaire: s.couleur_secondaire ?? '', couleur_fond: s.couleur_fond ?? '', style: site.style, palette: site.palette, catalogue: fige ?? typeCatalogue, modules: String(s.modules ?? '').split(' ').filter(Boolean) },
     requiert: Object.fromEntries(Object.entries(MODULES).map(([m, d]) => [m, d.requiert ?? []])) });
 });
 
@@ -93,11 +96,13 @@ projet.post('/api/projet/reinitialiser', local, (_req, res) => {
   redemarrer(res);
 });
 
-projet.put('/api/projet', local, (req, res) => {
+projet.put('/api/projet', local, async (req, res) => {
   // écrit à côté puis renommé : un arrêt en cours d'écriture ne laisse pas un site.json tronqué (le serveur ne démarrerait plus)
   const temporaire = `${FICHIER}.tmp`;
   try {
-    writeFileSync(temporaire, JSON.stringify(lireProjet(body(req), lire()), null, 2) + '\n');
+    const s = lireProjet(body(req), lire()), fige = await catalogueFige();
+    if (String(s.modules).split(' ').includes('annonces') && fige && s.catalogue !== fige) throw new ProjetRefuse('Le catalogue contient déjà des annonces : supprimez-les pour changer ce qu’il présente.');
+    writeFileSync(temporaire, JSON.stringify(s, null, 2) + '\n');
     renameSync(temporaire, FICHIER);
   } catch (e) {
     rmSync(temporaire, { force: true });

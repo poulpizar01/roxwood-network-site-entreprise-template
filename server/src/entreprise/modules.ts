@@ -2,7 +2,14 @@
 // ses pages de gestion/ répondent 404 (entreprise.pagesInactives), ses permissions ne sont pas déclarées (absentes de la
 // page Grades), ses routes ne sont pas montées, sa section de vitrine n'est pas rendue. Ce fichier n'importe que le
 // registre de site.ts : permissions.ts et index.ts le lisent avant les routes.
-import { modulesActifs, moduleActif } from '../socle/site.js';
+import { modulesActifs, moduleActif, site } from '../socle/site.js';
+
+// ce que présente le module « annonces » (site.json, « catalogue ») : choisi sur l'écran de paramétrage, jamais dans la gestion
+export const CATALOGUES = ['immobilier', 'decoration'] as const;
+export type TypeCatalogue = typeof CATALOGUES[number];
+export const estCatalogue = (v: unknown): v is TypeCatalogue => CATALOGUES.includes(v as TypeCatalogue);
+export const typeCatalogue: TypeCatalogue = estCatalogue(site.catalogue) ? site.catalogue : 'immobilier';
+if (site.catalogue && site.catalogue !== typeCatalogue) console.warn(`site.json : catalogue inconnu « ${site.catalogue} » (connus : ${CATALOGUES.join(', ')}), ${typeCatalogue} utilisé`);
 
 // pages : pages de gestion/ du module (sans .html) → niveau d'accès, déclaré seulement si le module est allumé (un niveau qui nomme une
 // permission absente ferait refuser le démarrage) ; permissions : clés déclarées dans permissions.ts, retirées si le module est éteint

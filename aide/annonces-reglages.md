@@ -7,13 +7,7 @@ voir-aussi: annonces, annonces-creer
 ---
 L'onglet **Réglages** de {chemin:Annonces} décide de ce que le catalogue présente. Rien ne change avant [Enregistrer].
 
-## La première fois
-
-Choisissez **Des biens**, à vendre ou à louer, ou **Des décorations**, à vendre seulement. Le catalogue est alors préparé avec des rubriques et des détails d'exemple, à garder, modifier ou supprimer.
-
-Votre choix reste affiché en haut de l'onglet, sous **Type de catalogue**.
-
-Vous vous êtes trompé ? [-Changer de type de catalogue] remplace ces réglages. Ce bouton disparaît dès la première annonce créée.
+Au départ, le catalogue contient des rubriques et des détails d'exemple. Gardez-les, modifiez-les ou supprimez-les.
 
 ## Le titre et les rubriques
 
