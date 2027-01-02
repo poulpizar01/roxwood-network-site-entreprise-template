@@ -1,7 +1,7 @@
 ---
-titre: Régler les commandes et la livraison
+titre: Régler les commandes, la livraison et le rôle prévenu
 rubrique: commandes
-mots-cles: réglages, bot, site, origine, livraison, frais, offerte
+mots-cles: réglages, bot, site, origine, livraison, frais, offerte, rôle, notifier, mention, discord
 permission: commandes-parametrer
 voir-aussi: facture-catalogue
 ---
@@ -34,3 +34,9 @@ Le client choisit en commandant : retrait sur place, toujours gratuit, ou livrai
 - **Livraison offerte à partir de** (facultatif) : montant des articles au-delà duquel la livraison est gratuite. Vide : jamais offerte.
 
 Une commande déjà passée garde les frais du moment.
+
+## Le rôle prévenu sur Discord
+
+À chaque commande d'un client dont le Discord est connu, le bot poste un récapitulatif dans son salon. **Rôle pour les commandes** choisit le rôle qu'il y mentionne ; **Aucun** : le salon s'ouvre sans prévenir l'équipe.
+
+Ce rôle doit voir la catégorie des salons clients, et le bot doit pouvoir le mentionner : rendez-le mentionnable par tous, ou donnez au bot le droit de mentionner tous les rôles.

@@ -1,7 +1,7 @@
 // ENTREPRISE — routes du module « boutique » (montées seulement s'il est allumé dans site.json). Public : catalogue, photo
 // d'un article, commande et « Mes commandes » (identité Discord vérifiée exigée, jamais la session). Gestion : page
 // Commandes. « commandes-voir » : lecture ; « commandes » : traiter (suppose commandes-voir), facturer comprise ;
-// « commandes-parametrer » : onglet Réglages de Commandes (bot ou site, frais de livraison).
+// « commandes-parametrer » : onglet Réglages de Commandes (bot ou site, frais de livraison, rôle notifié).
 import { Router, type Response } from 'express';
 import { config } from '../../socle/config.js';
 import { prisma } from '../../socle/db.js';
@@ -14,6 +14,7 @@ import {
   definirOuverture, definirReglagesBoutique, espaceClient, facturerCommande, listerCommandes, marquerPayee, marquerRembourse, modifierCommande, modifierNotes, reglagesBoutique,
 } from '../boutique.js';
 import { Refus, traiter } from '../refus.js';
+import { rolesNotifiables } from '../salon-message.js';
 import { CACHE_COURT, lireImage } from './apparence.js';
 
 export const boutique = Router();
@@ -79,6 +80,7 @@ boutique.get('/api/commandes/clients', ...gerer, traiter(async (req, res) => { r
 boutique.post('/api/commandes/clients/verifier', ...gerer, traiter(async (req, res) => { res.json({ pseudo: (await verifierClient(body(req).discordId)).pseudo }); }));
 boutique.post('/api/commandes', ...gerer, traiter(async (req, res) => { const r = await creerCommandeEquipe(body(req), req.compte.id, req.compte); res.status(r.existante ? 200 : 201).json(r); }));
 boutique.put('/api/commandes/ouverture', ...gerer, traiter(async (req, res) => { await definirOuverture(body(req)); res.json({ reglages: reglagesBoutique() }); }));
+boutique.get('/api/commandes/roles', ...parametrer, traiter(async (_req, res) => { res.json(await rolesNotifiables()); }));
 boutique.put('/api/commandes/reglages', ...parametrer, traiter(async (req, res) => { await definirReglagesBoutique(body(req)); res.json({ reglages: reglagesBoutique() }); }));
 boutique.post('/api/commandes/:id/statut', ...gerer, traiter(async (req, res) => { res.json({ ok: true, avertissement: await changerStatut(intParam(req, 'id'), body(req).statut, req.compte.id) }); }));
 boutique.post('/api/commandes/:id/annuler', ...gerer, traiter(async (req, res) => { res.json({ ok: true, avertissement: await annulerCommande(intParam(req, 'id'), body(req).motif, req.compte.id) }); }));

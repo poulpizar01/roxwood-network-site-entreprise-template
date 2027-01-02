@@ -17,7 +17,8 @@ import type { IdentiteVerifiee } from '../socle/routes/discord-leger.js';
 // module sont importées par un await au chargement d'index.ts, qui ne se résoudrait jamais (ENTREPRISE.md, Modules)
 const moduleFacture = () => import('./facture.js');
 import { Refus } from './refus.js';
-import { enArrierePlan, salonClient, tenterSalon } from './salon-dossier.js';
+import { accueillir, enArrierePlan, salonClient, tenterSalon } from './salon-dossier.js';
+import { brut, encadre, lireRole } from './salon-message.js';
 import { exigerSemainesOuvertes } from './verrou-semaine.js';
 
 export const STATUTS_COMMANDE = ['recue', 'preparation', 'prete', 'terminee', 'annulee'] as const;
@@ -29,11 +30,9 @@ const PAYEES = ['PAYEE', 'PAID'];
 
 const texte = (v: unknown, max: number) => String(v ?? '').trim().slice(0, max);
 export const numeroCommande = (id: number) => String(id).padStart(4, '0');
-// un nom de personnage contenant @everyone ou du Markdown s'affiche tel quel dans Discord
-const brut = (s: string) => s.replace(/[\\*_~`|>@#[\]()-]/g, c => `\\${c}`);
 
 // ---------- réglages (Commandes → Réglages ; ouverture en tête de la page Commandes) ----------
-export const CLES = { mode: 'boutique.mode', ouverte: 'boutique.ouverte', message: 'boutique.message_fermee', frais: 'boutique.frais_livraison', offerte: 'boutique.livraison_offerte_des' };
+export const CLES = { mode: 'boutique.mode', ouverte: 'boutique.ouverte', message: 'boutique.message_fermee', frais: 'boutique.frais_livraison', offerte: 'boutique.livraison_offerte_des', role: 'boutique.role_notifie' };
 export type ModeBoutique = 'bot' | 'site';
 // « site » tant que rien n'est choisi : allumer le module, c'est vouloir la boutique du site
 // sans le module « facturation », toujours le site : les commandes du bot arrivent en factures
@@ -47,6 +46,7 @@ export function reglagesBoutique() {
     message: reglage(CLES.message) ?? '',
     fraisLivraison: entierOu(reglage(CLES.frais), 0) as number,
     livraisonOfferteDes: entierOu(reglage(CLES.offerte), null),
+    roleNotifie: reglage(CLES.role) ?? '',
   };
 }
 const montant = (v: unknown, nom: string): number => {
@@ -59,9 +59,11 @@ export async function definirReglagesBoutique(b: Record<string, unknown>): Promi
   if (b.mode === 'bot' && !moduleActif('facturation')) throw new Refus('Les commandes du bot demandent la facturation, désactivée sur ce site.', 409);
   const frais = montant(b.fraisLivraison ?? 0, 'Frais de livraison');
   const offerte = b.livraisonOfferteDes === null || b.livraisonOfferteDes === '' || b.livraisonOfferteDes === undefined ? null : montant(b.livraisonOfferteDes, 'Livraison offerte à partir de');
+  const role = b.roleNotifie === undefined ? undefined : lireRole(b.roleNotifie);   // absent : liste des rôles pas encore chargée, rien à changer
   await definirReglage(CLES.mode, b.mode);
   await definirReglage(CLES.frais, String(frais));
   await definirReglage(CLES.offerte, offerte === null ? null : String(offerte));
+  if (role !== undefined) await definirReglage(CLES.role, role);
 }
 export async function definirOuverture(b: Record<string, unknown>): Promise<void> {
   const ouverte = b.ouverte === true;
@@ -205,12 +207,20 @@ async function aviser(c: { discordId: string | null }, message: string): Promise
 }
 
 // ---------- commande du client ----------
-// Discord refuse un message de plus de 2 000 caractères (30 lignes × noms de 200 : on peut les dépasser) : seule la
-// liste des articles est abrégée, l'en-tête (mention) et la fin du message restent entiers.
-export function messageCommande(discordId: string, id: number, lignes: { quantite: number; nom: string }[], total: number, reception: string): string {
-  let liste = lignes.map(l => `${l.quantite} × ${brut(l.nom)}`).join(', ');
-  if (liste.length > 1200) liste = `${liste.slice(0, 1200).replace(/\\$/, '')}…`;   // un antislash coupé en fin échapperait le « … »
-  return `<@${discordId}> Commande n° ${numeroCommande(id)} reçue : ${liste} · ${total.toLocaleString('fr-FR')} $ (${reception === 'livraison' ? 'livraison' : 'retrait sur place'}). L’équipe vous écrit ici dès qu’elle la prend en charge.`;
+// récapitulatif posté dans le salon (pur, testé) ; une liste d'articles trop longue pour Discord est abrégée par encadre
+export function encadreCommande(c: Pick<Commande, 'id' | 'discordId' | 'nom' | 'idUnique' | 'reception' | 'precision' | 'lignes' | 'sousTotal' | 'reduction' | 'livraison' | 'total'>) {
+  const dollars = (n: number) => `${n.toLocaleString('fr-FR')} $`;
+  const detail = c.reduction > 0 || c.livraison > 0;   // sinon le sous-total répète le total
+  return encadre('Commande', `n° ${numeroCommande(c.id)}`, {
+    lignes: (c.lignes as LigneCommande[]).map(l => `${l.quantite} × ${brut(l.nom)}`),
+    champs: [
+      ['Client', brut(c.nom)], ['Discord', c.discordId && `<@${c.discordId}>`], ['ID unique', brut(c.idUnique)],
+      ['Réception', c.reception === 'livraison' ? 'Livraison' : 'Retrait sur place'],
+      ['Sous-total', detail ? dollars(c.sousTotal) : null], ['Réduction', c.reduction > 0 ? `− ${dollars(c.reduction)}` : null],
+      ['Frais de livraison', c.livraison > 0 ? dollars(c.livraison) : null], ['Total', dollars(c.total)],
+    ],
+    texte: ['Précisions', brut(c.precision)],
+  });
 }
 
 export async function creerCommande(b: Record<string, unknown>, identite: IdentiteVerifiee | null) {
@@ -367,12 +377,12 @@ async function ouvrirSalonCommande(c: { id: number; pseudoDiscord: string | null
   return r;
 }
 // commande passée, saisie ou née d'un devis : le salon du client et son premier message (elle existe même si Discord ne répond pas)
-export function annoncerCommande(c: { id: number; discordId: string | null; pseudoDiscord: string | null; lignes: unknown; total: number; reception: string }): void {
+export function annoncerCommande(c: Commande): void {
   const { discordId } = c;
   if (!discordId) return;
   enArrierePlan('boutique', async () => {
     const { salon } = await ouvrirSalonCommande(c, discordId);
-    if (salon) await posterMessage(salon, { content: messageCommande(discordId, c.id, c.lignes as LigneCommande[], c.total, c.reception) }, [discordId]);
+    if (salon) await accueillir(salon, discordId, 'Bonjour ! Voici le récapitulatif de votre commande. L’équipe vous répond dans ce salon.', { encadre: encadreCommande(c), role: reglage(CLES.role) });
   });
 }
 

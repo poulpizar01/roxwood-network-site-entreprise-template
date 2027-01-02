@@ -9,7 +9,7 @@ import '../src/entreprise/index.js';   // d'abord : charge les routes dans l'ord
 import { prisma } from '../src/socle/db.js';
 import { valeurCookieIdentite } from '../src/socle/routes/discord-leger.js';
 import { boutique as routes } from '../src/entreprise/routes/boutique.js';
-import { creerCommandeDepuisDevis, detailsClient, calculerCommande, etapesClient, fraisLivraison, lignesModifiees, memeSaisie, messageCommande, pseudoClient, reductionProportionnelle } from '../src/entreprise/boutique.js';
+import { creerCommandeDepuisDevis, detailsClient, calculerCommande, etapesClient, fraisLivraison, lignesModifiees, memeSaisie, encadreCommande, pseudoClient, reductionProportionnelle } from '../src/entreprise/boutique.js';
 
 const CATALOGUE = [
   { id: 1, nom: 'Kit de réparation', prix: 450, poidsGrammes: 2500, enBoutique: true, disponible: true },
@@ -90,12 +90,14 @@ test('etapesClient : étapes datées sans nom d’employé ni texte brut du jour
   assert.deepEqual(etapesClient(null), []);
 });
 
-test('messageCommande : jamais plus de 2 000 caractères (limite Discord), mention et fin conservées', () => {
-  const lignes = Array.from({ length: 30 }, (_, i) => ({ quantite: 1, nom: `${i} ${'x'.repeat(200)}` }));
-  const m = messageCommande('123456789012345678', 7, [{ quantite: 2, nom: 'Kit' }], 4500, 'livraison');
-  assert.ok(m.startsWith('<@123456789012345678> Commande n° '));
-  const long = messageCommande('123456789012345678', 7, lignes, 4500, 'livraison');
-  assert.ok(long.length <= 2000 && long.includes('…') && long.endsWith('prend en charge.'));
+test('encadreCommande : montants utiles seulement, liste trop longue abrégée', () => {
+  const c = { id: 7, discordId: '123456789012345678', nom: 'Alice', idUnique: '12', reception: 'retrait', precision: '', lignes: [{ quantite: 2, nom: 'Kit' }], sousTotal: 900, reduction: 0, livraison: 0, total: 900 };
+  const noms = (e: ReturnType<typeof encadreCommande>) => e.fields.map(f => f.name);
+  assert.equal(encadreCommande(c).description, '• 2 × Kit');
+  assert.deepEqual(noms(encadreCommande(c)), ['Client', 'Discord', 'ID unique', 'Réception', 'Total']);
+  assert.deepEqual(noms(encadreCommande({ ...c, reception: 'livraison', reduction: 100, livraison: 50, precision: 'Après 21 h' })).slice(4), ['Sous-total', 'Réduction', 'Frais de livraison', 'Total', 'Précisions']);
+  const long = encadreCommande({ ...c, lignes: Array.from({ length: 50 }, (_, i) => ({ quantite: 1, nom: `${i} ${'x'.repeat(200)}` })) });
+  assert.ok(long.description!.length <= 4096 && long.description!.endsWith('…'));
 });
 
 test('detailsClient : ni discordId ni clé interne dans les détails de facture renvoyés au client', () => {

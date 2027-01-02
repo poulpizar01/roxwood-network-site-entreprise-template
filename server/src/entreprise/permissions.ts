@@ -55,7 +55,7 @@ const declarees: Permission[] = [
   // module « boutique » (site.json) — commandes passées sur la boutique du site ; ses articles relèvent du catalogue
   { cle: 'commandes-voir', domaine: 'Boutique', libelle: 'Consulter les commandes', description: 'Voir les commandes de la boutique du site, leur facture et leur historique' },
   { cle: 'commandes', domaine: 'Boutique', libelle: 'Traiter les commandes', description: 'Saisir une commande, la faire avancer, la modifier, la facturer, l’annuler, la rétablir, confirmer un remboursement ; ouvrir ou fermer la boutique', requiert: ['commandes-voir'] },
-  { cle: 'commandes-parametrer', domaine: 'Boutique', libelle: 'Régler les commandes', description: 'Choisir d’où arrivent les commandes (bot Discord ou site) et régler les frais de livraison', requiert: ['commandes-voir'] },
+  { cle: 'commandes-parametrer', domaine: 'Boutique', libelle: 'Régler les commandes', description: 'Choisir d’où arrivent les commandes (bot Discord ou site), les frais de livraison et le rôle Discord notifié', requiert: ['commandes-voir'] },
   // module « stock » (site.json) — coffres du jeu ; les nommer et choisir qui les voit relève de « webhooks » (page Bot Discord)
   { cle: 'stock-voir', domaine: 'Stock', libelle: 'Consulter le stock', description: 'Voir le contenu et l’historique des coffres ; un coffre réservé à certains grades reste caché aux autres' },
   { cle: 'stock', domaine: 'Stock', libelle: 'Gérer le stock', description: 'Faire un inventaire, corriger le nom d’un objet, regrouper deux écritures du même objet, dans les coffres que l’on voit', requiert: ['stock-voir'] },

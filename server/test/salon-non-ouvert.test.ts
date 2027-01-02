@@ -7,6 +7,7 @@ import { prisma } from '../src/socle/db.js';
 import { appelBot, botDiscordConfigure, ErreurDiscord } from '../src/socle/discord.js';
 import { declarerParametres } from '../src/socle/parametres.js';
 import { chargerReglages, definirReglage, reglage } from '../src/socle/reglages.js';
+import { annoncerCommande, CLES } from '../src/entreprise/boutique.js';
 import { creerSalonPourDemande } from '../src/entreprise/demandes.js';
 import { demandesSansSalon } from '../src/entreprise/salon-discord.js';
 import { creerSalonDossier, raisonSansSalon, tenterSalon } from '../src/entreprise/salon-dossier.js';
@@ -16,10 +17,12 @@ const sauf = { skip: !botDiscordConfigure() && 'bot Discord non configuré' };
 declarerParametres(entreprise.parametres);
 await chargerReglages();
 const avant = reglage(REGLAGE);
-const CLE_ROLE = 'site.demandes_role_contact', ROLE = '900000000000000002', roleAvant = reglage(CLE_ROLE);
+const CLE_ROLE = 'site.demandes_role_contact', ROLE = '900000000000000002', roleAvant = reglage(CLE_ROLE), roleCommandeAvant = reglage(CLES.role);
 after(async () => {
   await definirReglage(REGLAGE, avant ?? '');
   await definirReglage(CLE_ROLE, roleAvant);
+  await definirReglage(CLES.role, roleCommandeAvant);
+  await prisma.commande.deleteMany({ where: { discordId: PERSONNE } });
   await prisma.demande.deleteMany({ where: { discordId: PERSONNE } });
   await prisma.salonClient.deleteMany({ where: { discordId: PERSONNE } });
   await prisma.$disconnect();
@@ -53,6 +56,20 @@ test('demande : raison gardée et signalée, puis salon créé avec un message q
   const accueil = messages.find(m => m.content.startsWith(`<@${PERSONNE}>`));
   assert.ok(accueil?.content.endsWith(`<@&${ROLE}>`), 'le rôle réglé est mentionné');
   assert.match(accueil?.embeds?.[0].title ?? '', /^Message de contact — DEM-/);
+});
+
+test('commande : récapitulatif dans le salon du client, rôle réglé mentionné', sauf, async () => {
+  await definirReglage(REGLAGE, CATEGORIE);
+  await definirReglage(CLES.role, ROLE);
+  const c = await prisma.commande.create({ data: { discordId: PERSONNE, pseudoDiscord: 'zz-test', nom: 'zz-test', reception: 'retrait', lignes: [{ articleId: 1, nom: 'Kit', prix: 10, quantite: 2 }], sousTotal: 20, total: 20 } });
+  annoncerCommande(c);   // en arrière-plan
+  let accueil: { content: string; embeds?: { title: string }[] } | undefined;
+  for (let i = 0; i < 40 && !accueil; i++) {
+    await new Promise(r => setTimeout(r, 50));
+    const salon = (await prisma.salonClient.findUnique({ where: { discordId: PERSONNE } }))?.salonId;
+    if (salon) accueil = (await appelBot('GET', `/channels/${salon}/messages`) as NonNullable<typeof accueil>[]).find(m => m.embeds?.[0]?.title.startsWith('Commande — n° '));
+  }
+  assert.ok(accueil?.content.startsWith(`<@${PERSONNE}>`) && accueil.content.endsWith(`<@&${ROLE}>`));
 });
 
 test('catégorie pleine : refus en clair, sans salon de plus', sauf, async () => {

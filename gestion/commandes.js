@@ -568,14 +568,21 @@
     $('#aide-colonnes').textContent = peut('commandes') ? 'Glissez une carte pour changer sa colonne, ou ouvrez-la.' : 'Ouvrez une carte pour voir la commande.';
     afficherMode();
   }
+  let ROLES = null;   // rôles Discord proposés, lus à la première ouverture de l'onglet
+  async function chargerRoles() {
+    if (ROLES) return;
+    try { ROLES = await socle.api('/api/commandes/roles'); remplirRole('role-commandes', R.roleNotifie, ROLES); }
+    catch (e) { gestion.notifier(`Rôles Discord non chargés : ${e.message}`, 'erreur'); }
+  }
   function remplirReglages() {
     MODE_CHOISI = R.mode;
+    if (ROLES) $('#role-commandes').value = R.roleNotifie;
     $('#frais-livraison').value = R.fraisLivraison;
     $('#livraison-offerte').value = R.livraisonOfferteDes ?? '';
     afficherMode();
   }
   async function enregistrerReglages() {
-    const corps = { mode: MODE_CHOISI, fraisLivraison: $('#frais-livraison').value === '' ? 0 : Number($('#frais-livraison').value), livraisonOfferteDes: $('#livraison-offerte').value === '' ? null : Number($('#livraison-offerte').value) };
+    const corps = { mode: MODE_CHOISI, fraisLivraison: $('#frais-livraison').value === '' ? 0 : Number($('#frais-livraison').value), livraisonOfferteDes: $('#livraison-offerte').value === '' ? null : Number($('#livraison-offerte').value), ...(ROLES && { roleNotifie: $('#role-commandes').value }) };
     const envoyer = async () => {
       try {
         R = (await socle.api('/api/commandes/reglages', { method: 'PUT', body: corps })).reglages;
@@ -619,7 +626,7 @@
     else if (d.onglet) {
       document.querySelectorAll('[data-onglet]').forEach(o => { o.classList.toggle('actif', o === t); o.setAttribute('aria-selected', String(o === t)); });
       document.querySelectorAll('[data-panneau]').forEach(p => p.classList.toggle('cache', p.dataset.panneau !== d.onglet));
-      if (d.onglet === 'reglages') remplirReglages();
+      if (d.onglet === 'reglages') { remplirReglages(); chargerRoles(); }
     }
   });
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches?.('li[data-ouvrir]')) ouvrir(Number(e.target.dataset.ouvrir)); });

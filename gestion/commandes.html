@@ -86,6 +86,11 @@
             <div class="champ"><label for="livraison-offerte">Livraison offerte à partir de <small>facultatif</small></label><div class="champ-dollar"><input id="livraison-offerte" type="number" min="0" step="1" inputmode="numeric"></div><p class="champ-aide">Montant des articles. Vide : jamais offerte.</p></div>
           </div>
         </section>
+        <section class="rh-section" aria-labelledby="titre-salon-commande">
+          <h2 id="titre-salon-commande" class="rh-titre">Salon d’une nouvelle commande</h2>
+          <p class="comptes-aide">À chaque commande d’un client dont le Discord est connu, le rôle choisi est mentionné dans son salon avec le récapitulatif.</p>
+          <div class="champ champ-role"><label for="role-commandes">Rôle pour les commandes</label><select id="role-commandes" aria-describedby="aide-role-commandes" disabled><option>Chargement…</option></select><p class="champ-aide" id="aide-role-commandes">Ce rôle doit voir la catégorie des salons clients et pouvoir être mentionné par le bot.</p></div>
+        </section>
       </form>
 
       <div class="rh-reglages-pied">
