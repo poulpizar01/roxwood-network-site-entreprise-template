@@ -22,7 +22,7 @@ export const MODULES: Record<string, { pages: Record<string, string>; permission
   // deux onglets, chacun avec sa permission : la page s’ouvre avec l’une des deux « voir » (vitrine-voir, postes-voir)
   vitrine: { pages: { vitrine: 'vitrine-voir|postes-voir' }, permissions: ['vitrine-voir', 'vitrine', 'postes-voir', 'postes'] },
   avis: { pages: { avis: 'avis-voir' }, permissions: ['avis-voir', 'avis'], publiques: ['avis'] },
-  demandes: { pages: { demandes: 'demandes-voir' }, permissions: ['demandes-voir', 'demandes-gerer'] },
+  demandes: { pages: { demandes: 'demandes-voir' }, permissions: ['demandes-voir', 'demandes-gerer', 'demandes-parametrer'] },
   // permissions : celles de RH (rh-voir, rh-creer…), toujours déclarées ; le module n'en ajoute pas
   // aucune page à part : le recrutement est fait des onglets « Candidatures » et « Réglages » de la page Employés (rh.html)
   recrutement: { pages: {}, permissions: [] },

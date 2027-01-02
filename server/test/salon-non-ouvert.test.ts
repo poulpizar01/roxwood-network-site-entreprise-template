@@ -16,8 +16,10 @@ const sauf = { skip: !botDiscordConfigure() && 'bot Discord non configuré' };
 declarerParametres(entreprise.parametres);
 await chargerReglages();
 const avant = reglage(REGLAGE);
+const CLE_ROLE = 'site.demandes_role_contact', ROLE = '900000000000000002', roleAvant = reglage(CLE_ROLE);
 after(async () => {
   await definirReglage(REGLAGE, avant ?? '');
+  await definirReglage(CLE_ROLE, roleAvant);
   await prisma.demande.deleteMany({ where: { discordId: PERSONNE } });
   await prisma.salonClient.deleteMany({ where: { discordId: PERSONNE } });
   await prisma.$disconnect();
@@ -42,12 +44,15 @@ test('demande : raison gardée et signalée, puis salon créé avec un message q
   assert.equal((await demandesSansSalon()).nombre, nombre + 1);
 
   await definirReglage(REGLAGE, CATEGORIE);
+  await definirReglage(CLE_ROLE, ROLE);
   const salon = await creerSalonPourDemande(id);
   const d = await prisma.demande.findUniqueOrThrow({ where: { id } });
   assert.deepEqual([d.salonDiscordId, d.salonProbleme], [salon, null]);
   assert.equal((await demandesSansSalon()).nombre, nombre);
-  const messages = await appelBot('GET', `/channels/${salon}/messages`) as { content: string }[];
-  assert.ok(messages.some(m => m.content.startsWith(`<@${PERSONNE}>`)));
+  const messages = await appelBot('GET', `/channels/${salon}/messages`) as { content: string; embeds?: { title: string }[] }[];
+  const accueil = messages.find(m => m.content.startsWith(`<@${PERSONNE}>`));
+  assert.ok(accueil?.content.endsWith(`<@&${ROLE}>`), 'le rôle réglé est mentionné');
+  assert.match(accueil?.embeds?.[0].title ?? '', /^Message de contact — DEM-/);
 });
 
 test('catégorie pleine : refus en clair, sans salon de plus', sauf, async () => {

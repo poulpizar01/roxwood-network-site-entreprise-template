@@ -16,7 +16,7 @@
   <title>Demandes — {{nom}}</title>
 </head>
 <body class="page-gestion">
-  <!-- GESTION — module « demandes » (site.json), permissions « demandes-voir » / « demandes-gerer » : demandes de contact et de
+  <!-- GESTION — module « demandes » (site.json), permissions « demandes-voir » / « demandes-gerer » / « demandes-parametrer » (onglet Réglages) : demandes de contact et de
        devis, questions sur une annonce, reçues du site (identité Discord vérifiée). Une ligne ouvre la fiche (tiroir) : détail, salon Discord, notes,
        changement de statut, conversion en contrat. Serveur : entreprise/routes/demandes.ts, entreprise/demandes.ts. -->
   <main class="admin-contenu">
@@ -32,6 +32,12 @@
 
       <div class="cm-fermee cache" id="contacts-fermes"><p><b>Contacts fermés.</b> Les visiteurs voient : « <span id="contacts-phrase"></span><span id="contacts-message"></span> »</p><button type="button" class="btn btn-fantome" id="rouvrir-contacts" data-exige="demandes-gerer">Rouvrir les contacts</button></div>
 
+      <div class="compta-sous-onglets" role="tablist" aria-label="Rubriques des demandes" data-exige="demandes-parametrer">
+        <button type="button" class="compta-sous-onglet actif" role="tab" aria-selected="true" data-onglet-demandes="liste"><svg class="ico" aria-hidden="true"><use href="#ico-list"></use></svg>Demandes</button>
+        <button type="button" class="compta-sous-onglet" role="tab" aria-selected="false" data-onglet-demandes="reglages" style="margin-left:auto;"><svg class="ico" aria-hidden="true"><use href="#ico-gear"></use></svg>Réglages</button>
+      </div>
+
+      <div id="demandes-panneau-liste">
       <div class="comptes-outils">
         <div class="comptes-filtres" role="group" aria-label="Afficher">
           <button type="button" class="comptes-filtre actif" data-statut-demande="" aria-pressed="true">Toutes</button>
@@ -46,6 +52,20 @@
         </div>
       </div>
       <div class="liste-lignes liste-demandes" id="demandes-liste"></div>
+      </div>
+
+      <!-- Réglages (permission demandes-parametrer) : rôle Discord notifié à l'ouverture du salon -->
+      <form id="formulaire-reglages-demandes" class="cache" novalidate>
+        <div id="zone-message-reglages-demandes" role="alert"></div>
+        <section class="rh-section" aria-labelledby="reglages-demandes-titre">
+          <h2 id="reglages-demandes-titre" class="rh-titre">Salon d’une nouvelle demande</h2>
+          <p class="comptes-aide">À l’arrivée d’une demande, le rôle choisi est mentionné dans le salon du client avec le récapitulatif.</p>
+          <div class="champ champ-role"><label for="role-devis">Rôle pour les demandes de devis</label><select id="role-devis" disabled><option>Chargement…</option></select></div>
+          <div class="champ champ-role"><label for="role-contact">Rôle pour les messages</label><select id="role-contact" aria-describedby="aide-role-contact" disabled><option>Chargement…</option></select><p class="champ-aide" id="aide-role-contact">Messages de contact et questions sur une annonce.</p></div>
+          <p class="champ-aide">Ces rôles doivent voir la catégorie des salons clients et pouvoir être mentionnés par le bot. « Aucun » : le salon s’ouvre sans notifier l’équipe.</p>
+        </section>
+        <div class="rh-reglages-pied"><p class="comptes-aide" id="reglages-demandes-etat" role="status"></p><button type="submit" class="btn btn-or" id="enregistrer-reglages-demandes" disabled>Enregistrer</button></div>
+      </form>
     </section>
   </main>
 

@@ -11,7 +11,7 @@ import { chargerReglages, definirReglage, reglage } from '../src/socle/reglages.
 import { modulesActifs } from '../src/socle/site.js';
 import { definirReservee } from '../src/entreprise/annonces.js';
 import {
-  changerStatutDemande, CONTACTS_FERMES, contactsSite, convertirEnContrat, creerDemande, definirContacts, demandePourDocument, lireChampsDemande, listerDemandes, modifierSalonDemande, statutDemandeValide, supprimerDemande,
+  changerStatutDemande, CONTACTS_FERMES, contactsSite, definirReglagesDemandes, encadreDemande, reglagesDemandes, convertirEnContrat, creerDemande, definirContacts, demandePourDocument, lireChampsDemande, listerDemandes, modifierSalonDemande, statutDemandeValide, supprimerDemande,
 } from '../src/entreprise/demandes.js';
 import { demandes as routes } from '../src/entreprise/routes/demandes.js';
 import { construireOverwritesSalon } from '../src/entreprise/salon-dossier.js';
@@ -44,6 +44,18 @@ test('lireChampsDemande : type, nom et message obligatoires ; champs de devis ig
   assert.equal(lireChampsDemande({ ...base, dateSouhaitee: '' }).dateSouhaitee, null);
 });
 
+test('récapitulatif du salon : selon le type, champs vides omis, rien de saisi ne mentionne', () => {
+  const vide = { id: 18, nom: '@everyone', discordId: DISCORD, entrepriseNom: null, prestation: null, dateSouhaitee: null, budget: null, annonceTitre: null, message: 'Bonjour' };
+  const contact = encadreDemande({ ...vide, type: 'contact' });
+  assert.equal(contact.title, 'Message de contact — DEM-00018');
+  assert.deepEqual(contact.fields.map(f => f.name), ['Demandeur', 'Discord', 'Message']);
+  assert.equal(contact.fields[0].value, '\\@everyone');
+  const devis = encadreDemande({ ...vide, type: 'devis', prestation: 'Conseil', dateSouhaitee: '2026-12-12', budget: '500 $' });
+  assert.equal(devis.description, '• Conseil');
+  assert.equal(devis.fields.find(f => f.name === 'Date souhaitée')?.value, '12/12/2026');
+  assert.match(encadreDemande({ ...vide, type: 'annonce', annonceTitre: 'Villa' }).title, /^Question sur une annonce/);
+});
+
 test('dépôt : sans identité Discord, refusé (401) ; une demande par heure et par personne, même en envois simultanés', async () => {
   await assert.rejects(creerDemande(base, null), (e: { status?: number }) => e.status === 401);
   const a = await creerDemande(base, identite);
@@ -67,6 +79,17 @@ test('statuts : transitions exactes, une seule prise en charge', async () => {
   await changerStatutDemande(id, 'en_cours', 1);
   await assert.rejects(changerStatutDemande(id, 'en_cours', 2), (e: { status?: number }) => e.status === 409);
   await assert.rejects(changerStatutDemande(id, 'nimporte', 1), /invalide/);
+});
+
+test('réglages : un rôle invalide est refusé sans rien changer', async () => {
+  await chargerReglages();
+  const avant = reglagesDemandes();
+  try {
+    await definirReglagesDemandes({ roleDevis: '900000000000000002', roleContact: '' });
+    assert.deepEqual(reglagesDemandes(), { roleDevis: '900000000000000002', roleContact: '' });
+    await assert.rejects(definirReglagesDemandes({ roleDevis: '', roleContact: 'everyone' }), /invalide/);
+    assert.equal(reglagesDemandes().roleDevis, '900000000000000002');
+  } finally { await definirReglagesDemandes(avant); }
 });
 
 test('contacts fermés : plus aucune demande, avec le message choisi ; rouverts, elles repassent', async () => {

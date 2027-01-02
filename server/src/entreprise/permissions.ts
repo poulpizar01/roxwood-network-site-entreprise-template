@@ -62,6 +62,7 @@ const declarees: Permission[] = [
   // module « demandes » (site.json) — boîte des messages et des demandes de devis reçus du site
   { cle: 'demandes-voir', domaine: 'Demandes', libelle: 'Consulter les demandes', description: 'Voir la boîte des messages et des demandes de devis reçus du site' },
   { cle: 'demandes-gerer', domaine: 'Demandes', libelle: 'Traiter les demandes', description: 'Prendre en charge, refuser, rouvrir, annoter, supprimer une demande ; ouvrir ou fermer les contacts du site ; y répondre par un devis ou une facture exige aussi leur gestion, la convertir en contrat celle des contrats', requiert: ['demandes-voir'] },
+  { cle: 'demandes-parametrer', domaine: 'Demandes', libelle: 'Régler les demandes', description: 'Choisir le rôle Discord notifié à l’arrivée d’une demande (onglet Réglages des Demandes)', requiert: ['demandes-voir'] },
   // module « annonces » (site.json) — catalogue de biens ou de décorations du site
   { cle: 'annonces-voir', domaine: 'Annonces', libelle: 'Consulter les annonces', description: 'Voir toutes les annonces du catalogue, y compris celles qui sont masquées' },
   { cle: 'annonces', domaine: 'Annonces', libelle: 'Gérer les annonces', description: 'Créer, modifier, réserver ou masquer une annonce et ses photos', requiert: ['annonces-voir'] },

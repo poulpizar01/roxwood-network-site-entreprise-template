@@ -9,7 +9,9 @@ import { annonceEnLigne, annoncesCitees } from './annonces.js';
 import { devisExpire } from './devis.js';
 import { moduleActif } from '../socle/site.js';
 import { Refus } from './refus.js';
+import type { Demande } from '../generated/prisma/client.js';
 import { accueillir, enArrierePlan, salonClient, tenterSalon } from './salon-dossier.js';
+import { brut, encadre, lireRole } from './salon-message.js';
 
 export const TYPES_DEMANDE = ['contact', 'devis', 'annonce'] as const;
 export type TypeDemande = typeof TYPES_DEMANDE[number];
@@ -29,6 +31,32 @@ export async function definirContacts(b: Record<string, unknown>): Promise<void>
   const ouverts = b.ouverts === true;
   if (!ouverts) await definirReglage('demandes.message_fermees', texte(b.message, 200) || null);
   await definirReglage('demandes.ouvertes', ouverts ? '1' : '0');
+}
+
+// ---- rôle notifié à l'ouverture du salon (Demandes → Réglages) : un pour les devis, un pour les messages (contact, annonce) ----
+const CLES_ROLES = { devis: 'site.demandes_role_devis', contact: 'site.demandes_role_contact' };
+export const reglagesDemandes = () => ({ roleDevis: reglage(CLES_ROLES.devis) ?? '', roleContact: reglage(CLES_ROLES.contact) ?? '' });
+export async function definirReglagesDemandes(b: Record<string, unknown>): Promise<void> {
+  const devis = lireRole(b.roleDevis), contact = lireRole(b.roleContact);   // les deux contrôlés avant la première écriture
+  await definirReglage(CLES_ROLES.devis, devis);
+  await definirReglage(CLES_ROLES.contact, contact);
+}
+const roleNotifie = (type: string) => reglage(type === 'devis' ? CLES_ROLES.devis : CLES_ROLES.contact);
+
+const TITRES: Record<TypeDemande, string> = { contact: 'Message de contact', devis: 'Demande de devis', annonce: 'Question sur une annonce' };
+export const referenceDemande = (id: number) => `DEM-${String(id).padStart(5, '0')}`;
+// récapitulatif posté dans le salon (pur, testé) : ce que le client a saisi, champs vides omis
+export function encadreDemande(d: Pick<Demande, 'id' | 'type' | 'nom' | 'discordId' | 'entrepriseNom' | 'prestation' | 'dateSouhaitee' | 'budget' | 'annonceTitre' | 'message'>) {
+  const date = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d.dateSouhaitee ?? '');
+  const sujet = d.prestation ?? d.annonceTitre;
+  return encadre(TITRES[d.type as TypeDemande] ?? 'Demande', referenceDemande(d.id), {
+    lignes: sujet ? [brut(sujet)] : [],
+    champs: [
+      ['Demandeur', brut(d.nom)], ['Discord', `<@${d.discordId}>`], ['Entreprise', brut(d.entrepriseNom ?? '')],
+      ['Date souhaitée', date ? `${date[3]}/${date[2]}/${date[1]}` : brut(d.dateSouhaitee ?? '')], ['Budget', brut(d.budget ?? '')],
+    ],
+    texte: ['Message', brut(d.message)],
+  });
 }
 
 const texte = (v: unknown, max: number): string => String(v ?? '').trim().slice(0, max);
@@ -179,10 +207,10 @@ export async function supprimerDemande(id: number): Promise<void> {
 }
 
 // à l'envoi, et par « Créer le salon » ; un salon posé à la main entre-temps est gardé (salonDiscordId null)
-async function ouvrirSalonDemande(d: { id: number; discordId: string; pseudoDiscord: string }) {
+async function ouvrirSalonDemande(d: Demande) {
   const r = await tenterSalon('demandes_categorie_discord', () => salonClient(d.discordId, d.pseudoDiscord));
   const { count } = await prisma.demande.updateMany({ where: { id: d.id, salonDiscordId: null }, data: { salonDiscordId: r.salon, salonProbleme: r.probleme } });
-  if (r.salon && count) await accueillir(r.salon, d.discordId, `Votre demande n° ${d.id} est bien reçue. L’équipe vous répond ici.`);
+  if (r.salon && count) await accueillir(r.salon, d.discordId, 'Bonjour ! Voici le récapitulatif de votre demande. L’équipe vous répond dans ce salon.', { encadre: encadreDemande(d), role: roleNotifie(d.type) });
   return r;
 }
 // « Créer le salon » : secours quand l'ouverture automatique a échoué (bot absent à l'envoi, catégorie réglée depuis)

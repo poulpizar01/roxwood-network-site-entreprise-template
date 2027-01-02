@@ -1,4 +1,4 @@
-/* GESTION — demandes entrantes (module « demandes »), permissions « demandes-voir » / « demandes-gerer ». Boîte unique, filtrée par
+/* GESTION — demandes entrantes (module « demandes »), permissions « demandes-voir » / « demandes-gerer » / « demandes-parametrer ». Boîte unique, filtrée par
    statut ; une ligne ouvre la fiche (tiroir) : détail, salon Discord, notes, changement de statut, conversion en contrat client.
    Droits revérifiés par le serveur (entreprise/routes/demandes.ts) : l'interface ne fait que suivre. */
 
@@ -292,6 +292,37 @@ $d('formulaire-contrat-demande').addEventListener('submit', async e => {
     gestion.notifier('Contrat créé ✓ Complétez-le si besoin depuis la page Contrats.');
     await chargerDemandes();
   } catch (err) { gestion.message('zone-message-modale-contrat-demande', err.message); }
+});
+
+// ---- Réglages : rôle notifié par type de demande ; rien n'est pris en compte avant « Enregistrer » ----
+const rolesSaisis = () => ({ roleDevis: $d('role-devis').value, roleContact: $d('role-contact').value });
+let ROLES_ENREGISTRES = null;   // null tant que les réglages ne sont pas lus
+const majEtatReglages = () => { $d('reglages-demandes-etat').textContent = ROLES_ENREGISTRES && JSON.stringify(rolesSaisis()) !== JSON.stringify(ROLES_ENREGISTRES) ? 'Modifications non enregistrées' : ''; };
+document.querySelectorAll('[data-onglet-demandes]').forEach(btn => btn.addEventListener('click', async () => {
+  document.querySelectorAll('[data-onglet-demandes]').forEach(b => { b.classList.toggle('actif', b === btn); b.setAttribute('aria-selected', String(b === btn)); });
+  const reglages = btn.dataset.ongletDemandes === 'reglages';
+  $d('demandes-panneau-liste').classList.toggle('cache', reglages);
+  $d('formulaire-reglages-demandes').classList.toggle('cache', !reglages);
+  if (!reglages || ROLES_ENREGISTRES) return;   // une saisie en cours est gardée d'un onglet à l'autre
+  gestion.message('zone-message-reglages-demandes', '');
+  try {
+    const { reglages: r, discord } = await socle.api('/api/demandes/reglages');
+    remplirRole('role-devis', r.roleDevis, discord);
+    remplirRole('role-contact', r.roleContact, discord);
+    ROLES_ENREGISTRES = r;
+    $d('enregistrer-reglages-demandes').disabled = false;
+  } catch (e) { gestion.message('zone-message-reglages-demandes', `Impossible de charger les réglages : ${e.message} Rouvrez l’onglet pour réessayer.`); }
+}));
+for (const type of ['change', 'input']) $d('formulaire-reglages-demandes').addEventListener(type, majEtatReglages);
+$d('formulaire-reglages-demandes').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (!ROLES_ENREGISTRES) return;
+  gestion.message('zone-message-reglages-demandes', '');
+  try {
+    ROLES_ENREGISTRES = (await socle.api('/api/demandes/reglages', { method: 'PUT', body: rolesSaisis() })).reglages;
+    majEtatReglages();
+    gestion.notifier('Réglages enregistrés ✓');
+  } catch (err) { gestion.message('zone-message-reglages-demandes', err.message); }
 });
 
 gestion.coque('demandes').then(async moi => {
