@@ -51,12 +51,13 @@ export async function appelBot(methode: 'GET' | 'POST' | 'PATCH' | 'DELETE', che
 }
 
 // message posté par le bot : le texte vient souvent d'un utilisateur (titre, descriptif) et Discord interpréterait
-// « @everyone » ou une mention de rôle qu'il contiendrait. Seules les personnes de `mentionner` sont notifiées.
+// « @everyone » ou une mention de rôle qu'il contiendrait. Seules les personnes de `mentionner` et les rôles de `roles` sont
+// notifiés (un rôle : mentionnable par tous, ou bot autorisé à « Mentionner tous les rôles » ; sinon Discord l'affiche sans notifier).
 // `image` : PNG joint au message (déjà contrôlé par l'appelant) ; exige du bot « Joindre des fichiers » dans le salon.
 export type ImageJointe = { nom: string; contenu: Buffer };
-export async function posterMessage(salonId: string, contenu: { content?: string; embeds?: unknown[] }, mentionner: string[] = [], image?: ImageJointe): Promise<string | null> {
-  if (!ID_DISCORD.test(salonId) || mentionner.some(id => !ID_DISCORD.test(id))) throw new Error('identifiant Discord invalide');
-  const message = { ...contenu, allowed_mentions: { parse: [], users: mentionner } };
+export async function posterMessage(salonId: string, contenu: { content?: string; embeds?: unknown[] }, mentionner: string[] = [], image?: ImageJointe, roles: string[] = []): Promise<string | null> {
+  if (!ID_DISCORD.test(salonId) || [...mentionner, ...roles].some(id => !ID_DISCORD.test(id))) throw new Error('identifiant Discord invalide');
+  const message = { ...contenu, allowed_mentions: { parse: [], users: mentionner, ...(roles.length && { roles }) } };
   let corps: unknown = message;
   if (image) {
     const formulaire = new FormData();

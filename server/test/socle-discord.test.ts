@@ -20,6 +20,11 @@ test('message posté : mentions limitées aux personnes visées', async () => {
   assert.match(appels.at(-1)!.url, /\/channels\/1200000000000000001\/messages$/);
 });
 
+test('rôle visé : notifié seul, un autre rôle cité dans le texte ne l’est pas', async () => {
+  await posterMessage('1200000000000000001', { content: '<@&1100000000000000001> <@&1100000000000000002>' }, [], undefined, ['1100000000000000001']);
+  assert.deepEqual(JSON.parse(String(appels.at(-1)!.init.body)).allowed_mentions, { parse: [], users: [], roles: ['1100000000000000001'] });
+});
+
 test('image jointe : formulaire avec le message, ses mentions limitées et le fichier', async () => {
   await posterMessage('1200000000000000001', { content: '@everyone' }, [], { nom: 'facture.png', contenu: Buffer.from('png') });
   const { body, headers } = appels.at(-1)!.init;
@@ -34,6 +39,7 @@ test('identifiant invalide : refusé avant tout appel', async () => {
   const avant = appels.length;
   await assert.rejects(posterMessage('../guilds/1', { content: 'x' }));
   await assert.rejects(posterMessage('1200000000000000001', { content: 'x' }, ['everyone']));
+  await assert.rejects(posterMessage('1200000000000000001', { content: 'x' }, [], undefined, ['everyone']));
   assert.equal(appels.length, avant);
 });
 

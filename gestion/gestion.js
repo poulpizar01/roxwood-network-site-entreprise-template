@@ -1464,6 +1464,25 @@ function remplirSelect(select, options, { placeholder, pastille, rechercher } = 
   ameliorerSelect(select, pastille, select.id, rechercher);
 }
 
+// ---- rôle Discord à choisir par son nom (onglets Réglages : rôle notifié) ----
+// discord : { configure, roles: [{ id, nom }], erreur } renvoyé par la route des réglages. Sans liste (bot non relié, Discord
+// muet), le <select id="…"> devient un champ où coller l'identifiant : lire la valeur par l'id dans les deux cas.
+function remplirRole(id, valeur, { configure, roles, erreur }) {
+  let champ = document.getElementById(id);
+  if (roles.length) {
+    const inconnu = valeur && !roles.some(r => r.id === valeur) ? [{ valeur, libelle: `Rôle introuvable (${valeur})` }] : [];
+    remplirSelect(champ, [...inconnu, ...roles.map(r => ({ valeur: r.id, libelle: `@${r.nom}` }))], { placeholder: 'Aucun' });
+  } else if (champ.tagName === 'SELECT') {
+    const saisie = Object.assign(document.createElement('input'), { type: 'text', id, inputMode: 'numeric', autocomplete: 'off', maxLength: 22, placeholder: 'Identifiant du rôle (vide : aucun)' });
+    if (champ.hasAttribute('aria-describedby')) saisie.setAttribute('aria-describedby', champ.getAttribute('aria-describedby'));
+    (champ.closest('.select-enveloppe') || champ).replaceWith(saisie);
+    saisie.insertAdjacentHTML('afterend', `<p class="champ-aide">${echapper(erreur || (configure ? 'Aucun rôle trouvé sur Discord.' : 'Le bot Discord n’est pas relié au site.'))} Collez l’identifiant du rôle (clic droit sur le rôle dans Discord, mode développeur activé).</p>`);
+    champ = saisie;
+  }
+  champ.disabled = false;
+  champ.value = valeur || '';
+}
+
 // ---- fenêtres : règle commune, sans rien à faire dans chaque page ----
 // Une fenêtre ouverte (« .modale-fond » visible) garde le clavier : focus placé dedans à l'ouverture, Tab qui y boucle,
 // focus rendu à l'élément qui l'a ouverte à la fermeture ; Échap la ferme quand elle porte data-echap. Sans cela, Tab

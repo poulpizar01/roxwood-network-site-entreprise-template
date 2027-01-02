@@ -5,6 +5,7 @@ import { config } from '../socle/config.js';
 import { prisma } from '../socle/db.js';
 import { appelBot, botDiscordConfigure, ErreurDiscord, ID_DISCORD, posterMessage } from '../socle/discord.js';
 import { parametre } from './parametres.js';
+import type { Encadre } from './salon-message.js';
 
 type Overwrite = { id: string; type: number; allow: string; deny: string };
 type SalonBrut = { id?: unknown; parent_id?: unknown; permission_overwrites?: { id?: unknown; type?: unknown; allow?: unknown; deny?: unknown }[] };
@@ -47,9 +48,18 @@ export async function tenterSalon(cleCategorie: string, ouvrir: () => Promise<st
   }
 }
 // premier message d'un dossier, qui mentionne la personne : sans lui, Discord ne la prévient pas que le salon existe (ou
-// qu'il ressert). Le salon est ouvert même si le message ne part pas.
-export async function accueillir(salon: string, discordId: string, texte: string): Promise<void> {
-  try { await posterMessage(salon, { content: `<@${discordId}> ${texte}` }, [discordId]); }
+// qu'il ressert). Le salon est ouvert même si le message ne part pas. recap : encadré du dossier et rôle de l'équipe à notifier.
+export async function accueillir(salon: string, discordId: string, texte: string, recap?: { encadre: Encadre; role: string | null }): Promise<void> {
+  const content = `<@${discordId}> ${texte}${recap?.role ? `\n<@&${recap.role}>` : ''}`;
+  const poster = (embeds?: Encadre[]) => posterMessage(salon, { content, ...(embeds && { embeds }) }, [discordId], undefined, recap?.role ? [recap.role] : []);
+  try {
+    await poster(recap && [recap.encadre]).catch(e => {
+      // bot sans « Intégrer des liens » : Discord refuse l'encadré, le message part au moins sans lui
+      if (!recap || !(e instanceof ErreurDiscord) || e.statut !== 403) throw e;
+      console.error('[salon] encadré refusé par Discord : donnez au bot le droit « Intégrer des liens »');
+      return poster();
+    });
+  }
   catch (e) { console.error(`[salon] message d’accueil en échec : ${e instanceof ErreurDiscord ? e.message : e}`); }
 }
 
