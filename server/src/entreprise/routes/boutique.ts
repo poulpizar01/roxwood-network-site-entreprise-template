@@ -7,7 +7,7 @@ import { config } from '../../socle/config.js';
 import { prisma } from '../../socle/db.js';
 import { peut } from '../../socle/droits.js';
 import { body, intParam, permission } from '../../socle/http.js';
-import { limiter } from '../../socle/limites.js';
+import { limiter, parCompte } from '../../socle/limites.js';
 import { identiteVerifiee } from '../../socle/routes/discord-leger.js';
 import {
   annulerCommande, annulerParClient, annulerRemboursement, articlesBoutique, changerStatut, clientsConnus, commissionPourcent, confirmerLecture, creerCommande, creerCommandeEquipe, emetteursPossibles, verifierClient, creerSalonCommande, definirSalonCommande,
@@ -50,7 +50,7 @@ for (const mini of [true, false]) {
   }));
 }
 
-const limiteCommandes = limiter(60, 10, 'Trop de commandes envoyées, réessayez plus tard.');
+const limiteCommandes = limiter(60, 10, 'Trop de commandes envoyées, réessayez plus tard.', parCompte);
 boutique.post('/api/boutique/commandes', limiteCommandes, traiter(async (req, res) => {
   const c = await creerCommande(body(req), identiteVerifiee(req));
   // le lien « Ouvrir mon salon Discord » de l'écran de réussite : celui de la personne qui vient de commander (creerCommande

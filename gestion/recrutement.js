@@ -124,8 +124,7 @@ function sectionSalon(c) {
   return `<section class="tiroir-section" aria-labelledby="titre-salon-candidature">
     <h3 id="titre-salon-candidature">Salon Discord</h3>
     <div class="champ" style="margin-bottom:0;"><input type="text" id="candidature-salon" inputmode="numeric" placeholder="Identifiant du salon" value="${echapper(c.salonDiscordId || '')}" ${peutGerer() ? '' : 'readonly'} aria-label="Identifiant du salon Discord"></div>
-    ${c.salonDiscordId ? '' : '<p class="champ-aide">Aucun salon : le bot n’était pas relié à l’envoi, ou la catégorie n’était pas réglée (Paramètres → Discord).</p>'}
-    ${peutGerer() && !c.salonDiscordId ? '<div class="modale-boutons" style="margin-top:8px;"><button type="button" class="btn btn-fantome" data-creer-salon>Créer le salon</button></div>' : ''}
+    ${c.salonDiscordId ? '' : gestion.blocSansSalon(c.salonProbleme, peutGerer() ? '<button type="button" class="btn btn-fantome" data-creer-salon>Créer le salon</button>' : '')}
   </section>`;
 }
 function sectionNotes(c) {

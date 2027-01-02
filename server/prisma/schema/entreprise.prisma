@@ -773,6 +773,7 @@ model Demande {
   message          String    @default("") @db.VarChar(2000)
   notes            String    @default("") @db.VarChar(2000) // notes internes
   salonDiscordId   String?   @map("salon_discord_id") @db.VarChar(22)
+  salonProbleme    String?   @map("salon_probleme") @db.VarChar(300) // pourquoi le salon n'a pas pu s'ouvrir (salon-dossier.ts)
   contratId        Int?      @map("contrat_id")
   prisEnChargeParId Int?     @map("pris_en_charge_par_id")
   creeLe           DateTime  @default(now()) @map("cree_le") @db.Timestamptz(6)
@@ -802,6 +803,7 @@ model Candidature {
   notes          String    @default("") @db.VarChar(2000) // notes internes RH, jamais visibles du candidat
   employeId      Int?      @map("employe_id") // fiche créée à l'acceptation
   salonDiscordId String?   @map("salon_discord_id") @db.VarChar(22)
+  salonProbleme  String?   @map("salon_probleme") @db.VarChar(300) // voir Demande.salonProbleme
   creeLe         DateTime  @default(now()) @map("cree_le") @db.Timestamptz(6)
   votes          CandidatureVote[]
   pieces         PieceCandidature[]
@@ -903,6 +905,7 @@ model Commande {
   annuleeLe         DateTime? @map("annulee_le") @db.Timestamptz(6)
   motif             String?   @db.VarChar(200)
   termineeLe        DateTime? @map("terminee_le") @db.Timestamptz(6)
+  salonProbleme     String?   @map("salon_probleme") @db.VarChar(300) // voir Demande.salonProbleme
   creeLe            DateTime  @default(now()) @map("cree_le") @db.Timestamptz(6)
 
   @@index([statut, creeLe(sort: Desc)])

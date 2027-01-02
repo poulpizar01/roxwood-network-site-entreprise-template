@@ -17,7 +17,7 @@ import { Refus } from './refus.js';
 import { enregistrerEmbauche, ficheActiveDe, primeRecrutement, verifierRecruteur } from './prime-recrutement.js';
 import { CLE_GRADE_ARRIVEE, CLE_MODE, modeRecrutement, recrutementSiteActif } from './recrutement-mode.js';
 import { retirerOuNettoyer } from './routes/apparence.js';
-import { creerSalonDossier, enArrierePlan } from './salon-dossier.js';
+import { accueillir, creerSalonDossier, enArrierePlan, tenterSalon } from './salon-dossier.js';
 import { instantParis, jourParis, jourValide, texteBorne as texte, versDate } from './texte.js';
 
 export const STATUTS_CANDIDATURE = ['recue', 'entretien', 'acceptee', 'refusee'] as const;
@@ -238,12 +238,8 @@ export async function creerCandidature(b: Record<string, unknown>, identite: Ide
       } });
     });
   } catch (e) { for (const { image } of enregistrees) await retirerOuNettoyer(image); throw e; }
-  const { id: candidatureId } = candidature;
-  enArrierePlan('candidatures', async () => {
-    const precedente = await prisma.candidature.findFirst({ where: { discordId: identite.id, salonDiscordId: { not: null }, id: { not: candidatureId } }, orderBy: { creeLe: 'desc' }, select: { salonDiscordId: true } });
-    const salonId = await creerSalonDossier('candidatures_categorie_discord', `candidature-${candidatureId}-${champs.prenom}-${champs.nom}`, identite.id, precedente?.salonDiscordId ?? null);
-    if (salonId) await prisma.candidature.update({ where: { id: candidatureId }, data: { salonDiscordId: salonId } });
-  });
+  const { id, prenom, nom, discordId } = candidature;
+  enArrierePlan('candidatures', () => ouvrirSalonCandidature({ id, prenom, nom, discordId }));
   return candidature;
 }
 
@@ -335,15 +331,24 @@ export async function modifierSalonCandidature(id: number, salonDiscordId: unkno
   await candidatureOu404(id);
   const v = salonDiscordId === null || salonDiscordId === undefined || salonDiscordId === '' ? null : String(salonDiscordId);
   if (v !== null && !ID_DISCORD.test(v)) throw new Refus('Salon Discord invalide.');
-  await prisma.candidature.update({ where: { id }, data: { salonDiscordId: v } });
+  await prisma.candidature.update({ where: { id }, data: { salonDiscordId: v, ...(v && { salonProbleme: null }) } });
+}
+// à l'envoi, et par « Créer le salon » ; le salon d'une candidature précédente de la même personne est repris
+async function ouvrirSalonCandidature(c: { id: number; prenom: string; nom: string; discordId: string }) {
+  const r = await tenterSalon('candidatures_categorie_discord', async () => {
+    const precedente = await prisma.candidature.findFirst({ where: { discordId: c.discordId, salonDiscordId: { not: null }, id: { not: c.id } }, orderBy: { creeLe: 'desc' }, select: { salonDiscordId: true } });
+    return creerSalonDossier('candidatures_categorie_discord', `candidature-${c.id}-${c.prenom}-${c.nom}`, c.discordId, precedente?.salonDiscordId ?? null);
+  });
+  const { count } = await prisma.candidature.updateMany({ where: { id: c.id, salonDiscordId: null }, data: { salonDiscordId: r.salon, salonProbleme: r.probleme } });
+  if (r.salon && count) await accueillir(r.salon, c.discordId, 'Votre candidature est bien reçue. L’équipe vous répond ici.');
+  return r;
 }
 // « Créer le salon » : secours quand l'ouverture automatique a échoué
 export async function creerSalonPourCandidature(id: number): Promise<string> {
   const c = await candidatureOu404(id);
   if (c.salonDiscordId) throw new Refus('Cette candidature a déjà un salon.', 409);
-  const salon = await creerSalonDossier('candidatures_categorie_discord', `candidature-${c.id}-${c.prenom}-${c.nom}`, c.discordId);
-  if (!salon) throw new Refus('Le salon n’a pas pu être créé : le bot Discord doit être relié et la catégorie des salons de candidature réglée dans Paramètres → Discord.', 409);
-  await prisma.candidature.update({ where: { id }, data: { salonDiscordId: salon } });
+  const { salon, probleme } = await ouvrirSalonCandidature(c);
+  if (!salon) throw new Refus(`Le salon n’a pas pu s’ouvrir. ${probleme}`, 409);
   return salon;
 }
 

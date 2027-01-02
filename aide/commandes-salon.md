@@ -11,7 +11,7 @@ Plusieurs personnes d'une même entreprise ou famille peuvent partager un salon 
 
 ## Le salon n'a pas pu s'ouvrir
 
-Le bloc **Réception** de la fiche l'indique : le bot n'était pas relié, ou la catégorie des salons n'est pas réglée dans {chemin:Paramètres›Discord}. Deux solutions :
+L'Accueil le signale dans « À traiter », et le bloc **Réception** de la fiche en donne la raison : bot non relié, catégorie non réglée dans {chemin:Paramètres›Discord} ou pleine (50 salons au plus), droit manquant au bot. Corrigez-la, puis :
 
 - cliquez sur [-Créer le salon] pour que le bot le crée maintenant ;
 - ou indiquez un salon qui existe déjà : collez son identifiant dans « Identifiant du salon Discord », puis [-Enregistrer].

@@ -3,7 +3,7 @@
 // supprimer. Dépôt public : identité Discord vérifiée exigée AVANT de recevoir le fichier (un visiteur anonyme n'envoie rien).
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import { body, intParam, permission } from '../../socle/http.js';
-import { limiter } from '../../socle/limites.js';
+import { limiter, parCompte } from '../../socle/limites.js';
 import { avecImagesRecues, recevoirImagesLimitees } from '../../socle/images.js';
 import { identiteVerifiee } from '../../socle/routes/discord-leger.js';
 import {
@@ -28,7 +28,7 @@ const gerer = async (req: Request, res: Response, next: NextFunction) => {
 };
 
 // ---- formulaire public (fenêtre de la vitrine, assets/js/candidature-depot.js) ----
-const limiteCandidatures = limiter(60, 10, 'Trop de candidatures envoyées, réessayez plus tard.');
+const limiteCandidatures = limiter(60, 10, 'Trop de candidatures envoyées, réessayez plus tard.', parCompte);
 const exigerIdentite = (req: Request, res: Response, next: NextFunction) => {
   if (identiteVerifiee(req)) next();
   else res.status(401).json({ error: 'Connectez-vous avec Discord pour envoyer votre candidature.' });

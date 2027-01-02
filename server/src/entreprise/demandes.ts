@@ -9,7 +9,7 @@ import { annonceEnLigne, annoncesCitees } from './annonces.js';
 import { devisExpire } from './devis.js';
 import { moduleActif } from '../socle/site.js';
 import { Refus } from './refus.js';
-import { enArrierePlan, salonClient } from './salon-dossier.js';
+import { accueillir, enArrierePlan, salonClient, tenterSalon } from './salon-dossier.js';
 
 export const TYPES_DEMANDE = ['contact', 'devis', 'annonce'] as const;
 export type TypeDemande = typeof TYPES_DEMANDE[number];
@@ -84,10 +84,7 @@ export async function creerDemande(b: Record<string, unknown>, identite: Identit
     return tx.demande.create({ data: { ...champs, ...(annonce && { annonceId: annonce.id, annonceTitre: annonce.titre }), discordId: identite.id, pseudoDiscord: identite.pseudo.slice(0, 100) } });
   });
   // le salon du client (partagé avec ses commandes) se crée après la réponse ; sans lui, la demande se traite et le salon se crée à la main
-  enArrierePlan('demandes', async () => {
-    const salonId = await salonClient(identite.id, identite.pseudo);
-    if (salonId) await prisma.demande.update({ where: { id: demande.id }, data: { salonDiscordId: salonId } });
-  });
+  enArrierePlan('demandes', () => ouvrirSalonDemande(demande));
   return demande;
 }
 
@@ -171,7 +168,7 @@ export async function modifierSalonDemande(id: number, salonDiscordId: unknown):
   await demandeOu404(id);
   const v = salonDiscordId === null || salonDiscordId === undefined || salonDiscordId === '' ? null : String(salonDiscordId);
   if (v !== null && !ID_DISCORD.test(v)) throw new Refus('Salon Discord invalide.');
-  await prisma.demande.update({ where: { id }, data: { salonDiscordId: v } });
+  await prisma.demande.update({ where: { id }, data: { salonDiscordId: v, ...(v && { salonProbleme: null }) } });
 }
 
 // suppression définitive : le salon Discord et le contrat né de la demande ne sont pas touchés (l'équipe les gère à part) ; ses devis
@@ -181,13 +178,19 @@ export async function supprimerDemande(id: number): Promise<void> {
   await prisma.$transaction([prisma.facture.updateMany({ where: { demandeId: id }, data: { demandeId: null } }), prisma.demande.delete({ where: { id } })]);
 }
 
+// à l'envoi, et par « Créer le salon » ; un salon posé à la main entre-temps est gardé (salonDiscordId null)
+async function ouvrirSalonDemande(d: { id: number; discordId: string; pseudoDiscord: string }) {
+  const r = await tenterSalon('demandes_categorie_discord', () => salonClient(d.discordId, d.pseudoDiscord));
+  const { count } = await prisma.demande.updateMany({ where: { id: d.id, salonDiscordId: null }, data: { salonDiscordId: r.salon, salonProbleme: r.probleme } });
+  if (r.salon && count) await accueillir(r.salon, d.discordId, `Votre demande n° ${d.id} est bien reçue. L’équipe vous répond ici.`);
+  return r;
+}
 // « Créer le salon » : secours quand l'ouverture automatique a échoué (bot absent à l'envoi, catégorie réglée depuis)
 export async function creerSalonPourDemande(id: number): Promise<string> {
   const d = await demandeOu404(id);
   if (d.salonDiscordId) throw new Refus('Cette demande a déjà un salon.', 409);
-  const salon = await salonClient(d.discordId, d.pseudoDiscord);
-  if (!salon) throw new Refus('Le salon n’a pas pu être créé : le bot Discord doit être relié et la catégorie des salons clients réglée dans Paramètres → Discord.', 409);
-  await prisma.demande.update({ where: { id }, data: { salonDiscordId: salon } });
+  const { salon, probleme } = await ouvrirSalonDemande(d);
+  if (!salon) throw new Refus(`Le salon n’a pas pu s’ouvrir. ${probleme}`, 409);
   return salon;
 }
 

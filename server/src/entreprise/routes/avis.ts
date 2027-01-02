@@ -3,7 +3,7 @@
 // avis-voir). Lecture publique (accueil, page Avis) sans garde ; dépôt : identité Discord vérifiée exigée.
 import { Router } from 'express';
 import { body, entier, intParam, permission } from '../../socle/http.js';
-import { limiter } from '../../socle/limites.js';
+import { limiter, parCompte } from '../../socle/limites.js';
 import { identiteVerifiee } from '../../socle/routes/discord-leger.js';
 import {
   creerAvis, desepinglerAvis, epinglerAvis, listerAvisGestion, listerAvisPublics, publierAvis,
@@ -19,7 +19,7 @@ const voir = permission('avis-voir');
 const gerer = permission('avis');
 
 // ---- formulaire public ----
-const limiteAvis = limiter(60, 10, 'Trop d’avis envoyés, réessayez plus tard.');
+const limiteAvis = limiter(60, 10, 'Trop d’avis envoyés, réessayez plus tard.', parCompte);
 avis.post('/api/avis', limiteAvis, traiter(async (req, res) => {
   const a = await creerAvis(body(req), identiteVerifiee(req));
   res.status(201).json({ id: a.id });

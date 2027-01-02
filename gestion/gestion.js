@@ -646,6 +646,11 @@ const bandeauSalonIntrouvable = salonIntrouvableLe => !salonIntrouvableLe ? '' :
   ${ico('alerte')}
   <p><strong>Salon Discord introuvable</strong>Le dernier envoi a échoué : le salon a sans doute été supprimé sur Discord. Renseignez-en un autre en modifiant le contrat.</p></div>`;
 
+// dossier sans salon : la raison donnée par le serveur (salonProbleme), rien d'inventé quand elle n'est pas connue ; `bouton` : de quoi le créer
+const blocSansSalon = (probleme, bouton = '') => `${probleme
+  ? `<div class="contrat-bandeau contrat-bandeau--erreur bandeau-salon">${ico('alerte')}<p><strong>Salon Discord non ouvert</strong>${socle.esc(probleme)}</p></div>`
+  : '<p class="champ-aide">Aucun salon Discord pour ce dossier.</p>'}${bouton ? `<div class="modale-boutons bandeau-salon">${bouton}</div>` : ''}`;
+
 // « Actions » d'un tiroir qui en a beaucoup : au-delà de deux, un seul bouton dans le pied ouvre une feuille ancrée en bas du tiroir
 // qui les liste, au lieu de six boutons sur trois rangées. La feuille est écrite DANS le pied : un clic sur l'une de ses actions
 // remonte jusqu'à l'écouteur du tiroir, qui la traite comme si le bouton était dans le pied. Pas de menu flottant : collé au bord bas
@@ -687,6 +692,7 @@ window.gestion = {
   ico,
   actionsPied,
   bandeauSalonIntrouvable,
+  blocSansSalon,
   ligneEnService,
   ordreEnService,
   servicesEnCours,

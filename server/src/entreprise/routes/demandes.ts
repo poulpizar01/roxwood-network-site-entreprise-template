@@ -3,7 +3,7 @@
 // demandes-voir) ; convertir en contrat exige en plus « contrats » (traiter une demande ne donne pas le droit de créer un contrat).
 import { Router } from 'express';
 import { body, intParam, permission } from '../../socle/http.js';
-import { limiter } from '../../socle/limites.js';
+import { limiter, parCompte } from '../../socle/limites.js';
 import { identiteVerifiee } from '../../socle/routes/discord-leger.js';
 import {
   changerStatutDemande, contactsSite, convertirEnContrat, creerDemande, creerSalonPourDemande, definirContacts, demandePourDocument, listerDemandes, modifierNotesDemande, modifierSalonDemande,
@@ -18,7 +18,7 @@ const gerer = permission('demandes-gerer');
 const versContrat = [...gerer, ...permissionSi('contrats')];
 
 // ---- formulaire public ----
-const limiteDemandes = limiter(60, 10, 'Trop de demandes envoyées, réessayez plus tard.');
+const limiteDemandes = limiter(60, 10, 'Trop de demandes envoyées, réessayez plus tard.', parCompte);
 demandes.post('/api/demandes', limiteDemandes, traiter(async (req, res) => {
   const d = await creerDemande(body(req), identiteVerifiee(req));
   res.status(201).json({ id: d.id });

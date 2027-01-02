@@ -15,7 +15,7 @@ import { modeBoutique, nombreCommandesRecues, nombreRemboursements } from '../bo
 import { moduleActif } from '../modules.js';
 import { recrutementSiteActif } from '../recrutement-mode.js';
 import { documentsNonRecus } from '../facture.js';
-import { nombreSalonsIntrouvables } from '../salon-discord.js';
+import { candidaturesSansSalon, commandesSansSalon, demandesSansSalon, nombreSalonsIntrouvables } from '../salon-discord.js';
 import { aTraiterStock } from '../stock.js';
 import { debutSemaineParis } from '../texte.js';
 
@@ -31,7 +31,7 @@ accueil.get('/api/accueil/a-traiter', ...valide, async (req, res) => {
   // décomptes indépendants : lancés ensemble, 0 (sans requête) quand le compte n'a pas le droit de les voir
   const sans = Promise.resolve(0);
   const boutique = moduleActif('boutique') && peut(c, 'commandes-voir');
-  const [comptes, bot, site, demandes, factures, contratsAFacturer, salons, absences, commandes, remboursements, signatures, stock, envois] = await Promise.all([
+  const [comptes, bot, site, demandes, factures, contratsAFacturer, salons, absences, commandes, remboursements, signatures, stock, envois, sansSalon] = await Promise.all([
     peut(c, 'comptes') ? prisma.compte.count({ where: { statut: 'attente' } }) : sans,
     rhCreer ? prisma.arriveeBot.count({ where: { resultat: { in: EN_SUSPENS } } }) : sans,
     recrutementSiteActif() && rhCreer ? nombreCandidaturesRecues() : sans,
@@ -58,6 +58,12 @@ accueil.get('/api/accueil/a-traiter', ...valide, async (req, res) => {
     moduleActif('stock') ? aTraiterStock(c) : { objets: 0, manquants: 0, aNommer: 0 },
     // factures et devis que le client n’a pas reçus sur Discord : à qui peut les renvoyer
     documentsNonRecus([...(peut(c, 'factures') ? ['facture'] : []), ...(peut(c, 'devis') ? ['devis'] : [])]),
+    // salon Discord qui n'a pas pu s'ouvrir : à qui peut le recréer depuis la fiche
+    Promise.all([
+      moduleActif('demandes') && peut(c, 'demandes-gerer') ? demandesSansSalon() : null,
+      recrutementSiteActif() && rhCreer ? candidaturesSansSalon() : null,
+      boutique && peut(c, 'commandes') ? commandesSansSalon() : null,
+    ]),
   ]);
   for (const s of signatures) taches.push({ cle: `contrat-${s.employeId}`, nombre: 1, texte: s.texte, lien: `rh.html?fiche=${s.employeId}&onglet=contrat` });
   if (comptes) taches.push({ cle: 'comptes', nombre: comptes, texte: `${pluriel(comptes, 'demande')} d’accès à valider`, lien: 'comptes.html' });
@@ -70,6 +76,10 @@ accueil.get('/api/accueil/a-traiter', ...valide, async (req, res) => {
   if (contratsAFacturer) taches.push({ cle: 'contrats', nombre: contratsAFacturer, texte: `${pluriel(contratsAFacturer, 'contrat')} à facturer`, lien: 'contrats.html?a-facturer=1' });
   if (salons) taches.push({ cle: 'salon-contrats', nombre: salons, texte: `${pluriel(salons, 'contrat')} avec un salon Discord introuvable`, lien: 'contrats.html', alerte: true });
   if (envois.nombre) taches.push({ cle: 'envois-discord', nombre: envois.nombre, texte: envois.texte, lien: `facturation.html?facture=${envois.premier}`, alerte: true });
+  for (const [i, [cle, mot, page]] of ([['demandes', 'demande', 'demandes.html?demande='], ['candidatures', 'candidature', 'rh.html#recrutement'], ['commandes', 'commande', 'commandes.html?commande=']] as const).entries()) {
+    const s = sansSalon[i];
+    if (s?.nombre) taches.push({ cle: `sans-salon-${cle}`, nombre: s.nombre, texte: `${pluriel(s.nombre, mot)} sans salon Discord`, lien: page.endsWith('=') ? page + s.premier : page, alerte: true });
+  }
   if (absences) taches.push({ cle: 'absences', nombre: absences, texte: `${pluriel(absences, 'absence')} à valider`, lien: 'agenda.html' });
   if (stock.manquants) taches.push({ cle: 'stock-manquant', nombre: stock.manquants, texte: `Mouvement manquant dans ${pluriel(stock.manquants, 'coffre')}`, lien: 'stock.html', alerte: true });
   if (stock.objets) taches.push({ cle: 'stock-objets', nombre: stock.objets, texte: `${stock.objets} ${stock.objets > 1 ? 'nouveaux objets' : 'nouvel objet'} à inventorier`, lien: 'stock.html' });

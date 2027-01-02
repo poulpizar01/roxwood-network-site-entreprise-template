@@ -3,11 +3,11 @@
 // toujours, avec ou sans salon : un bot absent, une catégorie non réglée ou supprimée ne fait jamais échouer l'envoi.
 import { config } from '../socle/config.js';
 import { prisma } from '../socle/db.js';
-import { appelBot, botDiscordConfigure, ErreurDiscord, ID_DISCORD } from '../socle/discord.js';
+import { appelBot, botDiscordConfigure, ErreurDiscord, ID_DISCORD, posterMessage } from '../socle/discord.js';
 import { parametre } from './parametres.js';
 
 type Overwrite = { id: string; type: number; allow: string; deny: string };
-type SalonBrut = { id?: unknown; permission_overwrites?: { id?: unknown; type?: unknown; allow?: unknown; deny?: unknown }[] };
+type SalonBrut = { id?: unknown; parent_id?: unknown; permission_overwrites?: { id?: unknown; type?: unknown; allow?: unknown; deny?: unknown }[] };
 
 // droits de la catégorie recopiés tels quels ; la personne du dossier voit le salon même si la catégorie le lui refusait
 export function construireOverwritesSalon(categorie: { id?: unknown; type?: unknown; allow?: unknown; deny?: unknown }[], discordId: string | null): Overwrite[] {
@@ -23,12 +23,37 @@ export function construireOverwritesSalon(categorie: { id?: unknown; type?: unkn
 
 // Les appels Discord (jusqu'à ~40 s si le bot rame) ne retardent jamais la réponse au visiteur : le dossier est déjà
 // enregistré, le salon se crée après. Un échec (catégorie pleine : 50 salons au plus, droit manquant, bot hors ligne) est
-// journalisé en clair ; le dossier se traite alors sans salon (créé à la main sur sa fiche). Pas de colonne « échec » en base
-// pour ces dossiers : en poser une exigerait une migration.
+// journalisé, et sa raison gardée sur le dossier (salonProbleme, tenterSalon) : la fiche et l'Accueil la montrent.
 export function enArrierePlan(contexte: string, tache: () => Promise<unknown>): void {
   void tache().catch(e => console.error(`[${contexte}] salon ou message Discord en échec (le dossier existe quand même) : ${e instanceof ErreurDiscord ? e.message : e}`));
 }
 
+// pourquoi le salon d'un dossier n'est pas ouvert, en clair pour l'équipe ; erreur null : creerSalonDossier a renvoyé null
+export function raisonSansSalon(cleCategorie: string, erreur: unknown = null): string {
+  if (!botDiscordConfigure()) return 'Le bot Discord n’est pas relié au site.';
+  if (!ID_DISCORD.test(parametre(cleCategorie))) return 'La catégorie de ces salons n’est pas réglée (Paramètres → Discord).';
+  if (erreur === null) return 'La catégorie réglée n’existe plus sur Discord : choisissez-en une autre (Paramètres → Discord).';
+  if (!(erreur instanceof ErreurDiscord)) return 'Une erreur est survenue sur le site.';
+  return erreur.statut === 403 ? 'Il manque des droits au bot sur Discord : « Gérer les salons », « Gérer les rôles », et ceux que la catégorie accorde ou refuse.' : erreur.message;
+}
+// ouvre le salon d'un dossier sans jamais échouer : l'un des deux est rempli, à enregistrer sur le dossier
+export async function tenterSalon(cleCategorie: string, ouvrir: () => Promise<string | null>): Promise<{ salon: string; probleme: null } | { salon: null; probleme: string }> {
+  try {
+    const salon = await ouvrir();
+    return salon ? { salon, probleme: null } : { salon: null, probleme: raisonSansSalon(cleCategorie) };
+  } catch (e) {
+    console.error(`[${cleCategorie}] salon non ouvert : ${e instanceof ErreurDiscord ? e.message : e}`);
+    return { salon: null, probleme: raisonSansSalon(cleCategorie, e) };
+  }
+}
+// premier message d'un dossier, qui mentionne la personne : sans lui, Discord ne la prévient pas que le salon existe (ou
+// qu'il ressert). Le salon est ouvert même si le message ne part pas.
+export async function accueillir(salon: string, discordId: string, texte: string): Promise<void> {
+  try { await posterMessage(salon, { content: `<@${discordId}> ${texte}` }, [discordId]); }
+  catch (e) { console.error(`[salon] message d’accueil en échec : ${e instanceof ErreurDiscord ? e.message : e}`); }
+}
+
+const SALONS_PAR_CATEGORIE = 50;   // limite de Discord
 // null si le bot ou la catégorie (réglage `cleCategorie`) manque. salonExistant : salon d'un dossier précédent de la même
 // personne, repris tel quel s'il existe encore sur Discord (une personne qui enchaîne les dossiers n'a qu'un salon).
 // `reprendre` : cherche, parmi les salons du serveur, celui à utiliser plutôt que d'en créer un.
@@ -45,6 +70,9 @@ export async function creerSalonDossier(cleCategorie: string, nom: string, disco
   if (!cat) return null;   // catégorie supprimée sur Discord depuis le réglage
   const repris = await reprendre?.(salons ?? []);
   if (repris) return repris;
+  if ((salons ?? []).filter(c => String(c.parent_id) === categorie).length >= SALONS_PAR_CATEGORIE) {
+    throw new ErreurDiscord(400, 'La catégorie est pleine (50 salons au plus sur Discord) : supprimez d’anciens salons, ou choisissez une autre catégorie (Paramètres → Discord).');
+  }
   const nomSalon = nom.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 90) || 'dossier';
   const salon = await appelBot('POST', `/guilds/${config.discord.guildId}/channels`, {
     name: nomSalon, type: 0, parent_id: categorie,

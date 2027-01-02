@@ -85,12 +85,12 @@ Code de l'entreprise (`server/src/entreprise/routes/agenda.ts`, `agenda-regles.t
 ## Limites de requêtes
 | Portée | Limite |
 |---|---|
-| Toute l'API `/api` | 240 requêtes par minute et par compte (ou par adresse IP hors connexion) |
-| Connexion `/auth` | 30 tentatives par quart d'heure et par adresse IP |
+| Toute l'API `/api` | 240 requêtes par minute et par personne : compte connecté, sinon Discord vérifié, sinon adresse IP |
+| Connexion `/auth` | 300 tentatives par quart d'heure et par adresse IP |
 | Webhooks `/webhooks/bot` | 120 requêtes **refusées** par minute et par adresse IP (les envois acceptés ne comptent pas) |
-| Envoi d'images (`...recevoirImage`) | 20 par compte toutes les 10 minutes |
+| Envoi d'images (`...recevoirImage`) | 20 par personne toutes les 10 minutes |
 
-Au-delà : `429` avec un message lisible. Les en-têtes `RateLimit` et `RateLimit-Policy` indiquent le quota restant. Toutes les réponses de `/api` et `/auth` portent `Cache-Control: no-store` (rien de personnel gardé par le navigateur). Une route de l'entreprise peut ajouter sa propre limite : `limiter(minutes, nombre, message, parCompte)`, à importer de `socle/limites.ts` (jamais de `socle/security.ts` depuis le code de l'entreprise : `security.ts` lit `entreprise.csp`, et l'importer depuis une route crée une dépendance circulaire qui empêche le serveur de démarrer).
+Au-delà : `429` avec un message lisible. Les en-têtes `RateLimit` et `RateLimit-Policy` indiquent le quota restant. Toutes les réponses de `/api` et `/auth` portent `Cache-Control: no-store` (rien de personnel gardé par le navigateur). Une route de l'entreprise peut ajouter sa propre limite : `limiter(minutes, nombre, message, parCompte)` (sans `parCompte`, elle compte par adresse IP : des visiteurs qui partagent une adresse se bloquent entre eux), à importer de `socle/limites.ts` (jamais de `socle/security.ts` depuis le code de l'entreprise : `security.ts` lit `entreprise.csp`, et l'importer depuis une route crée une dépendance circulaire qui empêche le serveur de démarrer).
 
 ## Ajouter les routes de l'entreprise
 ```ts

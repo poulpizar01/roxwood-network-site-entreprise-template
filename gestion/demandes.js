@@ -159,8 +159,7 @@ function sectionSalon(d) {
     <div class="champ" style="margin-bottom:0;">
       <input type="text" id="demande-salon" inputmode="numeric" placeholder="Identifiant du salon" value="${echapper(d.salonDiscordId || '')}" ${peutGerer() ? '' : 'readonly'} aria-label="Identifiant du salon Discord">
     </div>
-    ${d.salonDiscordId ? '' : '<p class="champ-aide">Aucun salon : le bot n’était pas relié à l’envoi, ou la catégorie n’était pas réglée (Paramètres → Discord).</p>'}
-    ${peutGerer() && !d.salonDiscordId ? '<div class="modale-boutons" style="margin-top:8px;"><button type="button" class="btn btn-fantome" data-creer-salon>Créer le salon</button></div>' : ''}
+    ${d.salonDiscordId ? '' : gestion.blocSansSalon(d.salonProbleme, peutGerer() ? '<button type="button" class="btn btn-fantome" data-creer-salon>Créer le salon</button>' : '')}
   </section>`;
 }
 function dessinerTiroir() {

@@ -17,7 +17,7 @@ import type { IdentiteVerifiee } from '../socle/routes/discord-leger.js';
 // module sont importées par un await au chargement d'index.ts, qui ne se résoudrait jamais (ENTREPRISE.md, Modules)
 const moduleFacture = () => import('./facture.js');
 import { Refus } from './refus.js';
-import { enArrierePlan, salonClient } from './salon-dossier.js';
+import { enArrierePlan, salonClient, tenterSalon } from './salon-dossier.js';
 import { exigerSemainesOuvertes } from './verrou-semaine.js';
 
 export const STATUTS_COMMANDE = ['recue', 'preparation', 'prete', 'terminee', 'annulee'] as const;
@@ -239,10 +239,7 @@ export async function creerCommande(b: Record<string, unknown>, identite: Identi
     });
   });
   // le salon du client (partagé avec ses demandes) : la commande existe même si Discord ne répond pas, la fiche le signale
-  enArrierePlan('boutique', async () => {
-    const salon = await salonClient(identite.id, identite.pseudo);
-    if (salon) await posterMessage(salon, { content: messageCommande(identite.id, commande.id, calcul.lignes, calcul.total, reception) }, [identite.id]);
-  });
+  annoncerCommande(commande);
   return commande;
 }
 
@@ -363,12 +360,18 @@ export async function creerCommandeDepuisDevis(tx: Prisma.TransactionClient, dev
     },
   });
 }
-// commande née d'un devis : le salon du client et son premier message (la commande existe même si Discord ne répond pas)
+// le salon du client, ou la raison de son absence gardée sur la commande
+async function ouvrirSalonCommande(c: { id: number; pseudoDiscord: string | null }, discordId: string) {
+  const r = await tenterSalon('demandes_categorie_discord', () => salonClient(discordId, c.pseudoDiscord ?? discordId));
+  await prisma.commande.updateMany({ where: { id: c.id }, data: { salonProbleme: r.probleme } });
+  return r;
+}
+// commande passée, saisie ou née d'un devis : le salon du client et son premier message (elle existe même si Discord ne répond pas)
 export function annoncerCommande(c: { id: number; discordId: string | null; pseudoDiscord: string | null; lignes: unknown; total: number; reception: string }): void {
   const { discordId } = c;
   if (!discordId) return;
   enArrierePlan('boutique', async () => {
-    const salon = await salonClient(discordId, c.pseudoDiscord ?? discordId);
+    const { salon } = await ouvrirSalonCommande(c, discordId);
     if (salon) await posterMessage(salon, { content: messageCommande(discordId, c.id, c.lignes as LigneCommande[], c.total, c.reception) }, [discordId]);
   });
 }
@@ -430,10 +433,7 @@ export async function creerCommandeEquipe(b: Record<string, unknown>, compteId: 
     if (!simultanee) throw e;
     return simultanee;
   }
-  if (client) enArrierePlan('boutique', async () => {
-    const salon = await salonClient(client.discordId, client.pseudo);
-    if (salon) await posterMessage(salon, { content: messageCommande(client.discordId, commande.id, lignes, total, mode) }, [client.discordId]);
-  });
+  annoncerCommande(commande);
   return { id: commande.id, existante: false };
 }
 
@@ -763,8 +763,9 @@ export async function modifierCommande(id: number, b: Record<string, unknown>, c
 export async function creerSalonCommande(id: number): Promise<string> {
   const c = await commandeOu404(id);
   if (!c.discordId) throw new Refus('Cette commande est au nom seul : sans compte Discord, pas de salon.', 409);
-  const salon = await salonClient(c.discordId, c.pseudoDiscord!);
-  if (!salon) throw new Refus('Le salon n’a pas pu être créé : le bot Discord doit être relié et la catégorie des salons clients réglée dans Paramètres → Discord.', 409);
+  const { salon, probleme } = await ouvrirSalonCommande(c, c.discordId);
+  if (!salon) throw new Refus(`Le salon n’a pas pu s’ouvrir. ${probleme}`, 409);
+  if (c.statut === 'recue') annoncerCommande(c);   // son premier message n'est jamais parti
   return salon;
 }
 

@@ -12,7 +12,7 @@ Les boutons d'une demande se trouvent en bas de sa fiche. Quand ils sont nombreu
 ::: etapes
 **Ouvrez la demande** Cliquez sur sa ligne, dans **Nouvelles**.
 **Cliquez sur** [-Prendre en charge] La demande passe « En cours » et votre nom s'affiche dans « Suivi par ».
-**Répondez dans le salon Discord** Il s'ouvre à l'envoi de la demande. S'il manque, cliquez sur [-Créer le salon].
+**Répondez dans le salon Discord** Il s'ouvre à l'envoi de la demande. S'il manque, la fiche dit pourquoi : corrigez la cause, puis cliquez sur [-Créer le salon].
 :::
 
 ## Pendant le suivi
